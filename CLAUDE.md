@@ -85,6 +85,18 @@ DEFAULT_BRANCH: main
 - DB writes per file in one transaction. Fail one file, never the whole run.
 - Server binds to `127.0.0.1` only. Every file path from a request must be validated against indexed roots.
 
+## 5a. Dev machine constraints (owner's Windows 11)
+- **Smart App Control is on.** It blocks unsigned/low-reputation executables: uv/pip launcher
+  `.exe`s (`pytest`, `deepsearch`, pre-commit hook launchers) and some new native extensions
+  (e.g. hypothesis ≥ 6.156's `_native`). Run tools as `uv run python -m <tool>`. Before adopting a
+  dependency with compiled code, import-test it locally; if blocked, find a pure-Python release or
+  an alternative and record why in `THIRD_PARTY.md`.
+- **Console code page is cp1255** (Hebrew). Printing non-cp1255 text (e.g. `é`) raises
+  `UnicodeEncodeError` unless the CLI handles output encoding. Tools that write files with the
+  default encoding need `PYTHONUTF8=1` (e.g. `pre_commit install`). Our own code always passes
+  `encoding=` explicitly.
+- The project path contains Hebrew characters — a free regression test for path handling.
+
 ## 6. Hebrew-specific rules
 - Every text-processing change is tested with: niqqud, final letters (ם ן ץ ף ך), prefixes (ו ה ב כ ל מ ש
   and combos), geresh/gershayim (צה"ל, ג'ירפה), maqaf, mixed Hebrew/English/numbers, and RTL display.

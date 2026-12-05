@@ -2,7 +2,9 @@
 # Why not the usual remote hooks: Windows Smart App Control on the dev machine blocks the
 # launcher .exe files pre-commit creates for them. `python -m` always works.
 #
-# Install once:  uv run python -m pre_commit install
+# Install once:  PYTHONUTF8=1 uv run python -m pre_commit install
+#   (UTF-8 mode matters on Windows: without it the hook script is written in the ANSI code
+#   page and git can't find the venv when the project path contains Hebrew.)
 # Run manually:  uv run python -m pre_commit run --all-files
 #
 # Secret scanning: detect-private-key here; gitleaks (full history) runs in CI; GitHub push

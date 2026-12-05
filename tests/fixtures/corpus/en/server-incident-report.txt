@@ -1,0 +1,19 @@
+Incident Report INC-4471
+
+Summary
+On 2025-03-14 between 09:12 and 09:47 UTC, about 30 percent of requests to the public API returned HTTP 502 errors. Customers in the EU region were affected the most.
+
+Timeline (UTC)
+09:12 Error rate alert fires for api-gateway.
+09:18 The on-call engineer confirms that two of five load balancer targets are failing health checks.
+09:25 The failing targets are traced to a configuration push that lowered the connection pool size from 200 to 20.
+09:41 The configuration change is rolled back.
+09:47 The error rate returns to normal.
+
+Root cause
+A typo in the configuration file for release 2.18.3 set max_connections to 20 instead of 200. It was not caught because the staging environment receives too little traffic to exhaust a pool of 20 connections.
+
+Follow-up actions
+- Add a validation rule that rejects connection pool sizes below 50 (owner: platform team).
+- Run a load test in staging before every configuration release.
+- Show the pool size on the deployment dashboard.

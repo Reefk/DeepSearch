@@ -1,0 +1,215 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 10 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 9 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/Contents 11 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 9 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+6 0 obj
+<<
+/Contents 12 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 9 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+7 0 obj
+<<
+/PageMode /UseNone /Pages 9 0 R /Type /Catalog
+>>
+endobj
+8 0 obj
+<<
+/Author (DeepSearch test fixtures) /CreationDate (D:20000101000000+00'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (\(unspecified\)) /Title (Lecture 7: Introduction to Neural Networks) /Trapped /False
+>>
+endobj
+9 0 obj
+<<
+/Count 3 /Kids [ 4 0 R 5 0 R 6 0 R ] /Type /Pages
+>>
+endobj
+10 0 obj
+<<
+/Length 1102
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 741.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 4 Tm /F2 18 Tf 22 TL 37.1088 0 Td (Lecture 7: Introduction to Neural Networks) Tj T* -37.1088 0 Td ET
+Q
+Q
+q
+1 0 0 1 78 711.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (This lecture introduces artificial neural networks, starting from a single neuron and building up to) Tj T* (networks with many layers.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 705.8898 cm
+Q
+q
+1 0 0 1 78 663.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (A perceptron computes a weighted sum of its inputs, adds a bias, and passes the result through an) Tj T* (activation function. The original perceptron used a step function; modern networks use smooth) Tj T* (functions such as the sigmoid, tanh or ReLU.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 657.8898 cm
+Q
+q
+1 0 0 1 78 627.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (A single perceptron can only separate classes with a straight line. The XOR problem is the classic) Tj T* (example it cannot solve, which motivated networks with hidden layers.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 621.8898 cm
+Q
+ 
+endstream
+endobj
+11 0 obj
+<<
+/Length 1001
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 739.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Training means finding the weights that minimize a loss function, such as mean squared error for) Tj T* (regression or cross-entropy for classification.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 733.8898 cm
+Q
+q
+1 0 0 1 78 691.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Backpropagation computes the gradient of the loss with respect to every weight by applying the) Tj T* (chain rule from the output layer back to the input layer. Gradient descent then moves each weight a) Tj T* (small step against its gradient. The size of that step is the learning rate.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 685.8898 cm
+Q
+q
+1 0 0 1 78 655.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (If the learning rate is too large, training diverges; if it is too small, training is very slow. In practice,) Tj T* (optimizers such as Adam adapt the step size for each weight.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 649.8898 cm
+Q
+ 
+endstream
+endobj
+12 0 obj
+<<
+/Length 812
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 727.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (A network with many parameters can memorize the training data instead of learning general) Tj T* (patterns. This is called overfitting: the training loss keeps falling while the validation loss starts to) Tj T* (rise.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 721.8898 cm
+Q
+q
+1 0 0 1 78 691.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Common remedies are more training data, early stopping, weight decay, and dropout, which) Tj T* (randomly disables a fraction of the neurons during training.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 685.8898 cm
+Q
+q
+1 0 0 1 78 667.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 2 Tm /F1 10 Tf 12 TL (Next lecture: convolutional neural networks for images.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 661.8898 cm
+Q
+ 
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000525 00000 n 
+0000000729 00000 n 
+0000000933 00000 n 
+0000001001 00000 n 
+0000001321 00000 n 
+0000001392 00000 n 
+0000002546 00000 n 
+0000003599 00000 n 
+trailer
+<<
+/ID 
+[<0f1cdcae6d8e8fda478b702690064336><0f1cdcae6d8e8fda478b702690064336>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 8 0 R
+/Root 7 0 R
+/Size 13
+>>
+startxref
+4462
+%%EOF

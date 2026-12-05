@@ -21,3 +21,6 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - pre-commit hooks (run via `python -m`), CI on Ubuntu + Windows (ruff, pyright, tests,
   pre-commit, gitleaks history scan) and a GPL-family license check.
 - Test layout with level markers applied from the folder (`unit`, `integration`, `e2e`, `e2e_ui`).
+- Synthetic English test corpus: 24 documents (TXT, MD, DOCX, PDF) in `tests/fixtures/corpus/en/`,
+  generated reproducibly by `tests/fixtures/generate_corpus.py`, with a test that the committed
+  files are up to date.

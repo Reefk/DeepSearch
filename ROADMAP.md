@@ -91,7 +91,7 @@ documentation is ready.
 - [x] `.gitignore`: `.env`, `data/`, `*.npy`, `*.gguf`, `*.safetensors`, `*.bin`, `models/cache/`, `eval/private/`.
 - [x] `pre-commit`: ruff (lint + format), large-file check (over 1MB), secret detection.
 - [x] Check that Python's `sqlite3` supports FTS5 on Windows and Ubuntu, as an automated test in CI.
-- [ ] Test corpus: 20–30 short synthetic **English** documents (TXT, MD, DOCX, PDF) in
+- [x] Test corpus: 20–30 short synthetic **English** documents (TXT, MD, DOCX, PDF) in
   `tests/fixtures/corpus/en/`, covering distinct topics (so paraphrase queries have one right answer),
   exact identifiers (e.g. `INV-2024-11`) and numbers. All written from scratch so there are no licensing
   issues. Hebrew and mixed documents come in Phase 5.

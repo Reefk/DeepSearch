@@ -1,0 +1,18 @@
+Q3 Planning Meeting - Notes
+Date: 2025-07-02
+Attendees: Dana, Marcus, Priya, Tom
+
+1. Roadmap review
+Marcus walked through the Q3 roadmap. The mobile app redesign slips from August to September because the design system is not finished. Everyone agreed to keep the web checkout project on schedule.
+
+2. Hiring
+Priya has two open backend positions. Interviews start next week; the target is to have offers out by July 25.
+
+3. Budget
+Tom reported that cloud spending was 18 percent over plan in Q2, mostly from idle staging servers. He will turn off the staging environments outside working hours.
+
+Action items
+- Marcus: share the updated roadmap by Friday.
+- Priya: book interview panels for the backend roles.
+- Tom: schedule automatic shutdown of the staging servers (ticket OPS-2291).
+- Dana: send these notes to the wider team.

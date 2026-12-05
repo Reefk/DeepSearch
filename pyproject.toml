@@ -40,12 +40,18 @@ select = [
     "T20",      # no print() — use logging / typer.echo
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Document prose: wrapping the strings would change the test documents.
+"tests/fixtures/corpus_content.py" = ["E501"]
+
 # ---------------------------------------------------------------- pyright
 [tool.pyright]
 include = ["src", "tests"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
+# The fixture generator is imported by tests (see pytest pythonpath).
+extraPaths = ["tests/fixtures"]
 typeCheckingMode = "standard"
 # CLAUDE.md §5: strict on the core logic packages.
 strict = [
@@ -58,6 +64,8 @@ strict = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--import-mode=importlib"]
+# Lets tests import the corpus generator in tests/fixtures/.
+pythonpath = ["tests/fixtures"]
 # Markers are applied automatically from the test's folder (see tests/conftest.py).
 markers = [
     "unit: pure logic, no models, no network (Fake* doubles)",
@@ -81,5 +89,7 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "python-docx>=1.2.0",
+    "reportlab>=5.1.3",
     "ruff>=0.17.6",
 ]

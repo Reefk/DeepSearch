@@ -13,9 +13,9 @@ is building this as a portfolio project. He works in VS Code with you in the ter
 ```yaml
 PROJECT_NAME: Matmon
 PACKAGE: matmon
-GITHUB_USER: <FILL_ME>                 # e.g. run `gh api user -q .login`
-REPO: <GITHUB_USER>/matmon
-VAULT_PATH: <FILL_ME>                  # absolute path to the Obsidian vault root
+GITHUB_USER: Reefk
+REPO: Reefk/DeepSearch                 # private for now
+VAULT_PATH: C:\Users\rifre\Desktop\ריף\obsedian   # note: "obsedian" spelling is intentional
 VAULT_PROJECT_DIR: Projects/Matmon     # relative to VAULT_PATH
 DEFAULT_BRANCH: main
 ```

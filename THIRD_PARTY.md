@@ -7,6 +7,9 @@ Every dependency and model is recorded here **before** it is added. Policy: no G
 |---|---|---|---|
 | typer | 0.29.3 | MIT | CLI framework (`deepsearch` command) |
 | rich | 15.0.0 | MIT | (via typer) formatted terminal output |
+| pydantic | 2.14.4 | MIT | Validated, typed settings (later: API schemas) |
+| pydantic-core | 2.50.5 | MIT | (via pydantic) compiled validation core |
+| PyYAML | 6.0.4 | MIT | Reading `config.yaml` |
 
 ### Development only
 | Name | Version | License | Why |

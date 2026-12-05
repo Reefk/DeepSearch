@@ -1,0 +1,22 @@
+# DeepSearch configuration.
+# Copy to config.yaml (git-ignored) and edit. Every key is optional; these are the defaults.
+# Any value can be overridden by an environment variable DEEPSEARCH_<SECTION>__<KEY>,
+# e.g.  DEEPSEARCH_MODELS__DEVICE=cpu
+
+index:
+  # Folders to index. Example:
+  #   roots:
+  #     - C:\Users\me\Documents
+  #     - ~/notes
+  roots: []
+  # File or folder names skipped while scanning.
+  exclude: [.git, node_modules, __pycache__, .venv]
+
+models:
+  # Embedding model (Hugging Face id).
+  embedder: intfloat/multilingual-e5-small
+  # auto | cpu | cuda
+  device: auto
+
+storage:
+  db_path: data/deepsearch.db

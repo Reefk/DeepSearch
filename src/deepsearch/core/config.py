@@ -1,0 +1,122 @@
+"""Application settings.
+
+Precedence, lowest to highest:
+
+1. Defaults defined on the models below.
+2. A YAML file: the ``path`` argument, else ``$DEEPSEARCH_CONFIG``, else ``./config.yaml``
+   if present.
+3. Environment variables named ``DEEPSEARCH_<SECTION>__<KEY>``, for example
+   ``DEEPSEARCH_MODELS__DEVICE=cpu``. Values are parsed as YAML, so ``[a, b]`` becomes a list
+   and ``true`` becomes a boolean.
+
+Unknown keys are errors, so a typo never silently falls back to a default.
+"""
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+ENV_PREFIX = "DEEPSEARCH_"
+ENV_CONFIG_FILE = "DEEPSEARCH_CONFIG"
+DEFAULT_CONFIG_FILE = Path("config.yaml")
+
+
+class ConfigError(Exception):
+    """The configuration file or an environment override is invalid."""
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class IndexSettings(_Section):
+    roots: list[Path] = Field(default_factory=list[Path])
+    """Folders to index."""
+    exclude: list[str] = Field(
+        default_factory=lambda: [".git", "node_modules", "__pycache__", ".venv"]
+    )
+    """File or folder names skipped while scanning."""
+
+
+class ModelSettings(_Section):
+    embedder: str = "intfloat/multilingual-e5-small"
+    """Embedding model name (Hugging Face id). Final choice is made by measurement in Phase 2."""
+    device: Literal["auto", "cpu", "cuda"] = "auto"
+
+
+class StorageSettings(_Section):
+    db_path: Path = Path("data/deepsearch.db")
+
+
+class Settings(_Section):
+    index: IndexSettings = Field(default_factory=IndexSettings)
+    models: ModelSettings = Field(default_factory=ModelSettings)
+    storage: StorageSettings = Field(default_factory=StorageSettings)
+
+
+def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:
+    """Build settings from defaults, an optional YAML file and environment overrides.
+
+    ``environ`` defaults to ``os.environ``; tests pass their own mapping.
+    """
+    env = os.environ if environ is None else environ
+    data = _read_yaml(_find_config_file(path, env))
+    _apply_env_overrides(data, env)
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        raise ConfigError(f"Invalid configuration:\n{exc}") from exc
+
+
+def _find_config_file(path: Path | None, env: Mapping[str, str]) -> Path | None:
+    if path is not None:
+        return path
+    if ENV_CONFIG_FILE in env:
+        return Path(env[ENV_CONFIG_FILE])
+    return DEFAULT_CONFIG_FILE if DEFAULT_CONFIG_FILE.is_file() else None
+
+
+def _read_yaml(path: Path | None) -> dict[str, Any]:
+    if path is None:
+        return {}
+    if not path.is_file():
+        raise ConfigError(f"Config file not found: {path}")
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"Config file is not valid YAML: {path}\n{exc}") from exc
+    if data is None:  # empty file
+        return {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"Config file must contain a mapping at the top level: {path}")
+    return data  # pyright: ignore[reportUnknownVariableType]
+
+
+def _apply_env_overrides(data: dict[str, Any], env: Mapping[str, str]) -> None:
+    for name, raw_value in env.items():
+        if not name.upper().startswith(ENV_PREFIX) or name.upper() == ENV_CONFIG_FILE:
+            continue
+        keys = name[len(ENV_PREFIX) :].lower().split("__")
+        if len(keys) < 2 or not all(keys):
+            raise ConfigError(
+                f"{name}: expected {ENV_PREFIX}<SECTION>__<KEY>, e.g. {ENV_PREFIX}MODELS__DEVICE"
+            )
+        section: dict[str, Any] = data
+        for key in keys[:-1]:
+            child = section.setdefault(key, {})
+            if not isinstance(child, dict):
+                raise ConfigError(f"{name}: '{key}' is a value, not a section")
+            section = child  # pyright: ignore[reportUnknownVariableType]
+        section[keys[-1]] = _parse_env_value(raw_value)
+
+
+def _parse_env_value(raw: str) -> Any:
+    """Parse like YAML (``[a, b]`` -> list, ``true`` -> bool); fall back to the raw string."""
+    try:
+        return yaml.safe_load(raw)
+    except yaml.YAMLError:
+        return raw

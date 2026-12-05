@@ -1,0 +1,34 @@
+name: License check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      # Policy (CLAUDE.md §7): no GPL-family licenses, including LGPL and AGPL.
+      # An exception needs an explicit decision (ADR), not a silent pass.
+      - name: Fail on GPL-family licenses
+        run: >
+          uv run --with pip-licenses pip-licenses
+          --from=mixed --format=markdown --order=license
+          --partial-match --fail-on="GPL;General Public License"
+          --ignore-packages deepsearch

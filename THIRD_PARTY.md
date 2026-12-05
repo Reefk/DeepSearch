@@ -19,6 +19,9 @@ Every dependency and model is recorded here **before** it is added. Policy: no G
 | pyright | 1.1.414 | MIT | Static type checking (strict on `text/`, `search/`, `store/`) |
 | pytest | 9.2.0 | MIT | Test runner |
 | pytest-cov | 7.1.0 | MIT | Coverage |
+| pre-commit | 4.7.0 | MIT | Git hook runner |
+| pre-commit-hooks | 6.0.0 | MIT | Whitespace, EOF, large-file, private-key, YAML/TOML checks |
+| pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
 
 ## Models

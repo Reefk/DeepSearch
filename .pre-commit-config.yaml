@@ -1,0 +1,65 @@
+# Every hook runs through `uv run python -m ...`, with the versions pinned in uv.lock.
+# Why not the usual remote hooks: Windows Smart App Control on the dev machine blocks the
+# launcher .exe files pre-commit creates for them. `python -m` always works.
+#
+# Install once:  uv run python -m pre_commit install
+# Run manually:  uv run python -m pre_commit run --all-files
+#
+# Secret scanning: detect-private-key here; gitleaks (full history) runs in CI; GitHub push
+# protection blocks known secret formats server-side.
+repos:
+  - repo: local
+    hooks:
+      - id: check-added-large-files
+        name: check for added large files (> 1 MB)
+        entry: uv run python -m pre_commit_hooks.check_added_large_files --maxkb=1024
+        language: system
+      - id: detect-private-key
+        name: detect private key
+        entry: uv run python -m pre_commit_hooks.detect_private_key
+        language: system
+        types: [text]
+      - id: check-merge-conflict
+        name: check for merge conflicts
+        entry: uv run python -m pre_commit_hooks.check_merge_conflict
+        language: system
+        types: [text]
+      - id: check-yaml
+        name: check yaml
+        entry: uv run python -m pre_commit_hooks.check_yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: check toml
+        entry: uv run python -m pre_commit_hooks.check_toml
+        language: system
+        types: [toml]
+      # Fixers never touch test fixtures: their exact bytes (encodings, whitespace) are the test.
+      - id: end-of-file-fixer
+        name: fix end of files
+        entry: uv run python -m pre_commit_hooks.end_of_file_fixer
+        language: system
+        types: [text]
+        exclude: ^tests/fixtures/
+      - id: trailing-whitespace
+        name: trim trailing whitespace
+        entry: uv run python -m pre_commit_hooks.trailing_whitespace_fixer --markdown-linebreak-ext=md
+        language: system
+        types: [text]
+        exclude: ^tests/fixtures/
+      - id: mixed-line-ending
+        name: mixed line ending
+        entry: uv run python -m pre_commit_hooks.mixed_line_ending --fix=lf
+        language: system
+        types: [text]
+        exclude: ^tests/fixtures/
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]

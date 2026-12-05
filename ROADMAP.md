@@ -31,7 +31,7 @@
 
 | # | שלב | תוצר מרכזי | הערכה (חלקי) | סטטוס |
 |---|---|---|---|---|
-| 0 | תשתית | repo, ‏CI, מבנה, Vault, קורפוס בדיקה | 3–5 ימים | ⬜ |
+| 0 | תשתית | repo, ‏CI, מבנה, Vault, קורפוס בדיקה | 3–5 ימים | 🚧 |
 | 1 | ליבה סמנטית | `deepsearch index` + ‏`deepsearch search` | 1–2 שבועות | ⬜ |
 | 2 | מערך הערכה | `deepsearch eval` + שער איכות ב-CI | שבוע | ⬜ |
 | 3 | שכבת עברית + חיפוש היברידי | BM25 + נרמול עברי + fusion | 1.5–2 שבועות | ⬜ |
@@ -60,7 +60,7 @@
 - מבנה הפרויקט ב-Obsidian Vault.
 
 **משימות**
-- [ ] `git init`, ‏`gh repo create` (לשאול: ציבורי או פרטי), push ראשון.
+- [x] `git init`, ‏`gh repo create` (לשאול: ציבורי או פרטי), push ראשון.
 - [ ] `pyproject.toml`: ‏Python 3.12, תלויות dev (‏ruff, ‏pyright, ‏pytest, ‏pytest-cov, ‏hypothesis, ‏pre-commit).
 - [ ] מבנה תיקיות:
   ```
@@ -78,7 +78,7 @@
 - [ ] `.github/workflows/ci.yml`: ‏matrix של ubuntu-latest + windows-latest, ‏`uv sync`, ‏ruff, ‏pyright, ‏`pytest -m "unit"`.
 - [ ] `.github/workflows/license-check.yml`: ‏`pip-licenses` שנכשל על GPL ו-AGPL.
 - [ ] `CHANGELOG.md`, ‏`THIRD_PARTY.md`, ‏`docs/adr/ADR-000-template.md`.
-- [ ] Vault: יצירת `Projects/DeepSearch/` עם Overview, ‏Phases, ‏Decisions, ‏Learnings, ‏Log, ‏Metrics, ‏Research Radar ו-Interview Prep.
+- [x] Vault: יצירת `Projects/DeepSearch/` עם Overview, ‏Phases, ‏Decisions, ‏Learnings, ‏Log, ‏Metrics, ‏Research Radar ו-Interview Prep.
 
 **בדיקות**
 - Unit: טעינת config, בדיקת FTS5 זמין.
@@ -329,7 +329,7 @@
 - [ ] **תיעוד:** ‏`docs/architecture.md` ו-`docs/evaluation.md`.
 - [ ] בדיקת אבטחה בסיסית: נתיבים, האזנה מקומית, ואין דליפת תוכן ללוגים.
 - [ ] `v1.0.0` עם GitHub Release.
-- [ ] Vault: סיכום פרויקט, ‏Interview Prep מלא ופוסט LinkedIn (טיוטה).
+- [x] Vault: סיכום פרויקט, ‏Interview Prep מלא ופוסט LinkedIn (טיוטה).
 
 ---
 

@@ -10,3 +10,5 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - Project instructions, roadmap and Claude Code commands.
 - Repository hygiene: MIT license, `.gitignore`, `.gitattributes`, README, changelog, third-party
   register, ADR template.
+- Python package skeleton (`src/deepsearch`, uv, Python 3.12) and `deepsearch --version`.
+- Test layout with level markers applied from the folder (`unit`, `integration`, `e2e`, `e2e_ui`).

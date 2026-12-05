@@ -1,0 +1,81 @@
+[project]
+name = "deepsearch"
+version = "0.0.1"
+description = "Local, bilingual (Hebrew + English) file search by content and meaning."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Reefk" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+deepsearch = "deepsearch.cli.app:app"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "SIM",      # simplify
+    "N",        # naming
+    "RUF",      # ruff-specific
+    "PTH",      # use pathlib, not os.path (Windows + Ubuntu)
+    "T20",      # no print() — use logging / typer.echo
+]
+
+# ---------------------------------------------------------------- pyright
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
+# CLAUDE.md §5: strict on the core logic packages.
+strict = [
+    "src/deepsearch/text",
+    "src/deepsearch/search",
+    "src/deepsearch/store",
+]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--import-mode=importlib"]
+# Markers are applied automatically from the test's folder (see tests/conftest.py).
+markers = [
+    "unit: pure logic, no models, no network (Fake* doubles)",
+    "integration: real components and small real models",
+    "e2e: full CLI/API flow on the fixture corpus",
+    "e2e_ui: Playwright browser tests",
+    "slow: heavy models; nightly only",
+]
+
+[tool.coverage.run]
+source = ["deepsearch"]
+branch = true
+
+[dependency-groups]
+dev = [
+    # Pinned: newer releases ship only a compiled extension, which Windows Smart App Control
+    # blocks on the dev machine. 6.155.7 is the last pure-Python release.
+    "hypothesis==6.155.7",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]

@@ -5,6 +5,18 @@ Every dependency and model is recorded here **before** it is added. Policy: no G
 ## Python dependencies
 | Name | Version | License | Why |
 |---|---|---|---|
+| typer | 0.29.3 | MIT | CLI framework (`deepsearch` command) |
+| rich | 15.0.0 | MIT | (via typer) formatted terminal output |
+
+### Development only
+| Name | Version | License | Why |
+|---|---|---|---|
+| uv_build | 0.13.x | MIT OR Apache-2.0 | Build backend |
+| ruff | 0.17.6 | MIT | Lint + format |
+| pyright | 1.1.414 | MIT | Static type checking (strict on `text/`, `search/`, `store/`) |
+| pytest | 9.2.0 | MIT | Test runner |
+| pytest-cov | 7.1.0 | MIT | Coverage |
+| hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
 
 ## Models
 | Name | Source | License | Used for |

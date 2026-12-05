@@ -13,6 +13,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   model licenses, embedding model candidates (incl. Matryoshka sizes), query/document prompts,
   offline model loading, file-name search, score threshold, incremental-indexing details and a
   concrete image-search plan.
+- Image search becomes a core phase (Phase 6) and search inside recordings moves to future additions
+  ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)); incremental indexing is now Phase 7.
+- Roadmap decisions from the design review: an HNSW vector index from the start, file names prepended
+  to the first chunk, Qwen3-Reranker-0.6B as a second reranker candidate, and a model change rebuilds
+  the index from scratch.
 
 ### Added
 - Project instructions, roadmap and Claude Code commands.

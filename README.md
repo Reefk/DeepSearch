@@ -8,12 +8,12 @@ Local, bilingual (Hebrew + English) file search by **content and meaning**.
 ## Goals
 - **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and
   cross-lingual queries.
-- **Search inside recordings** by what was said, jumping to the exact second.
+- **Image search by content** — a text query like "a dog running in a field" finds matching photos.
 - **Measured** — every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation table.
 - **Private by design** — everything runs locally; no paid APIs; your files never leave your machine.
 
 ## Planned stack
-Python 3.12 · uv · SQLite (WAL, FTS5) · numpy · sentence-transformers · faster-whisper ·
+Python 3.12 · uv · SQLite (WAL, FTS5) · HNSW vector index · sentence-transformers ·
 FastAPI + Jinja2 + HTMX · pytest + Playwright · GitHub Actions (Ubuntu + Windows)
 
 ## Credits

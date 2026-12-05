@@ -2,11 +2,12 @@
 
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
-> 🚧 Early development — Phase 0 (infrastructure). See [ROADMAP.md](ROADMAP.md) for the plan.
+> 🚧 Early development — Phase 0 (infrastructure). English first; Hebrew and cross-lingual search
+> arrive in Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
 
 ## Goals
-- **Hybrid search** — semantic (embeddings) + lexical (BM25) that works well in Hebrew and English,
-  including cross-lingual queries.
+- **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and
+  cross-lingual queries.
 - **Search inside recordings** by what was said, jumping to the exact second.
 - **Measured** — every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation table.
 - **Private by design** — everything runs locally; no paid APIs; your files never leave your machine.

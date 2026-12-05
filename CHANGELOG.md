@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- Roadmap translated to English and reordered: English first, Hebrew + cross-lingual search as a
+  dedicated Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)).
+
 ### Added
 - Project instructions, roadmap and Claude Code commands.
 - Repository hygiene: MIT license, `.gitignore`, `.gitattributes`, README, changelog, third-party

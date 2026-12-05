@@ -1,11 +1,11 @@
 # DeepSearch — Roadmap
 
-> Local file search by content and meaning, in Hebrew and English.
+> Local file search by content and meaning — English first, then Hebrew and cross-lingual search.
 > Inspired by [Mesa](https://github.com/biantsh/mesa) (MIT) — ideas only. The code is written from scratch.
 
 ## Project goals
-1. **Hybrid search** (meaning + words) that works really well in Hebrew and English, including
-   cross-lingual search.
+1. **Hybrid search** (meaning + words) that works really well — first in English, then in Hebrew and
+   across the two languages (cross-lingual search).
 2. **Search inside recordings** by what was said, jumping to the exact second.
 3. **Measurement:** every improvement is proven with numbers, in an ablation table in the README.
 4. **Portfolio project:** clean code, tests, CI/CD, documentation and a demo.
@@ -17,13 +17,25 @@
 - Personal files, model weights and `.env` files never go into git.
 - A phase isn't done without green tests in CI and an updated Vault.
 
+## Language strategy
+**English first** (Phases 0–4) to get a complete, demo-able system quickly; **Hebrew and cross-lingual
+search** get a dedicated phase (Phase 5), right after the UI. See
+[ADR-001](docs/adr/ADR-001-english-first.md).
+
+Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
+- A **multilingual** embedding model from Phase 1 (cross-lingual retrieval comes almost for free).
+- A `lang` column in the schema from Phase 1.
+- Text normalization behind a per-language `Normalizer` interface, applied **symmetrically** to
+  indexed text and queries (Phase 3). Hebrew becomes a second implementation.
+- No Latin/ASCII assumptions: encoding detection, UTF-8 everywhere, `dir="auto"` in the UI.
+
 ## Stack
 | Area | Choice |
 |---|---|
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
 | Storage | SQLite (WAL mode, FTS5), numpy float16 for vectors |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
-| Models | `sentence-transformers`, `faster-whisper`, `llama-cpp-python` (Phase 8) |
+| Models | `sentence-transformers`, `faster-whisper`, `llama-cpp-python` (Phase 9) |
 | Server & UI | FastAPI, Jinja2 + HTMX (no Node build) |
 | E2E tests | Playwright (Python), httpx |
 | CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval |
@@ -32,22 +44,24 @@
 
 | # | Phase | Main deliverable | Estimate (part-time) | Status |
 |---|---|---|---|---|
-| 0 | Infrastructure | repo, CI, structure, Vault, test corpus | 3–5 days | 🚧 |
-| 1 | Semantic core | `deepsearch index` + `deepsearch search` | 1–2 weeks | ⬜ |
+| 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | 🚧 |
+| 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ⬜ |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ⬜ |
-| 3 | Hebrew layer + hybrid search | BM25 + Hebrew normalization + fusion | 1.5–2 weeks | ⬜ |
-| 4 | API + web UI | FastAPI + RTL-aware UI + Playwright | 1–1.5 weeks | ⬜ |
-| 5 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
-| 6 | Audio transcription | search in speech + jump to the second | 1–1.5 weeks | ⬜ |
-| 7 | Reranker | reranking + measured contribution | 1 week | ⬜ |
-| 8 | Query understanding | he/en rules + local LLM to JSON | 1–2 weeks | ⬜ |
-| 9 | Images & OCR (optional) | text from images and scans | 1–2 weeks | ⬜ |
-| 10 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
+| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
+| 4 | API + web UI | FastAPI + UI + Playwright | 1–1.5 weeks | ⬜ |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
+| 6 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
+| 7 | Audio transcription | search in speech + jump to the second | 1–1.5 weeks | ⬜ |
+| 8 | Reranker | reranking + measured contribution | 1 week | ⬜ |
+| 9 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
+| 10 | Images & OCR (optional) | text from images and scans | 1–2 weeks | ⬜ |
+| 11 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
 > Estimates assume working alongside studies. The first "something to show" point comes after
-> Phase 3, and a strong one after Phase 4.
+> Phase 3 (English hybrid search), a strong demo after Phase 4, and the strongest portfolio point after
+> Phase 5 (bilingual, measured).
 
 ---
 
@@ -59,7 +73,7 @@ documentation is ready.
 - GitHub repo with `main`, a basic README, LICENSE (MIT) and `.gitignore`.
 - Folder structure (see below), `pyproject.toml` with `uv`.
 - First CI: lint, type-check and unit tests on Ubuntu and Windows.
-- A small synthetic test corpus in Hebrew and English.
+- A small synthetic English test corpus.
 - The project structure in the Obsidian Vault.
 
 **Tasks**
@@ -77,9 +91,10 @@ documentation is ready.
 - [x] `.gitignore`: `.env`, `data/`, `*.npy`, `*.gguf`, `*.safetensors`, `*.bin`, `models/cache/`, `eval/private/`.
 - [x] `pre-commit`: ruff (lint + format), large-file check (over 1MB), secret detection.
 - [x] Check that Python's `sqlite3` supports FTS5 on Windows and Ubuntu, as an automated test in CI.
-- [ ] Test corpus: 20–30 short synthetic documents (TXT, MD, DOCX, PDF) in Hebrew, English and mixed,
-  including niqqud, prefixes, final letters and numbers. All written from scratch so there are no
-  licensing issues.
+- [ ] Test corpus: 20–30 short synthetic **English** documents (TXT, MD, DOCX, PDF) in
+  `tests/fixtures/corpus/en/`, covering distinct topics (so paraphrase queries have one right answer),
+  exact identifiers (e.g. `INV-2024-11`) and numbers. All written from scratch so there are no licensing
+  issues. Hebrew and mixed documents come in Phase 5.
 - [x] `.github/workflows/ci.yml`: matrix of ubuntu-latest + windows-latest, `uv sync`, ruff, pyright, `pytest -m "unit"`.
 - [x] `.github/workflows/license-check.yml`: `pip-licenses` that fails on GPL and AGPL.
 - [x] `CHANGELOG.md`, `THIRD_PARTY.md`, `docs/adr/ADR-000-template.md`.
@@ -91,12 +106,12 @@ documentation is ready.
 
 **Definition of Done:** CI green on both operating systems, tag `v0.0.1`, Vault ready.
 
-**Risks:** Windows specifics (paths, encoding). Deal with them now, not in Phase 5.
+**Risks:** Windows specifics (paths, encoding). Deal with them now, not later.
 
 ---
 
 ## Phase 1 — Semantic core
-**Goal:** index a folder of documents and search it by meaning from the CLI.
+**Goal:** index a folder of English documents and search it by meaning from the CLI.
 
 **Deliverables:** `deepsearch index <folder>` and `deepsearch search "<query>" [--top 10]`.
 
@@ -105,20 +120,20 @@ documentation is ready.
   `files(id, path, ext, category, size, mtime, content_hash, lang, status, error, indexed_at, embed_model)`
   `chunks(id, file_id, ordinal, locator_kind, locator_start, locator_end, text, lang)`
   `meta(key, value)`
+  The `lang` columns exist from day one; they hold `en` until Phase 5 adds language detection.
 - [ ] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
   filter by extension.
 - [ ] **Extractors** behind one interface, `extract(path) -> list[Segment(text, locator)]`:
-  - TXT and MD: encoding detection, including windows-1255.
+  - TXT and MD: encoding detection with `charset-normalizer` (no UTF-8-only assumption).
   - DOCX: paragraphs and tables.
-  - PDF: pypdfium2, text per page, plus detection and repair of reversed Hebrew text.
-- [ ] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
-  `he`, `en` or `mixed`.
+  - PDF: pypdfium2, text per page.
 - [ ] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
 - [ ] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
   - `SentenceTransformerEmbedder`: `query:` and `passage:` prefixes per model, batching, L2 normalization.
   - `FakeEmbedder`: a deterministic vector from a hash, for unit tests without a model.
 - [ ] **Model registry:** model name, dimensions, prefixes and license. The initial default model is
-  `multilingual-e5-small` (small and fast); the final decision is made in Phase 2.
+  `multilingual-e5-small` — multilingual on purpose, so Phase 5 doesn't need a new index design. The
+  final choice is made in Phase 2.
 - [ ] **Vector store** (`store/vectors.py`): a float16 matrix in `.npy` mapped to chunk_id, with add,
   logical delete and compaction.
 - [ ] **Semantic search:** embed the query, inner product, top-k chunks, aggregate per file by max, and
@@ -126,21 +141,21 @@ documentation is ready.
 - [ ] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
   recorded and indexing continues.
 - [ ] **CLI** with `typer`: `index`, `search` and `stats`, with formatted output via `rich`.
-- [ ] ADR-001: why numpy and not a vector database. ADR-002: chunking choice.
+- [ ] ADR-002: why numpy and not a vector database. ADR-003: chunking choice.
 
 **Tests**
-- Unit: chunker (boundaries, overlap, locator), language detection, every extractor on fixture files,
-  vector store (add, delete, search), per-file aggregation.
+- Unit: chunker (boundaries, overlap, locator), every extractor on fixture files, vector store (add,
+  delete, search), per-file aggregation.
 - Integration: index the fixture corpus with the real small model (marked `@pytest.mark.integration`,
   model in the CI cache).
 - E2E: a full run of `deepsearch index fixtures/` then `deepsearch search`, checking that a known query
-  returns the right file in the top 3, in Hebrew and in English.
+  returns the right file in the top 3.
 
 **CI:** an `integration` job with `actions/cache` for the HuggingFace folder, and an `e2e-cli` job.
 
-**Definition of Done:** search in Hebrew and English works on the corpus, all tests green, `v0.1.0`.
+**Definition of Done:** English search works on the corpus, all tests green, `v0.1.0`.
 
-**Risks:** reversed Hebrew in PDFs, and model download time in CI (hence the cache and a small model).
+**Risks:** model download time in CI (hence the cache and a small model).
 
 ---
 
@@ -153,21 +168,22 @@ quality gate in CI.
 **Tasks**
 - [ ] `queries.jsonl` format:
   ```json
-  {"id": "he-012", "query": "סיכום הרצאה על רשתות נוירונים", "lang": "he",
+  {"id": "en-012", "query": "summary of the lecture on neural networks", "lang": "en",
    "type": "paraphrase", "relevant": {"lectures/nn_summary.pdf": 2, "notes/dl.md": 1}}
   ```
-  Types: `keyword`, `paraphrase`, `cross_lingual`, `filter`, `audio` (from the phase that supports it).
+  Types: `keyword`, `paraphrase`, `filter`, `cross_lingual` (from Phase 5), `audio` (from Phase 7).
 - [ ] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
-  latency, broken down by language and type.
+  latency, broken down by language and type (language matters from Phase 5).
 - [ ] **Runner:** runs all queries against a given configuration and produces
   `eval/reports/<date>-<variant>.md` and JSON.
 - [ ] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
-- [ ] **Fixture queries:** ~40 queries on the fixture corpus (20 Hebrew and 20 English, 8 of them
-  cross-lingual). Committed to git.
-- [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files and 100 queries.
-  The README numbers come from it.
-- [ ] **Embedding model comparison** on the private corpus: e5-small, e5-base or large, BGE-M3,
-  EmbeddingGemma. The decision is recorded in ADR-003.
+- [ ] **Fixture queries:** ~30 English queries on the fixture corpus (keyword and paraphrase). Committed
+  to git.
+- [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files and 100 queries
+  (English for now; Hebrew queries are added in Phase 5). The README numbers come from it.
+- [ ] **Embedding model comparison** on the private corpus — multilingual candidates only, since Hebrew
+  follows: e5-small, e5-base or large, BGE-M3, EmbeddingGemma. The decision is recorded in ADR-004 and
+  re-checked on Hebrew in Phase 5.
 - [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
@@ -181,23 +197,19 @@ than 2 points against the baseline. The baseline is updated only deliberately, i
 an explanation.
 **Nightly** (`schedule`): full eval with the production model; the report is saved as an artifact.
 
-**Definition of Done:** baseline report, ADR-003 on the embedding model, quality gate active, `v0.2.0`.
+**Definition of Done:** baseline report, ADR-004 on the embedding model, quality gate active, `v0.2.0`.
 In the Vault: `Metrics.md` with the first table.
 
 ---
 
-## Phase 3 — Hebrew layer + hybrid search
-**Goal:** add lexical search that understands Hebrew, and combine it with semantic search.
+## Phase 3 — Hybrid search
+**Goal:** add lexical (word-based) search, and combine it with semantic search.
 
 **Tasks**
-- [ ] **`text/hebrew.py`:**
-  - Strip niqqud and cantillation marks (U+0591–U+05C7).
-  - Normalize final letters, Hebrew maqaf, geresh and gershayim.
-  - **Prefix splitting:** ו/ה/ב/כ/ל/מ/ש and combinations of up to 3 letters, as long as at least 2
-    letters remain. All variants go into the index.
-  - An exception list for words whose "prefix" is part of the root (e.g. "משה", "בית"), extended
-    based on measurement.
-- [ ] **`text/english.py`:** lowercasing, Snowball stemming and stopwords (optional, based on measurement).
+- [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
+  queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
+  lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
+  Phase 5 adds Hebrew as a second implementation.
 - [ ] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
 - [ ] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants).
@@ -208,13 +220,13 @@ In the Vault: `Metrics.md` with the first table.
   - Linear weighted combination, as a baseline.
 - [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
-- [ ] **Ablation:** semantic only, BM25 only, BM25 without prefix splitting, hybrid with RRF, and hybrid
-  with z-score. The decision is recorded in ADR-004.
+- [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, hybrid with RRF, and hybrid with
+  z-score. The decision is recorded in ADR-005.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for normalization: idempotence (`norm(norm(x)) == norm(x)`),
-  niqqud robustness (`norm(with niqqud) == norm(without)`), no crash on random Unicode.
-- Unit: known Hebrew cases ("ובבית" finds "בית", "וכשהלכתי" finds "הלכתי"), mixed Hebrew-English text,
+  symmetry (index and query paths produce the same tokens), no crash on random Unicode.
+- Unit: known English cases (case-insensitive, "café" finds "cafe", stemming if enabled), identifiers,
   numbers.
 - Unit: every fusion method on small examples with a known result.
 - E2E: queries that succeed only thanks to BM25 (an exact identifier) and only thanks to semantics
@@ -246,14 +258,14 @@ In the Vault: `Metrics.md` with the first table.
 - [ ] **Local security:** listen on `127.0.0.1` only, CORS closed, and check that every file path is
   inside the indexed folders (path traversal protection).
 - [ ] **UI** (Jinja2 + HTMX): search box, results with snippet, match reason, location and filters.
-  `dir="auto"` on all text, and a manual check of mixed Hebrew and English.
+  `dir="auto"` on all user text from the start (free now, and ready for Hebrew in Phase 5).
 - [ ] `deepsearch serve [--port]`.
 
 **Tests**
 - Unit: schema validation and path traversal protection.
 - Integration: `TestClient` for every endpoint.
-- **E2E (Playwright):** open the page, search in Hebrew, correct first result, highlighted snippet,
-  correct RTL direction, clicking a result opens the preview, and filtering by type.
+- **E2E (Playwright):** open the page, search, correct first result, highlighted snippet, clicking a
+  result opens the preview, and filtering by type.
 - E2E API: a real server running in the background, with httpx against every flow.
 
 **CI:** an `e2e-ui` job that installs Playwright browsers and saves screenshots and traces as artifacts
@@ -264,7 +276,60 @@ README.
 
 ---
 
-## Phase 5 — Incremental indexing
+## Phase 5 — Hebrew + cross-lingual search
+**Goal:** everything from Phases 1–4 works in Hebrew and on mixed Hebrew/English text, and a query in one
+language finds documents in the other.
+
+**Tasks**
+- [ ] **Hebrew fixtures:** `tests/fixtures/corpus/he/` and `mixed/` — synthetic documents (TXT, MD, DOCX,
+  PDF) with niqqud, prefixes, final letters, geresh/gershayim, maqaf and numbers; one windows-1255 TXT;
+  one PDF with reversed Hebrew. Written from scratch.
+- [ ] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
+  in PDFs.
+- [ ] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
+  `he`, `en` or `mixed`. Fills the `lang` columns.
+- [ ] **`text/hebrew.py`** — a `HebrewNormalizer` behind the Phase 3 `Normalizer` interface:
+  - Strip niqqud and cantillation marks (U+0591–U+05C7). SQLite's `remove_diacritics` does **not** do
+    this (see the Phase 0 characterization test in `tests/unit/test_sqlite_fts5.py`).
+  - Normalize final letters, Hebrew maqaf, geresh and gershayim.
+  - **Prefix splitting:** ו/ה/ב/כ/ל/מ/ש and combinations of up to 3 letters, as long as at least 2
+    letters remain. All variants go into the index.
+  - An exception list for words whose "prefix" is part of the root (e.g. "משה", "בית"), extended
+    based on measurement.
+- [ ] **Mixed text:** handle mixed Hebrew/English text such as "דוח Q3 של INV-2024-11". The approach
+  (e.g. choosing the normalizer per token by script) is an open design decision for Phase 5, made
+  with the owner.
+- [ ] **Evaluation:** 20 Hebrew and 8 cross-lingual fixture queries; Hebrew queries in the private
+  corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
+  ADR-004 choice changes, record it in a new ADR.
+- [ ] **UI:** RTL checks for Hebrew and mixed results and snippets.
+- [ ] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255).
+- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting, and each fusion method on Hebrew
+  queries. The decisions are recorded in ADR-006.
+
+**Tests**
+- Unit + **property-based (hypothesis)** for Hebrew normalization: idempotence, niqqud robustness
+  (`norm(with niqqud) == norm(without)`), no crash on random Unicode.
+- Unit: known Hebrew cases ("ובבית" finds "בית", "וכשהלכתי" finds "הלכתי"), mixed Hebrew-English text,
+  numbers, and symmetry (index and query through the same function).
+- Unit: the extractors on the Hebrew fixtures (windows-1255, reversed PDF).
+- E2E: Hebrew queries and cross-lingual queries (Hebrew query → English document and vice versa) return
+  the right file in the top 3.
+- E2E (Playwright): search in Hebrew, correct RTL direction, highlighted Hebrew snippet.
+
+**CI:** the quality gate covers Hebrew and cross-lingual queries; the baseline is updated in a separate
+commit.
+
+**Definition of Done:** Hebrew and cross-lingual metrics in `Metrics.md` and the README, all tests green,
+`v0.5.0`.
+**🎯 Milestone:** the strongest portfolio point — bilingual hybrid search with measured results.
+
+**Risks:** reversed Hebrew in PDFs; prefix splitting hurting precision (the ablation decides); the
+embedding model's Hebrew quality (measure, don't assume).
+
+---
+
+## Phase 6 — Incremental indexing
 **Goal:** the index updates itself when files are added, changed, moved or deleted.
 
 **Tasks**
@@ -291,16 +356,16 @@ README.
 - **Resilience test:** kill the worker mid-indexing and restart it. The DB must stay consistent and the
   work must continue.
 
-**Definition of Done:** all scenarios green on both operating systems, `v0.5.0`.
+**Definition of Done:** all scenarios green on both operating systems, `v0.6.0`.
 
 ---
 
-## Phase 6 — Audio transcription
-**Goal:** search recordings and videos by what was said in them.
+## Phase 7 — Audio transcription
+**Goal:** search recordings and videos by what was said in them, in English and Hebrew.
 
 **Tasks**
 - [ ] `models/transcriber.py`: `faster-whisper` with per-sentence timestamps, and model choice by
-  language (an ivrit.ai model for Hebrew, regular Whisper for English). The language is detected
+  language (regular Whisper for English, an ivrit.ai model for Hebrew). The language is detected
   automatically from the first seconds.
 - [ ] **Audio and video extractor:** mp3, m4a, wav, ogg, opus, mp4 and mkv (audio track only).
 - [ ] **Transcript chunking:** merge sentences into 30–60 second chunks, with `locator_kind=seconds`.
@@ -309,11 +374,11 @@ README.
   available, and an option to turn it off.
 - [ ] **UI:** an audio player in the preview that starts at the right second.
 - [ ] `audio` queries in the evaluation set, and a measurement of transcription time per minute of
-  recording (ADR-005: model choice).
+  recording (ADR-007: model choice).
 
 **Tests**
 - Unit: merging sentences into chunks, and locators.
-- Integration: a short audio file (10–20 seconds) in Hebrew and in English in the fixtures, with a known
+- Integration: a short audio file (10–20 seconds) in English and in Hebrew in the fixtures, with a known
   sentence that is transcribed and found.
 - E2E (Playwright): search for a spoken sentence, click the result, and check that the player starts at
   the right second (within a reasonable range).
@@ -321,67 +386,70 @@ README.
 **Note on fixtures:** a self-made recording, or a public-domain clip with its source recorded.
 **CI:** the smallest Whisper model in CI (cached), and a full model only in nightly.
 
-**Definition of Done:** speech search works in both languages, `v0.6.0`.
+**Definition of Done:** speech search works in both languages, `v0.7.0`.
 
 ---
 
-## Phase 7 — Reranker
+## Phase 8 — Reranker
 **Tasks**
 - [ ] `models/reranker.py`: a multilingual `CrossEncoder` (first candidate: bge-reranker-v2-m3), run on
   the top 30–50 chunks.
 - [ ] Final file score by max over chunks after reranking, and a minimum threshold.
 - [ ] A `rerank` switch in the API, UI and config.
-- [ ] Measure the reranker's contribution per query type, and its time cost (p95), including ADR-006.
+- [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
+  including ADR-008.
 - [ ] Cache rerank results for repeated queries.
 
 **Tests:** Unit with `FakeReranker`. Integration with the real model on the fixture. E2E: a case where the
 reranker fixes the order (a query with negation or complex phrasing).
 
 **Definition of Done:** a measured improvement, or a reasoned decision to leave it off by default,
-`v0.7.0`.
+`v0.8.0`.
 
 ---
 
-## Phase 8 — Query understanding
-**Goal:** a query like "הסיכומים ששמרתי בחודש שעבר" ("the summaries I saved last month") or "PDFs from
-last summer about budgets" becomes filters plus text.
+## Phase 9 — Query understanding
+**Goal:** a query like "PDFs from last summer about budgets" or "הסיכומים ששמרתי בחודש שעבר" ("the
+summaries I saved last month") becomes filters plus text.
 
 **Tasks**
 - [ ] **One output structure:**
   ```json
   {"text": "...", "category": "document|audio|image|null", "ext": ["pdf"],
-   "date_from": "2026-11-01", "date_to": "2026-11-30", "lang": "he"}
+   "date_from": "2026-11-01", "date_to": "2026-11-30", "lang": "en"}
   ```
-- [ ] **Rules layer** (`search/query_parser.py`): Hebrew and English dictionaries for file types
-  ("מצגת", "הקלטה", "slides"), relative dates ("אתמול", "לפני שבועיים", "בקיץ שעבר", "last month") and
-  absolute ones ("במרץ 2025"). Everything relative to an injected date, so it can be tested.
-- [ ] **LLM layer** (optional): `llama-cpp-python` with a small GGUF model (1–3B) that supports Hebrew,
-  with output constrained by a JSON schema or grammar. Fall back to the rules if it fails or is slow.
+- [ ] **Rules layer** (`search/query_parser.py`): English and Hebrew dictionaries for file types
+  ("slides", "recording", "מצגת", "הקלטה"), relative dates ("yesterday", "last month", "אתמול",
+  "לפני שבועיים", "בקיץ שעבר") and absolute ones ("in March 2025", "במרץ 2025"). Everything relative to
+  an injected date, so it can be tested.
+- [ ] **LLM layer** (optional): `llama-cpp-python` with a small GGUF model (1–3B) that supports both
+  languages, with output constrained by a JSON schema or grammar. Fall back to the rules if it fails or
+  is slow.
 - [ ] Date, type and extension filters in SQL, before ranking.
 - [ ] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
   removed.
-- [ ] ADR-007: rules vs. LLM, by accuracy and time cost.
+- [ ] ADR-009: rules vs. LLM, by accuracy and time cost.
 
 **Tests**
-- Unit: a large table of cases (60+) in Hebrew and English, with a fixed "today".
+- Unit: a large table of cases (60+) in English and Hebrew, with a fixed "today".
 - Integration: the LLM on a subset (marked `slow`).
 - E2E: a query with a date returns only files in range, and the UI shows the filter.
 
-**Definition of Done:** over 90% accuracy on the case table, `v0.8.0`.
+**Definition of Done:** over 90% accuracy on the case table, `v0.9.0`.
 
 ---
 
-## Phase 9 — Images & OCR (optional)
-- [ ] OCR (Tesseract with heb+eng, or RapidOCR) for images and scanned PDFs, with a page limit.
+## Phase 10 — Images & OCR (optional)
+- [ ] OCR (Tesseract with eng+heb, or RapidOCR) for images and scanned PDFs, with a page limit.
 - [ ] OCR text is indexed like a document.
 - [ ] (Advanced) visual embeddings with a multimodal model, for searches like "a picture of a dog on the
   beach".
 - [ ] Tests: fixture images with known text in both languages.
-- [ ] `v0.9.0`.
+- [ ] `v0.10.0`.
 
 ---
 
-## Phase 10 — Polish & release
+## Phase 11 — Polish & release
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.

@@ -1,7 +1,7 @@
 # CLAUDE.md — Working instructions for Claude Code on DeepSearch
 
-You are the pair-programmer on **DeepSearch**: a local, bilingual (Hebrew + English) semantic + lexical
-file-search engine, built in Python. The owner is a Data Engineering student who is
+You are the pair-programmer on **DeepSearch**: a local semantic + lexical file-search engine, built in
+Python — English first, then Hebrew and cross-lingual search (ROADMAP Phase 5, ADR-001). The owner is a Data Engineering student who is
 building this as a portfolio project. He works in VS Code with you in the terminal.
 
 `ROADMAP.md` is the source of truth for scope and order. Read it before any phase work.
@@ -26,8 +26,12 @@ DEFAULT_BRANCH: main
 
 ## 1. Communication
 - Everything is in **English**: conversation with the owner, code, comments, docstrings, commit
-  messages, ADRs, README, CI and vault notes. (The product itself is bilingual — see §6.)
+  messages, ADRs, README, CI and vault notes. (The product becomes bilingual in Phase 5 — see §6.)
 - Before starting a phase or any task bigger than ~1 hour, show a short plan and **wait for approval**.
+- **Major decisions need the owner's sign-off before they are made:** models, architecture,
+  storage/data design, significant new dependencies, scope or roadmap changes, and GitHub/repo
+  settings. Present the options, a recommendation and the trade-offs, then wait. Small, reversible
+  implementation details can be decided and reported afterwards.
 - When you make a non-obvious decision, explain it in 1–3 sentences. He's learning; the "why" matters.
 - When something is uncertain (a model's Hebrew quality, a library's behavior), say so and propose a
   measurement instead of asserting.
@@ -97,12 +101,17 @@ DEFAULT_BRANCH: main
   `encoding=` explicitly.
 - The project path contains Hebrew characters — a free regression test for path handling.
 
-## 6. Hebrew-specific rules
+## 6. Language rules (English first, Hebrew in Phase 5 — ADR-001)
+**From day one**, so Hebrew is an addition and not a rewrite:
+- Multilingual embedding model; `lang` column in the schema; text normalization behind a per-language
+  `Normalizer` interface; no Latin/ASCII assumptions in extraction, tokenization or output.
+- Normalization is **symmetric**: index and query go through the same function. Test that explicitly.
+- In the UI: `dir="auto"` on every user-content element.
+
+**From Phase 5 (Hebrew + cross-lingual):**
 - Every text-processing change is tested with: niqqud, final letters (ם ן ץ ף ך), prefixes (ו ה ב כ ל מ ש
   and combos), geresh/gershayim (צה"ל, ג'ירפה), maqaf, mixed Hebrew/English/numbers, and RTL display.
-- Normalization is **symmetric**: index and query go through the same function. Test that explicitly.
 - Watch for reversed Hebrew in PDFs and windows-1255 text files.
-- In the UI: `dir="auto"` on every user-content element.
 
 ## 7. Dependencies & licenses
 - Before adding a dependency: check its license. **No GPL/AGPL** (e.g. use pypdfium2/pdfplumber, not

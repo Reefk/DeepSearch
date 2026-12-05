@@ -5,7 +5,8 @@
 - **Phase:** 0
 
 ## Context
-The owner's design doc for models and architecture (reviewed on 2026-12-05) starts from image search:
+The owner's [design doc](../design/model-choices.md) for models and architecture (reviewed on
+2026-12-05) starts from image search:
 a query like "a dog running in a field" should find photos as well as documents. In the roadmap, image
 search was an "(Advanced)" item inside an optional Phase 10 (Images & OCR).
 

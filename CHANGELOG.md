@@ -18,9 +18,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - Roadmap decisions from the design review: an HNSW vector index from the start, file names prepended
   to the first chunk, Qwen3-Reranker-0.6B as a second reranker candidate, and a model change rebuilds
   the index from scratch.
+- Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
+  committed).
 
 ### Added
 - Project instructions, roadmap and Claude Code commands.
+- The owner's design doc for models and architecture: `docs/design/model-choices.md`.
 - Repository hygiene: MIT license, `.gitignore`, `.gitattributes`, README, changelog, third-party
   register, ADR template.
 - Python package skeleton (`src/deepsearch`, uv, Python 3.12) and `deepsearch --version`.

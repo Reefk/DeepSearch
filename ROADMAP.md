@@ -342,6 +342,16 @@ language finds documents in the other.
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
   ADR-005 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B
   model; Hebrew is not among the 1B model's evaluated languages, so measure, don't assume.)
+- [ ] **Public Hebrew benchmark (Kol-Zchut, owner's decision 2026-12-05):** the NNLP-IL / Webiks
+  Hebrew retrieval set — about 2,950 human-written questions over about 24k Kol-Zchut paragraphs —
+  so the Hebrew numbers can be compared with published results (NDCG@20; the published
+  multilingual-e5-base baseline is 0.397) and rest on thousands of queries, not dozens.
+  - The questions are CC BY 4.0, but the paragraphs are **CC BY-NC-SA 2.5**: evaluation only. A
+    script downloads them into `data/benchmarks/` (git-ignored); they are never committed or shipped.
+    Recorded in `THIRD_PARTY.md`; re-check the license if DeepSearch ever becomes a product.
+  - Embedding ~24k paragraphs on CPU is slow, so it runs manually and in the nightly workflow,
+    never on push.
+  - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
 - [ ] **UI:** RTL checks for Hebrew and mixed results and snippets.
 - [ ] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255).
 - [ ] **Ablation:** Hebrew BM25 with and without prefix splitting; character 3-grams (FTS5's `trigram`
@@ -354,6 +364,8 @@ language finds documents in the other.
 - Unit: known Hebrew cases ("ובבית" finds "בית", "וכשהלכתי" finds "הלכתי"), mixed Hebrew-English text,
   numbers, and symmetry (index and query through the same function).
 - Unit: the extractors on the Hebrew fixtures (windows-1255, reversed PDF).
+- Unit: the Kol-Zchut loader and NDCG@20 on a tiny synthetic sample in the same format (the real
+  data is never in the repo).
 - E2E: Hebrew queries and cross-lingual queries (Hebrew query → English document and vice versa) return
   the right file in the top 3.
 - E2E (Playwright): search in Hebrew, correct RTL direction, highlighted Hebrew snippet.
@@ -361,8 +373,8 @@ language finds documents in the other.
 **CI:** the quality gate covers Hebrew and cross-lingual queries; the baseline is updated in a separate
 commit.
 
-**Definition of Done:** Hebrew and cross-lingual metrics in `Metrics.md` and the README, all tests green,
-`v0.5.0`.
+**Definition of Done:** Hebrew and cross-lingual metrics, and NDCG@20 on the Kol-Zchut benchmark, in
+`Metrics.md` and the README, all tests green, `v0.5.0`.
 **🎯 Milestone:** the strongest portfolio point — bilingual hybrid search with measured results.
 
 **Risks:** reversed Hebrew in PDFs; prefix splitting hurting precision (the ablation decides); the

@@ -6,20 +6,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
-### Changed
-- Roadmap translated to English and reordered: English first, Hebrew + cross-lingual search as a
-  dedicated Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)).
-- Roadmap updated after a design review of model and architecture choices: commercial-use-only
-  model licenses, embedding model candidates (incl. Matryoshka sizes), query/document prompts,
-  offline model loading, file-name search, score threshold, incremental-indexing details and a
-  concrete image-search plan.
-- Image search becomes a core phase (Phase 6) and search inside recordings moves to future additions
-  ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)); incremental indexing is now Phase 7.
-- Roadmap decisions from the design review: an HNSW vector index from the start, file names prepended
-  to the first chunk, Qwen3-Reranker-0.6B as a second reranker candidate, and a model change rebuilds
-  the index from scratch.
-- Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
-  committed).
+## [0.0.1] - 2026-12-05
+
+Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English test corpus, roadmap.
 
 ### Added
 - Project instructions, roadmap and Claude Code commands.
@@ -36,3 +25,21 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - Synthetic English test corpus: 24 documents (TXT, MD, DOCX, PDF) in `tests/fixtures/corpus/en/`,
   generated reproducibly by `tests/fixtures/generate_corpus.py`, with a test that the committed
   files are up to date.
+
+### Changed
+- Roadmap translated to English and reordered: English first, Hebrew + cross-lingual search as a
+  dedicated Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)).
+- Roadmap updated after a design review of model and architecture choices: commercial-use-only
+  model licenses, embedding model candidates (incl. Matryoshka sizes), query/document prompts,
+  offline model loading, file-name search, score threshold, incremental-indexing details and a
+  concrete image-search plan.
+- Image search becomes a core phase (Phase 6) and search inside recordings moves to future additions
+  ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)); incremental indexing is now Phase 7.
+- Roadmap decisions from the design review: an HNSW vector index from the start, file names prepended
+  to the first chunk, Qwen3-Reranker-0.6B as a second reranker candidate, and a model change rebuilds
+  the index from scratch.
+- Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
+  committed).
+
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1

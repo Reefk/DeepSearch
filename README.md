@@ -1,9 +1,12 @@
 # DeepSearch
 
+[![CI](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml)
+
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
-> 🚧 Early development — Phase 0 (infrastructure). English first; Hebrew and cross-lingual search
-> arrive in Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
+> 🚧 Early development. Phase 0 (infrastructure) is done ([v0.0.1](CHANGELOG.md)); Phase 1 (semantic
+> core) is next. English first; Hebrew and cross-lingual search arrive in Phase 5
+> ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
 
 ## Goals
 - **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and
@@ -15,6 +18,21 @@ Local, bilingual (Hebrew + English) file search by **content and meaning**.
 ## Planned stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · HNSW vector index · sentence-transformers ·
 FastAPI + Jinja2 + HTMX · pytest + Playwright · GitHub Actions (Ubuntu + Windows)
+
+## Development
+Requires [uv](https://docs.astral.sh/uv/). Tools run through `python -m`, which also works on
+Windows with Smart App Control on.
+
+```bash
+uv sync
+uv run python -m deepsearch --version
+uv run ruff check . && uv run ruff format --check . && uv run pyright
+uv run python -m pytest -m "unit or integration or e2e"
+```
+
+Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·
+[docs/design/model-choices.md](docs/design/model-choices.md) (models and architecture) ·
+[CHANGELOG.md](CHANGELOG.md)
 
 ## Credits
 Inspired by [Mesa](https://github.com/biantsh/mesa) (MIT) — ideas such as hybrid search and per-category

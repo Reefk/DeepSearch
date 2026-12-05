@@ -11,6 +11,15 @@ every model must allow commercial use (no CC-BY-NC).
 | pydantic | 2.14.4 | MIT | Validated, typed settings (later: API schemas) |
 | pydantic-core | 2.50.5 | MIT | (via pydantic) compiled validation core |
 | PyYAML | 6.0.4 | MIT | Reading `config.yaml` |
+| annotated-types | 0.8.0 | MIT | (via pydantic) |
+| typing-extensions | 4.16.0 | PSF-2.0 | (via pydantic) |
+| typing-inspection | 0.4.5 | MIT | (via pydantic) |
+| annotated-doc | 0.0.7 | MIT | (via typer) |
+| colorama | 0.4.6 | BSD-3-Clause | (via typer) colored output on Windows |
+| shellingham | 1.5.4 | ISC | (via typer) shell detection for completion |
+| markdown-it-py | 4.3.0 | MIT | (via rich) |
+| mdurl | 0.1.2 | MIT | (via markdown-it-py) |
+| Pygments | 2.21.0 | BSD-2-Clause | (via rich) syntax highlighting |
 
 ### Development only
 | Name | Version | License | Why |

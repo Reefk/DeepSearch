@@ -1,6 +1,7 @@
 # Third-party components
 
-Every dependency and model is recorded here **before** it is added. Policy: no GPL/AGPL.
+Every dependency and model is recorded here **before** it is added. Policy: no GPL/AGPL code, and
+every model must allow commercial use (no CC-BY-NC).
 
 ## Python dependencies
 | Name | Version | License | Why |

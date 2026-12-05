@@ -14,6 +14,8 @@
 - Everything runs locally: no paid APIs, and files never leave the machine.
 - No code copied from Mesa, only ideas. Credit in the README.
 - No AGPL or GPL dependencies (e.g. no PyMuPDF). Every dependency is recorded in `THIRD_PARTY.md`.
+- Models must allow commercial use (e.g. Apache 2.0, MIT, OpenMDW), so the index never has to be
+  rebuilt for licensing reasons. Non-commercial licenses (CC-BY-NC, e.g. the Jina models) are out.
 - Personal files, model weights and `.env` files never go into git.
 - A phase isn't done without green tests in CI and an updated Vault.
 
@@ -23,7 +25,9 @@ search** get a dedicated phase (Phase 5), right after the UI. See
 [ADR-001](docs/adr/ADR-001-english-first.md).
 
 Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
-- A **multilingual** embedding model from Phase 1 (cross-lingual retrieval comes almost for free).
+- **One multilingual setup**, not separate Hebrew and English pipelines: a multilingual embedding
+  model from Phase 1, one vector space, and cross-lingual retrieval almost for free. (All top-3
+  solutions of the MAFAT Hebrew semantic retrieval challenge were built on multilingual models.)
 - A `lang` column in the schema from Phase 1.
 - Text normalization behind a per-language `Normalizer` interface, applied **symmetrically** to
   indexed text and queries (Phase 3). Hebrew becomes a second implementation.
@@ -35,7 +39,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
 | Storage | SQLite (WAL mode, FTS5), numpy float16 for vectors |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
-| Models | `sentence-transformers`, `faster-whisper`, `llama-cpp-python` (Phase 9) |
+| Models | `sentence-transformers`, `faster-whisper`, `llama-cpp-python` (Phase 9); weights pinned by revision, offline after the first download |
 | Server & UI | FastAPI, Jinja2 + HTMX (no Node build) |
 | E2E tests | Playwright (Python), httpx |
 | CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval |
@@ -54,7 +58,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 7 | Audio transcription | search in speech + jump to the second | 1–1.5 weeks | ⬜ |
 | 8 | Reranker | reranking + measured contribution | 1 week | ⬜ |
 | 9 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
-| 10 | Images & OCR (optional) | text from images and scans | 1–2 weeks | ⬜ |
+| 10 | Images & OCR (optional) | visual image search + text from images and scans | 1–2 weeks | ⬜ |
 | 11 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
@@ -119,7 +123,8 @@ documentation is ready.
 - [ ] **DB schema** (`store/schema.sql`), including simple migrations based on `meta.schema_version`:
   `files(id, path, ext, category, size, mtime, content_hash, lang, status, error, indexed_at, embed_model)`
   `chunks(id, file_id, ordinal, locator_kind, locator_start, locator_end, text, lang)`
-  `meta(key, value)`
+  `meta(key, value)` — including the embedding model's name, pinned revision and vector size, so a
+  model change is detected (Phase 6).
   The `lang` columns exist from day one; they hold `en` until Phase 5 adds language detection.
 - [ ] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
   filter by extension.
@@ -129,11 +134,16 @@ documentation is ready.
   - PDF: pypdfium2, text per page.
 - [ ] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
 - [ ] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
-  - `SentenceTransformerEmbedder`: `query:` and `passage:` prefixes per model, batching, L2 normalization.
+  - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
+    e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
   - `FakeEmbedder`: a deterministic vector from a hash, for unit tests without a model.
-- [ ] **Model registry:** model name, dimensions, prefixes and license. The initial default model is
-  `multilingual-e5-small` — multilingual on purpose, so Phase 5 doesn't need a new index design. The
-  final choice is made in Phase 2.
+- [ ] **Model registry:** model name, pinned Hugging Face revision, native dimensions and supported
+  Matryoshka sizes, query and document prompts, and license (commercial use required). Vectors are
+  re-normalized after Matryoshka truncation. The initial default model is `multilingual-e5-small` —
+  multilingual on purpose, so Phase 5 doesn't need a new index design. The final choice is made in
+  Phase 2.
+- [ ] **Offline:** after the first download, models load from the local cache (`HF_HUB_OFFLINE=1`);
+  no network access at index or search time.
 - [ ] **Vector store** (`store/vectors.py`): a float16 matrix in `.npy` mapped to chunk_id, with add,
   logical delete and compaction.
 - [ ] **Semantic search:** embed the query, inner product, top-k chunks, aggregate per file by max, and
@@ -146,8 +156,10 @@ documentation is ready.
 **Tests**
 - Unit: chunker (boundaries, overlap, locator), every extractor on fixture files, vector store (add,
   delete, search), per-file aggregation.
+- Unit: queries are encoded with the query prompt and documents with the document prompt (forgetting
+  this silently hurts accuracy).
 - Integration: index the fixture corpus with the real small model (marked `@pytest.mark.integration`,
-  model in the CI cache).
+  model in the CI cache), with `HF_HUB_OFFLINE=1` to prove nothing is downloaded at runtime.
 - E2E: a full run of `deepsearch index fixtures/` then `deepsearch search`, checking that a known query
   returns the right file in the top 3.
 
@@ -171,7 +183,8 @@ quality gate in CI.
   {"id": "en-012", "query": "summary of the lecture on neural networks", "lang": "en",
    "type": "paraphrase", "relevant": {"lectures/nn_summary.pdf": 2, "notes/dl.md": 1}}
   ```
-  Types: `keyword`, `paraphrase`, `filter`, `cross_lingual` (from Phase 5), `audio` (from Phase 7).
+  Types: `keyword`, `paraphrase`, `filter`, `no_answer` (no file is relevant; calibrates the minimum
+  score threshold), `cross_lingual` (from Phase 5), `audio` (from Phase 7), `image` (with image search).
 - [ ] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
   latency, broken down by language and type (language matters from Phase 5).
 - [ ] **Runner:** runs all queries against a given configuration and produces
@@ -181,9 +194,17 @@ quality gate in CI.
   to git.
 - [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files and 100 queries
   (English for now; Hebrew queries are added in Phase 5). The README numbers come from it.
-- [ ] **Embedding model comparison** on the private corpus — multilingual candidates only, since Hebrew
-  follows: e5-small, e5-base or large, BGE-M3, EmbeddingGemma. The decision is recorded in ADR-004 and
-  re-checked on Hebrew in Phase 5.
+- [ ] **Embedding model comparison** on the private corpus — multilingual, commercial-use candidates
+  only, since Hebrew follows:
+  - multilingual-e5-small (the CI default);
+  - multilingual-e5-large-instruct and bge-m3 (MIT) — older but proven on Hebrew: every top-3
+    solution of the MAFAT Hebrew retrieval challenge was built on e5-large or bge-m3;
+  - Qwen3-Embedding-0.6B (Apache 2.0) and Nemotron-3-Embed-1B (OpenMDW-1.1);
+  - EmbeddingGemma 2 (Apache 2.0) — the simplest option: one model for text and images (Phase 10),
+    in one vector space. Test it first; replace only the text model if the evaluation shows a gap.
+  Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
+  Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
+  decision (ADR-004) is re-checked on Hebrew in Phase 5.
 - [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
@@ -211,6 +232,10 @@ In the Vault: `Metrics.md` with the first table.
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
   Phase 5 adds Hebrew as a second implementation.
 - [ ] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
+- [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
+  FTS5 together with the folder path. Files with no extractable content (executables, archives) are
+  indexed by name only. How names enter the vector index is an open decision (a separate name vector
+  per file, or the name prepended to the first chunk), made with the owner.
 - [ ] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants).
 - [ ] **Lexical search:** BM25 over the top 200 chunks, aggregated per file.
@@ -218,6 +243,8 @@ In the Vault: `Metrics.md` with the first table.
   - RRF (k=60).
   - Per-category z-score, with the max of the semantic score and a lexical bonus (idea inspired by Mesa).
   - Linear weighted combination, as a baseline.
+  - Starting weights: BM25 at ~15% of the hybrid score (what the MAFAT Hebrew retrieval winner used,
+    with z-score normalization). The final weights are tuned on the eval set.
 - [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
 - [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, hybrid with RRF, and hybrid with
@@ -259,7 +286,8 @@ In the Vault: `Metrics.md` with the first table.
   inside the indexed folders (path traversal protection).
 - [ ] **UI** (Jinja2 + HTMX): search box, results with snippet, match reason, location and filters.
   `dir="auto"` on all user text from the start (free now, and ready for Hebrew in Phase 5).
-- [ ] `deepsearch serve [--port]`.
+- [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once (loading
+  takes seconds) and keeps them in memory; the UI sends queries to it.
 
 **Tests**
 - Unit: schema validation and path traversal protection.
@@ -301,11 +329,13 @@ language finds documents in the other.
   with the owner.
 - [ ] **Evaluation:** 20 Hebrew and 8 cross-lingual fixture queries; Hebrew queries in the private
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
-  ADR-004 choice changes, record it in a new ADR.
+  ADR-004 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B
+  model; Hebrew is not among the 1B model's evaluated languages, so measure, don't assume.)
 - [ ] **UI:** RTL checks for Hebrew and mixed results and snippets.
 - [ ] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255).
-- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting, and each fusion method on Hebrew
-  queries. The decisions are recorded in ADR-006.
+- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting; character 3-grams (FTS5's `trigram`
+  tokenizer: no language analysis, tolerates typos, bigger index) vs. language-aware analysis; and each
+  fusion method on Hebrew queries. The decisions are recorded in ADR-006.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for Hebrew normalization: idempotence, niqqud robustness
@@ -333,22 +363,34 @@ embedding model's Hebrew quality (measure, don't assume).
 **Goal:** the index updates itself when files are added, changed, moved or deleted.
 
 **Tasks**
+- [ ] **One "index this file" function** for both the initial indexing and incremental updates; only the
+  trigger differs.
 - [ ] A `jobs(id, path, action, priority, attempts, last_error, created_at)` table.
 - [ ] **Diff:** first filter by size and modification time; if those changed, confirm with a content
   hash (xxhash or blake3).
 - [ ] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking
   `failed` after 3 attempts.
-- [ ] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable, merge duplicate events and
-  detect moves. Plus a periodic full scan as a backup.
+- [ ] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable (debounce: apps like Word save
+  many times), merge duplicate events, and ignore temp files (`~$*`, `*.tmp`, `*.crdownload`, `*.part`).
+- [ ] **Renames and moves:** detected by content hash. Only the path and name are updated (and the name
+  re-indexed); the content is not re-embedded.
+- [ ] **Reconciliation scan** at startup and once a day: compare every file's size and modification
+  time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
+  minutes. It catches changes made while the app was closed and events the watcher dropped.
 - [ ] **Deletions:** remove the chunks, vectors and FTS rows.
 - [ ] Periodic **compaction** of the vector file.
-- [ ] **Priority:** recently opened or changed files first, and flag files embedded with an old model
-  for re-indexing.
+- [ ] **Initial indexing:** in the background at low process priority; resumable (every finished file
+  is recorded, so a shutdown resumes from the next file); user folders (Documents, Desktop, Pictures)
+  and recently modified files first, so search is useful within minutes. Optional: pause on battery.
+- [ ] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
+  config, the whole index is rebuilt in the background with the same mechanism.
 - [ ] WAL and separate read and write connections, so search works during indexing.
-- [ ] `/api/status` shows the queue state.
+- [ ] `/api/status` shows the queue state and indexing progress; the UI shows a progress indicator
+  while search keeps working on what is already indexed.
 
 **Tests**
-- Unit: diff (content change vs. time-only change), event merging, backoff.
+- Unit: diff (content change vs. time-only change), event merging, backoff, temp-file filtering, and a
+  rename that re-embeds nothing (counted with `FakeEmbedder`).
 - Integration: full scenarios of add, change, rename and delete. Check that search reflects each one and
   that there are no "orphans" in the DB or in the vectors.
 - E2E: server running, create a new file in the folder, and within X seconds it appears in search via
@@ -392,9 +434,12 @@ embedding model's Hebrew quality (measure, don't assume).
 
 ## Phase 8 — Reranker
 **Tasks**
-- [ ] `models/reranker.py`: a multilingual `CrossEncoder` (first candidate: bge-reranker-v2-m3), run on
-  the top 30–50 chunks.
-- [ ] Final file score by max over chunks after reranking, and a minimum threshold.
+- [ ] `models/reranker.py`: a multilingual `CrossEncoder` (first candidate: bge-reranker-v2-m3,
+  Apache 2.0 — all top-3 MAFAT Hebrew solutions used it), run on up to the top 50 chunks; the exact
+  number is set by the measured CPU latency.
+- [ ] Final file score by max over chunks after reranking, and a minimum score threshold: below it,
+  show "No results found" instead of the least-bad match. Calibrated on the `no_answer` queries.
+- [ ] Show the fast (not yet reranked) results first, and re-order when reranking finishes.
 - [ ] A `rerank` switch in the API, UI and config.
 - [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
   including ADR-008.
@@ -440,11 +485,21 @@ summaries I saved last month") becomes filters plus text.
 ---
 
 ## Phase 10 — Images & OCR (optional)
-- [ ] OCR (Tesseract with eng+heb, or RapidOCR) for images and scanned PDFs, with a page limit.
+- [ ] OCR (Tesseract with the `eng` and `heb` language packs, Apache 2.0; RapidOCR as a fallback) for
+  images and scanned PDFs, with a page limit.
 - [ ] OCR text is indexed like a document.
-- [ ] (Advanced) visual embeddings with a multimodal model, for searches like "a picture of a dog on the
-  beach".
-- [ ] Tests: fixture images with known text in both languages.
+- [ ] **Visual search** for queries like "a dog running in a field": the text query and the images
+  must be embedded in the **same vector space**. First candidate: EmbeddingGemma 2 (Apache 2.0, one
+  768-dim space for text and images, runs on CPU); fallback: SigLIP 2 (Apache 2.0). One vector per
+  image.
+- [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
+  scores from different models are not comparable.
+- [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
+  (the folder often carries the meaning when the file is `IMG_2034`).
+- [ ] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
+  than on English, translate the query to English with a small local model, for image search only.
+- [ ] **UI:** thumbnails, generated at indexing time and cached.
+- [ ] Tests: fixture images with known text in both languages; `image` queries in the eval set.
 - [ ] `v0.10.0`.
 
 ---
@@ -454,6 +509,7 @@ summaries I saved last month") becomes filters plus text.
   installation, licenses and credit to Mesa.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.
 - [ ] **Installation:** `uv tool install` or `pipx`, and model download on first run with progress.
+  Optional: bundle the model files for machines without internet.
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
 - [ ] `v1.0.0` with a GitHub Release.

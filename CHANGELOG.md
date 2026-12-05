@@ -9,6 +9,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ### Changed
 - Roadmap translated to English and reordered: English first, Hebrew + cross-lingual search as a
   dedicated Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)).
+- Roadmap updated after a design review of model and architecture choices: commercial-use-only
+  model licenses, embedding model candidates (incl. Matryoshka sizes), query/document prompts,
+  offline model loading, file-name search, score threshold, incremental-indexing details and a
+  concrete image-search plan.
 
 ### Added
 - Project instructions, roadmap and Claude Code commands.

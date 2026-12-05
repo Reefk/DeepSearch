@@ -50,7 +50,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 
 | # | Phase | Main deliverable | Estimate (part-time) | Status |
 |---|---|---|---|---|
-| 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | 🚧 |
+| 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ⬜ |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ⬜ |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |

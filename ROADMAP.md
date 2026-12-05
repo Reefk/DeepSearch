@@ -329,7 +329,7 @@
 - [ ] **תיעוד:** ‏`docs/architecture.md` ו-`docs/evaluation.md`.
 - [ ] בדיקת אבטחה בסיסית: נתיבים, האזנה מקומית, ואין דליפת תוכן ללוגים.
 - [ ] `v1.0.0` עם GitHub Release.
-- [x] Vault: סיכום פרויקט, ‏Interview Prep מלא ופוסט LinkedIn (טיוטה).
+- [ ] Vault: סיכום פרויקט, ‏Interview Prep מלא ופוסט LinkedIn (טיוטה).
 
 ---
 

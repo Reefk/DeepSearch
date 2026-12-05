@@ -1,0 +1,15 @@
+# Normalize all text files to LF in the repo and in working copies, on every OS.
+# Keeps Ubuntu and Windows CI byte-identical (ruff format, hashes, fixtures).
+* text=auto eol=lf
+
+# Binary fixtures and assets: never touch line endings.
+*.pdf   binary
+*.docx  binary
+*.png   binary
+*.jpg   binary
+*.ttf   binary
+*.otf   binary
+*.mp3   binary
+*.wav   binary
+*.m4a   binary
+*.ogg   binary

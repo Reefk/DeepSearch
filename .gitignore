@@ -1,0 +1,46 @@
+# --- Secrets & local config (never commit) ---
+.env
+.env.*
+!.env.example
+config.yaml
+.claude/settings.local.json
+
+# --- Personal data, indexes, models (never commit) ---
+data/
+eval/private/
+models/cache/
+*.npy
+*.gguf
+*.safetensors
+*.bin
+*.onnx
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+
+# --- Tooling caches & reports ---
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+test-results/
+playwright-report/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

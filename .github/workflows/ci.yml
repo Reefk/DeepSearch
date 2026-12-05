@@ -34,6 +34,12 @@ jobs:
       - name: Install Python 3.12 and locked dependencies
         run: uv sync --locked
 
+      # Same hooks as local commits (whitespace, EOF, large files, private keys, ruff).
+      # Once per run is enough; they are OS-independent.
+      - name: pre-commit hooks
+        if: runner.os == 'Linux'
+        run: uv run python -m pre_commit run --all-files --show-diff-on-failure
+
       - name: Lint (ruff)
         run: uv run ruff check --output-format=github .
 
@@ -49,3 +55,16 @@ jobs:
       # The owner's machine can't run launcher .exe files (Smart App Control), so CI checks them.
       - name: CLI launcher smoke test
         run: uv run deepsearch --version
+
+  secrets:
+    name: secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # scan every commit, not just the tip
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

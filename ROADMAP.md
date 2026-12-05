@@ -61,8 +61,8 @@
 
 **משימות**
 - [x] `git init`, ‏`gh repo create` (לשאול: ציבורי או פרטי), push ראשון.
-- [ ] `pyproject.toml`: ‏Python 3.12, תלויות dev (‏ruff, ‏pyright, ‏pytest, ‏pytest-cov, ‏hypothesis, ‏pre-commit).
-- [ ] מבנה תיקיות:
+- [x] `pyproject.toml`: ‏Python 3.12, תלויות dev (‏ruff, ‏pyright, ‏pytest, ‏pytest-cov, ‏hypothesis, ‏pre-commit).
+- [x] מבנה תיקיות:
   ```
   src/deepsearch/{core,ingest,text,models,store,search,api,ui,cli}/
   tests/{unit,integration,e2e,fixtures/corpus}/
@@ -70,14 +70,14 @@
   docs/adr/
   .github/workflows/
   ```
-- [ ] `config.yaml.example` + טעינת config (תיקיות, החרגות, מודלים, device, נתיב DB).
-- [ ] `.gitignore`: ‏`.env`, ‏`data/`, ‏`*.npy`, ‏`*.gguf`, ‏`*.safetensors`, ‏`*.bin`, ‏`models/cache/`, ‏`eval/private/`.
-- [ ] `pre-commit`: ‏ruff (lint + format), בדיקת קבצים גדולים (מעל 1MB), זיהוי סודות.
-- [ ] בדיקה ש-`sqlite3` של Python תומך ב-FTS5 על Windows ועל Ubuntu, כבדיקה אוטומטית ב-CI.
+- [x] `config.yaml.example` + טעינת config (תיקיות, החרגות, מודלים, device, נתיב DB).
+- [x] `.gitignore`: ‏`.env`, ‏`data/`, ‏`*.npy`, ‏`*.gguf`, ‏`*.safetensors`, ‏`*.bin`, ‏`models/cache/`, ‏`eval/private/`.
+- [x] `pre-commit`: ‏ruff (lint + format), בדיקת קבצים גדולים (מעל 1MB), זיהוי סודות.
+- [x] בדיקה ש-`sqlite3` של Python תומך ב-FTS5 על Windows ועל Ubuntu, כבדיקה אוטומטית ב-CI.
 - [ ] קורפוס בדיקה: 20–30 מסמכים סינתטיים קצרים (TXT, ‏MD, ‏DOCX, ‏PDF) בעברית, באנגלית ומעורבים, כולל ניקוד, תחיליות, אותיות סופיות ומספרים. כולם נכתבים מאפס כדי שלא תהיה בעיית רישיון.
 - [ ] `.github/workflows/ci.yml`: ‏matrix של ubuntu-latest + windows-latest, ‏`uv sync`, ‏ruff, ‏pyright, ‏`pytest -m "unit"`.
 - [ ] `.github/workflows/license-check.yml`: ‏`pip-licenses` שנכשל על GPL ו-AGPL.
-- [ ] `CHANGELOG.md`, ‏`THIRD_PARTY.md`, ‏`docs/adr/ADR-000-template.md`.
+- [x] `CHANGELOG.md`, ‏`THIRD_PARTY.md`, ‏`docs/adr/ADR-000-template.md`.
 - [x] Vault: יצירת `Projects/DeepSearch/` עם Overview, ‏Phases, ‏Decisions, ‏Learnings, ‏Log, ‏Metrics, ‏Research Radar ו-Interview Prep.
 
 **בדיקות**

@@ -1,8 +1,8 @@
-# CLAUDE.md — Working instructions for Claude Code on Matmon
+# CLAUDE.md — Working instructions for Claude Code on DeepSearch
 
-You are the pair-programmer on **Matmon**: a local, bilingual (Hebrew + English) semantic + lexical
-file-search engine, built in Python. The owner is a Data Engineering student who writes in Hebrew and
-is building this as a portfolio project. He works in VS Code with you in the terminal.
+You are the pair-programmer on **DeepSearch**: a local, bilingual (Hebrew + English) semantic + lexical
+file-search engine, built in Python. The owner is a Data Engineering student who is
+building this as a portfolio project. He works in VS Code with you in the terminal.
 
 `ROADMAP.md` is the source of truth for scope and order. Read it before any phase work.
 
@@ -11,12 +11,12 @@ is building this as a portfolio project. He works in VS Code with you in the ter
 ## 0. Configuration (fill in once)
 
 ```yaml
-PROJECT_NAME: Matmon
-PACKAGE: matmon
+PROJECT_NAME: DeepSearch
+PACKAGE: deepsearch
 GITHUB_USER: Reefk
-REPO: Reefk/DeepSearch                 # private for now
-VAULT_PATH: C:\Users\rifre\Desktop\ריף\obsedian   # note: "obsedian" spelling is intentional
-VAULT_PROJECT_DIR: Projects/Matmon     # relative to VAULT_PATH
+REPO: Reefk/DeepSearch
+VAULT_PATH: see ~/.claude/CLAUDE.md       # machine-specific, kept out of this public repo
+VAULT_PROJECT_DIR: Projects/DeepSearch # relative to VAULT_PATH
 DEFAULT_BRANCH: main
 ```
 
@@ -25,8 +25,8 @@ DEFAULT_BRANCH: main
   `claude --add-dir "<VAULT_PATH>"` (or `/add-dir` inside a session). If you can't write there, say so.
 
 ## 1. Communication
-- Talk to the owner in **Hebrew**. Write code, comments, docstrings, commit messages, ADRs, README and
-  CI in **English**. Vault notes: **Hebrew prose, English technical terms**.
+- Everything is in **English**: conversation with the owner, code, comments, docstrings, commit
+  messages, ADRs, README, CI and vault notes. (The product itself is bilingual — see §6.)
 - Before starting a phase or any task bigger than ~1 hour, show a short plan and **wait for approval**.
 - When you make a non-obvious decision, explain it in 1–3 sentences. He's learning; the "why" matters.
 - When something is uncertain (a model's Hebrew quality, a library's behavior), say so and propose a
@@ -112,12 +112,12 @@ in notes.
 
 ### Structure
 ```
-Projects/Matmon/
+Projects/DeepSearch/
 ├── 00 - Overview.md          # MOC: goal, phase status table, links, latest metrics
 ├── Phases/
 │   └── Phase NN - <name>.md  # one per phase (template below)
 ├── Decisions/
-│   └── ADR-NNN - <title>.md  # mirror of docs/adr in the repo, in Hebrew summary + link
+│   └── ADR-NNN - <title>.md  # mirror of docs/adr in the repo: short summary + link
 ├── Learnings/
 │   └── <concept>.md          # BM25, RRF, nDCG, embeddings, Hebrew morphology, WAL…
 ├── Log/
@@ -146,36 +146,36 @@ status: in-progress   # in-progress | done
 started: YYYY-MM-DD
 finished:
 version: v0.NN.0
-tags: [matmon, phase]
+tags: [deepsearch, phase]
 ---
 # Phase NN — <name>
 
-## מטרה
-## מה נבנה
-## החלטות
+## Goal
+## What was built
+## Decisions
 - [[ADR-NNN - ...]]
-## מדדים
-| מדד | לפני | אחרי |
-## בעיות ואיך נפתרו
-## מה למדתי
+## Metrics
+| Metric | Before | After |
+## Problems and how they were solved
+## What I learned
 - [[Learnings/...]]
-## קומיטים עיקריים
-## לראיון — איך לספר את זה
+## Key commits
+## For interviews — how to tell it
 ```
 
 ### Learnings note template
 ```markdown
 ---
-tags: [matmon, learning, <topic>]
+tags: [deepsearch, learning, <topic>]
 created: YYYY-MM-DD
 ---
 # <Concept>
-## במשפט אחד
-## איך זה עובד
-## איפה זה בפרויקט
+## In one sentence
+## How it works
+## Where it lives in the project
 (file paths + short code reference)
-## שאלות שעלולות לעלות בראיון
-## לקריאה נוספת
+## Likely interview questions
+## Further reading
 ```
 
 ## 10. Research radar ("what's new")

@@ -25,4 +25,4 @@ Close **Phase $ARGUMENTS**. Follow CLAUDE.md.
    - `Interview Prep.md`: STAR story, 3 likely questions + answers, the key numbers.
    - `00 - Overview.md`: status ✅, latest metrics, link to release.
 6. ROADMAP status table → ✅. Commit `docs: close phase $ARGUMENTS`, push.
-7. Summarize to the owner in Hebrew: what was built, numbers, what's next (Phase $ARGUMENTS+1 preview).
+7. Summarize to the owner: what was built, numbers, what's next (Phase $ARGUMENTS+1 preview).

@@ -8,5 +8,5 @@ Sync the vault (CLAUDE.md §9) with reality:
    the current Phase note, `Decisions/` (one note per ADR missing), `Metrics.md` (missing eval rows),
    today's `Log/` entry (commits not yet logged).
 3. Check for broken `[[wikilinks]]` within the project folder and fix them.
-4. Report in Hebrew what changed (list of notes touched).
+4. Report what changed (list of notes touched).
 Do not write outside `<VAULT_PATH>/<VAULT_PROJECT_DIR>/`. No secrets or personal file contents.

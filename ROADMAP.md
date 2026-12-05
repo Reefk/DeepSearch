@@ -1,8 +1,7 @@
-# Matmon (מטמון) — Roadmap
+# DeepSearch — Roadmap
 
 > חיפוש מקומי בקבצים לפי תוכן ומשמעות, בעברית ובאנגלית.
 > השראה רעיונית: [Mesa](https://github.com/biantsh/mesa) (MIT). הקוד נכתב מאפס.
-> `Matmon` הוא שם עבודה ואפשר להחליף אותו (חיפוש-והחלפה ב-ROADMAP, ב-CLAUDE.md ובפקודות).
 
 ## מטרות הפרויקט
 1. **חיפוש היברידי** (משמעות + מילים) שעובד טוב באמת בעברית ובאנגלית, כולל חיפוש חוצה-שפות.
@@ -33,8 +32,8 @@
 | # | שלב | תוצר מרכזי | הערכה (חלקי) | סטטוס |
 |---|---|---|---|---|
 | 0 | תשתית | repo, ‏CI, מבנה, Vault, קורפוס בדיקה | 3–5 ימים | ⬜ |
-| 1 | ליבה סמנטית | `matmon index` + ‏`matmon search` | 1–2 שבועות | ⬜ |
-| 2 | מערך הערכה | `matmon eval` + שער איכות ב-CI | שבוע | ⬜ |
+| 1 | ליבה סמנטית | `deepsearch index` + ‏`deepsearch search` | 1–2 שבועות | ⬜ |
+| 2 | מערך הערכה | `deepsearch eval` + שער איכות ב-CI | שבוע | ⬜ |
 | 3 | שכבת עברית + חיפוש היברידי | BM25 + נרמול עברי + fusion | 1.5–2 שבועות | ⬜ |
 | 4 | API + ממשק Web | FastAPI + UI עם RTL + ‏Playwright | 1–1.5 שבועות | ⬜ |
 | 5 | אינדוקס אינקרמנטלי | worker, תור, watcher, מחיקות | שבוע | ⬜ |
@@ -65,7 +64,7 @@
 - [ ] `pyproject.toml`: ‏Python 3.12, תלויות dev (‏ruff, ‏pyright, ‏pytest, ‏pytest-cov, ‏hypothesis, ‏pre-commit).
 - [ ] מבנה תיקיות:
   ```
-  src/matmon/{core,ingest,text,models,store,search,api,ui,cli}/
+  src/deepsearch/{core,ingest,text,models,store,search,api,ui,cli}/
   tests/{unit,integration,e2e,fixtures/corpus}/
   eval/{queries,reports}/
   docs/adr/
@@ -79,11 +78,11 @@
 - [ ] `.github/workflows/ci.yml`: ‏matrix של ubuntu-latest + windows-latest, ‏`uv sync`, ‏ruff, ‏pyright, ‏`pytest -m "unit"`.
 - [ ] `.github/workflows/license-check.yml`: ‏`pip-licenses` שנכשל על GPL ו-AGPL.
 - [ ] `CHANGELOG.md`, ‏`THIRD_PARTY.md`, ‏`docs/adr/ADR-000-template.md`.
-- [ ] Vault: יצירת `Projects/Matmon/` עם Overview, ‏Phases, ‏Decisions, ‏Learnings, ‏Log, ‏Metrics, ‏Research Radar ו-Interview Prep.
+- [ ] Vault: יצירת `Projects/DeepSearch/` עם Overview, ‏Phases, ‏Decisions, ‏Learnings, ‏Log, ‏Metrics, ‏Research Radar ו-Interview Prep.
 
 **בדיקות**
 - Unit: טעינת config, בדיקת FTS5 זמין.
-- E2E: אין עדיין, אבל `matmon --version` רץ מה-CLI (בדיקת smoke).
+- E2E: אין עדיין, אבל `deepsearch --version` רץ מה-CLI (בדיקת smoke).
 
 **Definition of Done:** CI ירוק בשתי מערכות ההפעלה, ‏tag ‏`v0.0.1`, ‏Vault מוכן.
 
@@ -94,7 +93,7 @@
 ## שלב 1 — ליבה סמנטית
 **מטרה:** לאנדקס תיקייה של מסמכים ולחפש לפי משמעות מה-CLI.
 
-**תוצרים:** ‏`matmon index <folder>` ו-`matmon search "<query>" [--top 10]`.
+**תוצרים:** ‏`deepsearch index <folder>` ו-`deepsearch search "<query>" [--top 10]`.
 
 **משימות**
 - [ ] **סכמת DB** (`store/schema.sql`), כולל migrations פשוטים לפי `meta.schema_version`:
@@ -121,7 +120,7 @@
 **בדיקות**
 - Unit: chunker (גבולות, חפיפה, locator), זיהוי שפה, כל extractor על קבצי fixture, ‏vector store (הוספה, מחיקה, חיפוש), צבירה לקובץ.
 - Integration: אינדוקס של קורפוס ה-fixture עם המודל הקטן האמיתי (מסומן `@pytest.mark.integration`, המודל ב-cache של CI).
-- E2E: הרצה מלאה של `matmon index fixtures/` ואז `matmon search`, ובדיקה ששאילתה ידועה מחזירה את הקובץ הנכון ב-top 3, בעברית ובאנגלית.
+- E2E: הרצה מלאה של `deepsearch index fixtures/` ואז `deepsearch search`, ובדיקה ששאילתה ידועה מחזירה את הקובץ הנכון ב-top 3, בעברית ובאנגלית.
 
 **CI:** job ‏`integration` עם `actions/cache` לתיקיית HuggingFace, ו-job ‏`e2e-cli`.
 
@@ -134,7 +133,7 @@
 ## שלב 2 — מערך הערכה
 **מטרה:** כל שינוי בהמשך נמדד במספרים.
 
-**תוצרים:** ‏`matmon eval --queries <file> [--config <variant>]`, דוח Markdown, ושער איכות ב-CI.
+**תוצרים:** ‏`deepsearch eval --queries <file> [--config <variant>]`, דוח Markdown, ושער איכות ב-CI.
 
 **משימות**
 - [ ] פורמט `queries.jsonl`:
@@ -145,7 +144,7 @@
   סוגים: `keyword`, ‏`paraphrase`, ‏`cross_lingual`, ‏`filter`, ‏`audio` (מהשלב שבו נתמך).
 - [ ] **מדדים** (`eval/metrics.py`): ‏Recall@k, ‏MRR@10, ‏nDCG@10 (עם רלוונטיות מדורגת), ‏p50 ו-p95 של זמן תגובה, בפילוח לפי שפה וסוג.
 - [ ] **Runner:** מריץ את כל השאילתות מול תצורה נתונה ומפיק `eval/reports/<date>-<variant>.md` ו-JSON.
-- [ ] **השוואה:** ‏`matmon eval compare A.json B.json` מציג דלתא לכל מדד.
+- [ ] **השוואה:** ‏`deepsearch eval compare A.json B.json` מציג דלתא לכל מדד.
 - [ ] **שאילתות fixture:** כ-40 שאילתות על קורפוס ה-fixture (‏20 בעברית ו-20 באנגלית, מהן 8 חוצות שפה). נכנסות ל-git.
 - [ ] **קורפוס פרטי** (מחוץ ל-git, ב-`eval/private/`): ‏300–500 קבצים שלך ו-100 שאילתות. ממנו מגיעים המספרים ל-README.
 - [ ] **השוואת מודלי embedding** על הקורפוס הפרטי: ‏e5-small, ‏e5-base או large, ‏BGE-M3, ‏EmbeddingGemma. ההחלטה נרשמת ב-ADR-003.
@@ -154,7 +153,7 @@
 **בדיקות**
 - Unit: המדדים מול חישובים ידניים, כולל מקרי קצה (אין רלוונטיים, רלוונטי יחיד, תיקו בציונים).
 - Integration: ‏eval על ה-fixture מחזיר מבנה תקין.
-- E2E: ‏`matmon eval` מהקצה לקצה מייצר דוח.
+- E2E: ‏`deepsearch eval` מהקצה לקצה מייצר דוח.
 
 **CI:** job ‏`quality-gate` שמריץ eval על ה-fixture ונכשל אם nDCG@10 או Recall@10 יורדים ביותר מ-2 נקודות מול ה-baseline. עדכון baseline נעשה רק בכוונה, בקומיט נפרד עם הסבר.
 **Nightly** (`schedule`): ‏eval מלא עם מודל הייצור, והדוח נשמר כ-artifact.
@@ -214,7 +213,7 @@
 - [ ] מודלים של Pydantic לכל request ו-response, ‏OpenAPI אוטומטי.
 - [ ] **אבטחה מקומית:** האזנה ל-`127.0.0.1` בלבד, ‏CORS סגור, ובדיקה שכל נתיב קובץ נמצא בתוך התיקיות המאונדקסות (הגנה מ-path traversal).
 - [ ] **UI** (Jinja2 + HTMX): שדה חיפוש, תוצאות עם snippet, סיבת התאמה, מיקום וסינונים. ‏`dir="auto"` לכל טקסט, ובדיקה ידנית של ערבוב עברית ואנגלית.
-- [ ] `matmon serve [--port]`.
+- [ ] `deepsearch serve [--port]`.
 
 **בדיקות**
 - Unit: ולידציה של schemas והגנה מ-path traversal.

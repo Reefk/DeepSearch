@@ -9,5 +9,5 @@ current 🚧 phase and the next one).
 2. Web-search for developments since then. Prefer primary sources (model cards, release notes, papers,
    official blogs). Check licenses of any model/library you mention.
 3. Append entries: date · what · link · license · relevance (high/med/low) · worth trying? + why.
-4. Summarize to the owner in Hebrew: top 1–3 items and whether any should change the plan.
+4. Summarize to the owner: top 1–3 items and whether any should change the plan.
    **Don't change code, models or dependencies** — propose; if accepted, it becomes an ADR + eval run.

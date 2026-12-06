@@ -25,10 +25,14 @@ jobs:
         run: uv sync --locked
 
       # Policy (CLAUDE.md §7): no GPL-family licenses, including LGPL and AGPL.
-      # An exception needs an explicit decision (ADR), not a silent pass.
+      # An exception needs an explicit decision (ADR), not a silent pass. Packages with an approved
+      # exception (ADR-013: scipy) are skipped here and checked line by line in the next step.
       - name: Fail on GPL-family licenses
         run: >
           uv run --with pip-licenses pip-licenses
           --from=mixed --format=markdown --order=license
           --partial-match --fail-on="GPL;General Public License"
-          --ignore-packages deepsearch
+          --ignore-packages deepsearch scipy
+
+      - name: Approved exceptions only (ADR-013)
+        run: uv run python .github/scripts/check_license_exceptions.py

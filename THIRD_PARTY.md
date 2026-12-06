@@ -24,6 +24,37 @@ every model must allow commercial use (no CC-BY-NC).
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Vectors (float32 arrays) and their math. Compiled; import-tested under Smart App Control. |
+| sentence-transformers | 6.3.0 | Apache-2.0 | Runs the embedding models (pooling, batching, normalization). Phase 1 D3. |
+| torch | 2.15.0+cpu | Apache-2.0 AND BSD-2/3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib (all permissive) | The neural-network runtime. CPU-only build from download.pytorch.org (the PyPI Linux build pulls several GB of CUDA). Loads under Smart App Control. |
+| transformers | 5.26.0 | Apache-2.0 | (via sentence-transformers) model code and tokenizers |
+| tokenizers | 0.23.3 | Apache-2.0 | (via transformers) fast tokenizers; also counts tokens for the chunker |
+| safetensors | 0.8.0 | Apache-2.0 | (via transformers) safe model-weight files |
+| huggingface-hub | 2.6.0 | Apache-2.0 | (via sentence-transformers) model download at a pinned revision, local cache |
+| hf-xet | 1.8.0 | Apache-2.0 | (via huggingface-hub) faster downloads |
+| kernels | 0.19.1 | Apache-2.0 | (via transformers) optional optimized kernels |
+| scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime under GPL-3.0-or-later WITH GCC-exception-3.1 | (via sentence-transformers). The GCC runtime exception is an approved, narrowly checked exception: **ADR-013**. |
+| scikit-learn | 1.9.1 | BSD-3-Clause | (via sentence-transformers) |
+| joblib | 1.6.0 | BSD-3-Clause | (via scikit-learn) |
+| threadpoolctl | 3.8.0 | BSD-3-Clause | (via scikit-learn) |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT | (via sentence-transformers) progress bars. MPL-2.0 is file-level copyleft, fine unmodified. |
+| regex | 2026.12.2 | Apache-2.0 AND CNRI-Python | (via transformers) |
+| sympy | 1.14.0 | BSD-3-Clause | (via torch) |
+| mpmath | 1.3.0 | BSD-3-Clause | (via sympy) |
+| networkx | 3.7 | BSD-3-Clause | (via torch) |
+| Jinja2 | 3.1.6 | BSD-3-Clause | (via torch) |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) |
+| fsspec | 2026.9.0 | BSD-3-Clause | (via torch, huggingface-hub) |
+| setuptools | 84.2.1 | MIT | (via torch) |
+| httpx2 | 2.18.0 | BSD-3-Clause | (via huggingface-hub) HTTP client |
+| httpcore2 | 2.18.0 | BSD-3-Clause | (via httpx2) |
+| h11 | 0.16.0 | MIT | (via httpcore2) |
+| anyio | 4.16.0 | MIT | (via httpx2) |
+| idna | 3.21 | BSD-3-Clause | (via httpx2) |
+| truststore | 0.10.5 | MIT | (via httpx2) uses the system's certificate store |
+| click | 8.5.1 | BSD-3-Clause | (via huggingface-hub) |
+| cloudpickle | 3.1.3 | BSD-3-Clause | (via joblib) |
+| narwhals | 2.30.0 | MIT | (via scikit-learn) |
+| tomlkit | 0.15.3 | MIT | (via kernels) |
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
 
 ### Development only

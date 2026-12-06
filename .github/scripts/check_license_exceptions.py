@@ -1,0 +1,43 @@
+"""License policy exceptions (ADR-013), checked line by line.
+
+The policy is "no GPL-family licenses" (CLAUDE.md §7). pip-licenses fails on any "GPL" text, so a
+package with an approved exception is skipped there and checked here instead: each component it
+bundles must have either a non-GPL license or exactly the license approved below. Anything else
+that mentions GPL (a new LGPL library inside scipy, for example) fails CI.
+
+Run with the project's environment: ``uv run python .github/scripts/check_license_exceptions.py``.
+"""
+
+import re
+import sys
+from importlib.metadata import PackageNotFoundError, metadata
+
+APPROVED = {
+    # scipy's compiled files bundle the GCC runtime (libgfortran). The GCC Runtime Library Exception
+    # lets non-GPL programs, including proprietary ones, use it. Owner's decision, 2026-12-06.
+    "scipy": {"GPL-3.0-or-later WITH GCC-exception-3.1"},
+}
+
+_BUNDLED_LICENSE = re.compile(r"^\s*License:\s*(.+?)\s*$", re.MULTILINE)
+_GPL_FAMILY = re.compile(r"GPL|General Public License")
+
+
+def problems() -> list[str]:
+    found: list[str] = []
+    for package, approved in APPROVED.items():
+        try:
+            text = metadata(package).get("License") or ""
+        except PackageNotFoundError:
+            continue  # not installed, nothing to check
+        for license_ in sorted(set(_BUNDLED_LICENSE.findall(text))):
+            if _GPL_FAMILY.search(license_) and license_ not in approved:
+                found.append(f"{package} bundles a component under {license_!r} (not approved)")
+    return found
+
+
+if __name__ == "__main__":
+    errors = problems()
+    for error in errors:
+        sys.stdout.write(f"::error::{error}\n")  # shown as an error annotation in GitHub Actions
+    sys.stdout.write(f"License exceptions: {'OK' if not errors else f'{len(errors)} problem(s)'}\n")
+    sys.exit(1 if errors else 0)

@@ -26,10 +26,10 @@ def test_the_default_model_is_registered() -> None:
 
 
 @pytest.mark.parametrize("spec", MODELS.values(), ids=lambda spec: spec.name)
-def test_every_model_is_pinned_and_allows_commercial_use(spec: ModelSpec) -> None:
+def test_every_model_is_pinned_and_records_its_license(spec: ModelSpec) -> None:
     assert re.fullmatch(r"[0-9a-f]{40}", spec.revision)  # a full commit, not a branch like "main"
-    assert spec.commercial_use
-    assert spec.license
+    # Non-commercial models are allowed (ADR-014), but every license must be on record.
+    assert spec.license.strip()
     assert spec.dims > 0
     assert spec.max_tokens > 0
     assert all(0 < size < spec.dims for size in spec.matryoshka_dims)

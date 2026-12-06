@@ -3,7 +3,9 @@
 Each entry pins an exact model version (a Hugging Face commit), so an upgrade upstream can never
 change our vectors silently. It also holds the model's prompts: many retrieval models are trained
 with one prefix for queries and another for documents (e5: ``query:`` / ``passage:``), and
-forgetting them quietly makes search worse. Policy: only models that allow commercial use.
+forgetting them quietly makes search worse. Each entry records its license and whether it allows
+commercial use: non-commercial models are allowed in this personal project (ADR-014), and the flag
+lists the ones to replace if that ever changes.
 """
 
 from dataclasses import dataclass

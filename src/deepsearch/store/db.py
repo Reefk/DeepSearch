@@ -1,0 +1,127 @@
+"""The index database: opening it, keeping its schema up to date, and transactions.
+
+The schema is in ``schema.sql`` (version 1). A later change is added as a new migration, never by
+editing a released one; ``meta.schema_version`` records how far a database has been upgraded.
+
+Connections are opened in autocommit mode, so nothing is grouped into a transaction by accident:
+every multi-statement change goes through :func:`transaction`.
+"""
+
+import logging
+import sqlite3
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from importlib.resources import files
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
+
+SCHEMA_VERSION_KEY = "schema_version"
+
+
+class StoreError(Exception):
+    """The index database can't be used: not a database, or made by a newer DeepSearch."""
+
+
+def _read_sql(name: str) -> str:
+    return files("deepsearch.store").joinpath(name).read_text(encoding="utf-8")
+
+
+MIGRATIONS: tuple[str, ...] = (_read_sql("schema.sql"),)
+"""``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    """Open the index database at ``path``, creating it (and its folder) if needed.
+
+    The schema is upgraded to the latest version before the connection is returned.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, autocommit=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")  # off by default, per connection
+        # WAL: readers don't block the writer, so search keeps working during indexing.
+        conn.execute("PRAGMA journal_mode = WAL")
+        # In WAL mode, NORMAL can lose the last commits on a power cut but never corrupts the file;
+        # the lost files are simply indexed again.
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.execute("PRAGMA busy_timeout = 5000")  # wait up to 5 s for another writer
+        migrate(conn)
+    except sqlite3.DatabaseError as exc:
+        conn.close()
+        raise StoreError(f"Can't open the index database {path}: {exc}") from exc
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection, None, None]:
+    """Run a block as one transaction: either all of its changes are saved, or none.
+
+    ``BEGIN IMMEDIATE`` takes the write lock at the start, so two writers queue up instead of
+    failing halfway through.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        if conn.in_transaction:  # some errors already made SQLite roll back
+            conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def schema_version(conn: sqlite3.Connection) -> int:
+    """The database's schema version; 0 for a new, empty database."""
+    has_meta = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'"
+    ).fetchone()
+    if has_meta is None:
+        return 0
+    value = get_meta(conn, SCHEMA_VERSION_KEY)
+    return 0 if value is None else int(value)
+
+
+def migrate(conn: sqlite3.Connection, migrations: Sequence[str] = MIGRATIONS) -> int:
+    """Upgrade the schema to the latest version and return it.
+
+    Each step runs in its own transaction together with the version update, so a failed step
+    leaves the database exactly as it was. ``conn`` must be in autocommit mode (see
+    :func:`connect`).
+    """
+    latest = len(migrations)
+    if schema_version(conn) == latest:  # the usual case: no write lock needed
+        return latest
+    while True:
+        with transaction(conn):
+            # Read again inside the write lock, so two processes never apply the same step.
+            version = schema_version(conn)
+            if version > latest:
+                raise StoreError(
+                    f"The index database has schema version {version}, but this DeepSearch "
+                    f"knows only up to version {latest}. Use a newer DeepSearch, or delete the "
+                    "database to rebuild the index."
+                )
+            if version == latest:
+                return latest
+            conn.executescript(migrations[version])
+            set_meta(conn, SCHEMA_VERSION_KEY, str(version + 1))
+        logger.info("Index database upgraded to schema version %d", version + 1)
+
+
+def get_meta(conn: sqlite3.Connection, key: str) -> str | None:
+    """The value stored under ``key`` in ``meta``, or ``None``."""
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return None if row is None else str(row[0])
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    """Store ``value`` under ``key`` in ``meta``, replacing any previous value."""
+    conn.execute(
+        "INSERT INTO meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )

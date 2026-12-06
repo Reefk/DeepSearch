@@ -129,7 +129,7 @@ with the **CPU-only torch build** (from the PyTorch index, so Linux doesn't pull
 usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 
 **Tasks**
-- [ ] **DB schema** (`store/schema.sql`), including simple migrations based on `meta.schema_version`:
+- [x] **DB schema** (`store/schema.sql`), including simple migrations based on `meta.schema_version`:
   `files(id, path, ext, category, size, mtime_ns, content_hash, lang, status, error, indexed_at, embed_model)`
   `chunks(id, file_id, ordinal, locator_kind, locator_start, locator_end, text, lang)`
   `meta(key, value)` — including the embedding model's name, pinned revision and vector size. When

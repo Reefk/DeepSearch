@@ -46,6 +46,17 @@ DEFAULT_BRANCH: main
 
 **At session end** (or when asked, via `/session-end`): see `.claude/commands/session-end.md`.
 
+## 2a. Helper subagents (to save tokens)
+- **Small, easy, well-defined tasks go to a helper subagent on the Sonnet model** (Agent tool,
+  `model: "sonnet"`). Examples: searching the codebase, mechanical edits across files, renames,
+  lint/format fixes, boilerplate tests from a clear spec, vault notes from facts you hand over.
+- A helper starts with no context: give it everything in the prompt (files, the exact change, the
+  checks to run). It only saves tokens when the task is self-contained and needs a lot of reading or
+  many edits; a one-line change is cheaper to do directly.
+- **Keep in the main session:** design and architecture, anything that needs the owner's sign-off,
+  debugging that isn't understood yet, reviews, and commits.
+- Always check a helper's result (the diff + the checks) before committing.
+
 ## 3. Git & GitHub
 - Repo creation happens once, in Phase 0:
   `gh auth status` → ask the owner **public or private** → `gh repo create <name> --<visibility> --source . --remote origin --push`.

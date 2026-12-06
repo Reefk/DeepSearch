@@ -15,6 +15,7 @@ from deepsearch.ingest.extract.base import (
     clean_text,
 )
 from deepsearch.ingest.extract.plain_text import extract_text_file
+from deepsearch.ingest.extract.word import extract_docx
 
 __all__ = [
     "EXTRACTORS",
@@ -30,6 +31,7 @@ __all__ = [
 EXTRACTORS: dict[str, Extractor] = {
     "txt": extract_text_file,
     "md": extract_text_file,
+    "docx": extract_docx,
 }
 """File extension (lower case, no dot) -> extractor."""
 

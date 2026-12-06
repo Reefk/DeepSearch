@@ -21,6 +21,8 @@ every model must allow commercial use (no CC-BY-NC).
 | mdurl | 0.1.2 | MIT | (via markdown-it-py) |
 | Pygments | 2.21.0 | BSD-2-Clause | (via rich) syntax highlighting |
 | charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
+| python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
+| lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
 
 ### Development only
 | Name | Version | License | Why |
@@ -34,8 +36,6 @@ every model must allow commercial use (no CC-BY-NC).
 | pre-commit-hooks | 6.0.0 | MIT | Whitespace, EOF, large-file, private-key, YAML/TOML checks |
 | pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
-| python-docx | 1.2.0 | MIT | Generates the DOCX test fixtures (`tests/fixtures/generate_corpus.py`). Likely to become a runtime dependency for reading Word files in Phase 1 (to be proposed then). |
-| lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
 | reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
 | pillow | 13.0.0 | MIT-CMU | (via reportlab) image support. Compiled; import-tested under Smart App Control. |
 ## Models

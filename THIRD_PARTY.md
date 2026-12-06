@@ -23,6 +23,7 @@ every model must allow commercial use (no CC-BY-NC).
 | charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
+| pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
 
 ### Development only
 | Name | Version | License | Why |

@@ -153,7 +153,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   Paths longer than 260 characters work (the `\\?\` long-path form).
 - [ ] **Change detection:** compare size + modification time first; compute sha256 only when one of
   them changed; an unchanged hash means nothing is redone.
-- [ ] **Extractors** behind one interface, `extract(path) -> list[Segment(text, locator)]`:
+- [x] **Extractors** behind one interface, `extract(path) -> list[Segment(text, locator)]`:
   - TXT and MD: encoding detection with `charset-normalizer` (no UTF-8-only assumption).
   - DOCX: paragraphs and tables.
   - PDF: pypdfium2, text per page.

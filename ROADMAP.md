@@ -569,11 +569,66 @@ summaries I saved last month") becomes filters plus text.
 ---
 
 ## Phase 10 — OCR (optional)
-- [ ] OCR (Tesseract with the `eng` and `heb` language packs, Apache 2.0; RapidOCR as a fallback) for
-  scanned PDFs and images that contain text, with a page limit.
-- [ ] OCR text is indexed like a document.
-- [ ] Tests: fixture images with known text in both languages.
-- [ ] `v0.10.0`.
+**Goal:** scanned PDFs, and images that contain text, become searchable like any document (owner's
+plan, 2026-12-06).
+**Needs:** Phase 6 (the image model) and Phase 7 (the background queue).
+
+**Detection, per page**
+- Most PDFs (exported from Word, browsers or billing systems) have a real text layer and go through
+  the normal extractor. A scan that already carries an invisible OCR text layer counts as text too.
+- A page with no extractable text, or almost none, is marked as scanned. So is a page whose text is
+  mostly gibberish (a broken text layer, e.g. a bad font mapping): the same "do these words look
+  real?" check as the Phase 1 encoding tie-breaker (`implausible_words`). Until this phase such pages
+  stay recorded as "no text" (Phase 1).
+
+**Approach: OCR + one image vector per page**
+1. **OCR as the base.** Each scanned page is rendered to an image (pypdfium2) and OCR'd; the text goes
+   through the normal pipeline: chunking, embeddings, BM25, result previews and reranking.
+   Baseline engine: Tesseract (Apache 2.0, local, `eng` and `heb` language packs). Before choosing,
+   research the current open-source OCR engines (the field moves fast; see the Research Radar) and
+   compare them on the scanned fixtures. Criteria: accuracy in English and Hebrew, CPU time per
+   page, **installs with pip alone**, and **runs under Smart App Control**. Tesseract is a separate
+   program (every user must install it, and its `.exe` must pass Smart App Control); the main
+   challenger is RapidOCR (PaddleOCR's models on ONNX Runtime, pip-only). ADR-012: OCR engine.
+   Rendering pages uses pypdfium2 (no new PDF library); pillow (MIT-CMU) becomes a runtime
+   dependency.
+2. **One image vector per page,** made with the Phase 6 image model (EmbeddingGemma 2 first,
+   SigLIP 2 as fallback; both Apache 2.0). Pages stay findable where OCR fails, and one vector per
+   page adds negligible storage. (jina-clip-v2 is excluded: CC BY-NC 4.0, non-commercial.) If the
+   text model (ADR-005) is a different model from the image model, the page-image vectors live in the
+   image index and are merged with the text results by rank, as photos are in Phase 6.
+3. **OCR confidence** is stored per page; low-confidence pages give more weight to the page-image
+   vector in search (in that merge).
+
+**Rejected alternative: image-only document retrieval.** Multi-vector visual document models
+(ColPali-style) skip OCR and see layout, tables and charts, but they store hundreds of vectors per page
+(against our storage goals), are very heavy on CPU, and produce no text, so BM25, previews and the
+reranker can't work.
+
+**Tasks**
+- [ ] Per-page scanned detection.
+- [ ] OCR engine research + comparison on the scanned fixtures (ADR-012).
+- [ ] OCR pipeline: render, OCR, store the text and the per-page confidence **in our database**. The
+  user's files are never modified (tools like OCRmyPDF write a text layer into the PDF; we only read).
+- [ ] Page-image vectors with the Phase 6 image model; confidence-weighted merging in search.
+- [ ] OCR runs in a separate low-priority queue (Phase 7), after all regular files are indexed; it is
+  the slowest part of indexing. A page limit per file.
+- [ ] Every chunk keeps its page number in the locator, as for regular PDFs.
+- [ ] Images that contain text (screenshots, photos of documents) are OCR'd too.
+- [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
+  Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the
+  organizers) is only an optional outside check.
+
+**Tests**
+- Fixtures: a fully scanned PDF, a mixed PDF (some text pages, some scanned), and a low-quality scan,
+  in English and Hebrew.
+- Detection marks only the scanned pages, including a page with a gibberish text layer.
+- Known queries find content that exists only in scanned pages.
+- A page where OCR fails is still found through its image vector.
+- OCR time per page is measured and recorded in the phase note.
+
+**Definition of Done:** scanned pages are searchable in both languages, OCR time per page recorded,
+`v0.10.0`.
 
 ---
 

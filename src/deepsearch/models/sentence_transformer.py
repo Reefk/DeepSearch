@@ -1,0 +1,146 @@
+"""``SentenceTransformerEmbedder``: a real embedding model, run on this computer.
+
+sentence-transformers runs the model: it splits text into tokens, runs the network and pools the
+result into one vector per text. Two rules on top of it:
+
+* **Offline.** Indexing and search never download anything: the model is loaded only from the
+  local Hugging Face cache, at the exact version pinned in the registry. ``deepsearch models
+  download`` fetches it once, ahead of time.
+* **Our prompts.** Texts are formatted with the registry's templates (``query: ...`` /
+  ``passage: ...`` for e5) before they reach the model, and the library's own default prompt is
+  switched off, so a prompt is never added twice or forgotten.
+
+torch and sentence-transformers take seconds to import, so they are imported only when a model is
+loaded: commands that don't embed stay fast, and unit tests never import them.
+"""
+
+import logging
+from collections.abc import Sequence
+from typing import Any, Literal, Protocol
+
+import numpy as np
+
+from deepsearch.models.embedder import Passage, Vectors, shorten
+from deepsearch.models.registry import ModelError, ModelSpec
+
+log = logging.getLogger(__name__)
+
+Device = Literal["auto", "cpu", "cuda"]
+
+DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
+
+
+class LoadedModel(Protocol):
+    """The parts of a loaded ``SentenceTransformer`` that we use (unit tests pass a stand-in)."""
+
+    @property
+    def tokenizer(self) -> Any: ...
+
+    def get_embedding_dimension(self) -> int | None: ...
+
+    def encode(
+        self,
+        inputs: list[str],
+        *,
+        batch_size: int,
+        show_progress_bar: bool,
+        convert_to_numpy: bool,
+        normalize_embeddings: bool,
+    ) -> Any: ...
+
+
+class SentenceTransformerEmbedder:
+    """An ``Embedder`` backed by a sentence-transformers model. Build it with ``load()``."""
+
+    def __init__(
+        self, spec: ModelSpec, model: LoadedModel, *, dims: int | None = None, batch_size: int = 32
+    ) -> None:
+        made = model.get_embedding_dimension()
+        if made != spec.dims:
+            raise ModelError(
+                f"{spec.name} makes vectors of size {made}, but the registry says {spec.dims}"
+            )
+        dims = spec.dims if dims is None else dims
+        spec.check_dims(dims)
+        if batch_size < 1:
+            raise ValueError(f"batch_size must be at least 1, got {batch_size}")
+        self._spec = spec
+        self._model = model
+        self._dims = dims
+        self._batch_size = batch_size
+
+    @classmethod
+    def load(
+        cls,
+        spec: ModelSpec,
+        *,
+        dims: int | None = None,
+        device: Device = "auto",
+        batch_size: int = 32,
+    ) -> "SentenceTransformerEmbedder":
+        """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
+        model = _load(spec, device=device, local_files_only=True)
+        return cls(spec, model, dims=dims, batch_size=batch_size)
+
+    @property
+    def spec(self) -> ModelSpec:
+        return self._spec
+
+    @property
+    def dims(self) -> int:
+        return self._dims
+
+    def count_tokens(self, text: str) -> int:
+        """Tokens the model sees for ``text`` itself, without its start and end markers or the
+        prompt. Long texts are counted in full: ``verbose=False`` only silences the tokenizer's
+        warning about texts longer than the model's limit, which is what the chunker measures."""
+        encoded = self._model.tokenizer(text, add_special_tokens=False, verbose=False)
+        return len(encoded["input_ids"])
+
+    def embed_queries(self, queries: Sequence[str]) -> Vectors:
+        return self._embed([self._spec.format_query(query) for query in queries])
+
+    def embed_documents(self, passages: Sequence[Passage]) -> Vectors:
+        return self._embed([self._spec.format_document(p.text, p.title) for p in passages])
+
+    def _embed(self, texts: list[str]) -> Vectors:
+        if not texts:
+            return np.zeros((0, self._dims), dtype=np.float32)
+        raw = self._model.encode(
+            texts,
+            batch_size=self._batch_size,
+            show_progress_bar=False,
+            convert_to_numpy=True,
+            normalize_embeddings=False,  # shorten() normalizes, after any Matryoshka cut
+        )
+        return shorten(np.asarray(raw, dtype=np.float32), self._dims)
+
+
+def download_model(spec: ModelSpec) -> None:
+    """Fetch the model's files into the local Hugging Face cache, at the pinned version.
+
+    Loading it once is the simplest way to get exactly the files the library needs (not every
+    format in the repository), and it proves they work.
+    """
+    _load(spec, device="cpu", local_files_only=False)
+
+
+def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedModel:
+    from sentence_transformers import SentenceTransformer  # slow import: see the module docstring
+
+    log.info("Loading %s at %s", spec.name, spec.revision[:7])
+    try:
+        model = SentenceTransformer(
+            spec.name,
+            revision=spec.revision,
+            device=None if device == "auto" else device,
+            local_files_only=local_files_only,
+        )
+    except OSError as exc:  # what the library raises for missing files and network failures
+        if local_files_only:
+            raise ModelError(
+                f"{spec.name} (version {spec.revision[:7]}) is not downloaded. {DOWNLOAD_HINT}"
+            ) from exc
+        raise ModelError(f"Could not download {spec.name}: {exc}") from exc
+    model.default_prompt_name = None  # our templates add the prompts (see the module docstring)
+    return model

@@ -22,3 +22,18 @@ def test_version_runs_in_a_subprocess() -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == f"deepsearch {__version__}"
+
+
+def test_downloading_an_unknown_model_fails_with_a_clear_message() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "deepsearch", "models", "download", "no-such/model"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert "Unknown embedding model 'no-such/model'" in result.stderr
+    assert "intfloat/multilingual-e5-small" in result.stderr  # lists the models it knows

@@ -1,11 +1,17 @@
 """In-process tests of the CLI surface."""
 
+import dataclasses
+import os
 import re
+from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from deepsearch import __version__
+from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
+from deepsearch.models.registry import MODELS, ModelError, ModelSpec
 
 runner = CliRunner()
 
@@ -30,3 +36,55 @@ def test_help_mentions_version_option() -> None:
 
     assert result.exit_code == 0
     assert "--version" in visible_text(result.stdout)
+
+
+# --- models download (the real download runs in CI's integration job) ------------------------
+
+
+@pytest.fixture
+def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[ModelSpec]:
+    """Record download requests instead of downloading; no config file, no DEEPSEARCH_ env."""
+    monkeypatch.chdir(tmp_path)
+    for name in list(os.environ):
+        if name.upper().startswith("DEEPSEARCH_"):
+            monkeypatch.delenv(name)
+    requested: list[ModelSpec] = []
+    monkeypatch.setattr(cli_app, "download_model", requested.append)
+    return requested
+
+
+def test_models_download_fetches_the_configured_model(downloads: list[ModelSpec]) -> None:
+    result = runner.invoke(app, ["models", "download"])
+
+    assert result.exit_code == 0, result.output
+    assert [spec.name for spec in downloads] == ["intfloat/multilingual-e5-small"]
+    assert "version 614241f, license MIT)" in result.stdout
+    assert "Ready: intfloat/multilingual-e5-small" in result.stdout
+
+
+def test_models_download_says_when_a_model_is_non_commercial(
+    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    e5 = MODELS["intfloat/multilingual-e5-small"]
+    nc = dataclasses.replace(e5, name="test/nc-model", license="CC-BY-NC-4.0", commercial_use=False)
+    monkeypatch.setitem(MODELS, nc.name, nc)
+
+    result = runner.invoke(app, ["models", "download", "test/nc-model"])
+
+    assert result.exit_code == 0, result.output
+    assert "license CC-BY-NC-4.0, non-commercial use only" in result.stdout
+
+
+def test_models_download_reports_a_failed_download(
+    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(spec: ModelSpec) -> None:
+        raise ModelError(f"Could not download {spec.name}: no internet")
+
+    monkeypatch.setattr(cli_app, "download_model", fail)
+
+    result = runner.invoke(app, ["models", "download"])
+
+    assert result.exit_code == 1
+    assert "Error: Could not download intfloat/multilingual-e5-small: no internet" in result.stderr
+    assert "Ready" not in result.stdout

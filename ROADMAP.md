@@ -166,7 +166,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   clean for snippets.
   Progress: the cleanup is done (`text/names.py`); prepending it happens in the per-file pipeline
   (task 8).
-- [ ] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
+- [x] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
   - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
     e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
   - `FakeEmbedder`: a deterministic vector from a hash, for unit tests without a model.
@@ -178,7 +178,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   Vectors are re-normalized after Matryoshka truncation. The initial default model is
   `multilingual-e5-small` — multilingual on purpose, so Phase 5 doesn't need a new index design. The
   final choice is made in Phase 2.
-- [ ] **Offline:** models are downloaded once, at their pinned revision, with
+- [x] **Offline:** models are downloaded once, at their pinned revision, with
   `deepsearch models download`; after that they load from the local cache only (`HF_HUB_OFFLINE=1` in
   tests). `index` and `search` never use the network: if the model is missing, they stop with a message
   that says how to download it.
@@ -213,7 +213,8 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 - E2E: a full run of `deepsearch index fixtures/` then `deepsearch search`, checking that a known query
   returns the right file in the top 3.
 
-**CI:** an `integration` job with `actions/cache` for the HuggingFace folder, and an `e2e-cli` job.
+**CI:** an `integration` job with `actions/cache` for the HuggingFace folder (done in task 6: Ubuntu +
+Windows, tests run with `HF_HUB_OFFLINE=1`), and an `e2e-cli` job.
 
 **Definition of Done:** English search works on the corpus, all tests green, `v0.1.0`.
 

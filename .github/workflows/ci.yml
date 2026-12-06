@@ -49,12 +49,51 @@ jobs:
       - name: Type check (pyright)
         run: uv run pyright
 
-      - name: Tests (unit, integration, e2e)
-        run: uv run python -m pytest -m "unit or integration or e2e" --cov=deepsearch --cov-report=term-missing
+      # Integration tests need the real model: they run in the `integration` job below.
+      - name: Tests (unit, e2e)
+        run: uv run python -m pytest -m "unit or e2e" --cov=deepsearch --cov-report=term-missing
 
       # The owner's machine can't run launcher .exe files (Smart App Control), so CI checks them.
       - name: CLI launcher smoke test
         run: uv run deepsearch --version
+
+  integration:
+    name: integration (${{ matrix.os }}, real model)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      # The models (~470 MB for e5-small) are kept between runs. The pinned versions live in the
+      # registry, so changing a pin starts a new cache.
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      # Also the CLI's own download path. With the cache restored it doesn't touch the network:
+      # the files of a pinned version are found locally.
+      - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      # Offline from here on: a test that tried to reach the network would fail.
+      - name: Tests (integration, offline)
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: uv run python -m pytest -m integration
 
   secrets:
     name: secret scan (gitleaks, full history)

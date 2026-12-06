@@ -162,6 +162,8 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   file name (`_` and `-` become spaces, camelCase is split) and the folder path inside the indexed
   folder are prepended to each file's first chunk, at embedding time only; the stored chunk text stays
   clean for snippets.
+  Progress: the cleanup is done (`text/names.py`); prepending it happens in the per-file pipeline
+  (task 8).
 - [ ] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
   - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
     e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
@@ -191,7 +193,8 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   recorded and indexing continues.
 - [ ] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
   `rich`. Heavy libraries (torch) are imported only by the commands that need them.
-- [ ] ADR-003: HNSW library and keeping the index consistent with SQLite. ADR-004: chunking choice.
+- [ ] ADR-003: HNSW library and keeping the index consistent with SQLite.
+- [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).
 
 **Tests**
 - Unit: chunker (boundaries, overlap, locator), every extractor on fixture files, vector index (add,

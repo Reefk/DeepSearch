@@ -91,6 +91,8 @@ def test_windows_path_in_env_var_is_kept_verbatim() -> None:
         ("modles:\n  device: cpu\n", "modles"),  # unknown section
         ("models: [unclosed\n", "not valid YAML"),
         ("- just\n- a list\n", "mapping at the top level"),
+        ("chunking:\n  max_tokens: 100\n  overlap_tokens: 60\n", "at most half"),
+        ("chunking:\n  max_tokens: 8\n", "max_tokens"),  # below the minimum of 32
     ],
 )
 def test_invalid_file_raises_clear_error(tmp_path: Path, text: str, message: str) -> None:

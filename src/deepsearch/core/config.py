@@ -15,10 +15,10 @@ Unknown keys are errors, so a typo never silently falls back to a default.
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 ENV_PREFIX = "DEEPSEARCH_"
 ENV_CONFIG_FILE = "DEEPSEARCH_CONFIG"
@@ -60,6 +60,19 @@ class IndexSettings(_Section):
     """Larger files are skipped."""
 
 
+class ChunkingSettings(_Section):
+    max_tokens: int = Field(default=400, ge=32, le=8192)
+    """Largest chunk, in the embedding model's tokens (ADR-004; Phase 2 measures 256/400/512)."""
+    overlap_tokens: int = Field(default=50, ge=0)
+    """How much of the end of a chunk is repeated at the start of the next one."""
+
+    @model_validator(mode="after")
+    def _overlap_smaller_than_chunk(self) -> Self:
+        if self.overlap_tokens * 2 > self.max_tokens:
+            raise ValueError("overlap_tokens must be at most half of max_tokens")
+        return self
+
+
 class ModelSettings(_Section):
     embedder: str = "intfloat/multilingual-e5-small"
     """Embedding model name (Hugging Face id). Final choice is made by measurement in Phase 2."""
@@ -72,6 +85,7 @@ class StorageSettings(_Section):
 
 class Settings(_Section):
     index: IndexSettings = Field(default_factory=IndexSettings)
+    chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     models: ModelSettings = Field(default_factory=ModelSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
 

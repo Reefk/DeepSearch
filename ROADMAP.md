@@ -157,7 +157,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   - TXT and MD: encoding detection with `charset-normalizer` (no UTF-8-only assumption).
   - DOCX: paragraphs and tables.
   - PDF: pypdfium2, text per page.
-- [ ] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
+- [x] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
 - [ ] **File name and folder in the first chunk** (moved from Phase 3, owner, 2026-12-06): the cleaned
   file name (`_` and `-` become spaces, camelCase is split) and the folder path inside the indexed
   folder are prepended to each file's first chunk, at embedding time only; the stored chunk text stays

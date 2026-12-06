@@ -1,0 +1,230 @@
+"""The scanner: which files are found, which are skipped, and why."""
+
+import os
+import sys
+from collections import Counter
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from deepsearch.core.config import IndexSettings
+from deepsearch.ingest import fs
+from deepsearch.ingest.scanner import FoundFile, ScanRules, SkipReason, scan, skip_reason
+
+RULES = ScanRules.from_settings(IndexSettings())
+windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows file attributes")
+
+
+def make(root: Path, *relative_paths: str, size: int = 5) -> None:
+    for relative in relative_paths:
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * size)
+
+
+def found(
+    root: Path, rules: ScanRules = RULES, skipped: Counter[SkipReason] | None = None
+) -> list[str]:
+    return [f.path.relative_to(root).as_posix() for f in scan([root], rules, skipped)]
+
+
+def set_windows_attributes(path: Path, attributes: int) -> None:
+    assert sys.platform == "win32"
+    import ctypes
+
+    assert ctypes.windll.kernel32.SetFileAttributesW(fs.fs_path(path), attributes)
+
+
+def make_folder_link(link: Path, target: Path) -> None:
+    """A junction on Windows (no admin rights needed), a symlink elsewhere."""
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+# ---------------------------------------------------------------- what is found
+
+
+def test_finds_supported_files_in_name_order(tmp_path: Path) -> None:
+    make(tmp_path, "b.txt", "a.md", "sub/c.docx", "sub/deeper/d.pdf", "z.txt")
+    assert found(tmp_path) == ["a.md", "b.txt", "z.txt", "sub/c.docx", "sub/deeper/d.pdf"]
+
+
+def test_reports_size_time_extension_and_root(tmp_path: Path) -> None:
+    make(tmp_path, "Report.PDF", size=42)
+    [file] = scan([tmp_path], RULES)
+    st = (tmp_path / "Report.PDF").stat()
+    assert file == FoundFile(tmp_path / "Report.PDF", tmp_path, "pdf", 42, st.st_mtime_ns)
+
+
+def test_other_file_types_are_skipped(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", "photo.jpg", "setup.exe", "README")
+    skipped: Counter[SkipReason] = Counter()
+    assert found(tmp_path, skipped=skipped) == ["keep.txt"]
+    assert skipped[SkipReason.UNSUPPORTED] == 3
+
+
+def test_files_over_the_size_limit_are_skipped(tmp_path: Path) -> None:
+    make(tmp_path, "small.txt", size=10)
+    make(tmp_path, "big.txt", size=11)
+    rules = ScanRules(RULES.extensions, RULES.exclude, RULES.system_folders, max_file_size=10)
+    assert found(tmp_path, rules) == ["small.txt"]
+
+
+def test_settings_are_normalized() -> None:
+    rules = ScanRules.from_settings(
+        IndexSettings(extensions=[".PDF", "Txt"], exclude=["Node_Modules"], max_file_size_mb=1.5)
+    )
+    assert rules.extensions == {"pdf", "txt"}
+    assert rules.is_excluded("NODE_MODULES")
+    assert rules.max_file_size == 1_572_864
+
+
+def test_non_ascii_names_are_found(tmp_path: Path) -> None:
+    make(tmp_path, "סיכומים/מבחן.txt", "café/résumé.md")
+    assert sorted(found(tmp_path)) == ["café/résumé.md", "סיכומים/מבחן.txt"]
+
+
+# ---------------------------------------------------------------- what is skipped
+
+
+def test_dot_files_and_dot_folders_are_skipped(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", ".secret.txt", ".config/notes.txt")
+    assert found(tmp_path) == ["keep.txt"]
+
+
+def test_excluded_names_are_skipped_anywhere_ignoring_case(tmp_path: Path) -> None:
+    make(
+        tmp_path, "keep.md", "app/node_modules/pkg/readme.md", "NODE_MODULES/x.md", "~$report.docx"
+    )
+    make(tmp_path, "Users/me/AppData/Roaming/notes.txt")
+    assert found(tmp_path) == ["keep.md"]
+
+
+def test_system_folder_names_are_skipped_only_at_a_drive_root(tmp_path: Path) -> None:
+    def reason(name: str, at_drive_root: bool) -> SkipReason | None:
+        return skip_reason(
+            name, attributes=0, size=0, is_dir=True, is_link=False,
+            at_drive_root=at_drive_root, rules=RULES,
+        )  # fmt: skip
+
+    assert reason("Windows", at_drive_root=True) == SkipReason.SYSTEM_FOLDER
+    assert reason("program files (x86)", at_drive_root=True) == SkipReason.SYSTEM_FOLDER
+    assert reason("Windows", at_drive_root=False) is None
+    make(tmp_path, "Windows/notes about windows.txt")  # a user's own folder
+    assert found(tmp_path) == ["Windows/notes about windows.txt"]
+
+
+@pytest.mark.parametrize(
+    "attribute",
+    [
+        fs.FILE_ATTRIBUTE_OFFLINE,
+        fs.FILE_ATTRIBUTE_RECALL_ON_OPEN,
+        fs.FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+    ],
+)
+@pytest.mark.parametrize("is_dir", [False, True])
+def test_cloud_only_placeholders_are_skipped(attribute: int, is_dir: bool) -> None:
+    reason = skip_reason(
+        "report.pdf", attributes=attribute | 0x20, size=0, is_dir=is_dir, is_link=False,
+        at_drive_root=False, rules=RULES,
+    )  # fmt: skip
+    assert reason == SkipReason.CLOUD_ONLY
+
+
+def test_links_are_skipped_before_anything_else() -> None:
+    reason = skip_reason(
+        "docs", attributes=0, size=0, is_dir=True, is_link=True, at_drive_root=False, rules=RULES
+    )
+    assert reason == SkipReason.LINK
+
+
+def test_a_folder_link_back_to_a_parent_does_not_loop(tmp_path: Path) -> None:
+    make(tmp_path, "docs/a.txt")
+    make_folder_link(tmp_path / "docs" / "loop", tmp_path)
+    skipped: Counter[SkipReason] = Counter()
+    assert found(tmp_path, skipped=skipped) == ["docs/a.txt"]
+    assert skipped[SkipReason.LINK] == 1
+
+
+@windows_only
+def test_windows_hidden_and_system_files_are_skipped(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", "hidden.txt", "system.txt", "hidden folder/inside.txt")
+    set_windows_attributes(tmp_path / "hidden.txt", fs.FILE_ATTRIBUTE_HIDDEN)
+    set_windows_attributes(tmp_path / "system.txt", fs.FILE_ATTRIBUTE_SYSTEM)
+    set_windows_attributes(tmp_path / "hidden folder", fs.FILE_ATTRIBUTE_HIDDEN | 0x10)
+    assert found(tmp_path) == ["keep.txt"]
+
+
+@windows_only
+def test_windows_offline_files_are_skipped_without_being_opened(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", "in the cloud.pdf")
+    set_windows_attributes(tmp_path / "in the cloud.pdf", fs.FILE_ATTRIBUTE_OFFLINE)
+    skipped: Counter[SkipReason] = Counter()
+    assert found(tmp_path, skipped=skipped) == ["keep.txt"]
+    assert skipped[SkipReason.CLOUD_ONLY] == 1
+
+
+# ---------------------------------------------------------------- paths and errors
+
+
+def test_paths_longer_than_260_characters_work(tmp_path: Path) -> None:
+    deep = tmp_path.joinpath(*["a-folder-with-a-long-name-" + "x" * 24] * 6)
+    file = deep / "deep.txt"
+    assert len(str(file)) > 260
+    Path(fs.fs_path(deep)).mkdir(parents=True)
+    Path(fs.fs_path(file)).write_text("found me", encoding="utf-8")
+
+    [result] = scan([tmp_path], RULES)
+    assert result.path == file
+    assert Path(fs.fs_path(result.path)).read_text(encoding="utf-8") == "found me"
+
+
+def test_an_unreadable_folder_is_skipped_and_the_scan_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make(tmp_path, "a.txt", "locked/b.txt", "open/c.txt")
+    real_scandir = os.scandir
+
+    def scandir(path: str) -> Iterator[os.DirEntry[str]]:
+        if path.endswith("locked"):
+            raise PermissionError(13, "Access is denied")
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    skipped: Counter[SkipReason] = Counter()
+    assert found(tmp_path, skipped=skipped) == ["a.txt", "open/c.txt"]
+    assert skipped[SkipReason.UNREADABLE] == 1
+
+
+def test_a_missing_root_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(NotADirectoryError, match="Not a folder"):
+        list(scan([tmp_path / "missing"], RULES))
+
+
+def test_a_root_inside_another_root_is_scanned_once(tmp_path: Path) -> None:
+    make(tmp_path, "a.txt", "sub/b.txt")
+    roots = [tmp_path / "sub", tmp_path, tmp_path / "sub"]
+    assert [f.path.name for f in scan(roots, RULES)] == ["a.txt", "b.txt"]
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("C:\\Users\\me\\a.txt", "\\\\?\\C:\\Users\\me\\a.txt"),
+        ("\\\\server\\share\\a.txt", "\\\\?\\UNC\\server\\share\\a.txt"),
+        ("\\\\?\\C:\\already.txt", "\\\\?\\C:\\already.txt"),
+    ],
+)
+def test_extended_length_form(path: str, expected: str) -> None:
+    assert fs.extended_length(path) == expected
+
+
+def test_fs_path_is_absolute(tmp_path: Path) -> None:
+    result = fs.fs_path(tmp_path / "x" / ".." / "a.txt")
+    assert result.endswith(str(tmp_path / "a.txt"))
+    assert result.startswith("\\\\?\\") == (sys.platform == "win32")

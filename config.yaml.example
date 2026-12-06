@@ -9,8 +9,16 @@ index:
   #     - C:\Users\me\Documents
   #     - ~/notes
   roots: []
-  # File or folder names skipped while scanning.
-  exclude: [.git, node_modules, __pycache__, .venv]
+  # File or folder names skipped anywhere while scanning (case-insensitive, * wildcards).
+  # Hidden files (dot-names, or the Windows hidden/system attribute), symlinks, junctions and
+  # OneDrive cloud-only files are always skipped.
+  exclude: [.git, node_modules, __pycache__, .venv, "~$*", $Recycle.Bin, System Volume Information, AppData]
+  # Folder names skipped only directly under a drive root, e.g. C:\Windows.
+  system_folders: [Windows, Program Files, Program Files (x86), ProgramData]
+  # File types to index.
+  extensions: [txt, md, docx, pdf]
+  # Larger files are skipped.
+  max_file_size_mb: 50
 
 models:
   # Embedding model (Hugging Face id).

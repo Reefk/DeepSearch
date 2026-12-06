@@ -140,7 +140,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 - [ ] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
   needs no re-index; no English-only assumptions (no ASCII-only normalization, no stripping of
   non-Latin characters); chunk length is counted with the model's tokenizer.
-- [ ] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
+- [x] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
   filter by extension. On Windows (owner, 2026-12-06), also skip:
   - OneDrive cloud-only placeholders: decided from the file attributes alone, so a download is never
     triggered;

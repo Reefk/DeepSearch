@@ -37,9 +37,27 @@ class IndexSettings(_Section):
     roots: list[Path] = Field(default_factory=list[Path])
     """Folders to index."""
     exclude: list[str] = Field(
-        default_factory=lambda: [".git", "node_modules", "__pycache__", ".venv"]
+        default_factory=lambda: [
+            ".git",
+            "node_modules",
+            "__pycache__",
+            ".venv",
+            "~$*",  # Office lock files
+            "$Recycle.Bin",
+            "System Volume Information",
+            "AppData",
+        ]
     )
-    """File or folder names skipped while scanning."""
+    """File or folder names skipped anywhere while scanning (case-insensitive, ``*`` wildcards)."""
+    system_folders: list[str] = Field(
+        default_factory=lambda: ["Windows", "Program Files", "Program Files (x86)", "ProgramData"]
+    )
+    """Folder names skipped only directly under a drive root (``C:\\Windows``), so a user's own
+    folder that happens to be called "Windows" is still indexed."""
+    extensions: list[str] = Field(default_factory=lambda: ["txt", "md", "docx", "pdf"])
+    """File types to index (lower case, without the dot)."""
+    max_file_size_mb: float = Field(default=50, gt=0)
+    """Larger files are skipped."""
 
 
 class ModelSettings(_Section):

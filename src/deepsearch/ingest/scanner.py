@@ -1,0 +1,189 @@
+"""Find the files to index under the indexed folders.
+
+What is left out, and why:
+
+* hidden files and folders: dot-names, and the Windows hidden or system attribute;
+* names matching ``exclude`` (anywhere), and ``system_folders`` directly under a drive root;
+* symlinks and junctions: never followed, so a link back to a parent folder can't loop forever;
+* OneDrive cloud-only placeholders: judged from the attributes alone, so nothing is downloaded;
+* file types not in ``extensions``, and files over the size limit.
+
+Only what listing a folder returns is used: no file is opened here. A folder that can't be read is
+logged and skipped, and the scan goes on.
+"""
+
+import fnmatch
+import logging
+import os
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+from deepsearch.core.config import IndexSettings
+from deepsearch.ingest.fs import file_attributes, fs_path, is_cloud_only, is_hidden
+
+logger = logging.getLogger(__name__)
+
+
+class SkipReason(StrEnum):
+    HIDDEN = "hidden"
+    EXCLUDED = "excluded name"
+    SYSTEM_FOLDER = "system folder"
+    LINK = "symlink or junction"
+    CLOUD_ONLY = "cloud-only (not downloaded)"
+    UNSUPPORTED = "unsupported type"
+    TOO_LARGE = "too large"
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True, slots=True)
+class FoundFile:
+    path: Path
+    """Absolute path."""
+    root: Path
+    """The indexed folder it was found in."""
+    ext: str
+    """Lower case, without the dot."""
+    size: int
+    mtime_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class ScanRules:
+    extensions: frozenset[str]
+    exclude: tuple[str, ...]
+    """Lower-case name patterns."""
+    system_folders: frozenset[str]
+    """Lower-case folder names."""
+    max_file_size: int
+    """Bytes."""
+
+    @classmethod
+    def from_settings(cls, settings: IndexSettings) -> "ScanRules":
+        return cls(
+            extensions=frozenset(ext.lower().removeprefix(".") for ext in settings.extensions),
+            exclude=tuple(pattern.lower() for pattern in settings.exclude),
+            system_folders=frozenset(name.lower() for name in settings.system_folders),
+            max_file_size=int(settings.max_file_size_mb * 1024 * 1024),
+        )
+
+    def is_excluded(self, name: str) -> bool:
+        lowered = name.lower()
+        return any(fnmatch.fnmatchcase(lowered, pattern) for pattern in self.exclude)
+
+
+def scan(
+    roots: Iterable[Path], rules: ScanRules, skipped: Counter[SkipReason] | None = None
+) -> Iterator[FoundFile]:
+    """Yield every file to index under ``roots``, in a stable order (by name, depth first).
+
+    ``skipped``, if given, counts what was left out and why. A root inside another root is
+    scanned once, so no file is found twice.
+    """
+    counts: Counter[SkipReason] = Counter() if skipped is None else skipped
+    for root in _outermost(roots):
+        if not Path(fs_path(root)).is_dir():
+            raise NotADirectoryError(f"Not a folder: {root}")
+        yield from _walk(root, rules, counts)
+
+
+def skip_reason(
+    name: str,
+    *,
+    attributes: int,
+    size: int,
+    is_dir: bool,
+    is_link: bool,
+    at_drive_root: bool,
+    rules: ScanRules,
+) -> SkipReason | None:
+    """Why a folder entry is left out, or ``None`` to keep it. Decided from its listing alone."""
+    if is_link:
+        return SkipReason.LINK
+    if is_hidden(name, attributes):
+        return SkipReason.HIDDEN
+    if rules.is_excluded(name):
+        return SkipReason.EXCLUDED
+    if is_cloud_only(attributes):  # a folder too: listing it would make OneDrive fetch it
+        return SkipReason.CLOUD_ONLY
+    if is_dir:
+        if at_drive_root and name.lower() in rules.system_folders:
+            return SkipReason.SYSTEM_FOLDER
+        return None
+    if _extension(name) not in rules.extensions:
+        return SkipReason.UNSUPPORTED
+    if size > rules.max_file_size:
+        return SkipReason.TOO_LARGE
+    return None
+
+
+def _walk(root: Path, rules: ScanRules, skipped: Counter[SkipReason]) -> Iterator[FoundFile]:
+    folders = [root]
+    while folders:
+        folder = folders.pop()
+        try:
+            with os.scandir(fs_path(folder)) as listing:
+                entries = sorted(listing, key=lambda entry: entry.name)
+        except OSError as exc:
+            logger.warning("Skipping a folder that can't be read: %s (%s)", folder, exc.strerror)
+            skipped[SkipReason.UNREADABLE] += 1
+            continue
+
+        at_drive_root = folder.parent == folder
+        subfolders: list[Path] = []
+        for entry in entries:
+            path = folder / entry.name
+            try:
+                # On Windows this comes from the folder listing itself: no file is opened.
+                st = entry.stat(follow_symlinks=False)
+                is_dir = entry.is_dir(follow_symlinks=False)
+                is_link = entry.is_symlink() or entry.is_junction()
+            except OSError as exc:  # deleted or locked since the listing
+                logger.warning("Skipping an entry that can't be read: %s (%s)", path, exc.strerror)
+                skipped[SkipReason.UNREADABLE] += 1
+                continue
+
+            reason = skip_reason(
+                entry.name,
+                attributes=file_attributes(st),
+                size=st.st_size,
+                is_dir=is_dir,
+                is_link=is_link,
+                at_drive_root=at_drive_root,
+                rules=rules,
+            )
+            if reason is not None:
+                logger.debug("Skipped (%s): %s", reason, path)
+                skipped[reason] += 1
+            elif is_dir:
+                subfolders.append(path)
+            else:
+                yield FoundFile(path, root, _extension(entry.name), st.st_size, st.st_mtime_ns)
+
+        folders.extend(reversed(subfolders))  # popped in name order
+
+
+def _extension(name: str) -> str:
+    return Path(name).suffix.lower().removeprefix(".")
+
+
+def _outermost(roots: Iterable[Path]) -> list[Path]:
+    """The roots as absolute paths, without those inside another root."""
+    # abspath, not resolve(): a root that is itself a link stays as the user gave it.
+    absolute = sorted({Path(os.path.abspath(root)) for root in roots}, key=_compare_key)  # noqa: PTH100
+    kept: list[Path] = []
+    for root in absolute:
+        if not any(_is_within(root, outer) for outer in kept):
+            kept.append(root)
+    return kept
+
+
+def _compare_key(path: Path) -> str:
+    return os.path.normcase(path)  # Windows paths are case-insensitive
+
+
+def _is_within(path: Path, folder: Path) -> bool:
+    inner, outer = _compare_key(path), _compare_key(folder)
+    return inner == outer or inner.startswith(outer.rstrip(os.sep) + os.sep)

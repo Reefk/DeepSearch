@@ -5,7 +5,7 @@
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
 > 🚧 Early development. Phase 0 (infrastructure) is done ([v0.0.1](CHANGELOG.md)); Phase 1 (semantic
-> core) is next. English first; Hebrew and cross-lingual search arrive in Phase 5
+> core) is in progress. English first; Hebrew and cross-lingual search arrive in Phase 5
 > ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
 
 ## Goals

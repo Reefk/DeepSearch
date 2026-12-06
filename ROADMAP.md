@@ -51,7 +51,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | # | Phase | Main deliverable | Estimate (part-time) | Status |
 |---|---|---|---|---|
 | 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
-| 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ⬜ |
+| 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | 🚧 |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ⬜ |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
 | 4 | API + web UI | FastAPI + UI + Playwright | 1–1.5 weeks | ⬜ |
@@ -121,7 +121,12 @@ documentation is ready.
 ## Phase 1 — Semantic core
 **Goal:** index a folder of English documents and search it by meaning from the CLI.
 
-**Deliverables:** `deepsearch index <folder>` and `deepsearch search "<query>" [--top 10]`.
+**Deliverables:** `deepsearch index <folder>`, `deepsearch search "<query>" [--top 10]`,
+`deepsearch stats` and `deepsearch models download`.
+
+**Approved plan (2026-12-06):** see the Phase 01 note in the vault. Dependencies: sentence-transformers
+with the **CPU-only torch build** (from the PyTorch index, so Linux doesn't pull GBs of GPU libraries),
+usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 
 **Tasks**
 - [ ] **DB schema** (`store/schema.sql`), including simple migrations based on `meta.schema_version`:
@@ -146,18 +151,26 @@ documentation is ready.
   re-normalized after Matryoshka truncation. The initial default model is `multilingual-e5-small` —
   multilingual on purpose, so Phase 5 doesn't need a new index design. The final choice is made in
   Phase 2.
-- [ ] **Offline:** after the first download, models load from the local cache (`HF_HUB_OFFLINE=1`);
-  no network access at index or search time.
+- [ ] **Offline:** models are downloaded once, at their pinned revision, with
+  `deepsearch models download`; after that they load from the local cache only (`HF_HUB_OFFLINE=1` in
+  tests). `index` and `search` never use the network: if the model is missing, they stop with a message
+  that says how to download it.
 - [ ] **Vector index** (`store/vectors.py`): an **HNSW** index from the start (owner's decision,
   2026-12-05), keyed by chunk_id, with add, delete and save/load, behind a `VectorIndex` interface.
-  The library, and how the index stays consistent with SQLite after a crash, are decided in ADR-003.
-  First candidate: `usearch` (Apache 2.0: real deletes, float16 storage, loads under Smart App
-  Control). `hnswlib` only marks deletions; `faiss` cannot delete from an HNSW index.
+  Library: `usearch` (Apache 2.0: real deletes, float16 storage, loads under Smart App Control;
+  `hnswlib` only marks deletions and `faiss` cannot delete from an HNSW index).
+  **Consistency with SQLite** (owner's decision, 2026-12-06, to keep the index small): the vectors live
+  **only in the HNSW file**; a second copy in SQLite would cost ~550 MB per GB of text. A file stays
+  `pending` until the index file that holds its vectors has been saved (atomically: write a temporary
+  file, then rename); after a crash only the `pending` files are embedded again. Clean-ups rebuild from
+  the vectors stored inside the HNSW file. If the file itself is lost, everything is embedded again.
+  Recorded in ADR-003.
 - [ ] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
   vectors), top-k chunks, aggregate per file by max, and return the locator of the best chunk.
 - [ ] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
   recorded and indexing continues.
-- [ ] **CLI** with `typer`: `index`, `search` and `stats`, with formatted output via `rich`.
+- [ ] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
+  `rich`. Heavy libraries (torch) are imported only by the commands that need them.
 - [ ] ADR-003: HNSW library and keeping the index consistent with SQLite. ADR-004: chunking choice.
 
 **Tests**
@@ -176,7 +189,8 @@ documentation is ready.
 
 **Definition of Done:** English search works on the corpus, all tests green, `v0.1.0`.
 
-**Risks:** model download time in CI (hence the cache and a small model).
+**Risks:** model download time in CI (hence the cache and a small model); install size (hence the
+CPU-only torch build); a slow CLI start (torch takes ~9 s to import, hence lazy imports).
 
 ---
 
@@ -214,6 +228,10 @@ quality gate in CI.
   Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.
+- [ ] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
+  (Matryoshka 256) and 1-byte vectors (int8) in the HNSW index: disk size per GB of text against
+  Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
+  at 2 bytes each). Decided together with ADR-005.
 - [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
@@ -256,6 +274,10 @@ In the Vault: `Metrics.md` with the first table.
   - Starting weights: BM25 at ~15% of the hybrid score (what the MAFAT Hebrew retrieval winner used,
     with z-score normalization). The final weights are tuned on the eval set.
 - [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
+- [ ] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
+  is the biggest part of the index (~1.1 GB per GB of plain text). Measure keeping it as is, compressing
+  it, or not storing it (a contentless FTS5 table, with snippets read from the original file): size
+  against speed. Recorded in an ADR.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
 - [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, hybrid with RRF, hybrid with
   z-score, and file names prepended to the first chunk vs. every chunk. The decisions are recorded in

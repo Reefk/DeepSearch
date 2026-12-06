@@ -260,8 +260,9 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   Progress (2026-12-06): the corpus has 100 files in folders (`work/`, `study/`, `home/`, `personal/`,
   `travel/`, `tech/`, `community/`), with deliberate near-neighbours (three invoices from the same
   studio, two incident reports, three insurance documents, two council minutes) and five long
-  documents whose answers sit deep inside; 48 queries by Claude are in `eval/queries/fixture-en.jsonl`;
-  the owner's ~10 are next.
+  documents whose answers sit deep inside; 48 queries by Claude are in `eval/queries/fixture-en.jsonl`,
+  plus 8 by the owner (written from the file names and one-line summaries, graded by Claude, approved
+  by the owner). The owner's are short and loose ("lab tests", "city auto meeting", one typo kept).
 - [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files (copies) and 100
   queries (English for now; Hebrew queries are added in Phase 5), starting with ~30 written from real
   needs. Labeling by pooling: for each query, the runner shows the top results of several methods and

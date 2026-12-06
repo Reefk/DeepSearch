@@ -46,3 +46,11 @@
 {"id": "en-046", "query": "how to file a patent application", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "en-047", "query": "chocolate chip cookie recipe", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "en-048", "query": "Python asyncio event loop tutorial", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-049", "query": "travel trip book lisbon", "lang": "en", "type": "keyword", "author": "owner", "relevant": {"travel/travel-journal-portugal.txt": 2, "travel/flight-booking-confirmation.pdf": 1, "travel/lisbon-weekend-itinerary.md": 1}}
+{"id": "en-050", "query": "home insurance", "lang": "en", "type": "file_name", "author": "owner", "relevant": {"home/insurance/home-insurance-policy.pdf": 2}}
+{"id": "en-051", "query": "lab tests", "lang": "en", "type": "paraphrase", "author": "owner", "relevant": {"personal/health/blood-test-results-2025.pdf": 2, "study/biology/lab-report-enzyme-activity.docx": 1, "study/biology/lab-report-photosynthesis.docx": 1}}
+{"id": "en-052", "query": "sleep reseacrch", "lang": "en", "type": "keyword", "author": "owner", "relevant": {"study/papers/sleep-and-memory-review.pdf": 2, "study/papers/caffeine-and-attention-review.pdf": 1}}
+{"id": "en-053", "query": "coffee machine", "lang": "en", "type": "keyword", "author": "owner", "relevant": {"home/manuals/espresso-machine-manual.pdf": 2, "home/manuals/coffee-grinder-manual.pdf": 1}}
+{"id": "en-054", "query": "loan", "lang": "en", "type": "keyword", "author": "owner", "relevant": {"personal/finance/mortgage-comparison.md": 2}}
+{"id": "en-055", "query": "gym bills", "lang": "en", "type": "paraphrase", "author": "owner", "relevant": {"work/invoices/invoice-INV-2024-12.docx": 2}}
+{"id": "en-056", "query": "city auto meeting", "lang": "en", "type": "paraphrase", "author": "owner", "relevant": {"community/city-council-minutes-parking.pdf": 2, "community/city-council-minutes-bike-lanes.pdf": 1, "community/neighborhood-association-agenda.txt": 1}}

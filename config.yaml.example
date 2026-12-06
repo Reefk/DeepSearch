@@ -12,7 +12,7 @@ index:
   # File or folder names skipped anywhere while scanning (case-insensitive, * wildcards).
   # Hidden files (dot-names, or the Windows hidden/system attribute), symlinks, junctions and
   # OneDrive cloud-only files are always skipped.
-  exclude: [.git, node_modules, __pycache__, .venv, "~$*", $Recycle.Bin, System Volume Information, AppData]
+  exclude: [.git, node_modules, __pycache__, .venv, venv, site-packages, "~$*", $Recycle.Bin, System Volume Information, AppData]
   # Folder names skipped only directly under a drive root, e.g. C:\Windows.
   system_folders: [Windows, Program Files, Program Files (x86), ProgramData]
   # File types to index.

@@ -105,6 +105,16 @@ def test_excluded_names_are_skipped_anywhere_ignoring_case(tmp_path: Path) -> No
     assert found(tmp_path) == ["keep.md"]
 
 
+def test_python_environments_are_skipped(tmp_path: Path) -> None:
+    make(
+        tmp_path,
+        "project/notes.md",
+        "project/venv/Lib/site-packages/pkg/LICENSE.txt",
+        "Python312/Lib/site-packages/other/README.md",
+    )
+    assert found(tmp_path) == ["project/notes.md"]
+
+
 def test_system_folder_names_are_skipped_only_at_a_drive_root(tmp_path: Path) -> None:
     def reason(name: str, at_drive_root: bool) -> SkipReason | None:
         return skip_reason(

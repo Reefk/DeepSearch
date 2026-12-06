@@ -42,6 +42,8 @@ class IndexSettings(_Section):
             "node_modules",
             "__pycache__",
             ".venv",
+            "venv",  # Python environments: thousands of library files (licenses, READMEs)
+            "site-packages",
             "~$*",  # Office lock files
             "$Recycle.Bin",
             "System Volume Information",

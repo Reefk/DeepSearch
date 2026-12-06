@@ -61,7 +61,8 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 8 | Reranker | reranking + measured contribution | 1 week | ⬜ |
 | 9 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
 | 10 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
-| 11 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
+| 11 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
+| 12 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
@@ -298,9 +299,16 @@ In the Vault: `Metrics.md` with the first table.
     with z-score normalization). The final weights are tuned on the eval set.
 - [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
 - [ ] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
-  is the biggest part of the index (~1.1 GB per GB of plain text). Measure keeping it as is, compressing
-  it, or not storing it (a contentless FTS5 table, with snippets read from the original file): size
-  against speed. Recorded in an ADR.
+  is the biggest part of the index (~1.1 GB per GB of plain text). Build three implementations behind
+  one chunk-text storage interface, which Phase 11's storage profiles choose from (ADR-011):
+  - stored as is;
+  - compressed: zlib first (built into Python 3.12); zstd needs a new library until Python 3.14, and
+    short chunks compress poorly without a shared dictionary, so it's adopted only if measured worth
+    it;
+  - not stored: a contentless FTS5 table, with the text read from the source file. It stores the
+    reader's version and checks size + mtime before using the stored offsets.
+
+  Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
 - [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, hybrid with RRF, hybrid with
   z-score, and file names prepended to the first chunk vs. every chunk. The decisions are recorded in
@@ -569,7 +577,81 @@ summaries I saved last month") becomes filters plus text.
 
 ---
 
-## Phase 11 — Polish & release
+## Phase 11 — Storage profiles
+**Goal:** at setup, the user picks how much disk space to trade for accuracy. Each profile is a named
+bundle of settings that already exist by then. Decision: ADR-011 (owner's request and refinements,
+2026-12-06).
+
+**Needs first:** Phase 2's measurements and a Matryoshka-capable embedding model (ADR-005), Phase 3's
+chunk-text storage implementations and keyword index, the Phase 4 UI, Phase 7's background
+re-indexing and the Phase 8 reranker. That's why this phase comes just before the release.
+
+**Profiles.** The three names are fixed; every number below is a starting value, and the Phase 2 and
+Phase 3 measurements set the final ones — including the chunk size: smaller chunks are not assumed
+to be more accurate.
+
+| | Economy | Balanced (recommended, default) | Accurate |
+|---|---|---|---|
+| Chunk size / overlap (tokens) | 512 / 0 | 400 / 50 | ~256 / 64 |
+| Vector size | 256 | 512 | the model's full size |
+| Number precision | int8 | float16 | float16 |
+| Chunk text | not stored: only the locator (file + offsets/page) and the reader's version; the text is read from the source file when needed | stored, compressed (zlib first) | stored as is |
+
+Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from
+the model registry's Matryoshka sizes, and a model without them offers only its native size (the
+choice is hidden); vectors are re-normalized after shortening; the HNSW settings pass the ≥ 0.99
+recall test in every profile.
+
+**Tasks**
+- [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
+  stored in `meta`; a mismatch with the config triggers the right action (see switching).
+- [ ] **Estimate before choosing:** a fast pre-scan counts files by type and size and extracts text
+  from a small sample, to estimate the total text and the chunk count per profile. For each profile
+  it shows:
+  - disk use as a range, as the total: vectors + HNSW graph + stored text + keyword index (its size
+    is measured in Phase 3), calibrated with measured bytes per chunk. Stored text is usually the
+    largest part, and it doesn't change with the vector size; not storing it doesn't remove the
+    keyword index;
+  - RAM use (the usearch index can be memory-mapped for search; the indexer needs a writable copy);
+  - accuracy against Accurate (Recall@10 and nDCG@10), measured on DeepSearch's own evaluation set per
+    model and profile and shipped with the app, not generic numbers. The UI says it may differ on the
+    user's files;
+  - estimated time for the first indexing.
+- [ ] **Switching later:**
+  - a smaller vector size or precision is fast: shorten/quantize the stored vectors, re-normalize,
+    rebuild the HNSW index, with no re-embedding;
+  - a different chunk size or overlap, or a larger vector size or precision, needs a full re-index,
+    in the background with the Phase 7 initial-indexing mechanism.
+
+  The UI says which one applies at the moment of choosing.
+- [ ] **UI:** the three profiles in plain words, Balanced marked as recommended; the raw numbers
+  (vector size, precision, chunk size) under "Advanced".
+- [ ] **Economy reads text from the source file** for previews and for reranking (Phase 3's
+  read-from-source implementation):
+  - it reranks fewer results (e.g. the top 20; the number is set by measured latency), because each
+    one may mean opening a PDF or Word file;
+  - the reader's version is stored per file, and a file is re-extracted when it changes (an updated
+    PDF library can return slightly different text, which breaks the stored offsets);
+  - size + mtime are checked before the stored offsets are used: text from a changed file is never
+    shown; a changed or deleted file is re-indexed or skipped, never a crash.
+
+**Tests**
+- The full test suite runs on Balanced. CI's model (e5-small) can't shorten vectors, so unit tests
+  use a `FakeEmbedder` that declares Matryoshka sizes; the real-model profile runs go to the nightly
+  workflow.
+- Economy and Accurate: one E2E test each, plus an accuracy measurement on the evaluation set.
+- Economy: previews and reranking work with text read from the source file; a changed or deleted
+  source file is handled.
+- Both switching paths: the fast downgrade re-embeds nothing (counted with `FakeEmbedder`), and a
+  chunk-size change re-indexes everything.
+- The pre-scan estimate is within a set margin of the real size on the fixture corpus.
+
+**Definition of Done:** the profile choice works end to end on both operating systems, the
+per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
+
+---
+
+## Phase 12 — Polish & release
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.

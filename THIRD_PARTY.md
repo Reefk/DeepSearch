@@ -1,7 +1,12 @@
 # Third-party components
 
-Every dependency and model is recorded here **before** it is added. Policy: no GPL/AGPL code, and
-every model must allow commercial use (no CC-BY-NC).
+Every dependency and model is recorded here **before** it is added. Policy:
+- **Code:** no GPL-family licenses (GPL, LGPL, AGPL). The only exception is narrow and checked in CI:
+  ADR-013.
+- **Models:** non-commercial licenses (such as CC BY-NC 4.0) are allowed, because DeepSearch is a
+  personal, non-commercial project (ADR-014). Each model's license and commercial-use flag are
+  recorded below and in the model registry. If the project ever becomes commercial, every
+  non-commercial model must be replaced, which means a full re-index.
 
 ## Python dependencies
 | Name | Version | License | Why |
@@ -71,10 +76,11 @@ every model must allow commercial use (no CC-BY-NC).
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
 | reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
 | pillow | 13.0.0 | MIT-CMU | (via reportlab) image support. Compiled; import-tested under Smart App Control. |
+
 ## Models
-| Name | Source | License | Used for |
-|---|---|---|---|
-| multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | Default text embedding model in Phase 1 (384 dims, 512 tokens, multilingual incl. Hebrew). Registry: `src/deepsearch/models/registry.py`. Final choice in Phase 2. |
+| Name | Source | License | Commercial use | Used for |
+|---|---|---|---|---|
+| multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | yes | Default text embedding model in Phase 1 (384 dims, 512 tokens, multilingual incl. Hebrew). Registry: `src/deepsearch/models/registry.py`. Final choice in Phase 2. |
 
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score

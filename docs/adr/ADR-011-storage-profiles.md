@@ -12,7 +12,8 @@ much accuracy depends on the user and their disk. Measured so far (Phase 1, dev 
 - English text is ~4 bytes per token, so 1 GB of plain text makes ~716,000 chunks of 400 tokens with
   50 tokens of overlap.
 - The usearch file takes 916 bytes per chunk at 384 numbers in float16 (≈ 650 MB per GB of text),
-  and 532 bytes in int8.
+  and 532 bytes in int8. These are e5-small's numbers (384 dimensions); they are re-measured after any
+  model change.
 - The stored chunk text is ~1.1 GB per GB of text, the largest part, and it doesn't shrink with
   shorter vectors.
 - multilingual-e5-small reads at most 512 tokens and has no Matryoshka training, so its vectors

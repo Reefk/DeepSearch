@@ -16,8 +16,10 @@ Search inside recordings moved to [Future additions](#future-additions) ([ADR-00
 - Everything runs locally: no paid APIs, and files never leave the machine.
 - No code copied from Mesa, only ideas. Credit in the README.
 - No AGPL or GPL dependencies (e.g. no PyMuPDF). Every dependency is recorded in `THIRD_PARTY.md`.
-- Models must allow commercial use (e.g. Apache 2.0, MIT, OpenMDW), so the index never has to be
-  rebuilt for licensing reasons. Non-commercial licenses (CC-BY-NC, e.g. the Jina models) are out.
+- Models: any license that allows our use, recorded per model (source, license, commercial-use flag)
+  in the model registry and `THIRD_PARTY.md`. DeepSearch is a personal, non-commercial project, so
+  non-commercial licenses (CC BY-NC, e.g. the Jina models) are allowed (owner's decision, ADR-014). If
+  it ever becomes commercial, every non-commercial model must be replaced, which means a full re-index.
 - Personal files, model weights and `.env` files never go into git.
 - A phase isn't done without green tests in CI and an updated Vault.
 
@@ -54,7 +56,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | 🚧 |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ⬜ |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
-| 4 | API + web UI | FastAPI + UI + Playwright | 1–1.5 weeks | ⬜ |
+| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ⬜ |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
 | 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
 | 7 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
@@ -141,8 +143,8 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 - [ ] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
   needs no re-index; no English-only assumptions (no ASCII-only normalization, no stripping of
   non-Latin characters); chunk length is counted with the model's tokenizer.
-- [x] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
-  filter by extension. On Windows (owner, 2026-12-06), also skip:
+- [x] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, Python environments, hidden
+  files, size limit) and filter by extension. On Windows (owner, 2026-12-06), also skip:
   - OneDrive cloud-only placeholders: decided from the file attributes alone, so a download is never
     triggered;
   - system folders (`Windows`, `Program Files`, `Program Files (x86)`, `ProgramData`,
@@ -172,10 +174,10 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   Progress: the interface and `FakeEmbedder` are done (task 5); `SentenceTransformerEmbedder`
   comes with the real model in task 6.
 - [x] **Model registry:** model name, pinned Hugging Face revision, native dimensions and supported
-  Matryoshka sizes, query and document prompts, and license (commercial use required). Vectors are
-  re-normalized after Matryoshka truncation. The initial default model is `multilingual-e5-small` —
-  multilingual on purpose, so Phase 5 doesn't need a new index design. The final choice is made in
-  Phase 2.
+  Matryoshka sizes, query and document prompts, and license with a commercial-use flag (ADR-014).
+  Vectors are re-normalized after Matryoshka truncation. The initial default model is
+  `multilingual-e5-small` — multilingual on purpose, so Phase 5 doesn't need a new index design. The
+  final choice is made in Phase 2.
 - [ ] **Offline:** models are downloaded once, at their pinned revision, with
   `deepsearch models download`; after that they load from the local cache only (`HF_HUB_OFFLINE=1` in
   tests). `index` and `search` never use the network: if the model is missing, they stop with a message
@@ -226,6 +228,9 @@ CPU-only torch build); a slow CLI start (torch takes ~9 s to import, hence lazy 
 **Deliverables:** `deepsearch eval --queries <file> [--config <variant>]`, a Markdown report, and a
 quality gate in CI.
 
+**Started early** (owner, 2026-12-06): the evaluation set is built in parallel with Phase 1, because
+almost every later decision (model, chunk size, storage profiles, score threshold) is measured on it.
+
 **Tasks**
 - [ ] `queries.jsonl` format:
   ```json
@@ -233,35 +238,56 @@ quality gate in CI.
    "type": "paraphrase", "relevant": {"lectures/nn_summary.pdf": 2, "notes/dl.md": 1}}
   ```
   Types: `keyword`, `paraphrase`, `filter`, `no_answer` (no file is relevant; calibrates the minimum
-  score threshold), `cross_lingual` (from Phase 5), `image` (from Phase 6).
+  score threshold, which is model-specific and re-tuned after every model change), `cross_lingual`
+  (from Phase 5), `image` (from Phase 6).
 - [ ] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
   latency, broken down by language and type (language matters from Phase 5).
 - [ ] **Runner:** runs all queries against a given configuration and produces
   `eval/reports/<date>-<variant>.md` and JSON.
 - [ ] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
-- [ ] **Fixture queries:** ~30 English queries on the fixture corpus (keyword and paraphrase). Committed
-  to git.
-- [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files and 100 queries
-  (English for now; Hebrew queries are added in Phase 5). The README numbers come from it.
-- [ ] **Embedding model comparison** on the private corpus — multilingual, commercial-use candidates
-  only, since Hebrew follows:
+- [ ] **Fixture queries** (committed to git): ~40 English queries drafted by Claude (keyword,
+  paraphrase in other words than the file's, identifiers like `INV-2024-11`, file names, and ~5
+  `no_answer`), plus ~10 written by the owner from the file titles only, so the set doesn't just reuse
+  the documents' wording. Relevance graded 0–2; the owner reviews and has the final say. The fixture
+  corpus first grows from 24 to ~100 files: with 24, a single query moves Recall by ~4 points.
+- [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files (copies) and 100
+  queries (English for now; Hebrew queries are added in Phase 5), starting with ~30 written from real
+  needs. Labeling by pooling: for each query, the runner shows the top results of several methods and
+  the owner ticks the relevant ones. The README numbers come from it.
+- [ ] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
+  follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 11
+  storage profiles depend on it); models without it stay in only as a Hebrew-quality yardstick. Other
+  criteria: maximum input length against the chunk size, CPU speed, and Hebrew. Any model change after
+  real data is indexed means a full re-index.
   - multilingual-e5-small (the CI default);
   - multilingual-e5-large-instruct and bge-m3 (MIT) — older but proven on Hebrew: every top-3
-    solution of the MAFAT Hebrew retrieval challenge was built on e5-large or bge-m3;
+    solution of the MAFAT Hebrew retrieval challenge was built on e5-large or bge-m3 (no Matryoshka:
+    the Hebrew yardstick);
   - Qwen3-Embedding-0.6B (Apache 2.0) and Nemotron-3-Embed-1B (OpenMDW-1.1);
   - EmbeddingGemma 2 (Apache 2.0) — the simplest option: one model for text and images (Phase 6),
-    in one vector space. Test it first; replace only the text model if the evaluation shows a gap.
+    in one vector space. Test it first; replace only the text model if the evaluation shows a gap;
+  - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024).
   Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.
+  **One model or two** (text and images): Phase 2 picks the text model and prefers one that also
+  embeds images when it scores within a few points of the best; the final call is made in Phase 6 with
+  image queries. Either way works: a separate image index is merged by rank.
 - [ ] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
   (Matryoshka 256) and 1-byte vectors (int8) in the HNSW index: disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
+- [ ] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
+  vectors between files with the same content hash changes the database layout, and this phase's model
+  switch forces a full re-index anyway, so it is the cheapest moment. Results would list every location.
 - [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
   (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
   and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is
-  MIT; import-test it under Smart App Control first.
+  MIT; import-test it under Smart App Control first. **Target** (owner, 2026-12-06): the first indexing
+  of the owner's real folders takes 1–3 hours. A count-only scan first reads the text of those folders
+  without running the model, to learn how much text there really is (office files are mostly images
+  and formatting); with the measured speed, it decides whether ONNX int8 is required or a bonus. The
+  same count feeds Phase 11's size estimates.
 - [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
@@ -338,11 +364,18 @@ In the Vault: `Metrics.md` with the first table.
 
 ---
 
-## Phase 4 — API + web UI
-**Goal:** a convenient interface for demos, and E2E tests of the UI.
+## Phase 4 — Desktop app + local service
+**Goal:** a minimal desktop search window (owner, 2026-12-06), in the style of the Claude desktop
+app's quick-entry box: a global keyboard shortcut opens a small floating search box, results appear
+under it as you type, and Enter opens the file at the right page. Everything else stays minimal.
 
 **Tasks**
-- [ ] **FastAPI:**
+- [ ] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
+  candidate: pywebview (BSD-3-Clause), which shows our own HTML UI in Windows' built-in WebView2, so
+  the same pages are tested with Playwright. Alternatives: Tauri (needs a Rust toolchain), Electron
+  (heavy), Qt (LGPL, against the policy). Global shortcut and tray icon through the Windows API if
+  possible, without new dependencies. Import-test under Smart App Control first.
+- [ ] **Local service** (FastAPI), which the window talks to:
   ```
   POST /api/search        {query, filters?, top?, rerank?} → results[]
   GET  /api/files/{id}    → metadata
@@ -353,27 +386,35 @@ In the Vault: `Metrics.md` with the first table.
   GET  /healthz
   ```
 - [ ] Pydantic models for every request and response, automatic OpenAPI.
-- [ ] **Local security:** listen on `127.0.0.1` only, CORS closed, and check that every file path is
-  inside the indexed folders (path traversal protection).
-- [ ] **UI** (Jinja2 + HTMX): search box, results with snippet, match reason, location and filters.
-  `dir="auto"` on all user text from the start (free now, and ready for Hebrew in Phase 5).
+- [ ] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every
+  start that each request must carry, and a check of the `Host` header: any website you visit can send
+  requests to a server on your own computer. Every file path is checked to be inside the indexed
+  folders (path traversal protection).
+- [ ] **UI** (Jinja2 + HTMX, shown in the window): search box, results with snippet, match reason,
+  location and filters; keyboard-first (arrows, Enter, Esc). `dir="auto"` on all user text from the
+  start (free now, and ready for Hebrew in Phase 5).
+- [ ] **Minimal settings:** indexed folders, excluded folders (owner's privacy question), and "Delete
+  the index".
+- [ ] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,
+  caches), never the user's files.
 - [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
   isn't, the CLI loads the model itself.
 
 **Tests**
-- Unit: schema validation and path traversal protection.
-- Integration: `TestClient` for every endpoint.
+- Unit: schema validation, path traversal protection, the token and `Host` checks.
+- Integration: `TestClient` for every endpoint, with and without the token.
 - **E2E (Playwright):** open the page, search, correct first result, highlighted snippet, clicking a
   result opens the preview, and filtering by type.
 - E2E API: a real server running in the background, with httpx against every flow.
+- Windows smoke test: the desktop window starts and the shortcut is registered.
 
 **CI:** an `e2e-ui` job that installs Playwright browsers and saves screenshots and traces as artifacts
 when a test fails.
 
-**Definition of Done:** a full demo in the browser, Playwright green, `v0.4.0`, and a screenshot in the
-README.
+**Definition of Done:** a full demo in the desktop window, Playwright green, `v0.4.0`, and a screenshot
+in the README.
 
 ---
 
@@ -454,10 +495,10 @@ to the matching documents.
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU);
   fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
-  **Test-only reference:** jina-clip-v2 (CC BY-NC 4.0, so never the default) is measured next to them,
-  to know how much quality the commercial-use rule costs; it was trained on text-rich images, which
-  also matters for Phase 10's scanned pages. If it is much better, the owner decides then: keep the
-  rule, or offer it as an opt-in setting (off by default, license shown). Owner, 2026-12-06.
+  Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
+  trained on images that contain text, tables and charts, which also matters for Phase 10's scanned
+  pages). **One model or two** (text and images) is decided here with the image queries; Phase 2
+  already prefers a text model that also embeds images.
 - [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
   scores from different models are not comparable.
 - [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
@@ -498,6 +539,12 @@ to the matching documents.
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.
 - [ ] **Deletions:** remove the chunks, vectors and FTS rows.
+- [ ] **Drives that come and go** (owner, 2026-12-06): availability is tracked per indexed folder.
+  When a USB or network drive is missing, the reconciliation scan skips it: its files stay in the
+  index marked offline (shown greyed out), nothing is deleted or written, and they are back when the
+  drive reconnects.
+- [ ] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
+  every location of a file.
 - [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
 - [ ] **Initial indexing:** in the background at low process priority; resumable (every finished file
   is recorded, so a shutdown resumes from the next file); user folders (Documents, Desktop, Pictures)
@@ -531,9 +578,11 @@ to the matching documents.
   50 chunks; the exact number is set by the measured CPU latency. Candidates: bge-reranker-v2-m3
   (Apache 2.0, 568M cross-encoder — all top-3 MAFAT Hebrew solutions used it) and
   Qwen3-Reranker-0.6B (Apache 2.0; higher multilingual scores in Qwen's own runs, but an LLM-style
-  model that may be slower on CPU — measure).
+  model that may be slower on CPU — measure), and jina-reranker-v3 (CC BY-NC 4.0, allowed by ADR-014),
+  compared on our own queries rather than published scores.
 - [ ] Final file score by max over chunks after reranking, and a minimum score threshold: below it,
-  show "No results found" instead of the least-bad match. Calibrated on the `no_answer` queries.
+  show "No results found" instead of the least-bad match. Calibrated on the `no_answer` queries,
+  and re-calibrated after every model change (the threshold is model-specific).
 - [ ] Show the fast (not yet reranked) results first, and re-order when reranking finishes.
 - [ ] A `rerank` switch in the API, UI and config.
 - [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
@@ -603,11 +652,11 @@ plan, 2026-12-06).
    challenger is RapidOCR (PaddleOCR's models on ONNX Runtime, pip-only). ADR-012: OCR engine.
    Rendering pages uses pypdfium2 (no new PDF library); pillow (MIT-CMU) becomes a runtime
    dependency.
-2. **One image vector per page,** made with the Phase 6 image model (EmbeddingGemma 2 first,
-   SigLIP 2 as fallback; both Apache 2.0). Pages stay findable where OCR fails, and one vector per
-   page adds negligible storage. (jina-clip-v2 is excluded: CC BY-NC 4.0, non-commercial.) If the
-   text model (ADR-005) is a different model from the image model, the page-image vectors live in the
-   image index and are merged with the text results by rank, as photos are in Phase 6.
+2. **One image vector per page,** made with the image model Phase 6 picks (EmbeddingGemma 2,
+   jina-clip-v2 or SigLIP 2). Pages stay findable where OCR fails, and one vector per page adds
+   negligible storage. If the text model (ADR-005) is a different model from the image model, the
+   page-image vectors live in the image index and are merged with the text results by rank, as photos
+   are in Phase 6.
 3. **OCR confidence** is stored per page; low-confidence pages give more weight to the page-image
    vector in search (in that merge).
 
@@ -666,7 +715,8 @@ to be more accurate.
 Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from
 the model registry's Matryoshka sizes, and a model without them offers only its native size (the
 choice is hidden); vectors are re-normalized after shortening; the HNSW settings pass the ≥ 0.99
-recall test in every profile.
+recall test in every profile. Size and accuracy estimates are measured on the chosen model and
+re-measured after any model change (today's 916 bytes per chunk is e5-small's 384 dimensions).
 
 **Tasks**
 - [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
@@ -725,6 +775,16 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
   Optional: bundle the model files for machines without internet.
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
+- [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
+  - more file types: PowerPoint and Excel (MIT-licensed readers); old `.doc` files get a name-only
+    entry (reading them needs LibreOffice);
+  - `build` and `dist` folders are skipped only inside code projects (recognised by a project file
+    such as `pyproject.toml` or `package.json` next to them), so a user's own "Build" folder stays;
+  - privacy: decide on encrypting the index (SQLCipher, with the key protected by Windows); even
+    without stored text, vectors can be partly turned back into text;
+  - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
+    signing for open-source projects): Smart App Control blocks unsigned programs on other machines.
+    Without an installer, `uv tool install` plus `python -m deepsearch` works.
 - [ ] `v1.0.0` with a GitHub Release.
 - [ ] Vault: project summary, full Interview Prep and a LinkedIn post (draft).
 

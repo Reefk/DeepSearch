@@ -236,11 +236,17 @@ almost every later decision (model, chunk size, storage profiles, score threshol
 - [ ] `queries.jsonl` format:
   ```json
   {"id": "en-012", "query": "summary of the lecture on neural networks", "lang": "en",
-   "type": "paraphrase", "relevant": {"lectures/nn_summary.pdf": 2, "notes/dl.md": 1}}
+   "type": "paraphrase", "author": "claude",
+   "relevant": {"study/ml/lecture-neural-networks.pdf": 2, "study/ml/exam-notes-gradient-descent.md": 1}}
   ```
-  Types: `keyword`, `paraphrase`, `filter`, `no_answer` (no file is relevant; calibrates the minimum
+  Types: `keyword`, `paraphrase`, `identifier` (an ID such as `INV-2024-11`), `file_name` (words
+  from the file's name or folder), `filter`, `no_answer` (no file is relevant; calibrates the minimum
   score threshold, which is model-specific and re-tuned after every model change), `cross_lingual`
-  (from Phase 5), `image` (from Phase 6).
+  (from Phase 5), `image` (from Phase 6). Identifiers and file names are where keyword search should
+  beat semantic search, so they get their own types for Phase 3's comparison. `author` (`claude` or
+  `owner`) shows whether Claude's queries, written after reading the documents, score higher than
+  the owner's. Grades: 2 = the answer, 1 = partly relevant, not listed = 0. A unit test checks the
+  format and that every listed file exists (`tests/unit/test_eval_queries.py`).
 - [ ] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
   latency, broken down by language and type (language matters from Phase 5).
 - [ ] **Runner:** runs all queries against a given configuration and produces
@@ -251,6 +257,11 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   `no_answer`), plus ~10 written by the owner from the file titles only, so the set doesn't just reuse
   the documents' wording. Relevance graded 0–2; the owner reviews and has the final say. The fixture
   corpus first grows from 24 to ~100 files: with 24, a single query moves Recall by ~4 points.
+  Progress (2026-12-06): the corpus has 100 files in folders (`work/`, `study/`, `home/`, `personal/`,
+  `travel/`, `tech/`, `community/`), with deliberate near-neighbours (three invoices from the same
+  studio, two incident reports, three insurance documents, two council minutes) and five long
+  documents whose answers sit deep inside; 48 queries by Claude are in `eval/queries/fixture-en.jsonl`;
+  the owner's ~10 are next.
 - [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files (copies) and 100
   queries (English for now; Hebrew queries are added in Phase 5), starting with ~30 written from real
   needs. Labeling by pooling: for each query, the runner shows the top results of several methods and

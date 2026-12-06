@@ -1,0 +1,48 @@
+{"id": "en-001", "query": "INV-2024-11", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/invoices/invoice-INV-2024-11.docx": 2}}
+{"id": "en-002", "query": "OPS-2291", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/meetings/meeting-notes-q3-planning.txt": 2}}
+{"id": "en-003", "query": "INC-4502", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/incidents/incident-report-INC-4502.txt": 2}}
+{"id": "en-004", "query": "RK-20417", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"travel/hotel-reservation-kyoto.txt": 2}}
+{"id": "en-005", "query": "policy HI-4410-2025", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/insurance/home-insurance-policy.pdf": 2}}
+{"id": "en-006", "query": "error code E18", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/manuals/washing-machine-error-codes.txt": 2}}
+{"id": "en-007", "query": "LISSW10442", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"personal/letters/complaint-letter-lost-luggage.docx": 2}}
+{"id": "en-008", "query": "sourdough starter hydration", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"home/recipes/recipe-sourdough-bread.txt": 2}}
+{"id": "en-009", "query": "espresso machine descaling", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"home/manuals/espresso-machine-manual.pdf": 2}}
+{"id": "en-010", "query": "Gini impurity random forests", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"study/ml/lecture-decision-trees.pdf": 2}}
+{"id": "en-011", "query": "ssh-copy-id ed25519 key", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"tech/ssh-keys-setup.md": 2}}
+{"id": "en-012", "query": "Mill Road car park contract", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"community/city-council-minutes-parking.pdf": 2, "community/city-council-minutes-bike-lanes.pdf": 1}}
+{"id": "en-013", "query": "parental leave weeks", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"work/hr/employee-handbook.pdf": 2}}
+{"id": "en-014", "query": "Douro valley boat trip cost", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"travel/travel-journal-portugal.txt": 2}}
+{"id": "en-015", "query": "etl backfill date range", "lang": "en", "type": "keyword", "author": "claude", "relevant": {"tech/data-pipeline-runbook.pdf": 2}}
+{"id": "en-016", "query": "amount billed to the bread shop for its new brand artwork", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/invoices/invoice-INV-2024-11.docx": 2, "work/invoices/invoice-INV-2025-03.pdf": 1}}
+{"id": "en-017", "query": "how do I remove limescale from the coffee maker", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"home/manuals/espresso-machine-manual.pdf": 2}}
+{"id": "en-018", "query": "why did the public API return bad gateway errors in March", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/incidents/server-incident-report.txt": 2}}
+{"id": "en-019", "query": "the night the main database could not save anything because storage ran out", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/incidents/incident-report-INC-4502.txt": 2}}
+{"id": "en-020", "query": "lessons from the outage when a domain name record vanished during the provider switch", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/incidents/postmortem-dns-outage.md": 2}}
+{"id": "en-021", "query": "does a good night's rest help you remember what you studied", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"study/papers/sleep-and-memory-review.pdf": 2}}
+{"id": "en-022", "query": "can regular walking keep an older brain sharp", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"study/papers/exercise-and-memory-study.pdf": 2}}
+{"id": "en-023", "query": "techniques to keep a neural network from memorizing its training examples", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"study/ml/lecture-neural-networks.pdf": 2, "study/ml/lecture-convolutional-networks.pdf": 1}}
+{"id": "en-024", "query": "what happens to vacation days I don't use this year", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/hr/employee-handbook.pdf": 2, "work/hr/job-offer-letter.docx": 1}}
+{"id": "en-025", "query": "can I do my job from another country for a few weeks", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/hr/employee-handbook.pdf": 2, "work/hr/remote-work-request.txt": 1}}
+{"id": "en-026", "query": "what the surprise plumbing repair added to the kitchen budget", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"home/apartment/kitchen-renovation-log.md": 2}}
+{"id": "en-027", "query": "is my house insured if a gale damages the roof", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"home/insurance/home-insurance-policy.pdf": 2}}
+{"id": "en-028", "query": "how to keep a garden waste heap from stinking", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"home/garden/composting-guide.md": 2}}
+{"id": "en-029", "query": "what to bring for a week of swimming and sun in Greece", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"travel/packing-list-beach-holiday.txt": 2}}
+{"id": "en-030", "query": "is the high-speed rail ticket for tourists valid on the fastest trains", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"travel/japan-rail-pass-notes.md": 2}}
+{"id": "en-031", "query": "getting my money back for the client visit to Germany", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"work/finance/expense-report-berlin-trip.docx": 2, "work/hr/employee-handbook.pdf": 1}}
+{"id": "en-032", "query": "experiment showing that heat destroys a catalyst found in potatoes", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"study/biology/lab-report-enzyme-activity.docx": 2}}
+{"id": "en-033", "query": "which electric bike goes furthest on one charge", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"home/bike/e-bike-comparison.docx": 2}}
+{"id": "en-034", "query": "why we chose the five-year fixed home loan", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"personal/finance/mortgage-comparison.md": 2}}
+{"id": "en-035", "query": "how to take back a change that is already on the shared server", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"tech/git-cheatsheet.md": 2}}
+{"id": "en-036", "query": "keep each project's Python packages separate", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"tech/python-virtual-environments.md": 2}}
+{"id": "en-037", "query": "tips for sticking with a daily reading routine", "lang": "en", "type": "paraphrase", "author": "claude", "relevant": {"personal/habit-tracking.md": 2, "personal/new-year-goals-2025.md": 1}}
+{"id": "en-038", "query": "kyoto itinerary", "lang": "en", "type": "file_name", "author": "claude", "relevant": {"travel/kyoto-itinerary.md": 2, "travel/hotel-reservation-kyoto.txt": 1, "travel/japan-rail-pass-notes.md": 1}}
+{"id": "en-039", "query": "q4 planning meeting notes", "lang": "en", "type": "file_name", "author": "claude", "relevant": {"work/meetings/meeting-notes-q4-planning.txt": 2, "work/meetings/meeting-notes-q3-planning.txt": 1}}
+{"id": "en-040", "query": "apartment lease summary", "lang": "en", "type": "file_name", "author": "claude", "relevant": {"home/apartment/apartment-lease-summary.docx": 2}}
+{"id": "en-041", "query": "thesis proposal", "lang": "en", "type": "file_name", "author": "claude", "relevant": {"study/thesis/thesis-proposal-data-pipelines.docx": 2}}
+{"id": "en-042", "query": "packing list", "lang": "en", "type": "file_name", "author": "claude", "relevant": {"travel/packing-list-iceland.txt": 2, "travel/packing-list-beach-holiday.txt": 2, "travel/camping-gear-list.txt": 1}}
+{"id": "en-043", "query": "how to change a flat tire on a car", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-044", "query": "transcript of the Q3 2025 earnings call", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-045", "query": "wedding guest list and seating plan", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-046", "query": "how to file a patent application", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-047", "query": "chocolate chip cookie recipe", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-048", "query": "Python asyncio event loop tutorial", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}

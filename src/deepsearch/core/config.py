@@ -83,6 +83,21 @@ class ModelSettings(_Section):
 
 class StorageSettings(_Section):
     db_path: Path = Path("data/deepsearch.db")
+    vectors_path: Path = Path("data/vectors.usearch")
+    """The vector index (HNSW graph + the only copy of the vectors, ADR-003)."""
+
+
+class VectorIndexSettings(_Section):
+    """The HNSW graph (ADR-003). Defaults pass the >= 0.99 recall test; measured 2026-12-06."""
+
+    connectivity: int = Field(default=16, ge=4, le=64)
+    """Links per vector. More links: a little more accurate, a bigger file (at 384 dims: 16 -> 916
+    bytes per chunk, 32 -> 1,044). Fixed when the index is built."""
+    expansion_add: int = Field(default=128, ge=16)
+    """How many candidates are looked at when a vector is added (the graph's quality)."""
+    expansion_search: int = Field(default=512, ge=16)
+    """How many candidates a search looks at. 64 (the library's default) found only 84% of the true
+    top 10 on 150,000 text-like vectors; 512 found 100%, in under 2 ms."""
 
 
 class Settings(_Section):
@@ -90,6 +105,7 @@ class Settings(_Section):
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     models: ModelSettings = Field(default_factory=ModelSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
+    vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
 
 
 def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:

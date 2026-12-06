@@ -182,7 +182,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   `deepsearch models download`; after that they load from the local cache only (`HF_HUB_OFFLINE=1` in
   tests). `index` and `search` never use the network: if the model is missing, they stop with a message
   that says how to download it.
-- [ ] **Vector index** (`store/vectors.py`): an **HNSW** index from the start (owner's decision,
+- [x] **Vector index** (`store/vectors.py`): an **HNSW** index from the start (owner's decision,
   2026-12-05), keyed by chunk_id, with add, delete and save/load, behind a `VectorIndex` interface.
   Library: `usearch` (Apache 2.0: real deletes, float16 storage, loads under Smart App Control;
   `hnswlib` only marks deletions and `faiss` cannot delete from an HNSW index).
@@ -192,20 +192,30 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   file, then rename); after a crash only the `pending` files are embedded again. Clean-ups rebuild from
   the vectors stored inside the HNSW file. If the file itself is lost, everything is embedded again.
   Recorded in ADR-003.
+  Done (2026-12-06): `HnswIndex` with add (replaces an existing vector), remove, search, read-back,
+  `rebuilt()`, atomic save/load. Settings in `config.yaml` (`vector_index:`): connectivity 16,
+  expansion_add 128, **expansion_search 512** (the library's 64 found only 84% of the true top 10
+  at 150,000 text-like vectors; 512 found 100% in under 2 ms). usearch can't open paths with
+  non-English letters on Windows, so Python writes the file (cost: a second copy in memory while
+  saving).
+  916 bytes per chunk at 384 dims (~650 MB per GB of text).
 - [ ] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
   vectors), top-k chunks, aggregate per file by max, and return the locator of the best chunk.
 - [ ] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
   recorded and indexing continues.
 - [ ] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
   `rich`. Heavy libraries (torch) are imported only by the commands that need them.
-- [ ] ADR-003: HNSW library and keeping the index consistent with SQLite.
+- [x] ADR-003: HNSW library and keeping the index consistent with SQLite
+  (`docs/adr/ADR-003-vector-index.md`).
 - [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).
 
 **Tests**
 - Unit: chunker (boundaries, overlap, locator), every extractor on fixture files, vector index (add,
   delete, search, save/load), per-file aggregation.
-- Unit: HNSW recall@10 against exact (brute-force) search is at least 0.99 on random vectors, so the
-  approximate index never silently costs quality.
+- Unit: HNSW recall@10 against exact (brute-force) search is at least 0.99 on text-like vectors, so
+  the approximate index never silently costs quality, and the library's default of 64 candidates
+  fails it. (Not on uniformly random vectors: in 384 dimensions they are all about equally far
+  apart, a case no real data has; ADR-003.)
 - Unit: queries are encoded with the query prompt and documents with the document prompt (forgetting
   this silently hurts accuracy).
 - Integration: index the fixture corpus with the real small model (marked `@pytest.mark.integration`,

@@ -447,6 +447,10 @@ to the matching documents.
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU);
   fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
+  **Test-only reference:** jina-clip-v2 (CC BY-NC 4.0, so never the default) is measured next to them,
+  to know how much quality the commercial-use rule costs; it was trained on text-rich images, which
+  also matters for Phase 10's scanned pages. If it is much better, the owner decides then: keep the
+  rule, or offer it as an opt-in setting (off by default, license shown). Owner, 2026-12-06.
 - [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
   scores from different models are not comparable.
 - [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path

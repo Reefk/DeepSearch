@@ -1,0 +1,21 @@
+Q4 Planning Meeting - Notes
+Date: 2025-10-06
+Attendees: Dana, Marcus, Priya, Tom
+
+1. Mobile app
+Marcus reported that the redesigned mobile app launched on 22 September. The rollout went smoothly, but the support inbox and the issue tracker have filled up: there are 140 open bug reports, most of them minor layout problems on older phones. The team agreed that the backlog needs an owner before any new features are planned.
+
+2. Release calendar
+Dana confirmed the code freeze: no feature merges from 15 December to 5 January. Only security fixes and critical bug fixes may be released during that window. Teams should plan their year-end work so that nothing risky is left for the last week.
+
+3. Hiring
+Priya explained that there is a hiring freeze until Q1. The single exception is one backend role, because the payments service has only two maintainers. She will keep that job post open and pause the other open positions.
+
+4. Budget
+Tom reported that after the staging shutdown the cloud bill is back within 2 percent of plan. The automatic shutdown of the staging servers outside working hours now saves money every month, and he will review the numbers again in December.
+
+Action items
+- Marcus: triage the bug backlog and group the 140 reports by severity (ticket OPS-2310).
+- Priya: finalize the job description for the one backend role.
+- Tom: send the December cloud cost review.
+- Dana: publish the code freeze dates to the wider team.

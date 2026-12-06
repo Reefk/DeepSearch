@@ -41,7 +41,7 @@ def test_corpus_files_come_back_page_by_page(doc: PdfDoc) -> None:
 
 
 def test_windows_line_endings_from_pdfium_are_unified() -> None:
-    for segment in extract(CORPUS / "car-insurance-policy.pdf"):
+    for segment in extract(CORPUS / "home/insurance/car-insurance-policy.pdf"):
         assert "\r" not in segment.text
         assert "\n" in segment.text  # the PDF's line breaks are kept as "\n"
 

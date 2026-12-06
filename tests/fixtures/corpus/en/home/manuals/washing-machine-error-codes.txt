@@ -1,0 +1,16 @@
+AquaLine WM-8 washing machine - error codes
+
+If the display shows an error code, stop the program and read the entry below before calling service.
+
+E10 - Water supply problem. The machine is not filling. Check that the tap is open and that the inlet hose is not kinked, then clean the small filter at the end of the hose.
+
+E18 - Drain pump blocked. The water is not leaving the drum. Switch the machine off, wait ten minutes, and clean the pump filter behind the bottom-right flap. Keep a towel and a shallow tray ready, because some water will run out.
+
+E21 - Door lock fault. The door is not closing properly or the lock does not respond. Open and close the door firmly, and check that no clothes are caught in the seal.
+
+E35 - Overheating. The heating element or the electronics are too hot. Turn the machine off, leave it for 30 minutes and start a cold rinse program. If the code returns, call service.
+
+E40 - Unbalanced load. The drum cannot spin because the laundry is lumped on one side. Pause the program, spread the clothes evenly, and add a few more items if the load is very small.
+
+Notes
+Never open the door by force while the drum is turning. Unplug the machine before cleaning any filter.

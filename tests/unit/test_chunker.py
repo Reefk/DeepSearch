@@ -205,7 +205,11 @@ def test_a_huge_paragraph_is_not_counted_over_and_over() -> None:
     assert counted <= 4 * len(text)
 
 
-@pytest.mark.parametrize("path", sorted(CORPUS.iterdir()), ids=lambda path: path.name)
+@pytest.mark.parametrize(
+    "path",
+    sorted(path for path in CORPUS.rglob("*") if path.is_file()),
+    ids=lambda path: path.relative_to(CORPUS).as_posix(),
+)
 def test_every_corpus_file_is_chunked_without_losing_words(path: Path) -> None:
     segments = extract(path)
     chunks = chunk_segments(segments, words, max_tokens=64, overlap_tokens=8)

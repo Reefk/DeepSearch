@@ -30,16 +30,19 @@ def regenerated(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return out_dir
 
 
+def committed_files() -> list[str]:
+    return sorted(p.relative_to(COMMITTED).as_posix() for p in COMMITTED.rglob("*") if p.is_file())
+
+
 def test_corpus_has_the_planned_size_and_formats() -> None:
     names = [doc.name for doc in DOCUMENTS]
-    assert 20 <= len(names) <= 30
+    assert 95 <= len(names) <= 105
     assert len(set(names)) == len(names)
     assert {Path(name).suffix for name in names} == {".txt", ".md", ".docx", ".pdf"}
 
 
 def test_committed_files_match_the_document_list() -> None:
-    committed = sorted(path.name for path in COMMITTED.iterdir())
-    assert committed == sorted(doc.name for doc in DOCUMENTS), f"Run: {REGENERATE}"
+    assert committed_files() == sorted(doc.name for doc in DOCUMENTS), f"Run: {REGENERATE}"
 
 
 @pytest.mark.parametrize("name", [doc.name for doc in DOCUMENTS])

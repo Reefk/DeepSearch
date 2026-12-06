@@ -1,0 +1,10 @@
+One-on-one notes: Priya and Dana
+Date: 2025-08-14
+
+Priya said she wants to lead the backend team within a year, and asked what she should work on to get there. Dana suggested that Priya takes over the onboarding of new hires, because it shows that she can teach and organize people at the same time. Agreed: Priya will run the new-hire onboarding from the next intake onward.
+
+Training: a budget of 1,200 GBP for a Kubernetes certification course was approved. Priya will choose a course provider and book it before the end of the quarter.
+
+Dana will also ask the platform team whether Priya can shadow one on-call week, so that she sees how incidents are handled from the inside.
+
+Next 1:1 in four weeks.

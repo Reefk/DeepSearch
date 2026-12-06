@@ -114,9 +114,9 @@ def write_pdf(doc: PdfDoc, out_dir: Path) -> Path:
 
 def generate(out_dir: Path) -> list[Path]:
     """Write every document in ``DOCUMENTS`` to ``out_dir`` and return the paths."""
-    out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     for doc in DOCUMENTS:
+        (out_dir / doc.name).parent.mkdir(parents=True, exist_ok=True)
         match doc:
             case TextDoc():
                 written.append(write_text(doc, out_dir))

@@ -1,0 +1,18 @@
+Incident INC-4502 - Post-incident summary
+
+What happened
+On 3 June 2025 the primary database stopped accepting writes. The outage lasted from 04:40 to 05:15 UTC, 35 minutes in total. During that time the application could still read data, but every attempt to save an order, a profile change or a new account failed, and users saw an error page when they tried to check out.
+
+Cause
+The disk of the primary database server was full. Log rotation had been misconfigured after an operating system upgrade a few weeks earlier, so old log files were never compressed or deleted. The logs grew to 380 GB and used up all of the remaining space.
+
+How it was found
+A customer support agent noticed a spike in failed checkouts at 04:46 and paged the on-call engineer. The engineer saw a "no space left on device" message in the database log at 04:52.
+
+Fix
+Old logs were archived to cheap storage and removed, which freed more than 300 GB. The log rotation rules were restored and tested. Writes resumed at 05:15 after the database had been checked for corruption.
+
+Prevention
+- A disk alert at 80 percent usage was added for all database servers.
+- The OS upgrade checklist now has a step to verify the log rotation configuration.
+- The on-call runbook has a new section on full disks.

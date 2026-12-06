@@ -36,13 +36,13 @@ def test_corpus_files_come_back_as_their_paragraphs(doc: TextDoc) -> None:
 
 
 def test_a_cp1252_file_is_decoded_correctly() -> None:
-    text = "\n".join(s.text for s in extract(CORPUS / "cafe-review.txt"))
+    text = "\n".join(s.text for s in extract(CORPUS / "personal/reviews/cafe-review.txt"))
     assert "Le Petit Café" in text
     assert "�" not in text  # no replacement characters
 
 
 def test_a_utf8_bom_is_removed() -> None:
-    first = extract(CORPUS / "packing-list-iceland.txt")[0]
+    first = extract(CORPUS / "travel/packing-list-iceland.txt")[0]
     assert not first.text.startswith("﻿")
 
 

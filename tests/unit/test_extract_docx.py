@@ -35,7 +35,7 @@ def test_corpus_files_come_back_block_by_block(doc: DocxDoc) -> None:
 
 
 def test_the_invoice_table_keeps_its_identifier() -> None:
-    text = "\n".join(s.text for s in extract(CORPUS / "invoice-INV-2024-11.docx"))
+    text = "\n".join(s.text for s in extract(CORPUS / "work/invoices/invoice-INV-2024-11.docx"))
     assert "INV-2024-11" in text
 
 

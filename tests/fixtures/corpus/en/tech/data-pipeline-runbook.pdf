@@ -1,0 +1,558 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/Contents 13 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+5 0 obj
+<<
+/Contents 14 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+6 0 obj
+<<
+/Contents 15 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+7 0 obj
+<<
+/Contents 16 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+8 0 obj
+<<
+/Contents 17 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+9 0 obj
+<<
+/Contents 18 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Parent 12 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+10 0 obj
+<<
+/PageMode /UseNone /Pages 12 0 R /Type /Catalog
+>>
+endobj
+11 0 obj
+<<
+/Author (DeepSearch test fixtures) /CreationDate (D:20000101000000+00'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20000101000000+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (\(unspecified\)) /Title (Brightpath Analytics - Nightly ETL Pipeline Runbook) /Trapped /False
+>>
+endobj
+12 0 obj
+<<
+/Count 6 /Kids [ 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R 9 0 R ] /Type /Pages
+>>
+endobj
+13 0 obj
+<<
+/Length 3394
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 719.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F2 18 Tf 22 TL 36.6048 0 Td (Brightpath Analytics - Nightly ETL Pipeline) Tj T* 144.036 0 Td (Runbook) Tj T* -180.6408 0 Td ET
+Q
+Q
+q
+1 0 0 1 78 653.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 50 Tm /F1 10 Tf 12 TL (Overview. The nightly ETL pipeline is the main data job at Brightpath Analytics. It starts every day) Tj T* (at 02:00 UTC and loads 5 sources into the central warehouse: the billing system, the product event) Tj T* -0.057151 Tw (stream, the customer relationship tool, the support ticket system and a set of partner files that arrive) Tj T* 0 Tw (by file transfer. The result feeds the dashboards that the sales and support teams open at the start) Tj T* (of the working day.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 647.8898 cm
+Q
+q
+1 0 0 1 78 581.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 50 Tm /F1 10 Tf 12 TL (Stages. The pipeline has four stages. In the extract stage, each source is copied into a staging) Tj T* -0.130276 Tw (area, unchanged. In the contract check, the staged data is compared with the data contract for each) Tj T* 0 Tw (source: columns, types, allowed values and freshness. In the transform stage, the data is cleaned) Tj T* -0.117627 Tw (and joined into the warehouse tables. In the publish stage, the dashboards' views are refreshed and) Tj T* 0 Tw (a summary message is sent to the data channel.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 575.8898 cm
+Q
+q
+1 0 0 1 78 533.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Normal runtime. A normal run takes about 90 minutes and finishes before 04:00 UTC. The longest) Tj T* (stage is the transform stage, which takes about 50 minutes. If the run is not finished by 05:00 UTC,) Tj T* (the monitoring system raises a warning.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 527.8898 cm
+Q
+q
+1 0 0 1 78 485.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Ownership. The data engineering team owns the pipeline. One engineer is on call each week, and) Tj T* (the rota is on the team calendar. The owners of the source systems are listed in the data contracts) Tj T* (and should be contacted when a problem starts in their system.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 479.8898 cm
+Q
+q
+1 0 0 1 78 437.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL -0.136548 Tw (Where to look. The orchestrator shows each run as a graph of tasks with a color for the status. Logs) Tj T* 0 Tw -0.121436 Tw (for each task can be opened from the graph. The warehouse has a table called run_history with one) Tj T* 0 Tw (row per run and per stage.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 431.8898 cm
+Q
+q
+1 0 0 1 78 377.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Dependencies. The run needs the orchestrator, the staging storage, the warehouse and network) Tj T* -0.020245 Tw (access to the five sources. If several sources fail at the same time, suspect a shared cause such as) Tj T* 0 Tw (a network problem or an expired credential of the pipeline, before you look at each source one by) Tj T* (one.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 371.8898 cm
+Q
+q
+1 0 0 1 78 329.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Access. Engineers on the rota have read access to the logs and the right to rerun single tasks.) Tj T* (Changes to the schedule, to the contracts and to the warehouse tables go through the normal) Tj T* (review process, even during an incident.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 323.8898 cm
+Q
+ 
+endstream
+endobj
+14 0 obj
+<<
+/Length 2773
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 715.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Monitoring. We monitor three things: whether a run started, whether it finished in time, and whether) Tj T* (the data looks right. The first two are checked by the orchestrator. The data check compares the) Tj T* (number of rows of each table with the average of the last 14 days and warns if it differs by more) Tj T* (than 30 percent.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 709.8898 cm
+Q
+q
+1 0 0 1 78 667.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Alerts. A warning is sent to the data channel and does not wake anybody. A critical alert pages the) Tj T* (on-call engineer. The critical alerts are: a run that did not start by 02:30 UTC, a failed contract) Tj T* (check, and a failed publish stage. All alerts link to the failing task and to this runbook.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 661.8898 cm
+Q
+q
+1 0 0 1 78 619.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Dashboards. The pipeline dashboard shows the last 30 runs, the runtime per stage, and the row) Tj T* (counts per table. It is the first place to look when a user says that a number looks wrong. Compare) Tj T* (today's numbers with yesterday's, and check if all five sources delivered data.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 613.8898 cm
+Q
+q
+1 0 0 1 78 571.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Checking freshness. The freshness panel shows the time of the last record from each source. If a) Tj T* (source is more than six hours older than normal, the data of that source is stale, and the) Tj T* (dashboards should show a note to the users.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 565.8898 cm
+Q
+q
+1 0 0 1 78 535.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Silencing alerts. Alerts may only be silenced by the on-call engineer, for a limited time, and with a) Tj T* (note in the data channel that gives the reason.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 529.8898 cm
+Q
+q
+1 0 0 1 78 475.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Weekly review. Every Monday the team looks at the alerts of the previous week. Alerts that fired) Tj T* (without a real problem are tuned or removed, because an alert that people ignore is worse than no) Tj T* (alert. Alerts that came too late are moved to an earlier check. The result of the review is written in) Tj T* (the team notes.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 469.8898 cm
+Q
+q
+1 0 0 1 78 427.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Capacity. The warehouse and the staging storage are checked once a month. If the storage use is) Tj T* (above 75 percent, the team plans a cleanup of old staging data. Staging data older than 30 days) Tj T* (can be deleted after the backfill window has passed.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 421.8898 cm
+Q
+ 
+endstream
+endobj
+15 0 obj
+<<
+/Length 1882
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 727.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Failure: source API rate limit. Symptom: the extract task for one source fails with an HTTP 429) Tj T* (error, or with a message that the rate limit was exceeded. This happens now and then when the) Tj T* (source system is busy at night or when another job uses the same API key at the same time.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 721.8898 cm
+Q
+q
+1 0 0 1 78 679.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (What to do. Do not restart the whole pipeline. Wait for the time that the error message gives,) Tj T* (usually 15 to 60 minutes, and rerun the extract step for that source only. When the extract step) Tj T* (succeeds, the orchestrator continues with the later stages by itself.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 673.8898 cm
+Q
+q
+1 0 0 1 78 631.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Check. After the rerun, open the pipeline dashboard and confirm that the row count of the source is) Tj T* (normal. If the rate limit is exceeded again, look at who else uses the API at that time, and ask the) Tj T* (owner of the source to raise the limit.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 625.8898 cm
+Q
+q
+1 0 0 1 78 583.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Prevention. The extract step uses retries with growing waiting times. If a source regularly runs into) Tj T* (the limit, move its extract to a quieter time or ask for a higher quota. Record each case in the) Tj T* (incident log, even if it was solved by a rerun.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 577.8898 cm
+Q
+q
+1 0 0 1 78 547.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Do not do. Do not run the extract of the same source twice at the same time. Two parallel runs) Tj T* (make the rate limit worse and can create duplicate rows in the staging area.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 541.8898 cm
+Q
+ 
+endstream
+endobj
+16 0 obj
+<<
+/Length 2515
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 727.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Failure: schema change in a source. Symptom: the pipeline stops at the contract check, and a) Tj T* (critical alert names the source and the column that changed. A column was renamed, removed, or) Tj T* (changed to another type, or a new value appeared that the contract does not allow.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 721.8898 cm
+Q
+q
+1 0 0 1 78 679.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Why the pipeline stops. The contract check is designed to stop the pipeline before bad data) Tj T* (reaches the warehouse. It is better that a dashboard is late than that it shows wrong numbers. The) Tj T* (staged data is kept, so no data is lost.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 673.8898 cm
+Q
+q
+1 0 0 1 78 619.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (What to do. First, find out if the change is intended. Ask the owner of the source system in the data) Tj T* (channel. If the change was a mistake, ask the owner to revert it, and rerun the pipeline. If the) Tj T* (change is intended, update the data contract for the source and the affected transformation. Both) Tj T* (changes need a review by a second engineer.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 613.8898 cm
+Q
+q
+1 0 0 1 78 559.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (After the fix. Once the contract and the transformation are updated, the data that was not loaded) Tj T* (must be filled in. Run a backfill for the days that were missing, as described in the next section.) Tj T* (Then check the row counts and tell the consumers of the dashboards that the data is complete) Tj T* (again.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 553.8898 cm
+Q
+q
+1 0 0 1 78 511.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Communication. Post a short message to the data channel as soon as the pipeline stops: which) Tj T* (source, what changed, and when the dashboards will be ready. Update the message when the) Tj T* (situation changes.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 505.8898 cm
+Q
+q
+1 0 0 1 78 451.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Examples. Typical schema changes are a column that is renamed from customer_id to client_id, a) Tj T* (date column that now arrives as text, and a status field with a new value such as paused. All three) Tj T* (are caught by the contract check, and none of them should be fixed by loosening the contract) Tj T* (without talking to the owner of the source.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 445.8898 cm
+Q
+ 
+endstream
+endobj
+17 0 obj
+<<
+/Length 2113
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 727.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Backfill. A backfill loads data again for a past period. Use it after a long outage, after a fix to a) Tj T* (transformation, or after a schema change in a source. A backfill always runs for whole days, and it) Tj T* (replaces the data of those days in the warehouse tables.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 721.8898 cm
+Q
+q
+1 0 0 1 78 667.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL -0.103886 Tw (Command. To backfill a date range, run the command etl backfill --from 2025-01-01 --to 2025-01-07) Tj T* 0 Tw (from the operations host. Both dates are included, so this example loads seven days: from 1) Tj T* (January to 7 January 2025. The tool asks for confirmation and shows the tables that will be) Tj T* (changed.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 661.8898 cm
+Q
+q
+1 0 0 1 78 631.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Dry run. Add the option --dry-run to see what would happen without changing any data. Use it) Tj T* (whenever you are not sure about the range.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 625.8898 cm
+Q
+q
+1 0 0 1 78 583.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Size of the range. For ranges longer than 14 days, split the backfill into several runs of one week) Tj T* (each, and run them one after another. Long runs put a lot of load on the source systems and may) Tj T* (trigger the rate limit.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 577.8898 cm
+Q
+q
+1 0 0 1 78 535.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Checks. After the backfill, compare the row counts for each day in the range with the counts in the) Tj T* (staging area. Check the dashboard for the period. Make a note in the incident log: the range, the) Tj T* (reason, the engineer, and the time it took.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 529.8898 cm
+Q
+q
+1 0 0 1 78 499.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 14 Tm /F1 10 Tf 12 TL (Do not do. Do not run a backfill while the nightly run is going, which is between 02:00 and 04:00) Tj T* (UTC. Both jobs write to the same tables.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 493.8898 cm
+Q
+ 
+endstream
+endobj
+18 0 obj
+<<
+/Length 2511
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+1 0 0 1 78 715.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Escalation. If the pipeline fails, the on-call data engineer works through this runbook. The rule for) Tj T* (escalation is simple: page the on-call data engineer after 2 failed reruns. This means that the first) Tj T* (two reruns are done by whoever sees the alert, for example a colleague in the data channel, and) Tj T* (from the third failure the person on call decides.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 709.8898 cm
+Q
+q
+1 0 0 1 78 655.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 38 Tm /F1 10 Tf 12 TL (Escalation steps. First, the on-call data engineer looks at the logs and decides whether the problem) Tj T* (is in the pipeline or in a source. Second, if the problem is in a source, they contact the owner of that) Tj T* (source system. Third, if the pipeline will not be ready by 07:00 UTC, they tell the head of data and) Tj T* (the support team, so that the customer-facing teams know that numbers may be late.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 649.8898 cm
+Q
+q
+1 0 0 1 78 607.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Severity. A failure is severe if the dashboards for customers are affected, or if wrong data could) Tj T* (have been shown. In that case, open an incident, name an incident lead, and use the incident) Tj T* (process of the company.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 601.8898 cm
+Q
+q
+1 0 0 1 78 559.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (After the incident. Write a short post-incident review within five working days. Include the timeline,) Tj T* (the cause, the fix, and what we will change so that it does not happen again. Where a check or a) Tj T* (contract could have caught the problem, add it.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 553.8898 cm
+Q
+q
+1 0 0 1 78 511.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Contacts. The on-call phone number and the contacts of the owners of the sources are in the) Tj T* (on-call tool. Keep this runbook up to date: if you find a missing step during an incident, fix the) Tj T* (runbook the same week.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 505.8898 cm
+Q
+q
+1 0 0 1 78 463.8898 cm
+q
+0 0 0 rg
+BT 1 0 0 1 0 26 Tm /F1 10 Tf 12 TL (Handover. At the end of the week the engineer on call writes a short handover note for the next) Tj T* (person: which alerts fired, which reruns were needed, and which problems are still open. A good) Tj T* (handover note saves the next engineer an hour on the first morning.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 78 457.8898 cm
+Q
+ 
+endstream
+endobj
+xref
+0 19
+0000000000 65535 f 
+0000000061 00000 n 
+0000000102 00000 n 
+0000000209 00000 n 
+0000000321 00000 n 
+0000000526 00000 n 
+0000000731 00000 n 
+0000000936 00000 n 
+0000001141 00000 n 
+0000001346 00000 n 
+0000001551 00000 n 
+0000001621 00000 n 
+0000001951 00000 n 
+0000002041 00000 n 
+0000005487 00000 n 
+0000008312 00000 n 
+0000010246 00000 n 
+0000012813 00000 n 
+0000014978 00000 n 
+trailer
+<<
+/ID 
+[<49b9b24e3f560312922cafb421c8b50e><49b9b24e3f560312922cafb421c8b50e>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 11 0 R
+/Root 10 0 R
+/Size 19
+>>
+startxref
+17541
+%%EOF

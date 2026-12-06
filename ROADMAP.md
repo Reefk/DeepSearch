@@ -168,7 +168,10 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
     e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
   - `FakeEmbedder`: a deterministic vector from a hash, for unit tests without a model.
-- [ ] **Model registry:** model name, pinned Hugging Face revision, native dimensions and supported
+
+  Progress: the interface and `FakeEmbedder` are done (task 5); `SentenceTransformerEmbedder`
+  comes with the real model in task 6.
+- [x] **Model registry:** model name, pinned Hugging Face revision, native dimensions and supported
   Matryoshka sizes, query and document prompts, and license (commercial use required). Vectors are
   re-normalized after Matryoshka truncation. The initial default model is `multilingual-e5-small` —
   multilingual on purpose, so Phase 5 doesn't need a new index design. The final choice is made in

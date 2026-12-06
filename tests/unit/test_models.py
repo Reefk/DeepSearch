@@ -1,0 +1,178 @@
+"""Model registry, the Embedder vector helpers and the FakeEmbedder."""
+
+import dataclasses
+import os
+import re
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from deepsearch.core.config import Settings
+from deepsearch.models.embedder import Embedder, Passage, normalize, shorten
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.registry import MODELS, ModelError, ModelSpec, get_model
+
+E5 = "intfloat/multilingual-e5-small"
+
+
+# --- registry ---------------------------------------------------------------------------------
+
+
+def test_the_default_model_is_registered() -> None:
+    spec = get_model(Settings().models.embedder)
+    assert (spec.name, spec.dims, spec.max_tokens) == (E5, 384, 512)
+
+
+@pytest.mark.parametrize("spec", MODELS.values(), ids=lambda spec: spec.name)
+def test_every_model_is_pinned_and_allows_commercial_use(spec: ModelSpec) -> None:
+    assert re.fullmatch(r"[0-9a-f]{40}", spec.revision)  # a full commit, not a branch like "main"
+    assert spec.commercial_use
+    assert spec.license
+    assert spec.dims > 0
+    assert spec.max_tokens > 0
+    assert all(0 < size < spec.dims for size in spec.matryoshka_dims)
+
+
+def test_an_unknown_model_names_the_known_ones() -> None:
+    with pytest.raises(ModelError, match=f"Known models: {E5}"):
+        get_model("bert-base-uncased")
+
+
+def test_e5_queries_and_documents_get_their_own_prompts() -> None:
+    spec = get_model(E5)
+    assert spec.format_query("tomato care") == "query: tomato care"
+    assert spec.format_document("Water daily.") == "passage: Water daily."
+    assert (
+        spec.format_document("Water daily.", title="growing tomatoes (garden)")
+        == "passage: growing tomatoes (garden)\n\nWater daily."
+    )
+
+
+def test_an_empty_title_means_no_title() -> None:
+    assert get_model(E5).format_document("x", title="") == "passage: x"
+
+
+def test_prompts_keep_hebrew_and_braces_exactly() -> None:
+    spec = get_model(E5)
+    assert spec.format_query("מה התקציב של {Q3}?") == "query: מה התקציב של {Q3}?"
+    assert spec.format_document("{x}", title="{y}") == "passage: {y}\n\n{x}"
+
+
+def spec_with(**changes: object) -> ModelSpec:
+    return dataclasses.replace(get_model(E5), **changes)  # type: ignore[arg-type]
+
+
+def test_a_template_without_text_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"\{text\}"):
+        spec_with(query_template="query:")
+
+
+def test_a_titled_template_without_a_title_is_refused() -> None:
+    with pytest.raises(ValueError, match=r"\{title\}"):
+        spec_with(titled_document_template="passage: {text}")
+
+
+def test_only_trained_vector_sizes_are_allowed() -> None:
+    spec = get_model(E5)
+    spec.check_dims(384)
+    with pytest.raises(ModelError, match="not 256"):
+        spec.check_dims(256)
+    spec_with(matryoshka_dims=(256, 128)).check_dims(128)
+
+
+# --- vector helpers ---------------------------------------------------------------------------
+
+
+def test_normalize_gives_length_one_and_leaves_zero_rows_alone() -> None:
+    vectors = normalize(np.array([[3, 4], [0, 0]], dtype=np.float32))
+    np.testing.assert_allclose(vectors, [[0.6, 0.8], [0, 0]])
+    assert vectors.dtype == np.float32
+
+
+def test_shorten_cuts_and_normalizes_again() -> None:
+    vectors = shorten(normalize(np.ones((2, 8), dtype=np.float32)), 4)
+    assert vectors.shape == (2, 4)
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, rtol=1e-6)
+
+
+# --- FakeEmbedder -----------------------------------------------------------------------------
+
+
+def test_the_fake_fits_the_embedder_interface() -> None:
+    embedder: Embedder = FakeEmbedder()  # checked by pyright
+    assert embedder.dims == embedder.spec.dims == 64
+
+
+def test_fake_vectors_have_the_right_shape_type_and_length() -> None:
+    embedder = FakeEmbedder(dims=32)
+    vectors = embedder.embed_documents([Passage("one"), Passage("two words")])
+    assert vectors.shape == (2, 32)
+    assert vectors.dtype == np.float32
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, rtol=1e-6)
+    assert embedder.embed_queries([]).shape == (0, 32)
+
+
+def test_fake_vectors_are_the_same_every_time() -> None:
+    first = FakeEmbedder().embed_queries(["tomato care"])
+    np.testing.assert_array_equal(first, FakeEmbedder().embed_queries(["tomato care"]))
+
+
+def test_fake_vectors_are_the_same_in_another_process() -> None:
+    """Python's own hash() of a string changes from run to run; the fake must not."""
+    code = (
+        "from deepsearch.models.fake import FakeEmbedder;"
+        "print(FakeEmbedder().embed_queries(['tomato care']).tobytes().hex())"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "PYTHONHASHSEED": "1"},
+    )
+    assert result.stdout.strip() == FakeEmbedder().embed_queries(["tomato care"]).tobytes().hex()
+
+
+def test_texts_that_share_words_are_closer() -> None:
+    embedder = FakeEmbedder()
+    [query] = embedder.embed_queries(["tomato watering"])
+    documents = embedder.embed_documents(
+        [Passage("Watering tomato plants every morning"), Passage("Invoice total due in 30 days")]
+    )
+    scores = documents @ query
+    assert scores[0] > scores[1]
+
+
+def test_case_does_not_matter_and_hebrew_words_count() -> None:
+    embedder = FakeEmbedder()
+    np.testing.assert_array_equal(
+        embedder.embed_queries(["Tomato"]), embedder.embed_queries(["tomato"])
+    )
+    [query] = embedder.embed_queries(["תקציב"])
+    documents = embedder.embed_documents([Passage("תקציב שנתי"), Passage("פגישה מחר")])
+    scores = documents @ query
+    assert scores[0] > scores[1]
+
+
+def test_empty_text_still_gets_a_vector() -> None:
+    vectors = FakeEmbedder().embed_documents([Passage(""), Passage("   ")])
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, rtol=1e-6)
+    np.testing.assert_array_equal(vectors[0], vectors[1])
+
+
+def test_a_title_brings_the_first_chunk_closer_to_queries_about_the_file() -> None:
+    embedder = FakeEmbedder()
+    plain, titled = embedder.embed_documents(
+        [Passage("Water daily."), Passage("Water daily.", title="growing tomatoes")]
+    )
+    [query] = embedder.embed_queries(["tomatoes"])
+    assert titled @ query > plain @ query
+
+
+def test_the_fake_counts_words_and_punctuation() -> None:
+    embedder = FakeEmbedder()
+    assert embedder.count_tokens("Hello, world!") == 4
+    assert embedder.count_tokens("שלום עולם") == 2
+    assert embedder.count_tokens("") == 0

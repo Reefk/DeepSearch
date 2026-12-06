@@ -23,6 +23,7 @@ every model must allow commercial use (no CC-BY-NC).
 | charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Vectors (float32 arrays) and their math. Compiled; import-tested under Smart App Control. |
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
 
 ### Development only
@@ -42,6 +43,7 @@ every model must allow commercial use (no CC-BY-NC).
 ## Models
 | Name | Source | License | Used for |
 |---|---|---|---|
+| multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | Default text embedding model in Phase 1 (384 dims, 512 tokens, multilingual incl. Hebrew). Registry: `src/deepsearch/models/registry.py`. Final choice in Phase 2. |
 
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score

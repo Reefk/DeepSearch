@@ -313,9 +313,10 @@ In the Vault: `Metrics.md` with the first table.
 
   Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
-- [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, hybrid with RRF, hybrid with
-  z-score, and file names prepended to the first chunk vs. every chunk. The decisions are recorded in
-  ADR-006.
+- [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, BM25 with and without stopwords
+  (owner, 2026-12-06: measured on nDCG@10 **and** the keyword index's size; the list is per language,
+  and semantic search always keeps every word), hybrid with RRF, hybrid with z-score, and file names
+  prepended to the first chunk vs. every chunk. The decisions are recorded in ADR-006.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for normalization: idempotence (`norm(norm(x)) == norm(x)`),

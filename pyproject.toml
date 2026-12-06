@@ -8,6 +8,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Reefk" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "charset-normalizer>=3.5.3",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "typer>=0.29.3",
@@ -39,6 +40,9 @@ select = [
     "PTH",      # use pathlib, not os.path (Windows + Ubuntu)
     "T20",      # no print() — use logging / typer.echo
 ]
+
+# Hebrew is a product language: the letter yod looks like a backtick to RUF001-003.
+allowed-confusables = ["י"]
 
 [tool.ruff.lint.per-file-ignores]
 # Document prose: wrapping the strings would change the test documents.

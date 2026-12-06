@@ -108,6 +108,7 @@ name = "deepsearch"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
+    { name = "charset-normalizer" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "typer" },
@@ -128,6 +129,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "charset-normalizer", specifier = ">=3.5.3" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "typer", specifier = ">=0.29.3" },

@@ -20,6 +20,7 @@ every model must allow commercial use (no CC-BY-NC).
 | markdown-it-py | 4.3.0 | MIT | (via rich) |
 | mdurl | 0.1.2 | MIT | (via markdown-it-py) |
 | Pygments | 2.21.0 | BSD-2-Clause | (via rich) syntax highlighting |
+| charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
 
 ### Development only
 | Name | Version | License | Why |
@@ -37,8 +38,6 @@ every model must allow commercial use (no CC-BY-NC).
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
 | reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
 | pillow | 13.0.0 | MIT-CMU | (via reportlab) image support. Compiled; import-tested under Smart App Control. |
-| charset-normalizer | 3.5.3 | MIT | (via reportlab) text encoding detection |
-
 ## Models
 | Name | Source | License | Used for |
 |---|---|---|---|

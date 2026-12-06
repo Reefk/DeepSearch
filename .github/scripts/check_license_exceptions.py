@@ -13,9 +13,10 @@ import sys
 from importlib.metadata import PackageNotFoundError, metadata
 
 APPROVED = {
-    # scipy's compiled files bundle the GCC runtime (libgfortran). The GCC Runtime Library Exception
-    # lets non-GPL programs, including proprietary ones, use it. Owner's decision, 2026-12-06.
-    "scipy": {"GPL-3.0-or-later WITH GCC-exception-3.1"},
+    # scipy's compiled files bundle the GCC runtime (libgfortran; the GCC Runtime Library Exception
+    # lets non-GPL programs, including proprietary ones, use it) and, on Linux, libquadmath (LGPL,
+    # a separate library file loaded unmodified). Owner's decisions, 2026-12-06.
+    "scipy": {"GPL-3.0-or-later WITH GCC-exception-3.1", "LGPL-2.1-or-later"},
 }
 
 _BUNDLED_LICENSE = re.compile(r"^\s*License:\s*(.+?)\s*$", re.MULTILINE)

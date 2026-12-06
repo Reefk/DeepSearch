@@ -32,7 +32,7 @@ every model must allow commercial use (no CC-BY-NC).
 | huggingface-hub | 2.6.0 | Apache-2.0 | (via sentence-transformers) model download at a pinned revision, local cache |
 | hf-xet | 1.8.0 | Apache-2.0 | (via huggingface-hub) faster downloads |
 | kernels | 0.19.1 | Apache-2.0 | (via transformers) optional optimized kernels |
-| scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime under GPL-3.0-or-later WITH GCC-exception-3.1 | (via sentence-transformers). The GCC runtime exception is an approved, narrowly checked exception: **ADR-013**. |
+| scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime (GPL-3.0-or-later WITH GCC-exception-3.1) and, on Linux, libquadmath (LGPL-2.1-or-later) | (via scikit-learn, sentence-transformers). Both bundled licenses are approved, narrowly checked exceptions: **ADR-013**. |
 | scikit-learn | 1.9.1 | BSD-3-Clause | (via sentence-transformers) |
 | joblib | 1.6.0 | BSD-3-Clause | (via scikit-learn) |
 | threadpoolctl | 3.8.0 | BSD-3-Clause | (via scikit-learn) |

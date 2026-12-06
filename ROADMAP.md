@@ -130,18 +130,37 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 
 **Tasks**
 - [ ] **DB schema** (`store/schema.sql`), including simple migrations based on `meta.schema_version`:
-  `files(id, path, ext, category, size, mtime, content_hash, lang, status, error, indexed_at, embed_model)`
+  `files(id, path, ext, category, size, mtime_ns, content_hash, lang, status, error, indexed_at, embed_model)`
   `chunks(id, file_id, ordinal, locator_kind, locator_start, locator_end, text, lang)`
-  `meta(key, value)` — including the embedding model's name, pinned revision and vector size, so a
-  model change is detected (Phase 7).
-  The `lang` columns exist from day one; they hold `en` until Phase 5 adds language detection.
+  `meta(key, value)` — including the embedding model's name, pinned revision and vector size. When
+  they differ from the config, `index` rebuilds the index from scratch and `search` refuses to mix
+  old and new vectors (Phase 7 does the rebuild in the background).
+  The `lang` columns exist from day one: every chunk stores its detected language, always `en` until
+  Phase 5 adds language detection.
+- [ ] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
+  needs no re-index; no English-only assumptions (no ASCII-only normalization, no stripping of
+  non-Latin characters); chunk length is counted with the model's tokenizer.
 - [ ] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, hidden files, size limit) and
-  filter by extension.
+  filter by extension. On Windows (owner, 2026-12-06), also skip:
+  - OneDrive cloud-only placeholders: decided from the file attributes alone, so a download is never
+    triggered;
+  - system folders (`Windows`, `Program Files`, `Program Files (x86)`, `ProgramData`,
+    `$Recycle.Bin`, `System Volume Information`, `AppData`);
+  - files and folders with the Windows *hidden* attribute;
+  - symlinks and junctions, which are never followed, so loops are impossible.
+
+  Paths longer than 260 characters work (the `\\?\` long-path form).
+- [ ] **Change detection:** compare size + modification time first; compute sha256 only when one of
+  them changed; an unchanged hash means nothing is redone.
 - [ ] **Extractors** behind one interface, `extract(path) -> list[Segment(text, locator)]`:
   - TXT and MD: encoding detection with `charset-normalizer` (no UTF-8-only assumption).
   - DOCX: paragraphs and tables.
   - PDF: pypdfium2, text per page.
 - [ ] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
+- [ ] **File name and folder in the first chunk** (moved from Phase 3, owner, 2026-12-06): the cleaned
+  file name (`_` and `-` become spaces, camelCase is split) and the folder path inside the indexed
+  folder are prepended to each file's first chunk, at embedding time only; the stored chunk text stays
+  clean for snippets.
 - [ ] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
   - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
     e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
@@ -232,6 +251,10 @@ quality gate in CI.
   (Matryoshka 256) and 1-byte vectors (int8) in the HNSW index: disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
+- [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
+  (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
+  and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is
+  MIT; import-test it under Smart App Control first.
 - [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
@@ -257,12 +280,12 @@ In the Vault: `Metrics.md` with the first table.
 - [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
-  Phase 5 adds Hebrew as a second implementation.
+  The analyzer is **swappable per language** (owner, 2026-12-06): it is picked by each chunk's `lang`
+  (and the query's), so Phase 5 adds Hebrew as a second implementation without changing callers.
 - [ ] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
 - [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
-  FTS5 together with the folder path. In the vector index, the cleaned name and folder path are
-  **prepended to the file's first chunk** at embedding time only, so the stored chunk text stays clean
-  for snippets (with EmbeddingGemma 2 they go in its `title:` field). Files with no extractable
+  FTS5 together with the folder path. (In the vector index they are already prepended to the first
+  chunk since Phase 1; with EmbeddingGemma 2 they go in its `title:` field.) Files with no extractable
   content (executables, archives) get a name-only entry.
 - [ ] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants).
@@ -319,8 +342,10 @@ In the Vault: `Metrics.md` with the first table.
   inside the indexed folders (path traversal protection).
 - [ ] **UI** (Jinja2 + HTMX): search box, results with snippet, match reason, location and filters.
   `dir="auto"` on all user text from the start (free now, and ready for Hebrew in Phase 5).
-- [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once (loading
-  takes seconds) and keeps them in memory; the UI sends queries to it.
+- [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
+  them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
+  queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
+  isn't, the CLI loads the model itself.
 
 **Tests**
 - Unit: schema validation and path traversal protection.
@@ -442,8 +467,8 @@ to the matching documents.
 - [ ] **One "index this file" function** for both the initial indexing and incremental updates; only the
   trigger differs.
 - [ ] A `jobs(id, path, action, priority, attempts, last_error, created_at)` table.
-- [ ] **Diff:** first filter by size and modification time; if those changed, confirm with a content
-  hash (xxhash or blake3).
+- [ ] **Diff:** first filter by size and modification time; if those changed, confirm with the content
+  hash (sha256, as in Phase 1).
 - [ ] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking
   `failed` after 3 attempts.
 - [ ] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable (debounce: apps like Word save

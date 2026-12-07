@@ -105,6 +105,67 @@ def test_excluded_names_are_skipped_anywhere_ignoring_case(tmp_path: Path) -> No
     assert found(tmp_path) == ["keep.md"]
 
 
+def file_reason(name: str, rules: ScanRules = RULES) -> SkipReason | None:
+    return skip_reason(
+        name, attributes=0, size=0, is_dir=False, is_link=False, at_drive_root=False, rules=rules
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "server.pem",
+        "SERVER.KEY",
+        "cert.pfx",
+        "cert.p12",
+        "putty.ppk",
+        "id_rsa",
+        "id_ed25519.pub",
+        "Passwords.kdbx",
+        ".env",
+        ".env.local",
+        "prod.env",
+        "credentials",
+        "credentials.json",
+        "client_secret_1234.apps.googleusercontent.com.json",
+        "_netrc",
+        ".git-credentials",
+    ],
+)
+def test_files_that_usually_hold_secrets_are_skipped(name: str) -> None:
+    assert file_reason(name) == SkipReason.SENSITIVE
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "password policy.docx",
+        "my credentials guide.pdf",
+        "environment notes.md",
+        "keynote ideas.txt",
+        "id_card.pdf",
+        "secrets of the trade.pdf",
+    ],
+)
+def test_documents_that_only_mention_secrets_are_kept(name: str) -> None:
+    assert file_reason(name) is None
+
+
+def test_sensitive_names_stay_skipped_with_a_custom_exclude_list(tmp_path: Path) -> None:
+    make(tmp_path, "notes.txt", "server.pem", "keys/client_secret_1.json", "deploy/prod.env")
+    custom = IndexSettings(extensions=["txt", "pem", "json", "env"], exclude=["build"])
+    skipped: Counter[SkipReason] = Counter()
+
+    assert found(tmp_path, ScanRules.from_settings(custom), skipped) == ["notes.txt"]
+    assert skipped[SkipReason.SENSITIVE] == 3
+
+
+def test_sensitive_names_can_be_turned_off(tmp_path: Path) -> None:
+    make(tmp_path, "notes.txt", "server.pem")
+    allowed = IndexSettings(extensions=["txt", "pem"], sensitive=[])
+    assert found(tmp_path, ScanRules.from_settings(allowed)) == ["notes.txt", "server.pem"]
+
+
 def test_python_environments_are_skipped(tmp_path: Path) -> None:
     make(
         tmp_path,

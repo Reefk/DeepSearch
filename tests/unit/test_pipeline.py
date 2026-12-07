@@ -305,6 +305,22 @@ def test_a_file_that_is_now_excluded_is_removed(
     assert_in_step(conn, settings)
 
 
+def test_a_file_indexed_before_it_counted_as_sensitive_is_removed(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """E.g. indexed by an older version: its text and vectors must not stay in the index."""
+    run(root, conn, settings)
+    stricter = settings.model_copy(
+        update={"index": IndexSettings(sensitive=[*IndexSettings().sensitive, "notes.txt"])}
+    )
+
+    report = run(root, conn, stricter)
+
+    assert (report.deleted, report.skipped[SkipReason.SENSITIVE]) == (1, 1)
+    assert "notes.txt" not in statuses(conn, root)
+    assert_in_step(conn, settings)
+
+
 def test_a_file_that_cant_be_read_is_recorded_and_the_run_goes_on(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:

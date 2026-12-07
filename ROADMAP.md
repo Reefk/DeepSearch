@@ -229,11 +229,14 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   - Results go to stdout, progress and errors to stderr; output to a pipe is UTF-8 (cp1255
     consoles).
   - Tested: `stats` and a failed `search` never import torch (`python -X importtime`).
-- [ ] **Files that hold secrets are never indexed** (owner, 2026-12-07, from the Kensaku review):
+- [x] **Files that hold secrets are never indexed** (owner, 2026-12-07, from the Kensaku review):
   key and certificate files, SSH keys, password databases, `.env` and credential files, matched by
   name. They have their own setting (`index.sensitive`), so a custom `exclude` list doesn't drop
   them. Today most of them aren't a supported type anyway; it matters from Phase 3, when every file
   gets at least a name entry.
+  Done (2026-12-07): checked right after links, before every other rule, and reported as "may hold
+  secrets". A file indexed before it counted as sensitive leaves the index on the next run.
+  Documents that only mention secrets ("password policy.docx") are kept (tested).
 - [ ] **Files OneDrive made online-only stay in the index** (owner, 2026-12-07, from the Kensaku
   review): Windows frees up files not opened for a while (Storage Sense). The scanner skips them
   without downloading, but the index then deleted them as if they were gone, so they silently

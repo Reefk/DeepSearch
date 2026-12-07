@@ -2,6 +2,7 @@
 
 What is left out, and why:
 
+* names matching ``sensitive``: files that usually hold keys, passwords or tokens;
 * hidden files and folders: dot-names, and the Windows hidden or system attribute;
 * names matching ``exclude`` (anywhere), and ``system_folders`` directly under a drive root;
 * symlinks and junctions: never followed, so a link back to a parent folder can't loop forever;
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class SkipReason(StrEnum):
+    SENSITIVE = "may hold secrets (keys, passwords)"
     HIDDEN = "hidden"
     EXCLUDED = "excluded name"
     SYSTEM_FOLDER = "system folder"
@@ -59,6 +61,8 @@ class ScanRules:
     """Lower-case folder names."""
     max_file_size: int
     """Bytes."""
+    sensitive: tuple[str, ...] = ()
+    """Lower-case name patterns."""
 
     @classmethod
     def from_settings(cls, settings: IndexSettings) -> "ScanRules":
@@ -67,11 +71,19 @@ class ScanRules:
             exclude=tuple(pattern.lower() for pattern in settings.exclude),
             system_folders=frozenset(name.lower() for name in settings.system_folders),
             max_file_size=int(settings.max_file_size_mb * 1024 * 1024),
+            sensitive=tuple(pattern.lower() for pattern in settings.sensitive),
         )
 
     def is_excluded(self, name: str) -> bool:
-        lowered = name.lower()
-        return any(fnmatch.fnmatchcase(lowered, pattern) for pattern in self.exclude)
+        return _matches(name, self.exclude)
+
+    def is_sensitive(self, name: str) -> bool:
+        return _matches(name, self.sensitive)
+
+
+def _matches(name: str, patterns: tuple[str, ...]) -> bool:
+    lowered = name.lower()
+    return any(fnmatch.fnmatchcase(lowered, pattern) for pattern in patterns)
 
 
 def scan(
@@ -102,6 +114,8 @@ def skip_reason(
     """Why a folder entry is left out, or ``None`` to keep it. Decided from its listing alone."""
     if is_link:
         return SkipReason.LINK
+    if rules.is_sensitive(name):
+        return SkipReason.SENSITIVE
     if is_hidden(name, attributes):
         return SkipReason.HIDDEN
     if rules.is_excluded(name):

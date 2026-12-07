@@ -27,7 +27,8 @@ uv run python -m deepsearch stats                    # files, chunks, sizes on d
 `search` lists files best first, each with the page or lines of its best passage and a snippet.
 `index` again picks up only new, changed and deleted files. The index lives in `data/` under the
 folder you run the commands from; set `storage:` in `config.yaml` to keep it elsewhere
-(see `config.yaml.example`).
+(see `config.yaml.example`). Files that usually hold secrets (keys, certificates, password
+databases, `.env` and credential files) are never indexed; the list is `index.sensitive`.
 
 ## Planned stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · HNSW vector index · sentence-transformers ·

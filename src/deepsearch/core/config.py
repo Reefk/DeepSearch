@@ -51,6 +51,32 @@ class IndexSettings(_Section):
         ]
     )
     """File or folder names skipped anywhere while scanning (case-insensitive, ``*`` wildcards)."""
+    sensitive: list[str] = Field(
+        default_factory=lambda: [
+            "*.pem",  # private keys and certificates
+            "*.key",  # (Apple Keynote files end in .key too)
+            "*.pfx",
+            "*.p12",
+            "*.ppk",  # PuTTY keys
+            "id_rsa*",  # SSH keys
+            "id_dsa*",
+            "id_ecdsa*",
+            "id_ed25519*",
+            "*.kdbx",  # KeePass password databases
+            ".env*",  # environment files, which often hold API keys
+            "*.env",
+            "credentials",
+            "credentials.json",
+            "client_secret*.json",  # Google OAuth client secrets
+            ".netrc",  # saved logins of command-line tools
+            "_netrc",
+            ".pgpass",
+            ".git-credentials",
+        ]
+    )
+    """Names never indexed, because such files usually hold keys, passwords or tokens. Matched like
+    ``exclude``, but a list of its own, so a custom ``exclude`` list doesn't drop them. ``[]``
+    indexes them anyway."""
     system_folders: list[str] = Field(
         default_factory=lambda: ["Windows", "Program Files", "Program Files (x86)", "ProgramData"]
     )

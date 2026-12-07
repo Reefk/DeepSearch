@@ -1,7 +1,8 @@
 # ADR-003 — Vector index: a usearch HNSW graph, the only copy of the vectors
 
 - **Status:** accepted (owner: HNSW from the start, 2026-12-05; D1 "vectors only in the HNSW file",
-  2026-12-06, re-confirmed the same day: "keep it small")
+  2026-12-06, re-confirmed the same day: "keep it small"); amended 2026-12-07 (owner): when the
+  index is saved, and a delta file for Phase 7 (see the end)
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -90,7 +91,47 @@ that the index returns, by number of candidates looked at per search (expansion_
   work; a crash costs only the files that were not saved yet.
 - Harder: a lost or damaged index file means embedding everything again (hours). Memory holds the
   index (~650 MB per GB of text) and, while saving or loading, a second copy of it. Every save
-  rewrites the whole file, so the pipeline saves in batches (task 8 decides how often).
+  rewrites the whole file, so the pipeline saves in batches, and Phase 7 needs a delta file (see
+  the amendment below).
 - Revisit: int8 (532 bytes per chunk) or shorter vectors in the profiles (Phase 2, ADR-011);
   memory-mapped, read-only loading for the search service (Phase 4), which needs a path usearch can
   open; and saving straight to the file if usearch learns to open such paths.
+
+## Amendment (2026-12-07): when the index is saved, and a delta file for Phase 7
+Owner's decisions.
+
+**Phase 1 (the indexing pipeline, task 8):** the index is saved every 10 minutes during a long run
+(`vector_index.save_every_minutes`) and once at the end, and **only if vectors were added or removed
+since the last save** (a "dirty" flag). A run that changes nothing never rewrites the file.
+
+Saving after every file was rejected, because a save always rewrites the whole file. Take a first
+run over 1 GB of text in 10,000 files: the index grows to ~650 MB, so each save writes ~325 MB on
+average.
+
+| | Saves | Written in total |
+|---|---|---|
+| After every file | 10,000 | ~3,000 GB, 0.5–1% of a typical SSD's rated lifetime writes (300–600 TB) |
+| Every 10 minutes | ~20 | ~6 GB |
+
+The cost: after a crash, up to 10 minutes of work is redone. Those files are still `pending`, so
+nothing is lost or wrong.
+
+**Phase 7 (required): a delta file.** The folder watcher runs all day, and small edits through the
+day would make most 10-minute windows dirty: 48 saves in an 8-hour day write ~31 GB per GB of text,
+and more as the index grows. So Phase 7 adds an append-only **delta file** next to the index:
+- **Append:** each change adds a record to the delta: the vectors added (chunk id + float16 vector,
+  ~0.8 KB per chunk) and the chunk ids removed. The record is synced to disk, and then its files are
+  marked `indexed`. For these small changes, this replaces step 3 of the protocol above.
+- **Load:** the full index, then the delta replayed on top. Each record has a length and a checksum,
+  so a record cut short by a crash is ignored; its file is still `pending` and is redone.
+- **Merge:** the full index is rewritten only rarely: once a day, or when the delta passes a size
+  threshold (both in `config.yaml`). It is written atomically with the delta applied, and then the
+  delta is emptied. Replaying a delta onto a file that already holds it changes nothing (`add`
+  replaces, `remove` ignores missing ids, ids are never reused), so a crash between the two steps
+  is harmless.
+- **Search** sees the delta: the search service reads new delta records without reloading the full
+  index.
+
+Expected: a few MB of delta and one full rewrite a day, ~0.65 GB per GB of text, about 50 times
+less than saving every 10 minutes. Phase 7 **measures** the daily disk writes of the index files
+on a simulated day of edits, at several index sizes, and records them in `Metrics.md`.

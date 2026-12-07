@@ -202,7 +202,13 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
 - [ ] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
   vectors), top-k chunks, aggregate per file by max, and return the locator of the best chunk.
 - [ ] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
-  recorded and indexing continues.
+  recorded and indexing continues; a failed file is tried again only when it changes.
+  Progress: the database side is done (`store/catalog.py`, 2026-12-07).
+  **Saving the vector index** (owner, 2026-12-07): every 10 minutes during a long run
+  (`vector_index.save_every_minutes`) and once at the end, and **only if vectors were added or
+  removed since the last save** (a "dirty" flag), so a run that changes nothing never rewrites the
+  file. Every save rewrites the whole file (~650 MB per GB of text), which is why it isn't saved
+  after every file; Phase 7 adds a delta file for the watcher that runs all day.
 - [ ] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
   `rich`. Heavy libraries (torch) are imported only by the commands that need them.
 - [x] ADR-003: HNSW library and keeping the index consistent with SQLite
@@ -568,6 +574,23 @@ to the matching documents.
   drive reconnects.
 - [ ] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
   every location of a file.
+- [ ] **Vector index delta file** (owner, 2026-12-07, required; ADR-003 amendment). In Phase 1 every
+  save rewrites the whole index (~650 MB per GB of text). A watcher that runs all day and saved every
+  10 minutes after small edits would write ~31 GB per GB of text in an 8-hour day (48 saves), growing
+  with the index. Instead:
+  - **Delta:** an append-only file next to the index holds the vectors added and the chunk ids
+    removed since the last full save (~0.8 KB per changed chunk). Each change is appended and synced
+    at once, then its files are marked `indexed`: a change is safe on disk within seconds.
+  - **Load:** the full index, then the delta replayed on top. A record cut short by a crash (each
+    record has a length and a checksum) is ignored; its file is still `pending` and is redone.
+  - **Merge:** the full index is rewritten only rarely: once a day, or when the delta passes a size
+    threshold (both in `config.yaml`). It is written atomically with the delta applied, then the
+    delta is emptied. A crash between the two is harmless: replaying a delta on a file that already
+    holds it changes nothing.
+  - **Search** sees the delta too: the search service reads new delta records without reloading the
+    full index.
+  - Expected: a few MB of delta plus one full rewrite per day (~0.65 GB per GB of text), ~50x less
+    than saving every 10 minutes. Measured, not assumed (see Tests).
 - [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
 - [ ] **Initial indexing:** in the background at low process priority; resumable (every finished file
   is recorded, so a shutdown resumes from the next file); user folders (Documents, Desktop, Pictures)
@@ -590,8 +613,14 @@ to the matching documents.
   the API.
 - **Resilience test:** kill the worker mid-indexing and restart it. The DB must stay consistent and the
   work must continue.
+- Unit: the delta file. Adds and deletes survive a reload. A record cut short is ignored. Replaying
+  a delta twice changes nothing. After a merge, search returns exactly what it returned before.
+- **Measurement: daily disk writes** of the index files (full index + delta) over a simulated day
+  of edits (e.g. a few hundred edited files over 8 hours) at several index sizes, compared with
+  saving every 10 minutes. Recorded in `Metrics.md`.
 
-**Definition of Done:** all scenarios green on both operating systems, `v0.7.0`.
+**Definition of Done:** all scenarios green on both operating systems, daily disk writes measured and
+recorded, `v0.7.0`.
 
 ---
 

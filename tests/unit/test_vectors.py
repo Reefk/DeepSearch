@@ -82,6 +82,16 @@ def test_search_finds_the_nearest_chunks_best_first_with_their_scores() -> None:
     assert all(isinstance(hit, Neighbour) for hit in hits)
 
 
+def test_every_vector_can_be_found_after_adding_and_rebuilding() -> None:
+    """usearch's parallel add can leave a vector that no search reaches (usearch issue #735).
+    Measured before the fix: 1,951 of 2,000 builds of these 200 vectors lost at least one."""
+    index, ids, vectors = filled(200, first_id=1000)
+
+    for current in (index, index.rebuilt()):
+        found = [current.search(vector, 1)[0].chunk_id for vector in vectors]
+        assert found == ids
+
+
 def test_asking_for_more_than_there_is_returns_everything() -> None:
     index, ids, vectors = filled(3)
     assert sorted(hit.chunk_id for hit in index.search(vectors[0], 10)) == ids

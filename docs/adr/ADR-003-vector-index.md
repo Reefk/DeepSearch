@@ -2,7 +2,8 @@
 
 - **Status:** accepted (owner: HNSW from the start, 2026-12-05; D1 "vectors only in the HNSW file",
   2026-12-06, re-confirmed the same day: "keep it small"); amended 2026-12-07 (owner): when the
-  index is saved, and a delta file for Phase 7 (see the end)
+  index is saved, and a delta file for Phase 7; note 2026-12-07: vectors are added on one
+  thread because of a usearch bug (both at the end)
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -139,3 +140,22 @@ and more as the index grows. So Phase 7 adds an append-only **delta file** next 
 Expected: a few MB of delta and one full rewrite a day, ~0.65 GB per GB of text, about 50 times
 less than saving every 10 minutes. Phase 7 **measures** the daily disk writes of the index files
 on a simulated day of edits, at several index sizes, and records them in `Metrics.md`.
+
+## Note (2026-12-07): vectors are added on one thread
+
+usearch adds vectors on all CPU cores by default, and parallel adds can leave a vector that no
+search ever reaches: it is stored, but no link in the graph leads to it (usearch issue #735; the
+fix, pull request #772, is not in a release as of 2.26.6). A unit test caught it on CI. Measured
+on the owner's 16-core laptop with our settings:
+
+| How the vectors were added | Vectors no search can find |
+|---|---|
+| 200 random vectors at once, all cores, 2,000 builds | 1,951 builds lost at least one (2.3% of all) |
+| 20,000 text-like vectors at once (like `rebuilt()`), all cores | 81 (0.40%) |
+| 20,000 text-like vectors, 5 at a time (like the pipeline), all cores | 4 (0.02%) |
+| Any of the above on one thread | 0 |
+
+So `HnswIndex` adds on one thread (`_ADD_THREADS` in `store/vectors.py`). The cost is ~2 ms per
+vector, about 2% of the time it takes to embed a chunk, but `rebuilt()` (no embedding) takes about
+4 times longer: ~25 minutes per GB of text instead of ~6. Revisit when a usearch release includes
+the fix: measure again before going back to parallel adds.

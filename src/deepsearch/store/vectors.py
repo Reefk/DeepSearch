@@ -11,6 +11,8 @@ The library is usearch. The rules (ADR-003):
 * **Keys are chunk ids** (``chunks.id`` in SQLite). Ids are never reused, so a vector left behind
   by a crash can never point at another chunk; the pipeline drops ids the database doesn't know.
 * **float16 storage**: half the size of float32; scores change by less than 0.001.
+* **Vectors are added on one thread**: parallel adds can leave a vector that no search finds
+  (``_ADD_THREADS``).
 * **The vectors live only here** (owner's decision D1, to keep the index small): there is no
   second copy in SQLite. ``vectors()`` reads them back, which is how ``rebuilt()`` makes a fresh,
   compact graph without the embedding model.
@@ -42,6 +44,11 @@ log = logging.getLogger(__name__)
 
 _BATCH = 10_000
 """Vectors copied at a time by ``rebuilt()``, so memory stays small on a big index."""
+_ADD_THREADS = 1
+"""usearch adds vectors on all CPU cores by default, but parallel adds can leave a vector that no
+search ever reaches (usearch issue #735; the fix, pull request #772, isn't released as of 2.26.6).
+Measured on 20,000 text-like vectors: 81 lost added at once, 4 lost added per file, 0 on one
+thread. One thread takes ~2 ms per vector, about 2% of the time it takes to embed a chunk."""
 _REPLACE_TRIES = 60
 _REPLACE_WAIT = 0.5
 """Seconds between tries to replace the index file while it's in use (30 s in all, see _replace)."""
@@ -183,7 +190,7 @@ class HnswIndex:
             return
         # After a crash, a file is embedded again while the saved index may hold its vectors.
         self._remove(keys)
-        self._index.add(keys, rows)
+        self._index.add(keys, rows, threads=_ADD_THREADS)
 
     def remove(self, chunk_ids: Sequence[int]) -> int:
         return self._remove(_keys(chunk_ids))
@@ -213,7 +220,8 @@ class HnswIndex:
         keys = np.asarray(self._index.keys, dtype=np.uint64)
         for start in range(0, len(keys), _BATCH):
             batch = keys[start : start + _BATCH]
-            fresh._index.add(batch, self._read(batch))  # already checked when first added
+            # Already checked when first added.
+            fresh._index.add(batch, self._read(batch), threads=_ADD_THREADS)
         return fresh
 
     def save(self, path: Path) -> None:

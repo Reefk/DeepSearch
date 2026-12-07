@@ -14,7 +14,9 @@ torch and sentence-transformers take seconds to import, so they are imported onl
 loaded: commands that don't embed stay fast, and unit tests never import them.
 """
 
+import importlib
 import logging
+import sys
 from collections.abc import Sequence
 from typing import Any, Literal, Protocol
 
@@ -28,6 +30,16 @@ log = logging.getLogger(__name__)
 Device = Literal["auto", "cpu", "cuda"]
 
 DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
+
+UNNEEDED_LIBRARY = "kernels"
+"""``kernels`` swaps some model layers for faster versions downloaded from the Hugging Face Hub,
+mostly for GPUs. transformers 5.x installs it, imports it whenever it is installed, and turns it on
+for every model it loads. We turn it off (``use_kernels=False``): in transformers 5.26 its list
+has nothing for our models on CPU (one GPU layer type), and indexing never uses the network.
+
+Its compiled part can also be blocked on Windows by Smart App Control (it happened on the dev
+machine on 2026-12-07), and then the import alone stops every model from loading. So if it can't
+be imported, it is hidden (``_hide_unloadable``)."""
 
 
 class LoadedModel(Protocol):
@@ -126,9 +138,13 @@ def download_model(spec: ModelSpec) -> None:
 
 
 def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedModel:
-    # Slow imports: see the module docstring.
-    from sentence_transformers import SentenceTransformer
-    from transformers.utils import logging as transformers_logging
+    _hide_unloadable(UNNEEDED_LIBRARY)  # before transformers first looks for it
+    try:
+        # Slow imports: see the module docstring.
+        from sentence_transformers import SentenceTransformer
+        from transformers.utils import logging as transformers_logging
+    except ImportError as exc:
+        raise ModelError(_cant_load(exc)) from exc
 
     log.info("Loading %s at %s", spec.name, spec.revision[:7])
     # From the local cache, the library's "Loading weights" progress bar is only noise on every
@@ -142,6 +158,7 @@ def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedM
             revision=spec.revision,
             device=None if device == "auto" else device,
             local_files_only=local_files_only,
+            model_kwargs={"use_kernels": False},  # see UNNEEDED_LIBRARY
         )
     except OSError as exc:  # what the library raises for missing files and network failures
         if local_files_only:
@@ -149,8 +166,34 @@ def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedM
                 f"{spec.name} (version {spec.revision[:7]}) is not downloaded. {DOWNLOAD_HINT}"
             ) from exc
         raise ModelError(f"Could not download {spec.name}: {exc}") from exc
+    except ImportError as exc:  # parts of the libraries are imported only while loading
+        raise ModelError(_cant_load(exc)) from exc
     finally:
         if bars_were_on:
             transformers_logging.enable_progress_bar()
     model.default_prompt_name = None  # our templates add the prompts (see the module docstring)
     return model
+
+
+def _hide_unloadable(name: str) -> None:
+    """If the library ``name`` is installed but can't be imported, make Python treat it as not
+    installed.
+
+    A ``None`` entry in ``sys.modules`` is Python's way to say "this module doesn't exist":
+    ``import`` fails at once and ``importlib.util.find_spec`` returns ``None``, which is how
+    transformers checks whether an optional library is installed.
+    """
+    if name in sys.modules:
+        return  # already imported, or already hidden
+    try:
+        importlib.import_module(name)
+    except ImportError as exc:
+        log.debug("%s can't be imported (%s); models load without it", name, exc)
+        sys.modules[name] = None  # pyright: ignore[reportArgumentType]
+
+
+def _cant_load(exc: ImportError) -> str:
+    return (
+        f"The model's libraries can't be loaded: {exc}. On Windows, Smart App Control can block "
+        "a library's files; see THIRD_PARTY.md."
+    )

@@ -3,13 +3,19 @@
 The real model is tested in tests/integration/test_e5_model.py.
 """
 
+import importlib
+import importlib.util
 import subprocess
 import sys
-from typing import Any
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
 
+from deepsearch.models import sentence_transformer
 from deepsearch.models.embedder import Embedder, Passage, shorten
 from deepsearch.models.registry import ModelError, ModelSpec
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
@@ -149,3 +155,104 @@ def test_importing_the_module_does_not_import_torch() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+# ---------------------------------------------------------------- loading, without the libraries
+
+
+@pytest.fixture
+def library_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """A folder on the import path for made-up libraries; they leave ``sys.modules`` afterwards."""
+    monkeypatch.syspath_prepend(str(tmp_path))
+    yield tmp_path
+    for name in [name for name in sys.modules if name.startswith("deepsearch_test_")]:
+        del sys.modules[name]
+
+
+def make_library(folder: Path, name: str, code: str) -> None:
+    (folder / name).mkdir()
+    (folder / name / "__init__.py").write_text(code, encoding="utf-8")
+    importlib.invalidate_caches()
+
+
+def test_a_library_that_is_blocked_is_treated_as_not_installed(library_folder: Path) -> None:
+    """Smart App Control blocked kernels' compiled part on the dev machine (2026-12-07)."""
+    name = "deepsearch_test_blocked"
+    make_library(
+        library_folder, name, 'raise ImportError("An Application Control policy has blocked it")'
+    )
+
+    sentence_transformer._hide_unloadable(name)
+
+    assert importlib.util.find_spec(name) is None  # how transformers checks for a library
+    with pytest.raises(ImportError):
+        importlib.import_module(name)
+
+
+def test_a_library_that_loads_is_left_alone(library_folder: Path) -> None:
+    name = "deepsearch_test_fine"
+    make_library(library_folder, name, "VALUE = 1")
+
+    sentence_transformer._hide_unloadable(name)
+    sentence_transformer._hide_unloadable(name)  # already imported: nothing to check again
+
+    assert sys.modules[name].VALUE == 1
+
+
+class FakeSentenceTransformer:
+    """Stands in for sentence_transformers.SentenceTransformer and records how it was made."""
+
+    made: ClassVar[list[dict[str, Any]]] = []
+
+    def __init__(self, name: str, **options: Any) -> None:
+        self.made.append({"name": name, **options})
+        self.default_prompt_name: str | None = "query"
+
+
+class BlockedSentenceTransformer:
+    def __init__(self, name: str, **options: Any) -> None:
+        raise ImportError("DLL load failed while importing _rust: blocked")
+
+
+def fake_libraries(monkeypatch: pytest.MonkeyPatch, model_class: type) -> None:
+    """Fake sentence_transformers and transformers modules, so no test here imports torch."""
+    library = ModuleType("sentence_transformers")
+    if model_class is not type(None):
+        vars(library).update(SentenceTransformer=model_class)
+    progress_bars = SimpleNamespace(
+        is_progress_bar_enabled=lambda: True,
+        disable_progress_bar=lambda: None,
+        enable_progress_bar=lambda: None,
+    )
+    utils = ModuleType("transformers.utils")
+    vars(utils).update(logging=progress_bars)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", library)
+    monkeypatch.setitem(sys.modules, "transformers", ModuleType("transformers"))
+    monkeypatch.setitem(sys.modules, "transformers.utils", utils)
+    monkeypatch.setattr(sentence_transformer, "_hide_unloadable", lambda name: None)
+    FakeSentenceTransformer.made.clear()
+
+
+def test_hub_kernels_are_turned_off_and_our_prompts_are_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """transformers 5.x turns kernels on by default; they could fetch code from the Hub."""
+    fake_libraries(monkeypatch, FakeSentenceTransformer)
+
+    model = sentence_transformer._load(SPEC, device="cpu", local_files_only=True)
+
+    [made] = FakeSentenceTransformer.made
+    assert made["model_kwargs"] == {"use_kernels": False}
+    assert made["local_files_only"] is True
+    assert model.default_prompt_name is None  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("model_class", [type(None), BlockedSentenceTransformer])
+def test_a_library_that_cant_be_loaded_gives_a_clear_error(
+    monkeypatch: pytest.MonkeyPatch, model_class: type
+) -> None:
+    """Blocked while importing (no SentenceTransformer at all) or while loading the model."""
+    fake_libraries(monkeypatch, model_class)
+
+    with pytest.raises(ModelError, match=r"libraries can't be loaded.*Smart App Control"):
+        sentence_transformer._load(SPEC, device="cpu", local_files_only=True)

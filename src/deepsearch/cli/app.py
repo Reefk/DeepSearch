@@ -91,7 +91,8 @@ def index(
     """Index folders: new and changed files are read and embedded, unchanged ones are skipped.
 
     Files deleted from these folders leave the index. A folder that can't be reached (e.g. an
-    unplugged drive) keeps its files in the index.
+    unplugged drive) keeps its files in the index, and so do files OneDrive made online-only
+    (nothing is downloaded).
     """
     out, err = _consoles()
     settings = _settings(err)

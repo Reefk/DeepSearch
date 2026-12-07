@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -21,7 +22,7 @@ from deepsearch.core.config import (
     StorageSettings,
     VectorIndexSettings,
 )
-from deepsearch.ingest import pipeline
+from deepsearch.ingest import pipeline, scanner
 from deepsearch.ingest.extract import Locator
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile, SkipReason
@@ -616,6 +617,52 @@ def test_new_chunk_sizes_mean_chunking_everything_again(
     assert "chunk_max_tokens" in report.redo_all
     assert report.embedded == 4
     assert report.chunks < first.chunks  # bigger chunks: fewer of them
+    assert_in_step(conn, settings)
+
+
+def pretend_online_only(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
+    """The scanner sees these names as OneDrive online-only, on any OS. (On Windows, the attribute
+    itself is tested in test_scanner.py.)"""
+    real = scanner.skip_reason
+
+    def reason(name: str, **facts: Any) -> SkipReason | None:
+        return SkipReason.CLOUD_ONLY if name in names else real(name, **facts)
+
+    monkeypatch.setattr(scanner, "skip_reason", reason)
+
+
+def test_a_file_onedrive_made_online_only_stays_in_the_index(
+    root: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows frees up files not opened for a while: they must not drop out of search."""
+    run(root, conn, settings)
+    ids = chunk_ids_of(conn, root / "notes.txt")
+    (root / "work" / "invoice_INV-7.txt").unlink()  # really deleted
+    pretend_online_only(monkeypatch, "notes.txt")
+
+    report = run(root, conn, settings)
+
+    assert (report.deleted, report.skipped[SkipReason.CLOUD_ONLY]) == (1, 1)
+    assert statuses(conn, root)["notes.txt"] == "indexed"
+    assert "work/invoice_INV-7.txt" not in statuses(conn, root)
+    assert all(chunk_id in saved_index(settings) for chunk_id in ids)
+    assert_in_step(conn, settings)
+
+    monkeypatch.undo()  # downloaded again, unchanged
+    assert run(root, conn, settings).embedded == 0
+
+
+def test_the_files_in_a_folder_onedrive_made_online_only_stay_in_the_index(
+    root: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The folder can't be listed without downloading it, so its files can't be checked."""
+    run(root, conn, settings)
+    pretend_online_only(monkeypatch, "study")
+
+    report = run(root, conn, settings)
+
+    assert report.deleted == 0
+    assert statuses(conn, root)["study/long_notes.txt"] == "indexed"
     assert_in_step(conn, settings)
 
 

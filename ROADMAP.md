@@ -237,11 +237,16 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   Done (2026-12-07): checked right after links, before every other rule, and reported as "may hold
   secrets". A file indexed before it counted as sensitive leaves the index on the next run.
   Documents that only mention secrets ("password policy.docx") are kept (tested).
-- [ ] **Files OneDrive made online-only stay in the index** (owner, 2026-12-07, from the Kensaku
+- [x] **Files OneDrive made online-only stay in the index** (owner, 2026-12-07, from the Kensaku
   review): Windows frees up files not opened for a while (Storage Sense). The scanner skips them
   without downloading, but the index then deleted them as if they were gone, so they silently
   dropped out of search. Their entries are now left as they are, like the files of an unreachable
   folder.
+  Done (2026-12-07): the scanner reports each entry it skips (`on_skip`); the pipeline counts an
+  online-only file as seen, and keeps every file under an online-only folder (it can't be listed
+  without a download). A file downloaded again unchanged isn't embedded again. Known limit: a
+  file deleted in the cloud while its folder is online-only stays in the index until the folder is
+  downloaded again (Phase 3's name-only entries and Phase 7's reconciliation revisit it).
 - [x] ADR-003: HNSW library and keeping the index consistent with SQLite
   (`docs/adr/ADR-003-vector-index.md`).
 - [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).

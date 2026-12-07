@@ -10,7 +10,14 @@ import pytest
 
 from deepsearch.core.config import IndexSettings
 from deepsearch.ingest import fs
-from deepsearch.ingest.scanner import FoundFile, ScanRules, SkipReason, scan, skip_reason
+from deepsearch.ingest.scanner import (
+    FoundFile,
+    ScanRules,
+    SkippedEntry,
+    SkipReason,
+    scan,
+    skip_reason,
+)
 
 RULES = ScanRules.from_settings(IndexSettings())
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows file attributes")
@@ -158,6 +165,19 @@ def test_sensitive_names_stay_skipped_with_a_custom_exclude_list(tmp_path: Path)
 
     assert found(tmp_path, ScanRules.from_settings(custom), skipped) == ["notes.txt"]
     assert skipped[SkipReason.SENSITIVE] == 3
+
+
+def test_each_skipped_entry_is_reported_with_its_reason(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", "server.pem", "node_modules/pkg/readme.md", "photo.jpg")
+    entries: list[SkippedEntry] = []
+
+    assert [f.path.name for f in scan([tmp_path], RULES, on_skip=entries.append)] == ["keep.txt"]
+    reported = [(e.path.relative_to(tmp_path).as_posix(), e.reason, e.is_dir) for e in entries]
+    assert sorted(reported) == [
+        ("node_modules", SkipReason.EXCLUDED, True),
+        ("photo.jpg", SkipReason.UNSUPPORTED, False),
+        ("server.pem", SkipReason.SENSITIVE, False),
+    ]
 
 
 def test_sensitive_names_can_be_turned_off(tmp_path: Path) -> None:

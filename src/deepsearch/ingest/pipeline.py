@@ -23,7 +23,9 @@ One run of :func:`index_folders`:
    first, then stops.
 5. **Deleted files.** Files in the database that weren't found under a folder that was scanned to
    the end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is
-   left as it is.
+   left as it is, and so are files that OneDrive made online-only (Windows frees up files not opened
+   for a while) and everything inside an online-only folder: they are still there, but reading them
+   would download them, so their entries stay as they were.
 
 A problem with one file never stops the run. A problem with the model or the database does: it isn't
 the file's fault, and recording every file as failed would hide it.
@@ -46,6 +48,7 @@ from deepsearch.ingest.fs import fs_path
 from deepsearch.ingest.scanner import (
     FoundFile,
     ScanRules,
+    SkippedEntry,
     SkipReason,
     is_within,
     outermost_roots,
@@ -151,10 +154,21 @@ class _Run:
         records = catalog.file_records(self._conn)
         seen: set[str] = set()
         scanned: list[Path] = []
+        online_only_folders: list[Path] = []
+
+        def keep_online_only(entry: SkippedEntry) -> None:
+            """An online-only file is still there: count it as seen, so it isn't deleted."""
+            if entry.reason is not SkipReason.CLOUD_ONLY:
+                return
+            if entry.is_dir:
+                online_only_folders.append(entry.path)
+            else:
+                seen.add(str(entry.path))
+
         try:
             for root in outermost_roots(roots):
                 try:
-                    for found in scan([root], self._rules, self.report.skipped):
+                    for found in scan([root], self._rules, self.report.skipped, keep_online_only):
                         seen.add(str(found.path))
                         self._update(found, records.get(str(found.path)))
                         if self._on_file is not None:
@@ -169,7 +183,7 @@ class _Run:
                     scanned.append(root)
                 else:
                     self._missing(root)
-            self._delete_missing(records, seen, scanned)
+            self._delete_missing(records, seen, scanned, online_only_folders)
         except KeyboardInterrupt:
             log.warning("Interrupted: saving the work done so far")
             self._save()
@@ -293,13 +307,20 @@ class _Run:
         self.report.failed += 1
 
     def _delete_missing(
-        self, records: dict[str, FileRecord], seen: set[str], scanned: list[Path]
+        self,
+        records: dict[str, FileRecord],
+        seen: set[str],
+        scanned: list[Path],
+        online_only_folders: list[Path],
     ) -> None:
-        """Remove the files that are gone from the folders scanned to the end."""
+        """Remove the files that are gone from the folders scanned to the end. Files inside an
+        online-only folder stay: listing the folder would download it, so we can't tell."""
         gone = [
             record.id
             for path, record in records.items()
-            if path not in seen and any(is_within(Path(path), root) for root in scanned)
+            if path not in seen
+            and any(is_within(Path(path), root) for root in scanned)
+            and not any(is_within(Path(path), folder) for folder in online_only_folders)
         ]
         if gone:
             self._forget(catalog.delete_files(self._conn, gone))

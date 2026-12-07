@@ -17,7 +17,7 @@ import fnmatch
 import logging
 import os
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -50,6 +50,15 @@ class FoundFile:
     """Lower case, without the dot."""
     size: int
     mtime_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class SkippedEntry:
+    """A file or folder a rule left out (a folder that can't be read isn't reported)."""
+
+    path: Path
+    reason: SkipReason
+    is_dir: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,18 +96,22 @@ def _matches(name: str, patterns: tuple[str, ...]) -> bool:
 
 
 def scan(
-    roots: Iterable[Path], rules: ScanRules, skipped: Counter[SkipReason] | None = None
+    roots: Iterable[Path],
+    rules: ScanRules,
+    skipped: Counter[SkipReason] | None = None,
+    on_skip: Callable[[SkippedEntry], None] | None = None,
 ) -> Iterator[FoundFile]:
     """Yield every file to index under ``roots``, in a stable order (by name, depth first).
 
-    ``skipped``, if given, counts what was left out and why. A root inside another root is
-    scanned once, so no file is found twice.
+    ``skipped``, if given, counts what was left out and why; ``on_skip``, if given, is told about
+    each file or folder a rule left out. A root inside another root is scanned once, so no file is
+    found twice.
     """
     counts: Counter[SkipReason] = Counter() if skipped is None else skipped
     for root in outermost_roots(roots):
         if not Path(fs_path(root)).is_dir():
             raise NotADirectoryError(f"Not a folder: {root}")
-        yield from _walk(root, rules, counts)
+        yield from _walk(root, rules, counts, on_skip)
 
 
 def skip_reason(
@@ -133,7 +146,12 @@ def skip_reason(
     return None
 
 
-def _walk(root: Path, rules: ScanRules, skipped: Counter[SkipReason]) -> Iterator[FoundFile]:
+def _walk(
+    root: Path,
+    rules: ScanRules,
+    skipped: Counter[SkipReason],
+    on_skip: Callable[[SkippedEntry], None] | None,
+) -> Iterator[FoundFile]:
     folders = [root]
     while folders:
         folder = folders.pop()
@@ -171,6 +189,8 @@ def _walk(root: Path, rules: ScanRules, skipped: Counter[SkipReason]) -> Iterato
             if reason is not None:
                 logger.debug("Skipped (%s): %s", reason, path)
                 skipped[reason] += 1
+                if on_skip is not None:
+                    on_skip(SkippedEntry(path, reason, is_dir))
             elif is_dir:
                 subfolders.append(path)
             else:

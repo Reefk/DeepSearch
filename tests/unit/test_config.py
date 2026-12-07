@@ -95,6 +95,7 @@ def test_windows_path_in_env_var_is_kept_verbatim() -> None:
         ("chunking:\n  max_tokens: 8\n", "max_tokens"),  # below the minimum of 32
         ("vector_index:\n  connectivity: 2\n", "connectivity"),  # below the minimum of 4
         ("vector_index:\n  expansion_search: 0\n", "expansion_search"),
+        ("vector_index:\n  save_every_minutes: 0\n", "save_every_minutes"),
     ],
 )
 def test_invalid_file_raises_clear_error(tmp_path: Path, text: str, message: str) -> None:

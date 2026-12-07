@@ -1,0 +1,660 @@
+"""The indexing pipeline (ingest/pipeline.py): FakeEmbedder, a real vector index, real files.
+
+The folder layout below is scanned in this order (by name, depth first): notes.txt,
+home/tomato_soup.md, study/long_notes.txt, work/invoice_INV-7.txt.
+"""
+
+import dataclasses
+import os
+import shutil
+import sqlite3
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from deepsearch.core.config import (
+    ChunkingSettings,
+    IndexSettings,
+    Settings,
+    StorageSettings,
+    VectorIndexSettings,
+)
+from deepsearch.ingest import pipeline
+from deepsearch.ingest.extract import Locator
+from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
+from deepsearch.ingest.scanner import FoundFile, SkipReason
+from deepsearch.models.embedder import Passage, Vectors
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.registry import ModelSpec
+from deepsearch.store import catalog
+from deepsearch.store.db import connect, get_meta
+from deepsearch.store.vectors import HnswIndex
+from deepsearch.text.chunker import Chunk
+from deepsearch.text.names import name_and_folder
+
+DIMS = 256
+"""Vector size of the fake model: large enough that unrelated words rarely share a slot."""
+LONG_NOTES = "\n\n".join(
+    f"Paragraph {n} of the study notes covers topic number {n}: definitions, examples, a short "
+    f"summary and three review questions about subject {n} for the exam."
+    for n in range(1, 7)
+)
+FILES = {
+    "notes.txt": "Meeting notes: the budget review moved to Thursday afternoon.",
+    "home/tomato_soup.md": "# Tomato soup\n\nSimmer tomatoes with basil and garlic for 20 minutes.",
+    "study/long_notes.txt": LONG_NOTES,
+    "work/invoice_INV-7.txt": "Invoice INV-7: six office chairs, delivered on Monday, 900 euros.",
+}
+
+
+class RecordingEmbedder:
+    """A FakeEmbedder that remembers every call, and can fail when it meets a given text."""
+
+    def __init__(
+        self,
+        dims: int = DIMS,
+        max_tokens: int = 512,
+        *,
+        revision: str | None = None,
+        fail_on: str | None = None,
+        error: BaseException | None = None,
+    ) -> None:
+        self._fake = FakeEmbedder(dims, max_tokens)
+        spec = self._fake.spec
+        self._spec = spec if revision is None else dataclasses.replace(spec, revision=revision)
+        self.calls: list[list[Passage]] = []
+        self._fail_on = fail_on
+        self._error = error if error is not None else RuntimeError("the model broke")
+
+    @property
+    def spec(self) -> ModelSpec:
+        return self._spec
+
+    @property
+    def dims(self) -> int:
+        return self._fake.dims
+
+    def count_tokens(self, text: str) -> int:
+        return self._fake.count_tokens(text)
+
+    def embed_queries(self, queries: Sequence[str]) -> Vectors:
+        return self._fake.embed_queries(queries)
+
+    def embed_documents(self, passages: Sequence[Passage]) -> Vectors:
+        if self._fail_on is not None and any(self._fail_on in p.text for p in passages):
+            raise self._error
+        self.calls.append(list(passages))
+        return self._fake.embed_documents(passages)
+
+    def call_for(self, text: str) -> list[Passage]:
+        """The passages of the file whose first chunk contains ``text``."""
+        return next(call for call in self.calls if text in call[0].text)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def write(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    folder = tmp_path / "מסמכים"  # Hebrew folder name: paths must not assume English
+    for name, text in FILES.items():
+        write(folder / name, text)
+    write(folder / ".hidden.txt", "never indexed")
+    return folder
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    data = tmp_path / "נתונים"
+    return Settings(
+        storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
+        chunking=ChunkingSettings(max_tokens=64, overlap_tokens=8),
+    )
+
+
+@pytest.fixture
+def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
+    connection = connect(settings.storage.db_path)
+    yield connection
+    connection.close()  # Windows can't delete the temp folder while the file is open
+
+
+def run(
+    roots: Path | list[Path],
+    conn: sqlite3.Connection,
+    settings: Settings,
+    embedder: RecordingEmbedder | None = None,
+    *,
+    clock: Callable[[], float] | None = None,
+    on_file: Callable[[FoundFile, IndexReport], None] | None = None,
+) -> IndexReport:
+    return index_folders(
+        roots if isinstance(roots, list) else [roots],
+        conn=conn,
+        embedder=embedder if embedder is not None else RecordingEmbedder(),
+        settings=settings,
+        clock=clock if clock is not None else FakeClock(),
+        on_file=on_file,
+    )
+
+
+def statuses(conn: sqlite3.Connection, root: Path) -> dict[str, str]:
+    """``{path inside root: status}`` for the files under ``root``."""
+    rows = conn.execute("SELECT path, status FROM files").fetchall()
+    return {
+        Path(path).relative_to(root).as_posix(): status
+        for path, status in rows
+        if Path(path).is_relative_to(root)
+    }
+
+
+def chunk_ids_of(conn: sqlite3.Connection, path: Path) -> list[int]:
+    rows = conn.execute(
+        "SELECT chunks.id FROM chunks JOIN files ON files.id = chunks.file_id"
+        " WHERE files.path = ? ORDER BY chunks.ordinal",
+        (str(path),),
+    )
+    return [row[0] for row in rows]
+
+
+def saved_index(settings: Settings, dims: int = DIMS) -> HnswIndex:
+    return HnswIndex.load(settings.storage.vectors_path, dims=dims)
+
+
+def assert_in_step(conn: sqlite3.Connection, settings: Settings, dims: int = DIMS) -> None:
+    """The saved index holds exactly the database's chunks, and no file is left unfinished."""
+    pending = conn.execute("SELECT COUNT(*) FROM files WHERE status = 'pending'").fetchone()[0]
+    assert pending == 0
+    assert sorted(saved_index(settings, dims).chunk_ids()) == catalog.chunk_ids(conn).tolist()
+
+
+def best_file(conn: sqlite3.Connection, settings: Settings, query: str) -> str:
+    """The name of the file whose chunk is closest to ``query`` in the saved index."""
+    vector = FakeEmbedder(DIMS).embed_queries([query])[0]
+    best = saved_index(settings).search(vector, 1)[0]
+    row = conn.execute(
+        "SELECT files.path FROM chunks JOIN files ON files.id = chunks.file_id WHERE chunks.id = ?",
+        (best.chunk_id,),
+    ).fetchone()
+    return Path(row[0]).name
+
+
+def test_the_first_run_indexes_every_file(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = run(root, conn, settings)
+
+    assert (report.found, report.embedded, report.failed, report.saves) == (4, 4, 0, 1)
+    assert report.chunks == conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] > 4
+    assert report.skipped[SkipReason.HIDDEN] == 1
+    assert statuses(conn, root) == dict.fromkeys(FILES, "indexed")
+    assert_in_step(conn, settings)
+    assert best_file(conn, settings, "tomato basil garlic") == "tomato_soup.md"
+    assert get_meta(conn, "embed_model") == "fake-embedder"
+    assert get_meta(conn, "embed_dims") == str(DIMS)
+    assert get_meta(conn, "chunk_max_tokens") == "64"
+
+
+def test_a_run_with_nothing_changed_embeds_nothing_and_writes_nothing(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    written_at = settings.storage.vectors_path.stat().st_mtime_ns
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.found, report.unchanged, report.embedded, report.saves) == (4, 4, 0, 0)
+    assert embedder.calls == []
+    assert settings.storage.vectors_path.stat().st_mtime_ns == written_at  # the dirty flag
+
+
+def test_a_touched_file_is_not_embedded_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "notes.txt"
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.touched, report.embedded, report.saves) == (1, 0, 0)
+    assert embedder.calls == []
+    assert catalog.file_records(conn)[str(path)].mtime_ns == stat.st_mtime_ns + 5_000_000_000
+    assert run(root, conn, settings).unchanged == 4  # the new time was remembered
+
+
+def test_a_changed_file_is_embedded_again_and_its_old_vectors_go(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "home" / "tomato_soup.md"
+    old_ids = chunk_ids_of(conn, path)
+    write(path, "# Lentil stew\n\nCook red lentils with cumin, onion and carrots until soft.")
+
+    report = run(root, conn, settings)
+
+    assert (report.embedded, report.unchanged, report.saves) == (1, 3, 1)
+    new_ids = chunk_ids_of(conn, path)
+    assert set(new_ids).isdisjoint(old_ids)
+    index = saved_index(settings)
+    assert all(chunk_id in index for chunk_id in new_ids)
+    assert not any(chunk_id in index for chunk_id in old_ids)
+    assert best_file(conn, settings, "cook red lentils with cumin onion") == "tomato_soup.md"
+    assert_in_step(conn, settings)
+
+
+def test_a_new_file_is_the_only_one_embedded(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    write(root / "work" / "contract.txt", "Rental contract for the office, signed in March.")
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.found, report.embedded, report.unchanged) == (5, 1, 4)
+    assert len(embedder.calls) == 1
+    assert statuses(conn, root)["work/contract.txt"] == "indexed"
+    assert_in_step(conn, settings)
+
+
+def test_a_deleted_file_loses_its_rows_and_vectors(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "study" / "long_notes.txt"
+    old_ids = chunk_ids_of(conn, path)
+    path.unlink()
+
+    report = run(root, conn, settings)
+
+    assert (report.deleted, report.saves) == (1, 1)
+    assert "study/long_notes.txt" not in statuses(conn, root)
+    assert not any(chunk_id in saved_index(settings) for chunk_id in old_ids)
+    assert_in_step(conn, settings)
+
+
+def test_a_file_that_is_now_excluded_is_removed(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    excluding = settings.model_copy(
+        update={"index": IndexSettings(exclude=[*IndexSettings().exclude, "notes.txt"])}
+    )
+
+    report = run(root, conn, excluding)
+
+    assert (report.deleted, report.skipped[SkipReason.EXCLUDED]) == (1, 1)
+    assert "notes.txt" not in statuses(conn, root)
+    assert_in_step(conn, settings)
+
+
+def test_a_file_that_cant_be_read_is_recorded_and_the_run_goes_on(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    broken = root / "work" / "broken.docx"
+    broken.write_bytes(b"not a zip file")
+
+    report = run(root, conn, settings)
+
+    assert (report.embedded, report.failed) == (4, 1)
+    assert statuses(conn, root)["work/broken.docx"] == "failed"
+    error = conn.execute("SELECT error FROM files WHERE path = ?", (str(broken),)).fetchone()[0]
+    assert "Word" in error
+    assert_in_step(conn, settings)
+
+
+def test_a_failed_file_is_tried_again_only_when_it_changes(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    broken = root / "work" / "broken.docx"
+    broken.write_bytes(b"not a zip file")
+    run(root, conn, settings)
+
+    unchanged = run(root, conn, settings)
+    stat = broken.stat()
+    os.utime(broken, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
+    touched = run(root, conn, settings)
+    broken.write_bytes(b"still not a zip file, but different")
+    changed = run(root, conn, settings)
+
+    assert (unchanged.failed, unchanged.unchanged) == (0, 5)
+    assert (touched.failed, touched.touched) == (0, 1)
+    assert changed.failed == 1
+    assert statuses(conn, root)["work/broken.docx"] == "failed"
+
+
+def test_a_file_that_cant_be_opened_is_recorded(
+    root: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_sha256 = pipeline._sha256  # pyright: ignore[reportPrivateUsage]
+
+    def locked(path: Path) -> str:
+        if path.name == "notes.txt":
+            raise PermissionError(13, "Permission denied")
+        return real_sha256(path)
+
+    monkeypatch.setattr(pipeline, "_sha256", locked)
+
+    report = run(root, conn, settings)
+
+    assert (report.embedded, report.failed) == (3, 1)
+    row = conn.execute("SELECT status, error, content_hash FROM files WHERE path LIKE '%notes.txt'")
+    assert tuple(row.fetchone()) == ("failed", "Can't read the file: Permission denied", None)
+
+
+def test_a_file_without_text_is_empty_and_has_no_vectors(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "notes.txt"
+    old_ids = chunk_ids_of(conn, path)
+    write(path, "   \n\n   \n")
+
+    report = run(root, conn, settings)
+
+    assert (report.empty, report.embedded, report.saves) == (1, 0, 1)
+    assert statuses(conn, root)["notes.txt"] == "empty"
+    assert chunk_ids_of(conn, path) == []
+    assert not any(chunk_id in saved_index(settings) for chunk_id in old_ids)
+    assert_in_step(conn, settings)
+
+
+def test_the_first_chunk_carries_the_file_name_and_folder(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    embedder = RecordingEmbedder()
+
+    run(root, conn, settings, embedder)
+
+    invoice = embedder.call_for("Invoice INV-7")
+    assert [p.title for p in invoice] == ["invoice INV 7 (work)"]
+    notes = embedder.call_for("Paragraph 1 of the study notes")
+    assert len(notes) > 1
+    path = root / "study" / "long_notes.txt"
+    assert notes[0].title == name_and_folder(path, root) == "long notes (study)"
+    assert all(p.title is None for p in notes[1:])
+    stored = conn.execute(
+        "SELECT text FROM chunks WHERE id = ?", (chunk_ids_of(conn, path)[0],)
+    ).fetchone()[0]
+    assert stored == notes[0].text  # the stored text stays clean, for snippets
+    assert "long notes" not in stored
+
+
+def test_a_long_title_is_shortened_to_fit_what_the_model_reads(
+    tmp_path: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    root = tmp_path / "docs"
+    folder = root / "alpha beta gamma" / "delta epsilon zeta" / "eta theta iota" / "kappa lambda"
+    text = " ".join(f"word{n}" for n in range(30))
+    path = write(folder / "a_very_long_file_name_with_many_words.txt", text)
+    small_model = RecordingEmbedder(max_tokens=44)
+    small_chunks = settings.model_copy(
+        update={"chunking": ChunkingSettings(max_tokens=32, overlap_tokens=4)}
+    )
+
+    run(root, conn, small_chunks, small_model)
+
+    (passage,) = small_model.call_for("word0")
+    full_title = name_and_folder(path, root)
+    assert passage.title is not None
+    assert full_title.startswith(passage.title)
+    assert passage.title.startswith("a very long file name")
+    written = small_model.spec.format_document(passage.text, passage.title)
+    assert small_model.count_tokens(written) <= 44 - pipeline.SPECIAL_TOKENS
+    assert passage.title != full_title  # it really had to be shortened
+
+
+def test_chunks_longer_than_the_model_reads_are_refused(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    too_long = settings.model_copy(
+        update={"chunking": ChunkingSettings(max_tokens=600, overlap_tokens=50)}
+    )
+
+    with pytest.raises(IndexingError, match=r"chunking.max_tokens is 600.*at most 510"):
+        run(root, conn, too_long)
+
+
+def test_saves_every_few_minutes_during_a_long_run_and_marks_files_after_each_save(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    every_minute = settings.model_copy(
+        update={"vector_index": VectorIndexSettings(save_every_minutes=1)}
+    )
+    clock = FakeClock()
+    indexed_before_each_save: list[int] = []
+
+    def one_minute_per_file(found: FoundFile, report: IndexReport) -> None:
+        rows = conn.execute("SELECT COUNT(*) FROM files WHERE status = 'indexed'")
+        indexed_before_each_save.append(rows.fetchone()[0])
+        clock.now += 61
+
+    report = run(root, conn, every_minute, clock=clock, on_file=one_minute_per_file)
+
+    assert report.saves == 4  # after each file; none at the end, since nothing changed after
+    assert indexed_before_each_save == [0, 1, 2, 3]
+    assert_in_step(conn, settings)
+
+
+def test_a_save_is_not_due_while_nothing_changes(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    clock = FakeClock()
+
+    def one_hour_per_file(found: FoundFile, report: IndexReport) -> None:
+        clock.now += 3600
+
+    report = run(root, conn, settings, clock=clock, on_file=one_hour_per_file)
+
+    assert report.saves == 0
+
+
+def test_after_a_crash_the_next_run_finishes_the_work(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    soup = root / "home" / "tomato_soup.md"
+    old_soup_ids = chunk_ids_of(conn, soup)
+    write(soup, "# Lentil stew\n\nCook red lentils with cumin and onion.")
+    write(root / "work" / "invoice_INV-7.txt", "Invoice INV-7, corrected: seven office chairs.")
+
+    # The model breaks on the invoice, after the soup was redone but before any save.
+    with pytest.raises(RuntimeError, match="the model broke"):
+        run(root, conn, settings, RecordingEmbedder(fail_on="corrected"))
+
+    assert statuses(conn, root)["home/tomato_soup.md"] == "pending"
+    assert all(chunk_id in saved_index(settings) for chunk_id in old_soup_ids)  # stale now
+
+    report = run(root, conn, settings)
+
+    assert report.stale_vectors == len(old_soup_ids)
+    assert report.embedded == 2  # the unfinished soup and the changed invoice
+    assert_in_step(conn, settings)
+    assert best_file(conn, settings, "cook red lentils with cumin and onion") == "tomato_soup.md"
+
+
+def test_ctrl_c_saves_the_work_done_first(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    with pytest.raises(KeyboardInterrupt):
+        run(root, conn, settings, RecordingEmbedder(fail_on="INV-7", error=KeyboardInterrupt()))
+
+    assert statuses(conn, root) == {
+        "notes.txt": "indexed",
+        "home/tomato_soup.md": "indexed",
+        "study/long_notes.txt": "indexed",
+    }
+    assert_in_step(conn, settings)
+    embedder = RecordingEmbedder()
+    assert run(root, conn, settings, embedder).embedded == 1
+    assert len(embedder.calls) == 1
+
+
+def test_a_lost_index_file_means_embedding_everything_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    settings.storage.vectors_path.unlink()
+
+    report = run(root, conn, settings)
+
+    assert report.redo_all is not None
+    assert report.redo_all.startswith("the vector index file is missing")
+    assert (report.repaired, report.embedded) == (4, 4)
+    assert_in_step(conn, settings)
+
+
+def test_files_whose_vectors_are_missing_are_embedded_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """E.g. the index file was replaced by an older copy: only the files it lacks are redone."""
+    run(root, conn, settings)
+    index = saved_index(settings)
+    index.remove(chunk_ids_of(conn, root / "notes.txt"))
+    index.save(settings.storage.vectors_path)
+
+    report = run(root, conn, settings)
+
+    assert (report.repaired, report.embedded, report.redo_all) == (1, 1, None)
+    assert_in_step(conn, settings)
+
+
+def test_a_title_is_dropped_when_not_even_one_word_fits() -> None:
+    small_model = RecordingEmbedder(max_tokens=12)
+    chunk = Chunk("one two three four five six seven eight", Locator("line", 1, 1), 8)
+
+    fit = pipeline._fit_title  # pyright: ignore[reportPrivateUsage]
+
+    assert fit("short", chunk, small_model) == "short"
+    assert fit("?!?!?!?!?! notes", chunk, small_model) is None  # 10 punctuation tokens
+
+
+def test_a_damaged_index_file_is_replaced(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    settings.storage.vectors_path.write_bytes(b"\x00" * 100)
+
+    report = run(root, conn, settings)
+
+    assert report.redo_all is not None
+    assert report.redo_all.startswith("the vector index file can't be used")
+    assert report.embedded == 4
+    assert_in_step(conn, settings)
+
+
+@pytest.mark.parametrize(
+    ("dims", "revision", "changed", "stored"),
+    [(32, None, "embed_dims", "32"), (DIMS, "1" * 40, "embed_revision", "1" * 40)],
+    ids=["vector size", "model version"],
+)
+def test_a_new_model_means_embedding_everything_again(
+    root: Path,
+    conn: sqlite3.Connection,
+    settings: Settings,
+    dims: int,
+    revision: str | None,
+    changed: str,
+    stored: str,
+) -> None:
+    run(root, conn, settings)
+
+    report = run(root, conn, settings, RecordingEmbedder(dims, revision=revision))
+
+    assert report.redo_all is not None
+    assert changed in report.redo_all
+    assert report.embedded == 4
+    assert get_meta(conn, changed) == stored
+    assert_in_step(conn, settings, dims)
+
+
+def test_new_chunk_sizes_mean_chunking_everything_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    first = run(root, conn, settings)
+    larger = settings.model_copy(
+        update={"chunking": ChunkingSettings(max_tokens=200, overlap_tokens=20)}
+    )
+
+    report = run(root, conn, larger)
+
+    assert report.redo_all is not None
+    assert "chunk_max_tokens" in report.redo_all
+    assert report.embedded == 4
+    assert report.chunks < first.chunks  # bigger chunks: fewer of them
+    assert_in_step(conn, settings)
+
+
+def test_an_unreachable_folder_keeps_its_files(
+    root: Path, tmp_path: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    usb = tmp_path / "usb"
+    write(usb / "photos" / "trip.txt", "Notes from the trip to Lisbon.")
+    run([root, usb], conn, settings)
+    usb_ids = chunk_ids_of(conn, usb / "photos" / "trip.txt")
+    shutil.rmtree(usb)  # the drive is unplugged
+
+    report = run([root, usb], conn, settings)
+
+    assert report.missing_roots == [usb]
+    assert report.deleted == 0
+    assert statuses(conn, usb) == {"photos/trip.txt": "indexed"}
+    assert all(chunk_id in saved_index(settings) for chunk_id in usb_ids)
+
+
+def test_a_folder_that_disappears_during_the_scan_keeps_its_files(
+    root: Path, tmp_path: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    usb = tmp_path / "usb"
+    write(usb / "a" / "one.txt", "First file on the drive.")
+    write(usb / "b" / "two.txt", "Second file on the drive.")
+    run([root, usb], conn, settings)
+
+    def unplug(found: FoundFile, report: IndexReport) -> None:
+        if found.root == usb and usb.exists():
+            shutil.rmtree(usb)
+
+    report = run([root, usb], conn, settings, on_file=unplug)
+
+    assert report.missing_roots == [usb]
+    assert report.deleted == 0
+    assert statuses(conn, usb) == {"a/one.txt": "indexed", "b/two.txt": "indexed"}
+
+
+def test_a_folder_inside_another_is_scanned_once(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = run([root / "work", root], conn, settings)
+
+    assert (report.found, report.embedded) == (4, 4)
+
+
+def test_vectors_for_every_chunk_match_the_model(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    embedder = RecordingEmbedder()
+    run(root, conn, settings, embedder)
+
+    path = root / "study" / "long_notes.txt"
+    stored = saved_index(settings).vectors(chunk_ids_of(conn, path))
+    expected = FakeEmbedder(DIMS).embed_documents(embedder.call_for("Paragraph 1"))
+
+    np.testing.assert_allclose(stored, expected, atol=2e-3)  # float16 storage

@@ -1,0 +1,407 @@
+"""The indexing pipeline: keeps the database and the vector index in step with the files on disk.
+
+One run of :func:`index_folders`:
+
+1. **Settings check.** The model (name, version, vector size) and the chunk sizes are stored in
+   ``meta``. If they changed, every file is embedded again: old and new vectors can't be compared.
+2. **Repair** (ADR-003). The saved vector index is compared with the database. Vectors whose chunk
+   the database no longer knows (left over from a crash) are removed. Indexed files whose vectors
+   are missing (the index file was lost or damaged) go back to ``pending``.
+3. **Each file found** is compared with what the database knows:
+
+   - same size and modification time: nothing to do;
+   - otherwise its content is hashed (sha256); same content: only the new size and time are stored;
+   - new, changed or unfinished (``pending``): read, cut into chunks, embedded (the first chunk
+     with the file's cleaned name and folder in front), stored as ``pending``, and its vectors
+     replace its old ones in memory.
+
+   A file that can't be read is recorded as ``failed`` and the run goes on; it is tried again when
+   it changes. A file with no text is ``empty``.
+4. **Saving** (ADR-003 and its amendment). Every ``vector_index.save_every_minutes`` and at the end,
+   but only if vectors were added or removed since the last save, the index file is rewritten
+   atomically. Only then are the files whose vectors it holds marked ``indexed``. Ctrl+C saves
+   first, then stops.
+5. **Deleted files.** Files in the database that weren't found under a folder that was scanned to
+   the end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is
+   left as it is.
+
+A problem with one file never stops the run. A problem with the model or the database does: it isn't
+the file's fault, and recording every file as failed would hide it.
+"""
+
+import hashlib
+import logging
+import sqlite3
+import time
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from deepsearch.core.config import Settings
+from deepsearch.ingest.extract import ExtractionError, extract
+from deepsearch.ingest.fs import fs_path
+from deepsearch.ingest.scanner import (
+    FoundFile,
+    ScanRules,
+    SkipReason,
+    is_within,
+    outermost_roots,
+    scan,
+)
+from deepsearch.models.embedder import Embedder, Passage
+from deepsearch.store import catalog
+from deepsearch.store.catalog import FileFacts, FileRecord, FileStatus, NewChunk
+from deepsearch.store.db import get_meta, set_meta, transaction
+from deepsearch.store.vectors import HnswIndex, VectorIndex, VectorIndexError
+from deepsearch.text.chunker import Chunk, chunk_segments
+from deepsearch.text.names import name_and_folder
+
+log = logging.getLogger(__name__)
+
+LANG = "en"
+"""Every chunk's language until Phase 5 adds language detection."""
+SPECIAL_TOKENS = 2
+"""The start and end markers a tokenizer adds around every text (``<s>`` and ``</s>`` in e5); the
+model's limit counts them too."""
+
+
+class IndexingError(Exception):
+    """The run can't start: the settings don't fit the model."""
+
+
+@dataclass
+class IndexReport:
+    """What a run did."""
+
+    found: int = 0
+    """Files found by the scanner."""
+    unchanged: int = 0
+    touched: int = 0
+    """Same content, new modification time: nothing was redone."""
+    embedded: int = 0
+    """New, changed or unfinished files that were read and embedded."""
+    chunks: int = 0
+    """Chunks embedded."""
+    empty: int = 0
+    failed: int = 0
+    deleted: int = 0
+    saves: int = 0
+    """Times the vector index file was written."""
+    stale_vectors: int = 0
+    """Vectors removed because the database no longer knows their chunk (left from a crash)."""
+    repaired: int = 0
+    """Indexed files sent back to be embedded again because their vectors were missing."""
+    redo_all: str | None = None
+    """Why every file had to be embedded again, when it had to."""
+    missing_roots: list[Path] = field(default_factory=list[Path])
+    """Folders that couldn't be reached: their files were left as they were."""
+    skipped: Counter[SkipReason] = field(default_factory=Counter[SkipReason])
+    """What the scanner left out, by reason."""
+
+
+def index_folders(
+    roots: Sequence[Path],
+    *,
+    conn: sqlite3.Connection,
+    embedder: Embedder,
+    settings: Settings,
+    clock: Callable[[], float] = time.monotonic,
+    on_file: Callable[[FoundFile, IndexReport], None] | None = None,
+) -> IndexReport:
+    """Bring the index up to date with the files under ``roots`` (see the module docstring).
+
+    ``conn`` is an open index database (:func:`deepsearch.store.db.connect`). ``clock`` (seconds)
+    times the saves; ``on_file`` is called after each file, e.g. to show progress.
+    """
+    return _Run(conn, embedder, settings, clock, on_file).run(roots)
+
+
+class _Run:
+    def __init__(
+        self,
+        conn: sqlite3.Connection,
+        embedder: Embedder,
+        settings: Settings,
+        clock: Callable[[], float],
+        on_file: Callable[[FoundFile, IndexReport], None] | None,
+    ) -> None:
+        self._conn = conn
+        self._embedder = embedder
+        self._settings = settings
+        self._clock = clock
+        self._on_file = on_file
+        self._rules = ScanRules.from_settings(settings.index)
+        self._path = settings.storage.vectors_path
+        self._save_every = settings.vector_index.save_every_minutes * 60
+        self._unsaved: list[int] = []
+        """Files whose vectors are in memory but not yet in the saved index file."""
+        self._dirty_since: float | None = None
+        """When the index in memory first differed from the saved file; ``None``: no difference."""
+        self._fresh_reason: str | None = None
+        """Why the run started from an empty index, if it did."""
+        self.report = IndexReport()
+
+    def run(self, roots: Sequence[Path]) -> IndexReport:
+        _check_chunk_size(self._embedder, self._settings)
+        self._index = self._open_index()
+        self._repair()
+        records = catalog.file_records(self._conn)
+        seen: set[str] = set()
+        scanned: list[Path] = []
+        try:
+            for root in outermost_roots(roots):
+                try:
+                    for found in scan([root], self._rules, self.report.skipped):
+                        seen.add(str(found.path))
+                        self._update(found, records.get(str(found.path)))
+                        if self._on_file is not None:
+                            self._on_file(found, self.report)
+                        if self._save_due():
+                            self._save()
+                except NotADirectoryError:
+                    self._missing(root)
+                    continue
+                # A drive unplugged during the scan looks like an empty folder: don't trust it.
+                if _is_folder(root):
+                    scanned.append(root)
+                else:
+                    self._missing(root)
+            self._delete_missing(records, seen, scanned)
+        except KeyboardInterrupt:
+            log.warning("Interrupted: saving the work done so far")
+            self._save()
+            raise
+        self._save()
+        log.info(
+            "Indexing done: %d files found, %d embedded (%d chunks), %d unchanged, %d touched, "
+            "%d empty, %d failed, %d deleted, %d saves",
+            self.report.found,
+            self.report.embedded,
+            self.report.chunks,
+            self.report.unchanged,
+            self.report.touched,
+            self.report.empty,
+            self.report.failed,
+            self.report.deleted,
+            self.report.saves,
+        )
+        return self.report
+
+    def _open_index(self) -> VectorIndex:
+        """The saved index, or a new empty one when the settings changed or the file is unusable."""
+        dims = self._embedder.dims
+        wanted = _vector_settings(self._embedder, self._settings)
+        stored = {key: get_meta(self._conn, key) for key in wanted}
+        if any(value is not None for value in stored.values()) and stored != wanted:
+            changed = ", ".join(key for key in wanted if stored[key] != wanted[key])
+            self._fresh_reason = f"the model or chunk settings changed ({changed})"
+            log.warning("Every file will be embedded again: %s", self._fresh_reason)
+            # The old vectors leave the disk before the new settings are recorded, so a crash in
+            # between can't pair old vectors with the new model.
+            self._path.unlink(missing_ok=True)
+        if stored != wanted:
+            with transaction(self._conn):
+                for key, value in wanted.items():
+                    set_meta(self._conn, key, value)
+        if self._fresh_reason is None:
+            try:
+                return HnswIndex.load(self._path, dims=dims, settings=self._settings.vector_index)
+            except VectorIndexError as exc:
+                if self._path.exists():
+                    self._fresh_reason = f"the vector index file can't be used: {exc}"
+                    log.warning("Starting a new vector index: %s", self._fresh_reason)
+                else:
+                    self._fresh_reason = f"the vector index file is missing: {self._path}"
+        index = HnswIndex(dims, self._settings.vector_index)
+        self._mark_dirty()  # write the new file even if nothing is added to it
+        return index
+
+    def _repair(self) -> None:
+        """Make the index and the database agree after a crash or a lost file (ADR-003)."""
+        in_index = np.asarray(self._index.chunk_ids(), dtype=np.int64)
+        stale = np.setdiff1d(in_index, catalog.chunk_ids(self._conn))
+        if stale.size:
+            log.info("Removing %d vectors left over from an earlier run", stale.size)
+            self.report.stale_vectors = self._forget(stale.tolist())
+        chunk_ids, file_ids = catalog.indexed_chunks(self._conn)
+        without_vectors = np.unique(file_ids[~np.isin(chunk_ids, in_index)])
+        if without_vectors.size:
+            self.report.repaired = catalog.mark_pending(self._conn, without_vectors.tolist())
+            if self._fresh_reason is not None:
+                self.report.redo_all = self._fresh_reason
+            log.warning(
+                "%d indexed files have no vectors and will be embedded again", self.report.repaired
+            )
+
+    def _update(self, found: FoundFile, record: FileRecord | None) -> None:
+        """Bring one file's rows and vectors up to date."""
+        self.report.found += 1
+        # A pending file is unfinished work: redone even if it looks unchanged.
+        done = record if record is not None and record.status is not FileStatus.PENDING else None
+        if done is not None and (done.size, done.mtime_ns) == (found.size, found.mtime_ns):
+            self.report.unchanged += 1
+            return
+        try:
+            content_hash = _sha256(found.path)
+        except OSError as exc:
+            self._fail(_facts(found, None), f"Can't read the file: {exc.strerror or exc}")
+            return
+        if done is not None and done.content_hash == content_hash:
+            catalog.update_stat(self._conn, done.id, found.size, found.mtime_ns)
+            self.report.touched += 1
+            return
+        self._embed_file(found, content_hash)
+
+    def _embed_file(self, found: FoundFile, content_hash: str) -> None:
+        facts = _facts(found, content_hash)
+        try:
+            chunks = chunk_segments(
+                extract(found.path),
+                self._embedder.count_tokens,
+                max_tokens=self._settings.chunking.max_tokens,
+                overlap_tokens=self._settings.chunking.overlap_tokens,
+            )
+        except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
+            self._fail(facts, _describe(exc))
+            return
+        vectors = None
+        if chunks:
+            title = _fit_title(name_and_folder(found.path, found.root), chunks[0], self._embedder)
+            passages = [
+                Passage(chunk.text, title if ordinal == 0 else None)
+                for ordinal, chunk in enumerate(chunks)
+            ]
+            vectors = self._embedder.embed_documents(passages)
+        written = catalog.write_file(self._conn, facts, [_new_chunk(chunk) for chunk in chunks])
+        self._forget(written.removed_chunk_ids)
+        if vectors is None:
+            self.report.empty += 1
+            return
+        self._index.add(written.chunk_ids, vectors)
+        self._mark_dirty()
+        self._unsaved.append(written.file_id)
+        self.report.embedded += 1
+        self.report.chunks += len(chunks)
+
+    def _fail(self, facts: FileFacts, error: str) -> None:
+        log.warning("Can't index %s: %s", facts.path, error)
+        written = catalog.write_failure(self._conn, facts, error)
+        self._forget(written.removed_chunk_ids)
+        self.report.failed += 1
+
+    def _delete_missing(
+        self, records: dict[str, FileRecord], seen: set[str], scanned: list[Path]
+    ) -> None:
+        """Remove the files that are gone from the folders scanned to the end."""
+        gone = [
+            record.id
+            for path, record in records.items()
+            if path not in seen and any(is_within(Path(path), root) for root in scanned)
+        ]
+        if gone:
+            self._forget(catalog.delete_files(self._conn, gone))
+            self.report.deleted = len(gone)
+
+    def _missing(self, root: Path) -> None:
+        log.warning("Can't reach %s: its files are left as they are", root)
+        self.report.missing_roots.append(root)
+
+    def _forget(self, chunk_ids: Sequence[int]) -> int:
+        """Remove these chunks' vectors from the index in memory. Returns how many were there."""
+        removed = self._index.remove(chunk_ids) if chunk_ids else 0
+        if removed:
+            self._mark_dirty()
+        return removed
+
+    def _mark_dirty(self) -> None:
+        if self._dirty_since is None:
+            self._dirty_since = self._clock()
+
+    def _save_due(self) -> bool:
+        return (
+            self._dirty_since is not None and self._clock() - self._dirty_since >= self._save_every
+        )
+
+    def _save(self) -> None:
+        """Write the index file if it changed, then mark the files it now holds ``indexed``."""
+        if self._dirty_since is not None:
+            self._index.save(self._path)
+            self._dirty_since = None
+            self.report.saves += 1
+        if self._unsaved:
+            catalog.mark_indexed(self._conn, self._unsaved, self._embedder.spec.name)
+            self._unsaved = []
+
+
+def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:
+    """Everything the stored vectors depend on: if one of these changes, they must be redone."""
+    return {
+        "embed_model": embedder.spec.name,
+        "embed_revision": embedder.spec.revision,
+        "embed_dims": str(embedder.dims),
+        "chunk_max_tokens": str(settings.chunking.max_tokens),
+        "chunk_overlap_tokens": str(settings.chunking.overlap_tokens),
+    }
+
+
+def _check_chunk_size(embedder: Embedder, settings: Settings) -> None:
+    """Refuse chunks longer than the model reads: it would silently cut off their ends."""
+    spec = embedder.spec
+    prompt = embedder.count_tokens(spec.format_document(""))
+    room = spec.max_tokens - SPECIAL_TOKENS - prompt
+    if settings.chunking.max_tokens > room:
+        raise IndexingError(
+            f"chunking.max_tokens is {settings.chunking.max_tokens}, but {spec.name} reads at "
+            f"most {room} tokens of text per chunk (its limit of {spec.max_tokens} minus its "
+            "prompt): set chunking.max_tokens lower"
+        )
+
+
+def _fit_title(title: str, first_chunk: Chunk, embedder: Embedder) -> str | None:
+    """The title, shortened if needed so that prompt + title + chunk fit in what the model reads.
+
+    Words are dropped from the end, so the folder goes before the file name. Usually the whole
+    title fits: chunks are at most ``chunking.max_tokens`` (400 of e5's 512).
+    """
+    spec = embedder.spec
+    limit = spec.max_tokens - SPECIAL_TOKENS
+    words = title.split()
+    while words:
+        candidate = " ".join(words)
+        if embedder.count_tokens(spec.format_document(first_chunk.text, candidate)) <= limit:
+            return candidate
+        words.pop()
+    return None
+
+
+def _facts(found: FoundFile, content_hash: str | None) -> FileFacts:
+    return FileFacts(
+        path=str(found.path),
+        ext=found.ext,
+        size=found.size,
+        mtime_ns=found.mtime_ns,
+        content_hash=content_hash,
+        lang=LANG,
+    )
+
+
+def _new_chunk(chunk: Chunk) -> NewChunk:
+    locator = chunk.locator
+    return NewChunk(chunk.text, locator.kind, locator.start, locator.end, LANG)
+
+
+def _sha256(path: Path) -> str:
+    with open(fs_path(path), "rb") as file:  # noqa: PTH123 - fs_path gives a str (long paths)
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def _describe(exc: Exception) -> str:
+    """The error as stored in ``files.error``: the message alone for the errors we raise."""
+    return str(exc) if isinstance(exc, ExtractionError) else f"{type(exc).__name__}: {exc}"
+
+
+def _is_folder(path: Path) -> bool:
+    return Path(fs_path(path)).is_dir()

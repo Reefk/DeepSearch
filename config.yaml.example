@@ -44,3 +44,6 @@ vector_index:
   expansion_add: 128
   # Candidates looked at per search: higher finds more of the true nearest chunks, a bit slower.
   expansion_search: 512
+  # While indexing, save the index this often (and at the end), only if something changed. Each
+  # save rewrites the whole file; after a crash, at most this much work is redone.
+  save_every_minutes: 10

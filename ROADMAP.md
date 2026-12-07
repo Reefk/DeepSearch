@@ -153,19 +153,22 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   - symlinks and junctions, which are never followed, so loops are impossible.
 
   Paths longer than 260 characters work (the `\\?\` long-path form).
-- [ ] **Change detection:** compare size + modification time first; compute sha256 only when one of
+- [x] **Change detection:** compare size + modification time first; compute sha256 only when one of
   them changed; an unchanged hash means nothing is redone.
+  Done (2026-12-07) in `ingest/pipeline.py`. Changing the model or the chunk sizes means every file
+  is embedded again; the old index file is deleted before the new settings are recorded.
 - [x] **Extractors** behind one interface, `extract(path) -> list[Segment(text, locator)]`:
   - TXT and MD: encoding detection with `charset-normalizer` (no UTF-8-only assumption).
   - DOCX: paragraphs and tables.
   - PDF: pypdfium2, text per page.
 - [x] **Chunker:** by paragraph, merging up to ~400 tokens, ~50 tokens of overlap, keeping the locator (page).
-- [ ] **File name and folder in the first chunk** (moved from Phase 3, owner, 2026-12-06): the cleaned
+- [x] **File name and folder in the first chunk** (moved from Phase 3, owner, 2026-12-06): the cleaned
   file name (`_` and `-` become spaces, camelCase is split) and the folder path inside the indexed
   folder are prepended to each file's first chunk, at embedding time only; the stored chunk text stays
   clean for snippets.
-  Progress: the cleanup is done (`text/names.py`); prepending it happens in the per-file pipeline
-  (task 8).
+  Done (2026-12-07): `text/names.py` cleans the name, and the pipeline adds it to the first chunk.
+  If the prompt, title and chunk together would be longer than the model reads, words are dropped
+  from the end of the title; chunk sizes the model can't read are refused at the start.
 - [x] **Embedder** (`models/embedder.py`): an `Embedder` interface with two implementations:
   - `SentenceTransformerEmbedder`: query and document prompts per model (e.g. `query:`/`passage:` for
     e5, `task: search result | query:` for EmbeddingGemma 2), batching, L2 normalization.
@@ -201,9 +204,12 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   916 bytes per chunk at 384 dims (~650 MB per GB of text).
 - [ ] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
   vectors), top-k chunks, aggregate per file by max, and return the locator of the best chunk.
-- [ ] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
+- [x] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
   recorded and indexing continues; a failed file is tried again only when it changes.
-  Progress: the database side is done (`store/catalog.py`, 2026-12-07).
+  Done (2026-12-07): `store/catalog.py` (rows) and `ingest/pipeline.py`. A file that can't be read
+  is `failed`, one without text is `empty`. A model or database error stops the run instead: it
+  isn't the file's fault. Deleted files lose their rows and vectors. A folder that can't be reached
+  keeps its files.
   **Saving the vector index** (owner, 2026-12-07): every 10 minutes during a long run
   (`vector_index.save_every_minutes`) and once at the end, and **only if vectors were added or
   removed since the last save** (a "dirty" flag), so a run that changes nothing never rewrites the

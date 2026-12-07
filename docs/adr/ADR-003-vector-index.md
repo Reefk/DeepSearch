@@ -44,9 +44,13 @@ How the two stores stay consistent (the pipeline does this in task 8):
 4. Only then are the files whose vectors are in the saved file marked `indexed`.
 
 After a crash, the last saved file is loaded and the `pending` files are embedded again (`add`
-replaces a vector that is already there). Chunk ids that SQLite no longer knows are removed from the
-index; ids are never reused (AUTOINCREMENT), so a stale vector can't point at another chunk. If the
-file is missing or damaged, every file goes back to `pending`: the one expensive case.
+replaces a vector that is already there). Every run starts by comparing the two stores
+(`ingest/pipeline.py`, task 8):
+- Chunk ids that SQLite no longer knows are removed from the index. Ids are never reused
+  (AUTOINCREMENT), so a stale vector can't point at another chunk.
+- `indexed` files whose chunks have no vector go back to `pending`. This covers a missing or damaged
+  file, where every file is redone (the one expensive case), and an older copy of the file put
+  back, where only the files it lacks are redone.
 
 Removing vectors leaves unused slots: later adds reuse them, and `rebuilt()` reads the vectors back
 and builds a compact graph, without the embedding model.

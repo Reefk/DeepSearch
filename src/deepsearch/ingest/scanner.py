@@ -83,7 +83,7 @@ def scan(
     scanned once, so no file is found twice.
     """
     counts: Counter[SkipReason] = Counter() if skipped is None else skipped
-    for root in _outermost(roots):
+    for root in outermost_roots(roots):
         if not Path(fs_path(root)).is_dir():
             raise NotADirectoryError(f"Not a folder: {root}")
         yield from _walk(root, rules, counts)
@@ -169,13 +169,13 @@ def _extension(name: str) -> str:
     return Path(name).suffix.lower().removeprefix(".")
 
 
-def _outermost(roots: Iterable[Path]) -> list[Path]:
-    """The roots as absolute paths, without those inside another root."""
+def outermost_roots(roots: Iterable[Path]) -> list[Path]:
+    """The roots as absolute paths, without those inside another root, in a stable order."""
     # abspath, not resolve(): a root that is itself a link stays as the user gave it.
     absolute = sorted({Path(os.path.abspath(root)) for root in roots}, key=_compare_key)  # noqa: PTH100
     kept: list[Path] = []
     for root in absolute:
-        if not any(_is_within(root, outer) for outer in kept):
+        if not any(is_within(root, outer) for outer in kept):
             kept.append(root)
     return kept
 
@@ -184,6 +184,7 @@ def _compare_key(path: Path) -> str:
     return os.path.normcase(path)  # Windows paths are case-insensitive
 
 
-def _is_within(path: Path, folder: Path) -> bool:
+def is_within(path: Path, folder: Path) -> bool:
+    """``path`` is ``folder`` or inside it (case-insensitive on Windows). Absolute paths only."""
     inner, outer = _compare_key(path), _compare_key(folder)
     return inner == outer or inner.startswith(outer.rstrip(os.sep) + os.sep)

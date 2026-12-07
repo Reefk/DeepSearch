@@ -98,6 +98,11 @@ class VectorIndexSettings(_Section):
     expansion_search: int = Field(default=512, ge=16)
     """How many candidates a search looks at. 64 (the library's default) found only 84% of the true
     top 10 on 150,000 text-like vectors; 512 found 100%, in under 2 ms."""
+    save_every_minutes: float = Field(default=10, gt=0)
+    """During a long indexing run, save the index this often (and always at the end), but only if
+    vectors were added or removed since the last save. Every save rewrites the whole file (~650 MB
+    per GB of text), so saving after every file would wear the disk; a crash loses at most this
+    much work, which is redone (ADR-003 amendment)."""
 
 
 class Settings(_Section):

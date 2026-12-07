@@ -1,5 +1,6 @@
 """The HNSW vector index: add, remove, search, read back, save and load, size, and recall."""
 
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -170,6 +171,73 @@ def test_a_failed_save_keeps_the_old_file(tmp_path: Path, monkeypatch: pytest.Mo
 
     assert len(HnswIndex.load(path, dims=DIMS)) == 10
     assert [p.name for p in tmp_path.iterdir()] == ["vectors.usearch"]  # no temporary file left
+
+
+def test_saving_waits_while_a_search_reads_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows the rename is refused while another handle has the file open."""
+    monkeypatch.setattr("deepsearch.store.vectors._REPLACE_WAIT", 0.05)
+    path = tmp_path / "vectors.usearch"
+    old, _, _ = filled(10)
+    old.save(path)
+    new, _, _ = filled(30, first_id=100)
+
+    reader = path.open("rb")  # a search loading the index
+    timer = threading.Timer(0.3, reader.close)
+    timer.start()
+    try:
+        new.save(path)
+    finally:
+        timer.join()
+
+    assert len(HnswIndex.load(path, dims=DIMS)) == 30
+
+
+def test_saving_tries_again_when_the_file_is_in_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("deepsearch.store.vectors._REPLACE_WAIT", 0)
+    rename = Path.replace
+    tries: list[Path] = []
+
+    def busy_twice(self: Path, target: Path) -> Path:
+        tries.append(self)
+        if len(tries) <= 2:
+            raise PermissionError("in use by another process")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "replace", busy_twice)
+    index, _, _ = filled(10)
+
+    index.save(tmp_path / "vectors.usearch")
+
+    assert len(tries) == 3
+    assert len(HnswIndex.load(tmp_path / "vectors.usearch", dims=DIMS)) == 10
+
+
+def test_saving_gives_up_when_the_file_stays_in_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("deepsearch.store.vectors._REPLACE_WAIT", 0)
+    monkeypatch.setattr("deepsearch.store.vectors._REPLACE_TRIES", 3)
+    path = tmp_path / "vectors.usearch"
+    old, _, _ = filled(10)
+    old.save(path)
+    tries: list[Path] = []
+
+    def always_busy(self: Path, target: Path) -> Path:
+        tries.append(self)
+        raise PermissionError("in use by another process")
+
+    monkeypatch.setattr(Path, "replace", always_busy)
+    new, _, _ = filled(30, first_id=100)
+    with pytest.raises(PermissionError):
+        new.save(path)
+
+    assert len(tries) == 3
+    assert len(HnswIndex.load(path, dims=DIMS)) == 10  # the old index is kept
+    assert [p.name for p in tmp_path.iterdir()] == ["vectors.usearch"]
 
 
 def test_a_temporary_file_left_by_a_crash_is_overwritten(tmp_path: Path) -> None:

@@ -15,7 +15,8 @@ The library is usearch. The rules (ADR-003):
   second copy in SQLite. ``vectors()`` reads them back, which is how ``rebuilt()`` makes a fresh,
   compact graph without the embedding model.
 * **Saving is atomic**: the index goes to a temporary file that then replaces the old one, so a
-  crash leaves the old file or the new one, never half of one.
+  crash leaves the old file or the new one, never half of one. On Windows the rename waits while
+  a search is reading the old file (``_replace``).
 * **Python reads and writes the file**: usearch's own file functions can't open a path with
   non-English letters on Windows (the project folder has Hebrew letters; "café" fails too), so the
   index is turned into bytes in memory. The cost: while saving or loading, memory holds a second
@@ -24,6 +25,7 @@ The library is usearch. The rules (ADR-003):
 
 import logging
 import os
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -40,6 +42,9 @@ log = logging.getLogger(__name__)
 
 _BATCH = 10_000
 """Vectors copied at a time by ``rebuilt()``, so memory stays small on a big index."""
+_REPLACE_TRIES = 60
+_REPLACE_WAIT = 0.5
+"""Seconds between tries to replace the index file while it's in use (30 s in all, see _replace)."""
 
 
 class VectorIndexError(Exception):
@@ -222,7 +227,7 @@ class HnswIndex:
                 file.write(data)
                 file.flush()
                 os.fsync(file.fileno())  # on the disk before the rename, not only in a cache
-            temporary.replace(path)
+            _replace(temporary, path)
             _sync_folder(path.parent)
         except BaseException:
             temporary.unlink(missing_ok=True)
@@ -254,6 +259,20 @@ def _keys(chunk_ids: Sequence[int]) -> npt.NDArray[np.uint64]:
     if (ids < 0).any():
         raise ValueError("chunk ids can't be negative")
     return ids.astype(np.uint64)
+
+
+def _replace(temporary: Path, path: Path) -> None:
+    """Rename ``temporary`` over ``path``. On Windows the rename is refused while another program
+    has ``path`` open, e.g. a search loading the index (about a second per GB of index), so it is
+    tried again for up to ``_REPLACE_TRIES`` x ``_REPLACE_WAIT`` seconds."""
+    for attempt in range(1, _REPLACE_TRIES):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError:
+            log.debug("The vector index file is in use; trying again (%d)", attempt)
+            time.sleep(_REPLACE_WAIT)
+    temporary.replace(path)  # the last try: if the file is still in use, the error goes up
 
 
 def _sync_folder(folder: Path) -> None:

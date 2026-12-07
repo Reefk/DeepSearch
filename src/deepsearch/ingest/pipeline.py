@@ -53,7 +53,7 @@ from deepsearch.ingest.scanner import (
 )
 from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.store import catalog
-from deepsearch.store.catalog import FileFacts, FileRecord, FileStatus, NewChunk
+from deepsearch.store.catalog import FileFacts, FileRecord, FileStatus, IndexModel, NewChunk
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.vectors import HnswIndex, VectorIndex, VectorIndexError
 from deepsearch.text.chunker import Chunk, chunk_segments
@@ -338,10 +338,9 @@ class _Run:
 
 def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:
     """Everything the stored vectors depend on: if one of these changes, they must be redone."""
+    model = IndexModel(embedder.spec.name, embedder.spec.revision, embedder.dims)
     return {
-        "embed_model": embedder.spec.name,
-        "embed_revision": embedder.spec.revision,
-        "embed_dims": str(embedder.dims),
+        **model.as_meta(),
         "chunk_max_tokens": str(settings.chunking.max_tokens),
         "chunk_overlap_tokens": str(settings.chunking.overlap_tokens),
     }

@@ -1,4 +1,4 @@
-"""The indexing pipeline with the real default model on the 100-file test corpus.
+"""The indexing pipeline and semantic search with the real default model on the 100-file corpus.
 
 The model loads from the local cache only (``HF_HUB_OFFLINE=1`` in CI, see test_e5_model.py).
 Indexing the corpus takes ~15 s on a laptop CPU.
@@ -15,6 +15,7 @@ from deepsearch.core.config import Settings, StorageSettings
 from deepsearch.ingest.pipeline import IndexReport, index_folders
 from deepsearch.models.registry import get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
+from deepsearch.search.semantic import SemanticSearch
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
 from deepsearch.store.vectors import HnswIndex
@@ -72,21 +73,22 @@ def test_every_file_of_the_corpus_is_indexed(indexed: Indexed) -> None:
     ],
 )
 def test_a_query_finds_its_file_in_the_top_3(indexed: Indexed, query: str, answer: str) -> None:
-    """Queries from the evaluation set (eval/queries/fixture-en.jsonl); each file scores as its
-    best chunk (task 9 makes this the search itself)."""
-    hits = indexed.index().search(indexed.e5.embed_queries([query])[0], k=50)
-    files: list[str] = []
-    for hit in hits:
-        row = indexed.conn.execute(
-            "SELECT files.path FROM chunks JOIN files ON files.id = chunks.file_id"
-            " WHERE chunks.id = ?",
-            (hit.chunk_id,),
-        ).fetchone()
-        name = Path(row[0]).relative_to(CORPUS).as_posix()
-        if name not in files:
-            files.append(name)
+    """Queries from the evaluation set (eval/queries/fixture-en.jsonl)."""
+    search = SemanticSearch.open(indexed.conn, indexed.e5, indexed.settings)
 
-    assert answer in files[:3], files[:3]
+    hits = search.search(query, top=3)
+
+    files = [Path(hit.path).relative_to(CORPUS).as_posix() for hit in hits]
+    assert answer in files, files
+
+
+def test_a_result_points_at_the_page_with_the_answer(indexed: Indexed) -> None:
+    search = SemanticSearch.open(indexed.conn, indexed.e5, indexed.settings)
+
+    (best,) = search.search("policy HI-4410-2025", top=1)
+
+    assert (best.locator_kind, best.locator_start) == ("page", 1)
+    assert "HI-4410-2025" in best.text
 
 
 def test_a_second_run_embeds_nothing_and_writes_nothing(indexed: Indexed) -> None:

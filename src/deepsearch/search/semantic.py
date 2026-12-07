@@ -1,0 +1,123 @@
+"""Semantic search: the files whose meaning is closest to a query.
+
+1. The query becomes a vector, written with the model's query prompt (``query: ...`` for e5).
+2. The vector index returns the closest chunks (HNSW, ADR-003).
+3. Chunks are grouped by file. A file scores as its **best** chunk, and the result points at that
+   chunk: its page, paragraph or lines.
+
+Why the best chunk and not the sum or the average: summing favours long files (more chunks, more
+points), and averaging punishes a long file whose answer is on one page. The best passage decides.
+
+Only files marked ``indexed`` are returned. Chunks of a file whose vectors aren't saved yet, or left
+over from a crash, are skipped. Search never mixes models: if the index was made with another model
+than the configured one, it refuses to run (the files must be embedded again).
+"""
+
+import logging
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from deepsearch.core.config import Settings
+from deepsearch.models.embedder import Embedder
+from deepsearch.store import catalog
+from deepsearch.store.catalog import FileStatus, IndexModel
+from deepsearch.store.vectors import HnswIndex, Neighbour, VectorIndex, VectorIndexError
+
+log = logging.getLogger(__name__)
+
+_CHUNKS_PER_FILE = 5
+"""A first guess at how many of the closest chunks come from the same file: ``top`` files start
+with ``top`` x 5 chunks, and more are fetched only if they came from fewer files. The results don't
+depend on it, only the speed."""
+
+
+class SearchError(Exception):
+    """Search can't run: the index was made with another model, or its file is missing."""
+
+
+@dataclass(frozen=True, slots=True)
+class FileHit:
+    """One file in the results, with its best chunk."""
+
+    path: str
+    score: float
+    """Cosine similarity between the query and the best chunk (higher is closer)."""
+    chunk_id: int
+    locator_kind: str
+    """What the locator counts: "page", "paragraph" or "line"."""
+    locator_start: int
+    locator_end: int
+    text: str
+    """The best chunk's text, for a snippet."""
+
+
+class SemanticSearch:
+    """Open once with :meth:`open`, then search many times."""
+
+    def __init__(self, conn: sqlite3.Connection, index: VectorIndex, embedder: Embedder) -> None:
+        self._conn = conn
+        self._index = index
+        self._embedder = embedder
+
+    @classmethod
+    def open(
+        cls, conn: sqlite3.Connection, embedder: Embedder, settings: Settings
+    ) -> "SemanticSearch":
+        """Check that the index was made with ``embedder``'s model, and load it."""
+        current = IndexModel(embedder.spec.name, embedder.spec.revision, embedder.dims)
+        stored = catalog.index_model(conn)
+        if stored is not None and stored != current:
+            raise SearchError(
+                f"The index was made with {_describe(stored)}, but the configured model is "
+                f"{_describe(current)}. Run `deepsearch index` to embed the files again."
+            )
+        path = settings.storage.vectors_path
+        try:
+            index = HnswIndex.load(path, dims=embedder.dims, settings=settings.vector_index)
+        except VectorIndexError as exc:
+            if catalog.status_counts(conn)[FileStatus.INDEXED]:
+                raise SearchError(f"{exc}. Run `deepsearch index` to build it again.") from exc
+            index = HnswIndex(embedder.dims, settings.vector_index)  # nothing indexed yet
+        return cls(conn, index, embedder)
+
+    def search(self, query: str, top: int = 10) -> list[FileHit]:
+        """The ``top`` files closest to ``query``, best first. A blank query finds nothing."""
+        if top < 1:
+            raise ValueError(f"top must be at least 1, got {top}")
+        total = len(self._index)
+        if not query.strip() or total == 0:
+            return []
+        vector = self._embedder.embed_queries([query])[0]
+        wanted = min(total, top * _CHUNKS_PER_FILE)
+        while True:
+            files = self._best_chunk_per_file(self._index.search(vector, wanted))
+            # The closest chunks, grouped by file, already rank the files exactly: a file not among
+            # them has no chunk closer than the last one fetched.
+            if len(files) >= top or wanted >= total:
+                log.debug("Search: %d files from the %d closest chunks", len(files), wanted)
+                return files[:top]
+            wanted = min(total, wanted * 4)
+
+    def _best_chunk_per_file(self, neighbours: Sequence[Neighbour]) -> list[FileHit]:
+        ranked = sorted(neighbours, key=lambda neighbour: neighbour.score, reverse=True)
+        rows = catalog.indexed_chunk_rows(self._conn, [n.chunk_id for n in ranked])
+        best: dict[int, FileHit] = {}  # by file id, in the order first seen: best first
+        for neighbour in ranked:
+            row = rows.get(neighbour.chunk_id)
+            if row is None or row.file_id in best:
+                continue
+            best[row.file_id] = FileHit(
+                path=row.path,
+                score=neighbour.score,
+                chunk_id=row.id,
+                locator_kind=row.locator_kind,
+                locator_start=row.locator_start,
+                locator_end=row.locator_end,
+                text=row.text,
+            )
+        return list(best.values())
+
+
+def _describe(model: IndexModel) -> str:
+    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims})"

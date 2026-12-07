@@ -21,9 +21,13 @@ from enum import StrEnum
 import numpy as np
 import numpy.typing as npt
 
-from deepsearch.store.db import StoreError, transaction
+from deepsearch.store.db import StoreError, get_meta, transaction
 
 ChunkIds = npt.NDArray[np.int64]
+
+_BATCH = 500
+"""Chunk ids per ``IN (...)`` query, well under SQLite's limit on query parameters."""
+_MODEL_KEYS = ("embed_model", "embed_revision", "embed_dims")
 
 
 class FileStatus(StrEnum):
@@ -84,6 +88,66 @@ class WrittenFile:
     """The file's previous chunks: their vectors must be removed."""
     chunk_ids: list[int]
     """The new chunks, in order: their vectors are added under these ids."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkRow:
+    """A stored chunk with its file's path: what a search result shows."""
+
+    id: int
+    file_id: int
+    path: str
+    locator_kind: str
+    locator_start: int
+    locator_end: int
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexModel:
+    """The embedding model the stored vectors were made with, kept in ``meta``. Vectors of two
+    models can't be compared, so search refuses to run with another one."""
+
+    name: str
+    revision: str
+    dims: int
+
+    def as_meta(self) -> dict[str, str]:
+        return dict(zip(_MODEL_KEYS, (self.name, self.revision, str(self.dims)), strict=True))
+
+
+def index_model(conn: sqlite3.Connection) -> IndexModel | None:
+    """The model of the stored vectors, or ``None`` if nothing was ever indexed."""
+    name, revision, dims = (get_meta(conn, key) for key in _MODEL_KEYS)
+    if name is None or revision is None or dims is None:
+        return None
+    return IndexModel(name, revision, int(dims))
+
+
+def status_counts(conn: sqlite3.Connection) -> dict[FileStatus, int]:
+    """How many files are in each state (every state is listed, with 0 if none)."""
+    counts = dict.fromkeys(FileStatus, 0)
+    for status, count in conn.execute("SELECT status, COUNT(*) FROM files GROUP BY status"):
+        counts[FileStatus(status)] = int(count)
+    return counts
+
+
+def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> dict[int, ChunkRow]:
+    """The chunks with these ids that belong to ``indexed`` files, by id. Other ids are left out:
+    leftovers of a crash, or files whose vectors aren't saved yet."""
+    rows: dict[int, ChunkRow] = {}
+    for start in range(0, len(chunk_ids), _BATCH):
+        batch = chunk_ids[start : start + _BATCH]
+        cursor = conn.execute(
+            "SELECT chunks.id, chunks.file_id, files.path, chunks.locator_kind,"
+            " chunks.locator_start, chunks.locator_end, chunks.text"
+            " FROM chunks JOIN files ON files.id = chunks.file_id"
+            f" WHERE files.status = 'indexed' AND chunks.id IN ({', '.join('?' * len(batch))})",
+            tuple(batch),
+        )
+        for row in cursor:
+            rows[row[0]] = ChunkRow(*row)
+    return rows
 
 
 def file_records(conn: sqlite3.Connection) -> dict[str, FileRecord]:

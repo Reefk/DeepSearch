@@ -10,21 +10,26 @@ import numpy as np
 import pytest
 
 from deepsearch.store.catalog import (
+    ChunkRow,
     FileFacts,
     FileRecord,
     FileStatus,
+    IndexModel,
     NewChunk,
     chunk_ids,
     delete_files,
     file_records,
+    index_model,
+    indexed_chunk_rows,
     indexed_chunks,
     mark_indexed,
     mark_pending,
+    status_counts,
     update_stat,
     write_failure,
     write_file,
 )
-from deepsearch.store.db import connect
+from deepsearch.store.db import connect, set_meta
 
 NOW = datetime(2026, 12, 7, 10, 15, tzinfo=UTC)
 NOW_TEXT = "2026-12-07T10:15:00+00:00"
@@ -267,6 +272,59 @@ def test_every_status_is_allowed_by_the_schema(db: sqlite3.Connection) -> None:
         )
 
     assert {record.status for record in file_records(db).values()} == set(FileStatus)
+
+
+def test_the_index_model_is_kept_in_meta(db: sqlite3.Connection) -> None:
+    assert index_model(db) is None  # nothing indexed yet
+    model = IndexModel(MODEL, "614241f622f53c4eeff9890bdc4f31cfecc418b3", 384)
+
+    for key, value in model.as_meta().items():
+        set_meta(db, key, value)
+
+    assert index_model(db) == model
+    assert model.as_meta() == {
+        "embed_model": MODEL,
+        "embed_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embed_dims": "384",
+    }
+
+
+def test_status_counts_list_every_state(db: sqlite3.Connection) -> None:
+    assert status_counts(db) == dict.fromkeys(FileStatus, 0)
+    indexed = write_file(db, facts("C:/a.txt"), chunks("a"))
+    mark_indexed(db, [indexed.file_id], MODEL)
+    write_file(db, facts("C:/b.txt"), chunks("b"))
+    write_failure(db, facts("C:/c.txt"), "broken")
+
+    assert status_counts(db) == {
+        FileStatus.PENDING: 1,
+        FileStatus.INDEXED: 1,
+        FileStatus.EMPTY: 0,
+        FileStatus.FAILED: 1,
+    }
+
+
+def test_indexed_chunk_rows_skip_unknown_ids_and_unfinished_files(db: sqlite3.Connection) -> None:
+    a = write_file(db, facts("C:/a.txt"), chunks("first", "second"))
+    mark_indexed(db, [a.file_id], MODEL)
+    b = write_file(db, facts("C:/b.txt"), chunks("still pending"))
+
+    rows = indexed_chunk_rows(db, [*a.chunk_ids, *b.chunk_ids, 999])
+
+    assert rows == {
+        a.chunk_ids[0]: ChunkRow(a.chunk_ids[0], a.file_id, "C:/a.txt", "page", 1, 1, "first"),
+        a.chunk_ids[1]: ChunkRow(a.chunk_ids[1], a.file_id, "C:/a.txt", "page", 2, 2, "second"),
+    }
+
+
+def test_indexed_chunk_rows_read_many_ids_in_batches(db: sqlite3.Connection) -> None:
+    written = write_file(db, facts(), chunks(*(f"chunk {n}" for n in range(1200))))
+    mark_indexed(db, [written.file_id], MODEL)
+
+    rows = indexed_chunk_rows(db, written.chunk_ids)
+
+    assert sorted(rows) == written.chunk_ids
+    assert indexed_chunk_rows(db, []) == {}
 
 
 def test_times_are_stored_in_utc(db: sqlite3.Connection) -> None:

@@ -1,0 +1,265 @@
+"""Semantic search (search/semantic.py): files ranked by their best chunk.
+
+Most tests place vectors by hand, so every chunk's score is known: in 8 dimensions the query is
+the first axis, and a chunk with score ``s`` is ``s`` along it plus the rest on another axis.
+"""
+
+import math
+import sqlite3
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+import numpy as np
+import numpy.typing as npt
+import pytest
+
+from deepsearch.core.config import Settings, StorageSettings
+from deepsearch.ingest.pipeline import index_folders
+from deepsearch.models.embedder import Passage, Vectors
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.registry import ModelSpec
+from deepsearch.search.semantic import FileHit, SearchError, SemanticSearch
+from deepsearch.store import catalog
+from deepsearch.store.catalog import FileFacts, NewChunk
+from deepsearch.store.db import connect
+from deepsearch.store.vectors import HnswIndex
+
+DIMS = 8
+QUERY = "where is the answer"
+
+
+def at(score: float, axis: int = 1) -> npt.NDArray[np.float32]:
+    """A vector of length 1 whose similarity with the query (the first axis) is ``score``."""
+    vector = np.zeros(DIMS, dtype=np.float32)
+    vector[0] = score
+    vector[axis] = math.sqrt(1 - score**2)
+    return vector
+
+
+class StubEmbedder:
+    """Embeds every query as the first axis, and remembers what it was asked to embed."""
+
+    def __init__(self) -> None:
+        self._fake = FakeEmbedder(DIMS)
+        self.queries: list[str] = []
+        self.documents = 0
+
+    @property
+    def spec(self) -> ModelSpec:
+        return self._fake.spec
+
+    @property
+    def dims(self) -> int:
+        return DIMS
+
+    def count_tokens(self, text: str) -> int:
+        return self._fake.count_tokens(text)
+
+    def embed_queries(self, queries: Sequence[str]) -> Vectors:
+        self.queries.extend(queries)
+        return np.stack([at(1.0) for _ in queries])
+
+    def embed_documents(self, passages: Sequence[Passage]) -> Vectors:
+        self.documents += len(passages)
+        return self._fake.embed_documents(passages)
+
+
+@pytest.fixture
+def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
+    connection = connect(tmp_path / "index.db")
+    yield connection
+    connection.close()  # Windows can't delete the temp folder while the file is open
+
+
+@pytest.fixture
+def index() -> HnswIndex:
+    return HnswIndex(DIMS)
+
+
+@pytest.fixture
+def embedder() -> StubEmbedder:
+    return StubEmbedder()
+
+
+@pytest.fixture
+def search(conn: sqlite3.Connection, index: HnswIndex, embedder: StubEmbedder) -> SemanticSearch:
+    return SemanticSearch(conn, index, embedder)
+
+
+def add_file(
+    conn: sqlite3.Connection,
+    index: HnswIndex,
+    name: str,
+    scores: Sequence[float],
+    *,
+    indexed: bool = True,
+) -> list[int]:
+    """A file whose n-th chunk (on page n + 1) has similarity ``scores[n]`` with the query."""
+    chunks = [
+        NewChunk(f"chunk {n} of {name}", "page", n + 1, n + 1, "en") for n in range(len(scores))
+    ]
+    written = catalog.write_file(conn, FileFacts(f"C:/docs/{name}", "txt", 1, 1, "hash"), chunks)
+    vectors = np.stack([at(score, 1 + n % (DIMS - 1)) for n, score in enumerate(scores)])
+    index.add(written.chunk_ids, vectors)
+    if indexed:
+        catalog.mark_indexed(conn, [written.file_id], "fake-embedder")
+    return written.chunk_ids
+
+
+def names(hits: Sequence[FileHit]) -> list[str]:
+    return [Path(hit.path).name for hit in hits]
+
+
+def test_a_file_scores_as_its_best_chunk(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    add_file(conn, index, "one-great-page.txt", [0.9, 0.1])
+    add_file(conn, index, "many-good-pages.txt", [0.8, 0.8, 0.8])
+
+    hits = search.search(QUERY)
+
+    assert names(hits) == ["one-great-page.txt", "many-good-pages.txt"]  # not the sum, not the mean
+    assert [hit.score for hit in hits] == pytest.approx([0.9, 0.8], abs=2e-3)
+
+
+def test_the_result_points_at_the_best_chunk(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    ids = add_file(conn, index, "report.txt", [0.2, 0.95, 0.3])
+
+    (hit,) = search.search(QUERY)
+
+    assert (hit.chunk_id, hit.locator_kind, hit.locator_start, hit.locator_end) == (
+        ids[1],
+        "page",
+        2,
+        2,
+    )
+    assert hit.text == "chunk 1 of report.txt"
+    assert hit.path == "C:/docs/report.txt"
+
+
+def test_top_keeps_the_best_files_in_order(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    for n, score in enumerate([0.3, 0.9, 0.5, 0.7, 0.1]):
+        add_file(conn, index, f"file{n}.txt", [score])
+
+    hits = search.search(QUERY, top=3)
+
+    assert names(hits) == ["file1.txt", "file3.txt", "file2.txt"]
+
+
+def test_more_chunks_are_fetched_when_the_closest_come_from_few_files(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    # The 40 closest chunks are all in one file; the second file is found only after them.
+    add_file(conn, index, "long.txt", [0.99 - n * 0.002 for n in range(40)])
+    add_file(conn, index, "short.txt", [0.5])
+
+    assert names(search.search(QUERY, top=2)) == ["long.txt", "short.txt"]
+
+
+def test_fewer_files_than_top_are_all_returned(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    add_file(conn, index, "a.txt", [0.5, 0.4])
+    add_file(conn, index, "b.txt", [0.6])
+
+    assert names(search.search(QUERY, top=10)) == ["b.txt", "a.txt"]
+
+
+def test_an_empty_index_or_a_blank_query_finds_nothing(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch, embedder: StubEmbedder
+) -> None:
+    assert search.search(QUERY) == []
+
+    add_file(conn, index, "a.txt", [0.5])
+
+    assert search.search("   ") == []
+    assert embedder.queries == []  # neither search embedded anything
+
+
+def test_top_must_be_at_least_1(search: SemanticSearch) -> None:
+    with pytest.raises(ValueError, match="top must be at least 1"):
+        search.search(QUERY, top=0)
+
+
+def test_only_files_marked_indexed_are_returned(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+) -> None:
+    add_file(conn, index, "being-indexed.txt", [0.99], indexed=False)  # vectors not saved yet
+    index.add([999], np.stack([at(0.98)]))  # a leftover: no such chunk in the database
+    add_file(conn, index, "done.txt", [0.5])
+
+    assert names(search.search(QUERY)) == ["done.txt"]
+
+
+def test_the_query_is_embedded_with_the_query_prompt(
+    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch, embedder: StubEmbedder
+) -> None:
+    add_file(conn, index, "a.txt", [0.5])
+
+    search.search(QUERY)
+
+    assert (embedder.queries, embedder.documents) == ([QUERY], 0)
+
+
+# --- Opening the saved index, after a real indexing run with the fake model ---
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(
+        storage=StorageSettings(
+            db_path=tmp_path / "data" / "index.db", vectors_path=tmp_path / "data" / "v.usearch"
+        )
+    )
+
+
+@pytest.fixture
+def indexed(tmp_path: Path, settings: Settings) -> Iterator[sqlite3.Connection]:
+    root = tmp_path / "מסמכים"
+    (root / "home").mkdir(parents=True)
+    (root / "home" / "tomato_soup.md").write_text(
+        "# Tomato soup\n\nSimmer tomatoes with basil and garlic.", encoding="utf-8"
+    )
+    (root / "notes.txt").write_text("The budget review moved to Thursday.", encoding="utf-8")
+    connection = connect(settings.storage.db_path)
+    index_folders([root], conn=connection, embedder=FakeEmbedder(256), settings=settings)
+    yield connection
+    connection.close()
+
+
+def test_open_searches_the_saved_index(indexed: sqlite3.Connection, settings: Settings) -> None:
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+
+    hits = search.search("tomato basil garlic")
+
+    assert names(hits) == ["tomato_soup.md", "notes.txt"]
+    assert (hits[0].locator_kind, hits[0].locator_start) == ("line", 1)
+    assert hits[0].score > hits[1].score
+
+
+def test_open_refuses_an_index_made_with_another_model(
+    indexed: sqlite3.Connection, settings: Settings
+) -> None:
+    with pytest.raises(SearchError, match=r"size 256.*size 128.*deepsearch index"):
+        SemanticSearch.open(indexed, FakeEmbedder(128), settings)
+
+
+def test_open_before_anything_is_indexed_finds_nothing(
+    conn: sqlite3.Connection, settings: Settings
+) -> None:
+    search = SemanticSearch.open(conn, FakeEmbedder(256), settings)
+
+    assert search.search("anything") == []
+
+
+def test_open_with_the_index_file_missing_says_to_index_again(
+    indexed: sqlite3.Connection, settings: Settings
+) -> None:
+    settings.storage.vectors_path.unlink()
+
+    with pytest.raises(SearchError, match=r"no vector index.*deepsearch index"):
+        SemanticSearch.open(indexed, FakeEmbedder(256), settings)

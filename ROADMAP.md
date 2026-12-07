@@ -202,8 +202,13 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   non-English letters on Windows, so Python writes the file (cost: a second copy in memory while
   saving).
   916 bytes per chunk at 384 dims (~650 MB per GB of text).
-- [ ] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
+- [x] **Semantic search:** embed the query, HNSW nearest-neighbour search (inner product on normalized
   vectors), top-k chunks, aggregate per file by max, and return the locator of the best chunk.
+  Done (2026-12-07): `search/semantic.py` (`SemanticSearch`: open once, search many times).
+  - Ranking stays exact under grouping: more chunks are fetched until they cover `top` files.
+  - Only `indexed` files are shown, so leftovers and files whose vectors aren't saved yet are
+    skipped.
+  - An index made with another model is refused with a message to run `index` again.
 - [x] **Transactional writes** per file (delete the old, insert the new). If a file fails, the error is
   recorded and indexing continues; a failed file is tried again only when it changes.
   Done (2026-12-07): `store/catalog.py` (rows) and `ingest/pipeline.py`. A file that can't be read

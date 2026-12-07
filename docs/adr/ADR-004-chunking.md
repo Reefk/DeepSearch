@@ -1,6 +1,7 @@
 # ADR-004 — Chunking: paragraph first, ~400 tokens, ~50 overlap
 
-- **Status:** accepted (owner's sign-off on D2, 2026-12-06)
+- **Status:** accepted (owner's sign-off on D2, 2026-12-06); a per-file cap on vectors to be
+  decided in Phase 2 (owner, 2026-12-07, at the end)
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -73,3 +74,21 @@ max_tokens, overlap_tokens)`.
   is at most `overlap_tokens / max_tokens` ≈ 12% of the text, usually much less.
 - Revisit in Phase 2 (sizes), Phase 5 (Hebrew sentence ends and tokenizer counts), and if we switch
   to a long-context model (late chunking).
+
+## Open for Phase 2 (2026-12-07): a cap on vectors per file
+Owner, after a review of the Kensaku project, which embeds at most 48 chunks per file (240-token
+windows, 48 overlapping) and keeps a file's full text for keyword search.
+
+Every chunk gets a vector today, so long files dominate the cost: a 40 MB text log is ~28,000
+chunks, ~70 minutes of embedding and ~26 MB of vectors. A hard cap would save that, but meaning
+search would stop finding passages deep inside long documents (page 200 of a book), which is what
+locators are for; keyword search would still find exact words. Our fixture corpus can't measure
+this (100 files make 144 chunks), so Phase 2:
+- counts, in the count-only scan of the owner's real folders, how much text sits in long files and
+  how many chunks caps of 48 / 100 / 200 per file would save, without running the model;
+- measures the cost with private-corpus queries aimed deep inside real long files;
+- compares no cap, a cap with the embedded chunks spread through the file, a cap in Economy only,
+  and keyword search only for low-value long text such as logs;
+- sets a per-file text cap for the keyword index too (Kensaku reads at most 4 MB of text per file).
+
+The decision is recorded here as an amendment; if the caps differ per profile, in ADR-011 too.

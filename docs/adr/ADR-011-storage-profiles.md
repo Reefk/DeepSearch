@@ -1,7 +1,7 @@
 # ADR-011 — Storage profiles chosen at setup
 
 - **Status:** proposed — the design is agreed (owner, 2026-12-06); it becomes accepted when the
-  Phase 2 and Phase 3 measurements have set the numbers
+  Phase 2 and Phase 3 measurements have set the numbers; amended 2026-12-07 (owner, at the end)
 - **Date:** 2026-12-06
 - **Phase:** 11
 
@@ -58,6 +58,19 @@ size or precision later is fast (no re-embedding); every other change re-indexes
    `FakeEmbedder` that declares Matryoshka sizes; real-model profile runs go to the nightly workflow.
 7. **Accuracy shown at setup is DeepSearch's measured accuracy** on its own evaluation set, shipped
    with the app per model and profile — the UI says it may differ on the user's files.
+
+## Amendment (2026-12-07): after the Kensaku review
+Owner's decisions, following a review of the Kensaku project:
+1. **All profiles use the same model.** A static embedding model (Model2Vec "potion") was suggested
+   as the base of Economy. It saves indexing time, not disk: at the same vector size and precision
+   its vectors take the same bytes. If Phase 2 finds one worth offering, it is a separate "fast
+   indexing" choice, not a profile.
+2. **A per-file cap on vectors** (ADR-004, decided in Phase 2) may differ per profile, e.g. only
+   in Economy.
+3. **The ≥ 0.99 recall rule applies only where HNSW is used.** If ADR-003's proposed amendment is
+   accepted, small indexes use exact search, which needs no such test.
+4. **Economy never reads an online-only OneDrive file from source:** reading it would download it.
+   Its result shows the name and location only, and it isn't reranked.
 
 ## Evidence
 Not measured yet. Phase 2 (vector size, precision, chunk size against Recall@10 / nDCG@10) and

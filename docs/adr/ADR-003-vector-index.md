@@ -3,7 +3,8 @@
 - **Status:** accepted (owner: HNSW from the start, 2026-12-05; D1 "vectors only in the HNSW file",
   2026-12-06, re-confirmed the same day: "keep it small"); amended 2026-12-07 (owner): when the
   index is saved, and a delta file for Phase 7; note 2026-12-07: vectors are added on one
-  thread because of a usearch bug (both at the end)
+  thread because of a usearch bug; amendment **proposed** 2026-12-07 (owner, from the Kensaku
+  review): exact search below a size threshold, decided by Phase 2's measurements (all at the end)
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -80,8 +81,10 @@ that the index returns, by number of candidates looked at per search (expansion_
   apart, so the true top 10 differ from the rest by noise. Text vectors have a few dozen main
   directions. The unit test uses text-like vectors, which behave like the real e5 vectors at the
   library default, and it checks both that 512 reaches 0.99 and that 64 would not.
-- **Recall falls as the index grows**, hence 512: it costs 1.6–1.8 ms per search at 150,000 vectors,
-  while embedding even a short text (the 5,106 sentence windows above) took ~15 ms on this CPU.
+- **Recall falls as the index grows**, hence 512: one search takes ~12 ms at 150,000 vectors (~9 ms
+  at 50,000), while embedding even a short text (the 5,106 sentence windows above) took ~15 ms on
+  this CPU. *Corrected 2026-12-07:* this line said 1.6–1.8 ms, which was the average per query when
+  200 queries run in parallel, not the time a user waits for one query.
 - **Size:** 916 bytes per chunk (768 for the float16 numbers, the rest for the graph's links);
   connectivity 32 would be 1,044. At ~716,000 chunks per GB of text: **~650 MB per GB of text**.
 - **Build:** 0.6–0.8 ms per vector with all cores, ~10 minutes for 716,000 chunks; embedding them
@@ -159,3 +162,42 @@ So `HnswIndex` adds on one thread (`_ADD_THREADS` in `store/vectors.py`). The co
 vector, about 2% of the time it takes to embed a chunk, but `rebuilt()` (no embedding) takes about
 4 times longer: ~25 minutes per GB of text instead of ~6. Revisit when a usearch release includes
 the fix: measure again before going back to parallel adds.
+
+## Proposed amendment (2026-12-07): exact search below a size threshold
+Status: **proposed** (owner, 2026-12-07, after a review of the Kensaku project). Phase 2 measures
+it first and accepts or rejects it here.
+
+Option 1 above (exact search) was rejected because its time grows with the disk. A first
+measurement on the dev laptop says it is still fast at the sizes a personal disk has. Synthetic
+text-like vectors, 384 numbers, one query at a time, top 10:
+
+| Chunks | Text (at ~716,000 chunks per GB) | Exact, float32 (numpy) | Exact, int8 (usearch) | HNSW, expansion_search 512 |
+|---|---|---|---|---|
+| 50,000 | ~70 MB | 2.3 ms | 2.7 ms | 7–10 ms |
+| 200,000 | ~280 MB | 10 ms | 9.4 ms | ~11 ms |
+| 500,000 | ~0.7 GB | 25 ms | 33 ms | not built |
+| 1,000,000 | ~1.4 GB | 45 ms | 71 ms | not built |
+
+- Exact search ties HNSW at about 200,000 chunks and is about 3 times slower at 1M, where it still
+  takes less time than embedding the query (~15–25 ms).
+- usearch's exact search over float16 is slow on this CPU (237 ms at 1M), so exact search keeps
+  float32 (1,536 bytes per chunk in RAM, ~1.1 GB per GB of text) or int8 (384 bytes) in memory.
+- What it gains: always the true top 10; nothing to build (HNSW on one thread costs ~2 ms per
+  chunk, ~24 minutes per GB of text); a file that only grows, so a changed chunk appends 768 bytes
+  instead of a full rewrite (the Phase 7 delta file becomes simpler); no graph bugs like usearch
+  issue #735.
+- What it costs: each query uses every core, competing with background indexing; more RAM than
+  HNSW in float32.
+- Kensaku reports HNSW with default settings finding ~77% of the true top 10. We measured 84% at
+  150,000 text-like vectors with the default (64) and 100% with our 512, so recall alone isn't the
+  reason; time to build, rewrites and simplicity are.
+
+**Proposal:** a flat file of vectors below a size threshold, HNSW above it, converted once when the
+index crosses it. Never both at once: usearch keeps its own copy of the vectors, so a flat file
+plus HNSW would store them twice, against D1 ("keep it small"). Both fit behind the existing
+`VectorIndex` interface.
+
+**Phase 2 measures** an `ExactIndex` at 50k / 200k / 500k / 1M chunks: one query's time alone and
+while indexing runs, RAM and disk per chunk, saving cost, float32 against int8, and HNSW's recall
+against it on the evaluation set. The threshold comes from those numbers. If accepted, ADR-011's
+"≥ 0.99 recall in every profile" rule applies only where HNSW is used.

@@ -14,7 +14,8 @@ Search inside recordings moved to [Future additions](#future-additions) ([ADR-00
 
 ## Principles that don't change
 - Everything runs locally: no paid APIs, and files never leave the machine.
-- No code copied from Mesa, only ideas. Credit in the README.
+- No code copied from Mesa or Kensaku, only ideas; if code is ever copied, its MIT notice goes into
+  `THIRD_PARTY.md`. Credit in the README.
 - No AGPL or GPL dependencies (e.g. no PyMuPDF). Every dependency is recorded in `THIRD_PARTY.md`.
 - Models: any license that allows our use, recorded per model (source, license, commercial-use flag)
   in the model registry and `THIRD_PARTY.md`. DeepSearch is a personal, non-commercial project, so
@@ -198,7 +199,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   Done (2026-12-06): `HnswIndex` with add (replaces an existing vector), remove, search, read-back,
   `rebuilt()`, atomic save/load. Settings in `config.yaml` (`vector_index:`): connectivity 16,
   expansion_add 128, **expansion_search 512** (the library's 64 found only 84% of the true top 10
-  at 150,000 text-like vectors; 512 found 100% in under 2 ms). usearch can't open paths with
+  at 150,000 text-like vectors; 512 found 100%, ~12 ms for one search). usearch can't open paths with
   non-English letters on Windows, so Python writes the file (cost: a second copy in memory while
   saving).
   916 bytes per chunk at 384 dims (~650 MB per GB of text).
@@ -228,6 +229,16 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   - Results go to stdout, progress and errors to stderr; output to a pipe is UTF-8 (cp1255
     consoles).
   - Tested: `stats` and a failed `search` never import torch (`python -X importtime`).
+- [ ] **Files that hold secrets are never indexed** (owner, 2026-12-07, from the Kensaku review):
+  key and certificate files, SSH keys, password databases, `.env` and credential files, matched by
+  name. They have their own setting (`index.sensitive`), so a custom `exclude` list doesn't drop
+  them. Today most of them aren't a supported type anyway; it matters from Phase 3, when every file
+  gets at least a name entry.
+- [ ] **Files OneDrive made online-only stay in the index** (owner, 2026-12-07, from the Kensaku
+  review): Windows frees up files not opened for a while (Storage Sense). The scanner skips them
+  without downloading, but the index then deleted them as if they were gone, so they silently
+  dropped out of search. Their entries are now left as they are, like the files of an unreachable
+  folder.
 - [x] ADR-003: HNSW library and keeping the index consistent with SQLite
   (`docs/adr/ADR-003-vector-index.md`).
 - [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).
@@ -314,7 +325,11 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - Qwen3-Embedding-0.6B (Apache 2.0) and Nemotron-3-Embed-1B (OpenMDW-1.1);
   - EmbeddingGemma 2 (Apache 2.0) — the simplest option: one model for text and images (Phase 6),
     in one vector space. Test it first; replace only the text model if the evaluation shows a gap;
-  - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024).
+  - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024);
+  - a static model (Model2Vec "potion", multilingual; from the Kensaku review, 2026-12-07): a lookup
+    table instead of a neural network, so it embeds many times faster but ignores context. Not a
+    default candidate: measured (Recall@10, nDCG@10, chunks/s, size on disk, license; its
+    multilingual size checked, not assumed) as the possible fast first pass of Phase 7.
   Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.
@@ -325,6 +340,40 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   (Matryoshka 256) and 1-byte vectors (int8) in the HNSW index: disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
+- [ ] **Exact search vs HNSW** (owner, 2026-12-07, from the Kensaku review; done first in this
+  phase, because an exact index is also the reference HNSW is measured against). Exact search
+  compares the query with every vector: always the true top 10, nothing to build, and a file that
+  only grows. A first measurement on the dev laptop (synthetic text-like vectors, 384 numbers, one
+  query at a time):
+
+  | Chunks | Exact, float32 | Exact, int8 | HNSW (expansion_search 512) |
+  |---|---|---|---|
+  | 50,000 | 2.3 ms | 2.7 ms | 7–10 ms |
+  | 200,000 | 10 ms | 9.4 ms | ~11 ms |
+  | 500,000 | 25 ms | 33 ms | not built |
+  | 1,000,000 | 45 ms | 71 ms | not built |
+
+  Build an `ExactIndex` behind the `VectorIndex` interface and measure at 50k / 200k / 500k / 1M
+  chunks: one query's time alone and while indexing runs (exact search uses every core), RAM and
+  disk per chunk, the cost of saving, and HNSW's recall against it on the evaluation set. If the
+  numbers hold, the default becomes a flat file below a size threshold and HNSW above it, converted
+  once when the index crosses it. Never both at once, so the vectors keep a single copy (ADR-003,
+  D1). Decided in the ADR-003 amendment proposed on 2026-12-07.
+- [ ] **Long files** (owner, 2026-12-07, from the Kensaku review): today every chunk of every file
+  gets a vector, so one 40 MB text log is ~28,000 chunks (~70 minutes of embedding). Kensaku embeds
+  at most 48 chunks per file and keeps all the text for keyword search. A hard cap would lose
+  meaning search deep inside long documents (page 200 of a book), which is what locators are for.
+  So:
+  - the count-only scan (see Indexing speed) also reports how much of the text sits in long files,
+    and how many chunks a cap of 48 / 100 / 200 per file would save;
+  - private-corpus queries aimed deep inside real long files measure the cost;
+  - compared: no cap; a cap with the embedded chunks spread through the file; a cap in Economy only;
+    keyword search only for low-value long text such as logs;
+  - plus a per-file text cap for the keyword index (Kensaku reads at most 4 MB of text per file).
+
+  Decided in an ADR-004 amendment, and per profile in ADR-011 if the caps differ.
+- [ ] **Repeatable order:** results with equal scores are ordered by path (today they keep the
+  index's order), so two runs of the same evaluation give the same numbers.
 - [ ] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
   vectors between files with the same content hash changes the database layout, and this phase's model
   switch forces a full re-index anyway, so it is the cheapest moment. Results would list every location.
@@ -367,9 +416,16 @@ In the Vault: `Metrics.md` with the first table.
 - [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
   FTS5 together with the folder path. (In the vector index they are already prepended to the first
   chunk since Phase 1; with EmbeddingGemma 2 they go in its `title:` field.) Files with no extractable
-  content (executables, archives) get a name-only entry.
+  content (executables, archives) get a name-only entry, and so do files over the size limit and
+  OneDrive online-only files (the name comes from the folder listing, so nothing is downloaded;
+  online-only folders can't be listed without a download and stay skipped). Files skipped as
+  sensitive (Phase 1) get no entry at all. From the Kensaku review (2026-12-07):
+  - names also get a **trigram index** (FTS5's `trigram` tokenizer) for typo-tolerant matching of
+    parts of names, answered in milliseconds;
+  - an exact or prefix name match gets a bonus in the fusion, measured on the `file_name` queries.
 - [ ] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
-  normalization (each word becomes an OR of its variants).
+  normalization (each word becomes an OR of its variants). Each file's text is cut at the per-file
+  text cap decided in Phase 2.
 - [ ] **Lexical search:** BM25 over the top 200 chunks, aggregated per file.
 - [ ] **Fusion** (`search/fusion.py`) behind one interface, with three implementations:
   - RRF (k=60).
@@ -440,11 +496,20 @@ under it as you type, and Enter opens the file at the right page. Everything els
   folders (path traversal protection).
 - [ ] **UI** (Jinja2 + HTMX, shown in the window): search box, results with snippet, match reason,
   location and filters; keyboard-first (arrows, Enter, Esc). `dir="auto"` on all user text from the
-  start (free now, and ready for Hebrew in Phase 5).
+  start (free now, and ready for Hebrew in Phase 5). Name matches (Phase 3's trigram index) appear
+  at once in their own section while the meaning search follows; they don't push content matches
+  out of the list (from the Kensaku review, 2026-12-07). Previews are built from the stored text,
+  never by opening the file, so a preview can't download an online-only OneDrive file.
 - [ ] **Minimal settings:** indexed folders, excluded folders (owner's privacy question), and "Delete
   the index".
 - [ ] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,
-  caches), never the user's files.
+  caches), never the user's files. Downloaded models are kept (they take minutes to download
+  again) unless asked with `--models`.
+- [ ] `deepsearch doctor` (from the Kensaku review, 2026-12-07): checks the config, that the model is
+  downloaded, that SQLite has FTS5, the database's own check (`PRAGMA integrity_check`), that the
+  database and the vector index agree (a read-only version of the repair at the start of each run),
+  and free disk space. Plus a **crash log**: a local file with the error trace only, never file
+  contents or query text (tested).
 - [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
@@ -539,7 +604,8 @@ to the matching documents.
 
 **Tasks**
 - [ ] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
-  present.
+  present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
+  so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU);
   fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
@@ -583,6 +649,15 @@ to the matching documents.
   many times), merge duplicate events, and ignore temp files (`~$*`, `*.tmp`, `*.crdownload`, `*.part`).
 - [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
   are updated in SQLite and FTS5, and only the chunk that carries the name (the first) is re-embedded.
+  Faster signals first (from the Kensaku review, 2026-12-07):
+  - the watcher's move events give the old and the new path;
+  - in the startup scan, a path that vanished and a new one with the same volume and file ID
+    (`st_dev`, `st_ino`: two new columns in `files`), size and modification time count as a rename
+    without reading the file.
+
+  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
+  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
+  stays the fallback.
 - [ ] **Reconciliation scan** at startup and once a day: compare every file's size and modification
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.
@@ -610,10 +685,24 @@ to the matching documents.
     full index.
   - Expected: a few MB of delta plus one full rewrite per day (~0.65 GB per GB of text), ~50x less
     than saving every 10 minutes. Measured, not assumed (see Tests).
+  - If Phase 2 makes a flat vector file the default below a size threshold (ADR-003, proposed
+    amendment), the flat part meets the same goals more simply: new vectors are appended to the
+    file itself, plus a small list of removed ids. The daily-writes measurement stays required.
 - [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
-- [ ] **Initial indexing:** in the background at low process priority; resumable (every finished file
-  is recorded, so a shutdown resumes from the next file); user folders (Documents, Desktop, Pictures)
-  and recently modified files first, so search is useful within minutes. Optional: pause on battery.
+- [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
+  shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
+  modified files first, then small files before large ones, so search is useful within minutes.
+  Optional: pause on battery. From the Kensaku review (2026-12-07):
+  - **Keyword pass first:** every file is read and its text and name go into the keyword index (no
+    model, fast); embedding follows in the background, so keyword search works within minutes. A
+    static model (Phase 2) joins this pass only if it clearly beats keyword search on `paraphrase`
+    queries. Its vectors then live in their own index and are merged by rank (never by score, never
+    mixed with the main model's vectors), and a file's static vectors are dropped once its full
+    embedding is done.
+  - **Out of the user's way:** Windows background mode for the indexer process (lower CPU, disk and
+    memory priority, no new library; if the call fails, indexing goes on at normal priority) and
+    fewer torch threads. Pausing the embedding during searches is added only if the measurement
+    below shows a need: a batch takes seconds, so a pause would come late.
 - [ ] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
@@ -625,7 +714,9 @@ to the matching documents.
 **Tests**
 - Unit: diff (content change vs. time-only change), event merging, backoff, temp-file filtering, and a
   rename that re-extracts nothing and re-embeds only the name-carrying chunk (counted with
-  `FakeEmbedder`).
+  `FakeEmbedder`). A rename found by file ID reads no file; a matching file ID with a different size
+  or time falls back to the hash.
+- **Measurement: search time while the initial indexing runs**, with and without background mode.
 - Integration: full scenarios of add, change, rename and delete. Check that search reflects each one and
   that there are no "orphans" in the DB or in the vectors.
 - E2E: server running, create a new file in the folder, and within X seconds it appears in search via
@@ -659,6 +750,11 @@ recorded, `v0.7.0`.
 - [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
   including ADR-009.
 - [ ] Cache rerank results for repeated queries.
+- [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
+  ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
+  explanation, and kept only if measured worth it. The evaluation set has no usage history, so
+  frecency needs its own check; the list of opened files stays local and is index data (`purge`
+  deletes it).
 
 **Tests:** Unit with `FakeReranker`. Integration with the real model on the fixture. E2E: a case where the
 reranker fixes the order (a query with negation or complex phrasing).
@@ -745,6 +841,11 @@ reranker can't work.
 - [ ] OCR runs in a separate low-priority queue (Phase 7), after all regular files are indexed; it is
   the slowest part of indexing. A page limit per file.
 - [ ] Every chunk keeps its page number in the locator, as for regular PDFs.
+- [ ] **Look-alike matching for OCR errors** (from the Kensaku review, 2026-12-07): OCR turns
+  `INV-2024` into `INV-2O24`. A trigram index over OCR'd text only (so it stays small); query and
+  text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
+  ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
+- [ ] Rendered pages are held to the same memory budget as decoded images (Phase 6).
 - [ ] Images that contain text (screenshots, photos of documents) are OCR'd too.
 - [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
   Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the
@@ -755,6 +856,7 @@ reranker can't work.
   in English and Hebrew.
 - Detection marks only the scanned pages, including a page with a gibberish text layer.
 - Known queries find content that exists only in scanned pages.
+- Scanned fixtures with planted OCR errors are found by look-alike matching, after exact hits.
 - A page where OCR fails is still found through its image vector.
 - OCR time per page is measured and recorded in the phase note.
 
@@ -785,9 +887,15 @@ to be more accurate.
 
 Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from
 the model registry's Matryoshka sizes, and a model without them offers only its native size (the
-choice is hidden); vectors are re-normalized after shortening; the HNSW settings pass the ≥ 0.99
-recall test in every profile. Size and accuracy estimates are measured on the chosen model and
-re-measured after any model change (today's 916 bytes per chunk is e5-small's 384 dimensions).
+choice is hidden); vectors are re-normalized after shortening; wherever a profile uses HNSW, its
+settings pass the ≥ 0.99 recall test (a flat file is exact; ADR-003's proposed amendment). Size and
+accuracy estimates are measured on the chosen model and re-measured after any model change (today's
+916 bytes per chunk is e5-small's 384 dimensions).
+
+From the Kensaku review (2026-12-07; ADR-011 amendment):
+- if Phase 2 adopts a per-file semantic chunk cap (ADR-004), it may differ per profile;
+- all profiles use the same model. A static model saves indexing time, not disk, so it isn't
+  Economy; if Phase 2 finds one worth offering, it is a separate "fast indexing" choice.
 
 **Tasks**
 - [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
@@ -806,7 +914,7 @@ re-measured after any model change (today's 916 bytes per chunk is e5-small's 38
   - estimated time for the first indexing.
 - [ ] **Switching later:**
   - a smaller vector size or precision is fast: shorten/quantize the stored vectors, re-normalize,
-    rebuild the HNSW index, with no re-embedding;
+    rebuild the vector index, with no re-embedding;
   - a different chunk size or overlap, or a larger vector size or precision, needs a full re-index,
     in the background with the Phase 7 initial-indexing mechanism.
 
@@ -820,7 +928,9 @@ re-measured after any model change (today's 916 bytes per chunk is e5-small's 38
   - the reader's version is stored per file, and a file is re-extracted when it changes (an updated
     PDF library can return slightly different text, which breaks the stored offsets);
   - size + mtime are checked before the stored offsets are used: text from a changed file is never
-    shown; a changed or deleted file is re-indexed or skipped, never a crash.
+    shown; a changed or deleted file is re-indexed or skipped, never a crash;
+  - an online-only OneDrive file is never read from source (that would download it): its result
+    shows the name and location only, and it isn't reranked.
 
 **Tests**
 - The full test suite runs on Balanced. CI's model (e5-small) can't shorten vectors, so unit tests
@@ -840,7 +950,7 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
 
 ## Phase 12 — Polish & release
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
-  installation, licenses and credit to Mesa.
+  installation, licenses and credit to Mesa and Kensaku.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.
 - [ ] **Installation:** `uv tool install` or `pipx`, and model download on first run with progress.
   Optional: bundle the model files for machines without internet.
@@ -852,7 +962,11 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
   - `build` and `dist` folders are skipped only inside code projects (recognised by a project file
     such as `pyproject.toml` or `package.json` next to them), so a user's own "Build" folder stays;
   - privacy: decide on encrypting the index (SQLCipher, with the key protected by Windows); even
-    without stored text, vectors can be partly turned back into text;
+    without stored text, vectors can be partly turned back into text. Also decide whether to skip
+    text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on top of the
+    names skipped since Phase 1;
+  - `deepsearch models prune`: removes model versions the registry no longer uses from the cache
+    (downloads cut off halfway are already resumed by the Hugging Face library);
   - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
     signing for open-source projects): Smart App Control blocks unsigned programs on other machines.
     Without an installer, `uv tool install` plus `python -m deepsearch` works.

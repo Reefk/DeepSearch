@@ -52,5 +52,9 @@ Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (deci
 Inspired by [Mesa](https://github.com/biantsh/mesa) (MIT) — ideas such as hybrid search and per-category
 score normalization. No Mesa code is used; DeepSearch is written from scratch.
 
+Some plans also borrow ideas from [Kensaku](https://github.com/yjid/kensaku) (MIT), e.g. measuring
+exact search against HNSW at desktop scale, never indexing files that hold secrets, a fast
+file-name tier, and look-alike matching for OCR errors. No Kensaku code is used.
+
 ## License
 [MIT](LICENSE). Third-party dependencies and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

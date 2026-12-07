@@ -49,9 +49,10 @@ jobs:
       - name: Type check (pyright)
         run: uv run pyright
 
-      # Integration tests need the real model: they run in the `integration` job below.
-      - name: Tests (unit, e2e)
-        run: uv run python -m pytest -m "unit or e2e" --cov=deepsearch --cov-report=term-missing
+      # Tests that need the real model (integration, and e2e marked `model`) run in the
+      # `integration` job below, which has it cached.
+      - name: Tests (unit, e2e without the model)
+        run: uv run python -m pytest -m "(unit or e2e) and not model" --cov=deepsearch --cov-report=term-missing
 
       # The owner's machine can't run launcher .exe files (Smart App Control), so CI checks them.
       - name: CLI launcher smoke test
@@ -90,10 +91,11 @@ jobs:
         run: uv run python -m deepsearch models download
 
       # Offline from here on: a test that tried to reach the network would fail.
-      - name: Tests (integration, offline)
+      # `model`: the CLI end to end (index the corpus, then search), as separate processes.
+      - name: Tests (integration + CLI end to end, offline)
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run python -m pytest -m integration
+        run: uv run python -m pytest -m "integration or model"
 
   secrets:
     name: secret scan (gitleaks, full history)

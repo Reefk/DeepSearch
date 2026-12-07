@@ -1,0 +1,163 @@
+"""The CLI's formatting helpers (cli/output.py)."""
+
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+from rich.text import Text
+
+from deepsearch.cli import output
+from deepsearch.ingest.pipeline import IndexReport
+from deepsearch.ingest.scanner import FoundFile, SkipReason
+from deepsearch.search.semantic import FileHit
+from deepsearch.store.catalog import FailedFile, FileStatus, IndexSummary
+
+
+def plain(lines: Sequence[Text]) -> list[str]:
+    return [line.plain for line in lines]
+
+
+@pytest.mark.parametrize(
+    ("kind", "start", "end", "expected"),
+    [
+        ("page", 3, 3, "page 3"),
+        ("page", 3, 4, "pages 3-4"),
+        ("line", 10, 24, "lines 10-24"),
+        ("paragraph", 2, 5, "paragraphs 2-5"),
+        ("slide", 1, 2, "slide 1-2"),  # a kind without a plural keeps its name
+    ],
+)
+def test_locator(kind: str, start: int, end: int, expected: str) -> None:
+    assert output.locator(kind, start, end) == expected
+
+
+def test_a_short_snippet_is_put_on_one_line() -> None:
+    assert output.snippet("Tomato  soup\n\nwith\tbasil") == "Tomato soup with basil"
+
+
+def test_a_long_snippet_is_cut_at_a_space() -> None:
+    text = "word " * 100
+
+    cut = output.snippet(text, limit=50)
+
+    assert cut.endswith("word…")
+    assert len(cut) <= 50
+
+
+def test_a_snippet_of_one_very_long_word_is_cut_inside_it() -> None:
+    cut = output.snippet("x" * 300, limit=50)
+
+    assert cut == "x" * 49 + "…"
+
+
+@pytest.mark.parametrize(
+    ("n_bytes", "expected"),
+    [
+        (0, "0 bytes"),
+        (999, "999 bytes"),
+        (1000, "1.0 KB"),
+        (1_536_000, "1.5 MB"),
+        (999_950, "1.0 MB"),  # not "1000.0 KB"
+        (650_000_000_000, "650.0 GB"),
+        (2_500_000_000_000, "2.5 TB"),
+    ],
+)
+def test_size(n_bytes: int, expected: str) -> None:
+    assert output.size(n_bytes) == expected
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [(0.4, "0 s"), (59, "59 s"), (95, "1 min 35 s"), (3725, "1 h 2 min")],
+)
+def test_duration(seconds: float, expected: str) -> None:
+    assert output.duration(seconds) == expected
+
+
+def test_the_progress_line_escapes_and_shortens_the_file_name() -> None:
+    report = IndexReport(found=1234, embedded=56, failed=2)
+    bracketed = FoundFile(Path("C:/docs/report [final].pdf"), Path("C:/docs"), "pdf", 1, 1)
+    long = FoundFile(Path("C:/docs/" + "n" * 80 + ".txt"), Path("C:/docs"), "txt", 1, 1)
+
+    assert output.progress(bracketed, report) == (
+        "1,234 files checked · 56 embedded · 2 failed   [dim]report \\[final].pdf[/]"
+    )
+    assert "n" * 49 + "…[/]" in output.progress(long, report)
+
+
+def test_the_index_report_shows_only_what_happened() -> None:
+    report = IndexReport(
+        found=10,
+        unchanged=7,
+        embedded=3,
+        chunks=12,
+        skipped=Counter({SkipReason.HIDDEN: 2, SkipReason.UNSUPPORTED: 1}),
+    )
+
+    lines = plain(output.index_report(report, 95))
+
+    assert lines == [
+        "Done in 1 min 35 s: 10 files found.",
+        "        3  embedded (12 chunks)",
+        "        7  unchanged",
+        "Skipped: 2 hidden, 1 unsupported type.",
+    ]
+
+
+def test_the_index_report_warns_about_redone_repaired_and_unreachable() -> None:
+    report = IndexReport(
+        found=5,
+        embedded=5,
+        redo_all="the model or chunk settings changed (embed_dims)",
+        repaired=2,
+        stale_vectors=3,
+        missing_roots=[Path("E:/backup")],
+    )
+
+    lines = plain(output.index_report(report, 1))
+
+    assert lines[2:] == [
+        "Every file was embedded again: the model or chunk settings changed (embed_dims).",
+        "Repaired after an interrupted run: 2 files redone, 3 leftover vectors removed.",
+        f"Couldn't reach {Path('E:/backup')}: its files were left in the index as they were.",
+    ]
+
+
+def test_no_results() -> None:
+    assert plain(output.hits([])) == ["No results."]
+
+
+def test_a_hit_shows_name_place_score_path_and_snippet() -> None:
+    hit = FileHit("C:/docs/policy.pdf", 0.8712, 7, "page", 2, 3, "Policy  HI-4410-2025\ncovers")
+
+    assert plain(output.hits([hit])) == [
+        " 1. policy.pdf  pages 2-3  0.87",
+        "    C:/docs/policy.pdf",
+        "    Policy HI-4410-2025 covers",
+    ]
+
+
+def test_stats_say_how_many_failed_files_are_listed() -> None:
+    summary = IndexSummary(
+        files={**dict.fromkeys(FileStatus, 0), FileStatus.FAILED: 25},
+        chunks=0,
+        indexed_bytes=0,
+        last_indexed_at=None,
+        failed=[FailedFile("C:/a.docx", "broken")],
+    )
+
+    lines = plain(
+        output.stats(
+            summary,
+            None,
+            db_path=Path("C:/data/deepsearch.db"),
+            db_bytes=4096,
+            vectors_path=Path("C:/data/vectors.usearch"),
+            vectors_bytes=None,
+        )
+    )
+
+    assert lines[2] == "Model         none yet"
+    assert lines[6] == "Last indexed  never"
+    assert lines[7:] == ["Failed files (first 1 of 25):", "  C:/a.docx  broken"]

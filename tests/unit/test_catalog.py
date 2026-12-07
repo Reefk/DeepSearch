@@ -11,6 +11,7 @@ import pytest
 
 from deepsearch.store.catalog import (
     ChunkRow,
+    FailedFile,
     FileFacts,
     FileRecord,
     FileStatus,
@@ -25,6 +26,7 @@ from deepsearch.store.catalog import (
     mark_indexed,
     mark_pending,
     status_counts,
+    summary,
     update_stat,
     write_failure,
     write_file,
@@ -302,6 +304,31 @@ def test_status_counts_list_every_state(db: sqlite3.Connection) -> None:
         FileStatus.EMPTY: 0,
         FileStatus.FAILED: 1,
     }
+
+
+def test_summary_counts_files_chunks_sizes_and_lists_failures(db: sqlite3.Connection) -> None:
+    empty_db = summary(db)
+    assert (empty_db.chunks, empty_db.indexed_bytes, empty_db.last_indexed_at) == (0, 0, None)
+    assert empty_db.failed == []
+
+    a = write_file(db, facts("C:/a.txt", size=1000), chunks("one", "two"))
+    b = write_file(db, facts("C:/b.txt", size=500), chunks("three"))
+    mark_indexed(db, [a.file_id], MODEL, now=NOW - timedelta(hours=1))
+    mark_indexed(db, [b.file_id], MODEL, now=NOW)
+    write_file(db, facts("C:/still-pending.txt", size=7), chunks("four"))
+    for name in ("z.docx", "c.pdf", "m.txt"):
+        write_failure(db, facts(f"C:/{name}"), f"{name} is broken")
+
+    result = summary(db, failed_limit=2)
+
+    assert result.files[FileStatus.INDEXED] == 2
+    assert result.chunks == 4  # every stored chunk, pending ones included
+    assert result.indexed_bytes == 1500  # indexed files only
+    assert result.last_indexed_at == NOW_TEXT
+    assert result.failed == [
+        FailedFile("C:/c.pdf", "c.pdf is broken"),
+        FailedFile("C:/m.txt", "m.txt is broken"),
+    ]
 
 
 def test_indexed_chunk_rows_skip_unknown_ids_and_unfinished_files(db: sqlite3.Connection) -> None:

@@ -1,13 +1,39 @@
-"""The ``deepsearch`` command-line entry point."""
+"""The ``deepsearch`` command-line entry point.
 
-from typing import Annotated
+``index`` and ``search`` load the embedding model from the local cache. ``stats``, ``--version`` and
+``--help`` never import torch (~9 s): ``models/sentence_transformer.py`` imports it only when a
+model is loaded.
+
+Results go to stdout; progress, warnings and errors go to stderr, so ``deepsearch search ... > out``
+saves only the results.
+"""
+
+import io
+import sqlite3
+import sys
+import time
+from pathlib import Path
+from typing import Annotated, NoReturn
 
 import typer
+from rich.console import Console
+from rich.progress import Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
+from rich.text import Text
 
 from deepsearch import __version__
-from deepsearch.core.config import ConfigError, load_settings
+from deepsearch.cli import output
+from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
+from deepsearch.ingest.scanner import FoundFile
+from deepsearch.models.embedder import Embedder
 from deepsearch.models.registry import ModelError, get_model
-from deepsearch.models.sentence_transformer import download_model
+from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, download_model
+from deepsearch.search.semantic import SearchError, SemanticSearch
+from deepsearch.store import catalog
+from deepsearch.store.db import StoreError, connect
+
+EXIT_INTERRUPTED = 130
+"""The usual exit code after Ctrl+C."""
 
 app = typer.Typer(
     name="deepsearch",
@@ -37,6 +63,195 @@ def main(
     ] = False,
 ) -> None:
     """DeepSearch command-line interface."""
+    _utf8_output()
+
+
+def _utf8_output() -> None:
+    """Write UTF-8 when the output is a pipe or a file. A Windows console takes any text already,
+    but a pipe uses the system code page (cp1255 on the owner's machine), which can't encode e.g.
+    "é" in a file name, and printing it would crash."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.encoding.lower() not in (
+            "utf-8",
+            "utf8",
+        ):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+@app.command()
+def index(
+    folders: Annotated[
+        list[Path] | None,
+        typer.Argument(
+            help="Folders to index. Default: the folders under index.roots in config.yaml.",
+            show_default=False,
+        ),
+    ] = None,
+) -> None:
+    """Index folders: new and changed files are read and embedded, unchanged ones are skipped.
+
+    Files deleted from these folders leave the index. A folder that can't be reached (e.g. an
+    unplugged drive) keeps its files in the index.
+    """
+    out, err = _consoles()
+    settings = _settings(err)
+    roots = [folder.expanduser().resolve() for folder in (folders or settings.index.roots)]
+    if not roots:
+        _fail(
+            err,
+            "No folders to index. Name them, e.g. `deepsearch index C:\\Users\\me\\Documents`, "
+            "or list them under index.roots in config.yaml.",
+        )
+    embedder = _load_model(err, settings)
+    started = time.monotonic()
+    conn = _open_database(err, settings)
+    try:
+        report = _index_with_progress(roots, conn, embedder, settings, err)
+    except KeyboardInterrupt:
+        message = (
+            "Stopped. The files done so far are saved; run `deepsearch index` again to continue."
+        )
+        _print(err, [Text(message, style="yellow")])
+        raise typer.Exit(EXIT_INTERRUPTED) from None
+    except (IndexingError, StoreError, sqlite3.Error, OSError) as exc:
+        _fail(err, str(exc))
+    finally:
+        conn.close()
+    _print(out, output.index_report(report, time.monotonic() - started))
+    if len(report.missing_roots) == len(roots):
+        raise typer.Exit(1)  # nothing could be indexed
+
+
+@app.command()
+def search(
+    query: Annotated[str, typer.Argument(help="What to look for, in your own words.")],
+    top: Annotated[
+        int, typer.Option("--top", "-n", min=1, max=100, help="How many files to show.")
+    ] = 10,
+) -> None:
+    """Find the files whose content is closest in meaning to QUERY, best first."""
+    out, err = _consoles()
+    settings = _settings(err)
+    _require_database(err, settings)  # before loading the model, which takes seconds
+    embedder = _load_model(err, settings)
+    conn = _open_database(err, settings)
+    try:
+        hits = SemanticSearch.open(conn, embedder, settings).search(query, top)
+    except (SearchError, StoreError, sqlite3.Error) as exc:
+        _fail(err, str(exc))
+    finally:
+        conn.close()
+    _print(out, output.hits(hits))
+
+
+@app.command()
+def stats() -> None:
+    """Show what is indexed: files, chunks, sizes on disk and the model. Doesn't load the model."""
+    out, err = _consoles()
+    settings = _settings(err)
+    db_path = settings.storage.db_path.resolve()
+    if not db_path.exists():
+        _print(out, [Text(f"Nothing is indexed yet (no database at {db_path}).")])
+        return
+    conn = _open_database(err, settings)
+    try:
+        summary = catalog.summary(conn)
+        model = catalog.index_model(conn)
+    except (StoreError, sqlite3.Error) as exc:
+        _fail(err, str(exc))
+    finally:
+        conn.close()
+    vectors_path = settings.storage.vectors_path.resolve()
+    lines = output.stats(
+        summary,
+        model,
+        db_path=db_path,
+        db_bytes=_size(db_path) + _size(db_path.with_name(db_path.name + "-wal")),
+        vectors_path=vectors_path,
+        vectors_bytes=_size(vectors_path) if vectors_path.exists() else None,
+    )
+    _print(out, lines)
+
+
+def _consoles() -> tuple[Console, Console]:
+    """stdout for results, stderr for progress and errors. Made per command, so they write to the
+    streams of the moment (tests swap them)."""
+    return Console(highlight=False), Console(stderr=True, highlight=False)
+
+
+def _print(console: Console, lines: list[Text]) -> None:
+    for line in lines:
+        console.print(line, soft_wrap=True)  # soft wrap: never break a path in two
+
+
+def _fail(err: Console, message: str) -> NoReturn:
+    _print(err, [Text(f"Error: {message}", style="red")])
+    raise typer.Exit(1)
+
+
+def _settings(err: Console) -> Settings:
+    try:
+        return load_settings()
+    except ConfigError as exc:
+        _fail(err, str(exc))
+
+
+def _load_embedder(settings: Settings) -> Embedder:
+    """The configured model, from the local cache (``deepsearch models download`` puts it there).
+    Tests replace this function with one that returns a fake model."""
+    spec = get_model(settings.models.embedder)
+    return SentenceTransformerEmbedder.load(spec, device=settings.models.device)
+
+
+def _load_model(err: Console, settings: Settings) -> Embedder:
+    try:
+        with err.status("Loading the model..."):
+            return _load_embedder(settings)
+    except ModelError as exc:
+        _fail(err, str(exc))
+
+
+def _require_database(err: Console, settings: Settings) -> None:
+    path = settings.storage.db_path.resolve()
+    if not path.exists():
+        _fail(
+            err,
+            f"Nothing is indexed yet (no database at {path}). "
+            "Run `deepsearch index <folder>` first.",
+        )
+
+
+def _open_database(err: Console, settings: Settings) -> sqlite3.Connection:
+    try:
+        return connect(settings.storage.db_path)
+    except (StoreError, sqlite3.Error, OSError) as exc:
+        _fail(err, f"Can't open the database at {settings.storage.db_path.resolve()}: {exc}")
+
+
+def _index_with_progress(
+    roots: list[Path],
+    conn: sqlite3.Connection,
+    embedder: Embedder,
+    settings: Settings,
+    err: Console,
+) -> IndexReport:
+    columns = (SpinnerColumn(), TextColumn("{task.description}"), TimeElapsedColumn())
+    # Live only in a terminal: in a pipe or a log file it would leave blank lines behind.
+    live = err.is_terminal
+    with Progress(*columns, console=err, transient=True, disable=not live) as progress:
+        task = progress.add_task("Looking for files...", total=None)
+
+        def show(found: FoundFile, report: IndexReport) -> None:
+            progress.update(task, description=output.progress(found, report))
+
+        return index_folders(roots, conn=conn, embedder=embedder, settings=settings, on_file=show)
+
+
+def _size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        return 0
 
 
 models_app = typer.Typer(

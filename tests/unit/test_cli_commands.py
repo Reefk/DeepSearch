@@ -1,0 +1,351 @@
+"""The index, search and stats commands, run in-process with the fake model (no torch, no download).
+
+Each test runs in an empty temporary folder: no config.yaml, no DEEPSEARCH_ overrides, and the
+default data/ folder is created there.
+"""
+
+import io
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner, Result
+
+from deepsearch.cli import app as cli_app
+from deepsearch.cli.app import EXIT_INTERRUPTED, app
+from deepsearch.core.config import Settings
+from deepsearch.ingest.pipeline import IndexingError
+from deepsearch.models.embedder import Embedder
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.registry import ModelError
+from deepsearch.store import catalog
+from deepsearch.store.db import StoreError
+
+runner = CliRunner()
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def run(*args: str) -> Result:
+    return runner.invoke(app, list(args))
+
+
+def visible(text: str) -> str:
+    """The text without color codes (CI forces colors on)."""
+    return _ANSI_ESCAPE.sub("", text)
+
+
+@pytest.fixture
+def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    for name in list(os.environ):
+        if name.upper().startswith("DEEPSEARCH_"):
+            monkeypatch.delenv(name)
+    return tmp_path
+
+
+class FakeLoader:
+    """Stands in for the real model loader: loads the fake model, and records each load.
+    A test changes ``dims`` to load a different model."""
+
+    def __init__(self) -> None:
+        self.dims = 256
+        self.loaded: list[int] = []
+
+    def __call__(self, settings: Settings) -> Embedder:
+        self.loaded.append(self.dims)
+        return FakeEmbedder(self.dims)
+
+
+@pytest.fixture
+def loader(monkeypatch: pytest.MonkeyPatch) -> FakeLoader:
+    fake = FakeLoader()
+    monkeypatch.setattr(cli_app, "_load_embedder", fake)
+    return fake
+
+
+@pytest.fixture
+def docs(workdir: Path) -> Path:
+    """Two files in a folder with a Hebrew name. ``resolve()``: the index stores full paths."""
+    root = workdir / "מסמכים"
+    (root / "home").mkdir(parents=True)
+    (root / "home" / "tomato_soup.md").write_text(
+        "# Tomato soup\n\nSimmer tomatoes with basil and garlic.", encoding="utf-8"
+    )
+    (root / "notes.txt").write_text("The budget review moved to Thursday.", encoding="utf-8")
+    return root.resolve()
+
+
+# --- index ---------------------------------------------------------------------------------------
+
+
+def test_index_then_search_finds_the_file(docs: Path, loader: FakeLoader) -> None:
+    indexed = run("index", str(docs))
+
+    assert indexed.exit_code == 0, indexed.output
+    report = visible(indexed.stdout)
+    assert "2 files found." in report
+    assert "2  embedded (2 chunks)" in report
+
+    found = run("search", "tomato basil garlic")
+
+    assert found.exit_code == 0, found.output
+    lines = visible(found.stdout).splitlines()
+    assert re.match(r" 1\. tomato_soup\.md  lines? 1", lines[0]), lines[0]
+    assert lines[1].strip() == str(docs / "home" / "tomato_soup.md")
+    assert "Simmer tomatoes with basil and garlic." in lines[2]
+    assert any(line.startswith(" 2. notes.txt") for line in lines)
+
+
+def test_a_second_run_says_the_files_are_unchanged(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+
+    again = run("index", str(docs))
+
+    assert again.exit_code == 0, again.output
+    assert "2  unchanged" in visible(again.stdout)
+    assert "embedded" not in again.stdout  # zero counts aren't shown
+
+
+def test_index_without_folders_uses_the_folders_in_the_config(
+    docs: Path, workdir: Path, loader: FakeLoader
+) -> None:
+    (workdir / "config.yaml").write_text(
+        f"index:\n  roots:\n    - '{docs.as_posix()}'\n", encoding="utf-8"
+    )
+
+    result = run("index")
+
+    assert result.exit_code == 0, result.output
+    assert "2 files found." in result.stdout
+
+
+def test_index_without_any_folder_says_how_to_name_one(workdir: Path, loader: FakeLoader) -> None:
+    result = run("index")
+
+    assert result.exit_code == 1
+    assert "Error: No folders to index." in result.stderr
+    assert "index.roots in config.yaml" in result.stderr
+    assert loader.loaded == []  # stopped before loading the model
+
+
+def test_index_reports_skipped_and_failed_files(docs: Path, loader: FakeLoader) -> None:
+    (docs / ".hidden.txt").write_text("secret", encoding="utf-8")
+    (docs / "broken.docx").write_bytes(b"this is not a docx file")
+
+    result = run("index", str(docs))
+
+    assert result.exit_code == 0, result.output
+    report = visible(result.stdout)
+    assert "3 files found." in report
+    assert "1  couldn't be read (see `deepsearch stats`)" in report
+    assert "Skipped: 1 hidden." in report
+
+
+def test_an_unreachable_folder_is_a_warning_unless_it_is_the_only_one(
+    docs: Path, workdir: Path, loader: FakeLoader
+) -> None:
+    unplugged = workdir / "unplugged-drive"
+
+    partly = run("index", str(docs), str(unplugged))
+
+    assert partly.exit_code == 0, partly.output
+    assert f"Couldn't reach {unplugged.resolve()}" in partly.stdout
+
+    only = run("index", str(unplugged))
+
+    assert only.exit_code == 1
+    assert "its files were left in the index as they were" in only.stdout
+
+
+def test_ctrl_c_while_indexing_says_the_work_so_far_is_saved(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(*args: object, **kwargs: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli_app, "index_folders", interrupted)
+
+    result = run("index", str(docs))
+
+    assert result.exit_code == EXIT_INTERRUPTED
+    assert "Stopped. The files done so far are saved" in result.stderr
+
+
+def test_an_indexing_error_stops_with_its_message(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise IndexingError("chunking.max_tokens is 600, but the model reads at most 510")
+
+    monkeypatch.setattr(cli_app, "index_folders", refuse)
+
+    result = run("index", str(docs))
+
+    assert result.exit_code == 1
+    assert "Error: chunking.max_tokens is 600" in result.stderr
+
+
+def test_a_model_that_is_not_downloaded_stops_before_the_database_is_made(
+    docs: Path, workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(settings: Settings) -> Embedder:
+        raise ModelError("intfloat/multilingual-e5-small (version 614241f) is not downloaded.")
+
+    monkeypatch.setattr(cli_app, "_load_embedder", missing)
+
+    result = run("index", str(docs))
+
+    assert result.exit_code == 1
+    assert "Error: intfloat/multilingual-e5-small (version 614241f) is not downloaded." in (
+        result.stderr
+    )
+    assert not (workdir / "data").exists()
+
+
+def test_a_database_that_cannot_be_opened_is_an_error(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(path: Path) -> sqlite3.Connection:
+        raise StoreError("the index database is newer than this program")
+
+    monkeypatch.setattr(cli_app, "connect", broken)
+
+    result = run("index", str(docs))
+
+    assert result.exit_code == 1
+    assert "Error: Can't open the database at" in result.stderr
+    assert "newer than this program" in result.stderr
+
+
+# --- search --------------------------------------------------------------------------------------
+
+
+def test_search_before_indexing_says_to_index_first(workdir: Path, loader: FakeLoader) -> None:
+    result = run("search", "anything")
+
+    assert result.exit_code == 1
+    assert "Error: Nothing is indexed yet" in result.stderr
+    assert "Run `deepsearch index <folder>` first." in result.stderr
+    assert loader.loaded == []  # stopped before loading the model
+    assert not (workdir / "data").exists()  # and didn't make an empty database
+
+
+def test_search_top_limits_the_number_of_files(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+
+    result = run("search", "tomato basil garlic", "--top", "1")
+
+    assert result.exit_code == 0, result.output
+    assert " 1. tomato_soup.md" in visible(result.stdout)
+    assert " 2. " not in result.stdout
+
+
+def test_search_with_another_model_says_to_index_again(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+    loader.dims = 128
+
+    result = run("search", "tomato")
+
+    assert result.exit_code == 1
+    assert "vectors of size 256" in result.stderr
+    assert "Run `deepsearch index` to embed the files again." in result.stderr
+
+
+def test_a_blank_query_finds_nothing(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+
+    result = run("search", "   ")
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout == "No results.\n"
+
+
+# --- stats ---------------------------------------------------------------------------------------
+
+
+def test_stats_before_indexing_makes_no_database(workdir: Path) -> None:
+    result = run("stats")
+
+    assert result.exit_code == 0, result.output
+    assert "Nothing is indexed yet (no database at" in result.stdout
+    assert not (workdir / "data").exists()
+
+
+def test_stats_after_indexing(docs: Path, workdir: Path, loader: FakeLoader) -> None:
+    (docs / "broken.docx").write_bytes(b"this is not a docx file")
+    run("index", str(docs))
+
+    result = run("stats")
+
+    assert result.exit_code == 0, result.output
+    lines = visible(result.stdout).splitlines()
+    data = (workdir / "data").resolve()
+    assert lines[0].startswith(f"Database      {data / 'deepsearch.db'}  (")
+    assert lines[1].startswith(f"Vector index  {data / 'vectors.usearch'}  (")
+    assert lines[2] == "Model         fake-embedder (version 0000000, vectors of size 256)"
+    assert lines[3] == "Files         2 indexed · 0 waiting · 0 with no text · 1 failed"
+    assert lines[4] == "Chunks        2"
+    assert re.fullmatch(r"Indexed files \d+ bytes on disk", lines[5]), lines[5]
+    assert re.fullmatch(r"Last indexed  \d{4}-\d\d-\d\d \d\d:\d\d UTC", lines[6]), lines[6]
+    assert lines[7] == "Failed files:"
+    assert lines[8].startswith(f"  {docs / 'broken.docx'}  ")
+    assert loader.loaded == [256]  # only the index command loaded the model
+
+
+def test_stats_says_when_the_vector_index_file_is_missing(
+    docs: Path, workdir: Path, loader: FakeLoader
+) -> None:
+    run("index", str(docs))
+    (workdir / "data" / "vectors.usearch").unlink()
+
+    result = run("stats")
+
+    assert "vectors.usearch  (missing)" in result.stdout
+
+
+def test_stats_reports_a_database_error(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("index", str(docs))
+
+    def locked(conn: sqlite3.Connection, *, failed_limit: int = 10) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(catalog, "summary", locked)
+
+    result = run("stats")
+
+    assert result.exit_code == 1
+    assert "Error: database is locked" in result.stderr
+
+
+def test_an_invalid_config_file_is_an_error(workdir: Path) -> None:
+    (workdir / "config.yaml").write_text("chunking:\n  max_tokens: 0\n", encoding="utf-8")
+
+    result = run("stats")
+
+    assert result.exit_code == 1
+    assert "Error: Invalid configuration" in result.stderr
+
+
+# --- output encoding -----------------------------------------------------------------------------
+
+
+def test_output_is_switched_to_utf8_when_the_code_page_cannot_encode_a_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pipe on the owner's Windows uses cp1255, which has no "é": printing "café" would crash."""
+    streams = [io.TextIOWrapper(io.BytesIO(), encoding="cp1255") for _ in range(2)]
+    monkeypatch.setattr(sys, "stdout", streams[0])
+    monkeypatch.setattr(sys, "stderr", streams[1])
+
+    cli_app._utf8_output()  # pyright: ignore[reportPrivateUsage]
+
+    for stream in streams:
+        stream.write("café.docx")
+        stream.flush()
+        assert stream.encoding == "utf-8"
+        assert stream.buffer.getvalue() == "café.docx".encode()  # type: ignore[attr-defined]

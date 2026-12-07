@@ -126,9 +126,16 @@ def download_model(spec: ModelSpec) -> None:
 
 
 def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedModel:
-    from sentence_transformers import SentenceTransformer  # slow import: see the module docstring
+    # Slow imports: see the module docstring.
+    from sentence_transformers import SentenceTransformer
+    from transformers.utils import logging as transformers_logging
 
     log.info("Loading %s at %s", spec.name, spec.revision[:7])
+    # From the local cache, the library's "Loading weights" progress bar is only noise on every
+    # `deepsearch index` and `search`. A download keeps its bars: it can take minutes.
+    bars_were_on = transformers_logging.is_progress_bar_enabled()
+    if local_files_only:
+        transformers_logging.disable_progress_bar()
     try:
         model = SentenceTransformer(
             spec.name,
@@ -142,5 +149,8 @@ def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedM
                 f"{spec.name} (version {spec.revision[:7]}) is not downloaded. {DOWNLOAD_HINT}"
             ) from exc
         raise ModelError(f"Could not download {spec.name}: {exc}") from exc
+    finally:
+        if bars_were_on:
+            transformers_logging.enable_progress_bar()
     model.default_prompt_name = None  # our templates add the prompts (see the module docstring)
     return model

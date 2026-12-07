@@ -220,8 +220,14 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   removed since the last save** (a "dirty" flag), so a run that changes nothing never rewrites the
   file. Every save rewrites the whole file (~650 MB per GB of text), which is why it isn't saved
   after every file; Phase 7 adds a delta file for the watcher that runs all day.
-- [ ] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
+- [x] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
   `rich`. Heavy libraries (torch) are imported only by the commands that need them.
+  Done (2026-12-07): `cli/app.py` + `cli/output.py`.
+  - `index` shows live progress and a summary; `search` shows file, page or lines, score, path and
+    a snippet; `stats` shows files by state, sizes on disk and the model, without loading it.
+  - Results go to stdout, progress and errors to stderr; output to a pipe is UTF-8 (cp1255
+    consoles).
+  - Tested: `stats` and a failed `search` never import torch (`python -X importtime`).
 - [x] ADR-003: HNSW library and keeping the index consistent with SQLite
   (`docs/adr/ADR-003-vector-index.md`).
 - [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).
@@ -241,7 +247,9 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   returns the right file in the top 3.
 
 **CI:** an `integration` job with `actions/cache` for the HuggingFace folder (done in task 6: Ubuntu +
-Windows, tests run with `HF_HUB_OFFLINE=1`), and an `e2e-cli` job.
+Windows, tests run with `HF_HUB_OFFLINE=1`), and the CLI end to end. Done (task 10) as a step of
+that job rather than a separate `e2e-cli` job, so the model is cached once: e2e tests that need the
+model carry the `model` marker; the other e2e tests stay in the fast `checks` job.
 
 **Definition of Done:** English search works on the corpus, all tests green, `v0.1.0`.
 

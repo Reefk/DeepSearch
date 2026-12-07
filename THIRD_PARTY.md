@@ -12,7 +12,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | Name | Version | License | Why |
 |---|---|---|---|
 | typer | 0.29.3 | MIT | CLI framework (`deepsearch` command) |
-| rich | 15.0.0 | MIT | (via typer) formatted terminal output |
+| rich | 15.0.0 | MIT | Formatted CLI output: progress while indexing, search results, stats (direct dependency since Phase 1 task 10; typer also uses it) |
 | pydantic | 2.14.4 | MIT | Validated, typed settings (later: API schemas) |
 | pydantic-core | 2.50.5 | MIT | (via pydantic) compiled validation core |
 | PyYAML | 6.0.4 | MIT | Reading `config.yaml` |

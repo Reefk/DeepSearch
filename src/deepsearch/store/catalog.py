@@ -132,6 +132,48 @@ def status_counts(conn: sqlite3.Connection) -> dict[FileStatus, int]:
     return counts
 
 
+@dataclass(frozen=True, slots=True)
+class FailedFile:
+    path: str
+    error: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexSummary:
+    """What ``deepsearch stats`` shows about the database."""
+
+    files: dict[FileStatus, int]
+    chunks: int
+    indexed_bytes: int
+    """Total size of the indexed files on disk (not of their text)."""
+    last_indexed_at: str | None
+    """When a file was last marked indexed (ISO 8601, UTC), or ``None``."""
+    failed: list[FailedFile]
+    """Failed files, by path, at most the number asked for."""
+
+
+def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary:
+    """Counts and sizes of the index, and the first failed files with their errors."""
+    chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    indexed_bytes, last_indexed_at = conn.execute(
+        "SELECT COALESCE(SUM(size), 0), MAX(indexed_at) FROM files WHERE status = 'indexed'"
+    ).fetchone()
+    failed = [
+        FailedFile(path, error or "")
+        for path, error in conn.execute(
+            "SELECT path, error FROM files WHERE status = 'failed' ORDER BY path LIMIT ?",
+            (failed_limit,),
+        )
+    ]
+    return IndexSummary(
+        files=status_counts(conn),
+        chunks=int(chunks),
+        indexed_bytes=int(indexed_bytes),
+        last_indexed_at=last_indexed_at,
+        failed=failed,
+    )
+
+
 def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> dict[int, ChunkRow]:
     """The chunks with these ids that belong to ``indexed`` files, by id. Other ids are left out:
     leftovers of a crash, or files whose vectors aren't saved yet."""

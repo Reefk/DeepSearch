@@ -1,0 +1,176 @@
+"""How the CLI shows results: small functions from results to text, kept apart so they're easy to
+test. ``app.py`` prints what they return.
+
+File names and paths go into ``Text`` objects, never into rich markup: a name like
+``report [final].pdf`` would otherwise be read as a style tag.
+"""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from rich.markup import escape
+from rich.text import Text
+
+from deepsearch.ingest.pipeline import IndexReport
+from deepsearch.ingest.scanner import FoundFile
+from deepsearch.search.semantic import FileHit
+from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
+
+SNIPPET_CHARS = 200
+"""Longest snippet shown under a search result."""
+
+_PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
+_NAME_CHARS = 50
+"""Longest file name shown on the progress line (it's redrawn several times a second)."""
+
+
+def locator(kind: str, start: int, end: int) -> str:
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"."""
+    if start == end:
+        return f"{kind} {start}"
+    return f"{_PLURALS.get(kind, kind)} {start}-{end}"
+
+
+def snippet(text: str, limit: int = SNIPPET_CHARS) -> str:
+    """The text on one line, cut at a space to at most ``limit`` characters."""
+    flat = " ".join(text.split())
+    if len(flat) <= limit:
+        return flat
+    cut = flat[: limit - 1]  # room for the "…"
+    space = cut.rfind(" ")
+    if space > limit // 2:  # don't cut a long word in the middle, unless it's very long
+        cut = cut[:space]
+    return cut + "…"
+
+
+def size(n_bytes: int) -> str:
+    """1,536,000 -> "1.5 MB" (1 MB = 1,000,000 bytes, like the disk numbers in the docs)."""
+    if n_bytes < 1000:
+        return f"{n_bytes} bytes"
+    value = float(n_bytes)
+    for unit in ("KB", "MB", "GB"):
+        value /= 1000
+        if round(value, 1) < 1000:
+            return f"{value:.1f} {unit}"
+    return f"{value / 1000:.1f} TB"
+
+
+def duration(seconds: float) -> str:
+    """95 -> "1 min 35 s"."""
+    total = round(seconds)
+    if total < 60:
+        return f"{total} s"
+    minutes, secs = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes} min {secs} s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} h {minutes} min"
+
+
+def progress(found: FoundFile, report: IndexReport) -> str:
+    """The live line while indexing (rich markup, so the file name is escaped)."""
+    name = found.path.name
+    if len(name) > _NAME_CHARS:
+        name = name[: _NAME_CHARS - 1] + "…"
+    return (
+        f"{report.found:,} files checked · {report.embedded:,} embedded · "
+        f"{report.failed:,} failed   [dim]{escape(name)}[/]"
+    )
+
+
+def index_report(report: IndexReport, seconds: float) -> list[Text]:
+    """The summary after ``deepsearch index``: counts, then anything that needs attention."""
+    lines = [Text(f"Done in {duration(seconds)}: {report.found:,} files found.", style="bold")]
+    counts = [
+        (report.embedded, f"embedded ({report.chunks:,} chunks)"),
+        (report.unchanged, "unchanged"),
+        (report.touched, "same content, new date (nothing redone)"),
+        (report.empty, "with no text (e.g. scanned PDFs)"),
+        (report.failed, "couldn't be read (see `deepsearch stats`)"),
+        (report.deleted, "removed from the index (deleted or now excluded)"),
+    ]
+    lines += [Text(f"  {count:>7,}  {label}") for count, label in counts if count]
+    if report.skipped:
+        skipped = ", ".join(
+            f"{count:,} {reason}" for reason, count in sorted(report.skipped.items())
+        )
+        lines.append(Text(f"Skipped: {skipped}.", style="dim"))
+    if report.redo_all:
+        lines.append(Text(f"Every file was embedded again: {report.redo_all}.", style="yellow"))
+    if report.repaired or report.stale_vectors:
+        lines.append(
+            Text(
+                f"Repaired after an interrupted run: {report.repaired:,} files redone, "
+                f"{report.stale_vectors:,} leftover vectors removed.",
+                style="yellow",
+            )
+        )
+    lines += [
+        Text(f"Couldn't reach {root}: its files were left in the index as they were.", "yellow")
+        for root in report.missing_roots
+    ]
+    return lines
+
+
+def hits(results: Sequence[FileHit]) -> list[Text]:
+    """Search results: name, place and score, then the full path and a snippet of the best chunk."""
+    if not results:
+        return [Text("No results.")]
+    lines: list[Text] = []
+    for rank, hit in enumerate(results, start=1):
+        head = Text()
+        head.append(f"{rank:>2}. ", style="bold")
+        head.append(Path(hit.path).name, style="bold cyan")
+        head.append(f"  {locator(hit.locator_kind, hit.locator_start, hit.locator_end)}", "green")
+        head.append(f"  {hit.score:.2f}", style="dim")
+        lines += [head, Text(f"    {hit.path}", style="dim"), Text(f"    {snippet(hit.text)}")]
+    return lines
+
+
+def stats(
+    summary: IndexSummary,
+    model: IndexModel | None,
+    *,
+    db_path: Path,
+    db_bytes: int,
+    vectors_path: Path,
+    vectors_bytes: int | None,
+) -> list[Text]:
+    """What ``deepsearch stats`` prints."""
+    files = summary.files
+    vectors = "missing" if vectors_bytes is None else size(vectors_bytes)
+    rows = [
+        ("Database", f"{db_path}  ({size(db_bytes)})"),
+        ("Vector index", f"{vectors_path}  ({vectors})"),
+        ("Model", "none yet" if model is None else _model(model)),
+        (
+            "Files",
+            f"{files[FileStatus.INDEXED]:,} indexed · {files[FileStatus.PENDING]:,} waiting · "
+            f"{files[FileStatus.EMPTY]:,} with no text · {files[FileStatus.FAILED]:,} failed",
+        ),
+        ("Chunks", f"{summary.chunks:,}"),
+        ("Indexed files", f"{size(summary.indexed_bytes)} on disk"),
+        ("Last indexed", _when(summary.last_indexed_at)),
+    ]
+    lines = [Text(f"{label:<14}{value}") for label, value in rows]
+    if summary.failed:
+        shown = len(summary.failed)
+        total = files[FileStatus.FAILED]
+        title = "Failed files" if shown == total else f"Failed files (first {shown} of {total:,})"
+        lines.append(Text(f"{title}:", style="bold"))
+        for failed in summary.failed:
+            line = Text(f"  {failed.path}", style="yellow")
+            line.append(f"  {failed.error}", style="dim")
+            lines.append(line)
+    return lines
+
+
+def _model(model: IndexModel) -> str:
+    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims})"
+
+
+def _when(timestamp: str | None) -> str:
+    """Turn "2026-12-07T10:15:00+00:00" into "2026-12-07 10:15 UTC"."""
+    if timestamp is None:
+        return "never"
+    return f"{timestamp[:10]} {timestamp[11:16]} UTC"

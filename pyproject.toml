@@ -1,6 +1,6 @@
 [project]
 name = "deepsearch"
-version = "0.0.1"
+version = "0.1.0"
 description = "Local, bilingual (Hebrew + English) file search by content and meaning."
 readme = "README.md"
 license = "MIT"

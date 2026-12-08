@@ -35,6 +35,8 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | tokenizers | 0.23.3 | Apache-2.0 | (via transformers) fast tokenizers; also counts tokens for the chunker |
 | safetensors | 0.8.0 | Apache-2.0 | (via transformers) safe model-weight files |
 | huggingface-hub | 2.6.0 | Apache-2.0 | (via sentence-transformers) model download at a pinned revision, local cache |
+| filelock | 4.3.3 | MIT | (via huggingface-hub, torch) locks the model cache while it is written |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | (via huggingface-hub, transformers, kernels) version checks |
 | hf-xet | 1.8.0 | Apache-2.0 | (via huggingface-hub) faster downloads |
 | kernels | 0.19.1 | Apache-2.0 | (via transformers) faster layers downloaded from the Hugging Face Hub, mostly for GPUs. **Not used:** we load models with `use_kernels=False` (transformers 5.x turns it on by default). Its compiled part (`_rust.pyd`) loaded under Smart App Control until 2026-12-07, then was blocked; transformers accepts only 0.19.x, which always has it. So if it can't be imported, `models/sentence_transformer.py` hides it and models load without it. |
 | scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime (GPL-3.0-or-later WITH GCC-exception-3.1) and, on Linux, libquadmath (LGPL-2.1-or-later) | (via scikit-learn, sentence-transformers). Both bundled licenses are approved, narrowly checked exceptions: **ADR-013**. |
@@ -78,6 +80,18 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
 | reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
 | pillow | 13.0.0 | MIT-CMU | (via reportlab) image support. Compiled; import-tested under Smart App Control. |
+| coverage | 7.18.0 | Apache-2.0 | (via pytest-cov) |
+| iniconfig | 2.3.1 | MIT | (via pytest) |
+| pluggy | 1.7.0 | MIT | (via pytest) plugin system |
+| sortedcontainers | 2.4.0 | Apache-2.0 | (via hypothesis) |
+| cfgv | 3.5.0 | MIT | (via pre-commit) |
+| identify | 2.6.20 | MIT | (via pre-commit) file-type detection |
+| nodeenv | 1.12.0 | BSD-3-Clause | (via pre-commit, pyright) |
+| virtualenv | 21.16.0 | MIT | (via pre-commit) hook environments |
+| distlib | 0.4.4 | PSF-2.0 | (via virtualenv) |
+| platformdirs | 4.14.9 | MIT | (via virtualenv) |
+| python-discovery | 1.9.10 | MIT | (via virtualenv) |
+| ruamel.yaml | 0.19.1 | MIT | (via pre-commit-hooks) YAML checks |
 
 ## Models
 | Name | Source | License | Commercial use | Used for |
@@ -88,3 +102,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score
   normalization, per-chunk locators, blended query vectors). If any implementation ends up closely
   mirroring a specific Mesa function, it is marked in a code comment and Mesa's MIT notice is added here.
+- [Kensaku](https://github.com/yjid/kensaku) — MIT. Ideas only, adopted on 2026-12-07 (ROADMAP
+  Phases 1–12): measuring exact search against HNSW, never indexing files that hold secrets, a
+  fast file-name tier, a cap on vectors per file, OCR look-alike matching. If code is ever copied,
+  Kensaku's MIT notice is added here.

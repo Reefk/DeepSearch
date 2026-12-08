@@ -6,6 +6,55 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+Phase 1 — Semantic core: index folders of English documents and search them by meaning from the
+command line, entirely offline.
+
+### Added
+- `deepsearch index [folders]`, `deepsearch search "<query>" [--top N]`, `deepsearch stats` and
+  `deepsearch models download`: live progress while indexing; results with the page or lines of
+  the best passage, the path and a snippet; stats without loading the model; UTF-8 output to pipes.
+- Scanner with Windows-aware skip rules: hidden and system files, excluded names, Python
+  environments, system folders at a drive root, symlinks and junctions (never followed), OneDrive
+  online-only files (never downloaded), a size limit, and paths longer than 260 characters.
+- Files that usually hold secrets (keys, certificates, password databases, `.env` and credential
+  files) are never indexed (`index.sensitive`).
+- Extractors: TXT and Markdown with encoding detection (e.g. cp1252, cp1255), Word (paragraphs and
+  tables), PDF (text per page, pypdfium2).
+- Paragraph-first chunker: ~400 tokens with ~50 of overlap, counted with the model's tokenizer,
+  each chunk with its page, Word block or line range ([ADR-004](docs/adr/ADR-004-chunking.md)).
+- The file's cleaned name and folder are put in front of its first chunk when it is embedded.
+- An `Embedder` interface, a `FakeEmbedder` for tests, and a model registry (pinned revision,
+  prompts, Matryoshka sizes, license); multilingual-e5-small on CPU-only torch, loaded offline.
+- HNSW vector index (usearch, float16, 512 candidates per search), the only copy of the vectors
+  ([ADR-003](docs/adr/ADR-003-vector-index.md)).
+- SQLite schema with migrations, and an indexing pipeline: change detection (size and time, then
+  sha256), a transaction per file, safe saves (`pending` until the vector index is saved), repair
+  after a crash, failed and empty files recorded, deleted files removed, unreachable folders kept,
+  and a model change that embeds everything again.
+- Semantic search that ranks files by their best chunk and points at its page or lines.
+- English test corpus grown to 100 files in folders, and 56 evaluation queries (48 by Claude, 8 by
+  the owner).
+- CI: a real-model job on Ubuntu and Windows with the model cached (`model` marker).
+
+### Changed
+- Non-commercial model licenses are allowed: DeepSearch is a personal project
+  ([ADR-014](docs/adr/ADR-014-non-commercial-models.md)); scipy's bundled GCC runtime libraries
+  are an approved, checked exception ([ADR-013](docs/adr/ADR-013-scipy-gcc-runtime-exception.md)).
+- Roadmap: storage profiles as Phase 11 ([ADR-011](docs/adr/ADR-011-storage-profiles.md),
+  proposed), scanned PDFs in Phase 10, a desktop search window in Phase 4, the evaluation set
+  started early, and ideas from a review of Kensaku placed in Phases 1–12 (e.g. measuring exact
+  search against HNSW in Phase 2).
+
+### Fixed
+- Vectors are added on one thread: usearch's parallel add could leave a vector that no search
+  reaches (usearch issue #735).
+- On Windows, saving the vector index waits while a search is reading it.
+- Files that OneDrive made online-only no longer drop out of the index.
+- Models load when Windows Smart App Control blocks the `kernels` library, and hub kernels are
+  turned off (`use_kernels=False`); a library that can't load gives a short error.
+
 ## [0.0.1] - 2026-12-05
 
 Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English test corpus, roadmap.
@@ -41,5 +90,6 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0
 [0.0.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1

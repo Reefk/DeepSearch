@@ -4,9 +4,11 @@
 
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
-> 🚧 Early development. Phase 0 (infrastructure) is done ([v0.0.1](CHANGELOG.md)); Phase 1 (semantic
-> core) is in progress. English first; Hebrew and cross-lingual search arrive in Phase 5
-> ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
+> 🚧 Early development. [v0.1.0](CHANGELOG.md) (Phase 1) searches English documents (TXT,
+> Markdown, Word, PDF) by meaning from the command line, entirely offline. Next: Phase 2, an
+> evaluation harness that measures every later change. English first; Hebrew and cross-lingual
+> search arrive in Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See
+> [ROADMAP.md](ROADMAP.md).
 
 ## Goals
 - **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and

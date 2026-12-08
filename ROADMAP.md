@@ -141,9 +141,13 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   old and new vectors (Phase 7 does the rebuild in the background).
   The `lang` columns exist from day one: every chunk stores its detected language, always `en` until
   Phase 5 adds language detection.
-- [ ] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
+- [x] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
   needs no re-index; no English-only assumptions (no ASCII-only normalization, no stripping of
   non-Latin characters); chunk length is counted with the model's tokenizer.
+  Checked at the end of the phase (2026-12-08): the default is multilingual-e5-small; the only
+  ASCII check in the code spots garbled encodings and treats Hebrew as a real script; the chunker
+  counts with the model's tokenizer and never splits a letter from its marks; Hebrew folder and
+  file names run through the unit tests of 14 modules.
 - [x] **Scanner:** walk folders with exclusions (`.git`, `node_modules`, Python environments, hidden
   files, size limit) and filter by extension. On Windows (owner, 2026-12-06), also skip:
   - OneDrive cloud-only placeholders: decided from the file attributes alone, so a download is never

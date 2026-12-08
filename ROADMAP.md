@@ -291,6 +291,9 @@ quality gate in CI.
 almost every later decision (model, chunk size, storage profiles, score threshold) is measured on it.
 
 **Tasks**
+- [ ] **First step** (owner, 2026-12-08): add the `model` pytest marker (tests that load the real
+  model; the CI real-model job runs them) to CLAUDE.md §4's marker list and to the local-checks
+  command, so the rules match what the code and CI already do.
 - [ ] `queries.jsonl` format:
   ```json
   {"id": "en-012", "query": "summary of the lecture on neural networks", "lang": "en",
@@ -916,7 +919,23 @@ From the Kensaku review (2026-12-07; ADR-011 amendment):
 - all profiles use the same model. A static model saves indexing time, not disk, so it isn't
   Economy; if Phase 2 finds one worth offering, it is a separate "fast indexing" choice.
 
+**A second choice next to the profile** (owner, 2026-12-08): whether the keyword index keeps word
+positions. The user picks it at setup, with any profile, and sees its size:
+
+| Keyword index | Size per GB of plain text (estimate) | What it gives |
+|---|---|---|
+| With word positions (default) | ~650 MB | exact phrases in quotes (`"cash flow forecast"`) and words near each other |
+| Without word positions | ~300 MB | single words still found; no exact-phrase search |
+
+The estimates come from SQLite FTS5 on the 152 KB test corpus (`detail=full` 0.65 of the text,
+`detail=none` 0.30; 2026-12-08), so they are rough: Phase 3 measures both on a larger corpus, and
+the setup screen shows the measured values. Changing the choice later rebuilds only the keyword
+index, not the vectors.
+
 **Tasks**
+- [ ] **Word-position choice** for the keyword index (see above): a setting stored in `meta`, both
+  sizes shown in the pre-scan estimate, and a test that phrase search is refused with a clear
+  message when positions are off.
 - [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
   stored in `meta`; a mismatch with the config triggers the right action (see switching).
 - [ ] **Estimate before choosing:** a fast pre-scan counts files by type and size and extracts text

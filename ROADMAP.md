@@ -526,6 +526,13 @@ under it as you type, and Enter opens the file at the right page. Everything els
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
   isn't, the CLI loads the model itself.
+- [ ] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
+  the commands run from, so running `deepsearch` from another folder finds no index, or starts a
+  second one. The default moves to a per-user folder (`%LOCALAPPDATA%\DeepSearch` on Windows,
+  `$XDG_DATA_HOME/deepsearch` or `~/.local/share/deepsearch` elsewhere); `storage:` in
+  `config.yaml` still overrides it. An index found in the old `data/` place is reported, never
+  deleted, and moved only if the user agrees. Where `config.yaml` is looked for is decided in the
+  same task, because the service and the desktop window don't start from the project folder.
 
 **Tests**
 - Unit: schema validation, path traversal protection, the token and `Host` checks.

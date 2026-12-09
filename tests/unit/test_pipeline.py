@@ -598,23 +598,23 @@ def test_an_hnsw_index_is_replaced_by_an_exact_one_when_usearch_gets_blocked(
     HNSW file can't be read without it, and the vectors live only there (D1), so every file is
     embedded again into an exact index, with the reason in the report."""
     data = tmp_path / "data"
-    auto = Settings(
+    settings = Settings(
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
         chunking=ChunkingSettings(max_tokens=64, overlap_tokens=8),
     )
-    with closing(connect(auto.storage.db_path)) as connection:
-        run(root, connection, auto)
+    with closing(connect(settings.storage.db_path)) as connection:
+        run(root, connection, settings)
         # Any file that isn't an exact index is read as HNSW: stands in for yesterday's graph.
-        auto.storage.vectors_path.write_bytes(b"an HNSW graph from before the block")
+        settings.storage.vectors_path.write_bytes(b"an HNSW graph from before the block")
         monkeypatch.setattr(vectors, "usearch_problem", lambda: "DLL load failed (blocked)")
 
-        report = run(root, connection, auto)
+        report = run(root, connection, settings)
 
         assert report.redo_all is not None
         assert "usearch can't be loaded on this computer (DLL load failed" in report.redo_all
         assert report.embedded == 4
-        assert isinstance(saved_index(auto), ExactIndex)
-        assert_in_step(connection, auto)
+        assert isinstance(saved_index(settings), ExactIndex)
+        assert_in_step(connection, settings)
 
 
 @pytest.mark.parametrize(

@@ -42,7 +42,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | Area | Choice |
 |---|---|
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
-| Storage | SQLite (WAL mode, FTS5) and an HNSW vector index (library chosen in ADR-003) |
+| Storage | SQLite (WAL mode, FTS5) and a vector index: exact search by default, HNSW optional (ADR-003) |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
 | Models | `sentence-transformers`, `llama-cpp-python` (Phase 9); weights pinned by revision, offline after the first download |
 | Server & UI | FastAPI, Jinja2 + HTMX (no Node build) |
@@ -355,10 +355,10 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   embeds images when it scores within a few points of the best; the final call is made in Phase 6 with
   image queries. Either way works: a separate image index is merged by rank.
 - [ ] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
-  (Matryoshka 256) and 1-byte vectors (int8) in the HNSW index: disk size per GB of text against
+  (Matryoshka 256) and 1-byte vectors (int8) in the vector index (exact by default): disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
-- [ ] **Exact search vs HNSW** (owner, 2026-12-07, from the Kensaku review; done first in this
+- [x] **Exact search vs HNSW** (owner, 2026-12-07, from the Kensaku review; done first in this
   phase, because an exact index is also the reference HNSW is measured against). Exact search
   compares the query with every vector: always the true top 10, nothing to build, and a file that
   only grows. A first measurement on the dev laptop (synthetic text-like vectors, 384 numbers, one
@@ -377,6 +377,10 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   numbers hold, the default becomes a flat file below a size threshold and HNSW above it, converted
   once when the index crosses it. Never both at once, so the vectors keep a single copy (ADR-003,
   D1). Decided in the ADR-003 amendment proposed on 2026-12-07.
+  **Done (2026-12-09):** on GitHub's Windows machine exact was faster than HNSW below ~250k chunks
+  (2.0 vs 8.8 ms at 50k), HNSW took 3–5 s per 1,000 chunks to build, and its recall fell from 0.9995
+  to 0.9935 by 500k. Owner's decision (ADR-003 amendment): **exact is the default at every size**,
+  HNSW stays an option (`kind: hnsw`), no threshold and no conversion.
 - [ ] **Long files** (owner, 2026-12-07, from the Kensaku review): today every chunk of every file
   gets a vector, so one 40 MB text log is ~28,000 chunks (~70 minutes of embedding). Kensaku embeds
   at most 48 chunks per file and keeps all the text for keyword search. A hard cap would lose

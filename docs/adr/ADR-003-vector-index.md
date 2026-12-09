@@ -5,7 +5,9 @@
   index is saved, and a delta file for Phase 7; note 2026-12-07: vectors are added on one
   thread because of a usearch bug; amendment **proposed** 2026-12-07 (owner, from the Kensaku
   review): exact search below a size threshold, decided by Phase 2's measurements (all at the end);
-  note 2026-12-09 (owner): Smart App Control blocked usearch, exact search is the fallback
+  note 2026-12-09 (owner): Smart App Control blocked usearch, exact search is the fallback;
+  **amendment accepted 2026-12-09 (owner): exact search is the default at every size, HNSW is an
+  option (`kind: hnsw`)** — see the last section
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -167,7 +169,8 @@ vector, about 2% of the time it takes to embed a chunk, but `rebuilt()` (no embe
 the fix: measure again before going back to parallel adds.
 
 ## Proposed amendment (2026-12-07): exact search below a size threshold
-Status: **proposed** (owner, 2026-12-07, after a review of the Kensaku project). Phase 2 measures
+Status: **superseded** by the amendment of 2026-12-09 at the end (exact at every size, no size
+threshold). Was: **proposed** (owner, 2026-12-07, after a review of the Kensaku project). Phase 2 measures
 it first and accepts or rejects it here.
 
 Option 1 above (exact search) was rejected because its time grows with the disk. A first
@@ -216,7 +219,8 @@ others): build the exact index now, which was this phase's first task anyway, an
 usearch can't be loaded.
 - `ExactIndex` (`store/exact.py`, numpy only) implements `VectorIndex`: float32 in memory, float16
   on disk (776 bytes per chunk at 384 dimensions), file marked by a `DSEXACT` header.
-- `vector_index.kind`: `auto` (default; HNSW when usearch loads, else exact), `hnsw` or `exact`.
+- `vector_index.kind`: `auto` (default then; HNSW when usearch loads, else exact), `hnsw` or `exact`
+  (`auto` was removed by the amendment below).
   It applies to a new index; a saved index opens as the kind its file holds. An HNSW file that
   can't be read without usearch is treated like a damaged file: every file is embedded again (the
   vectors live only in that file, D1), with the reason in the report.
@@ -227,3 +231,46 @@ usearch can't be loaded.
 
 This doesn't decide the proposed amendment above: which kind is the default, and from what size,
 is still measured in Phase 2.
+
+## Amendment (2026-12-09): exact search is the default; HNSW is an option
+Status: **accepted** (owner, 2026-12-09: "make exact the default"). Supersedes the proposed
+size-threshold amendment above.
+
+**Measured** (`scripts/bench_vectors.py`; random vectors shaped like text, 384 dims, top 10, one
+query at a time; GitHub run 48259705433 on 4-core Ubuntu and Windows machines, and the 16-core dev
+laptop for exact):
+
+| Chunks | Exact, Windows | HNSW, Windows | HNSW, Ubuntu | HNSW recall@10 | Exact, laptop |
+|---|---|---|---|---|---|
+| 50,000 | 2.0 ms | 8.8 ms | 1.0 ms | 0.9995 | 2.6 ms |
+| 200,000 | 9.5 ms | 11.6 ms | 2.0 ms | 0.997 | 11 ms |
+| 500,000 | 24.6 ms | 13.2 ms | 2.4 ms | 0.9935 | 28 ms |
+| 1,000,000 | 49 ms | (not built) | (not built) | — | 52 ms |
+
+- Building HNSW on Windows takes 3.2-5.2 s per 1,000 chunks (about an hour at 1M); exact needs
+  no build (0.004 s per 1,000).
+- With every core busy, exact at 1M: 81 ms p50 on Windows, 73 ms on the laptop.
+- Exact holds ~1.6 GB of RAM per million chunks (float32), HNSW ~1 GB; on disk exact is smaller
+  (776 vs 916 MB per million). The HNSW memory reading on Windows was negative (the measurement
+  doesn't work there), so it isn't used.
+- On the test corpus both kinds give identical quality (nDCG@10 0.947, nightly run 48266796085,
+  Ubuntu and Windows).
+
+**Expected sizes:** a first index of 1-3 hours at today's ~7 chunks/s is ~25k-75k chunks; even
+with 3x faster indexing (Phase 2 task 14) it is ~200k. There exact answers in 2-10 ms.
+
+**Decision:**
+- `vector_index.kind`: `exact` (default) or `hnsw`. `auto` is removed: no automatic choice, no
+  size threshold, no switching between kinds — less code to test for a gain users wouldn't notice.
+- HNSW stays implemented and tested (CI runs its tests, the nightly evaluation runs both kinds),
+  for a user with a very large index who asks for it.
+- A saved index still opens as the kind its file holds, so an existing HNSW index keeps working
+  while usearch loads; when usearch is blocked it is embedded again into an exact index, as
+  before.
+- **Revisit** if real indexes pass ~1M chunks, or if memory becomes the problem: then first try
+  smaller vectors (Matryoshka 256 dims, int8 — Phase 2 task 13), which shrink exact's memory and
+  time 1.5-6x, before HNSW.
+
+**Consequences:** the default install doesn't need usearch's compiled file at all, so Smart App
+Control can't break search. Memory grows linearly (1.6 GB at 1M chunks); search time too (~50 ms
+per 1M chunks on 4 cores).

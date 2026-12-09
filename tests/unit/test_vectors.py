@@ -3,7 +3,6 @@
 The tests specific to one kind are in ``test_exact.py`` and ``test_hnsw.py``.
 """
 
-import logging
 import sys
 import threading
 from collections.abc import Iterator
@@ -319,22 +318,22 @@ def usearch_blocked(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     yield problem
 
 
-def test_auto_uses_exact_search_when_usearch_is_blocked(
-    usearch_blocked: str, caplog: pytest.LogCaptureFixture
+def test_the_default_kind_is_exact_even_when_usearch_loads(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger="deepsearch.store.vectors"):
-        index = new_index(DIMS, VectorIndexSettings(kind="auto"))
-
-    assert isinstance(index, ExactIndex)
-    assert "using exact vector search" in caplog.text
-    assert "Application Control" in caplog.text
+    monkeypatch.setattr(vectors, "usearch_problem", lambda: None)
+    assert isinstance(new_index(DIMS), ExactIndex)
 
 
-def test_auto_uses_hnsw_when_usearch_loads() -> None:
+def test_the_default_kind_works_when_usearch_is_blocked(usearch_blocked: str) -> None:
+    assert isinstance(new_index(DIMS), ExactIndex)
+
+
+def test_hnsw_is_used_when_asked_for() -> None:
     require_usearch()
     from deepsearch.store.hnsw import HnswIndex
 
-    assert isinstance(new_index(DIMS), HnswIndex)  # the default kind is auto
+    assert isinstance(new_index(DIMS, VectorIndexSettings(kind="hnsw")), HnswIndex)
 
 
 def test_exact_is_used_when_asked_for_even_with_usearch(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,7 +342,7 @@ def test_exact_is_used_when_asked_for_even_with_usearch(monkeypatch: pytest.Monk
 
 
 def test_hnsw_without_usearch_gives_a_clear_error(usearch_blocked: str) -> None:
-    with pytest.raises(VectorIndexError, match="Set it to 'auto' or 'exact'"):
+    with pytest.raises(VectorIndexError, match="Set it to 'exact'"):
         new_index(DIMS, VectorIndexSettings(kind="hnsw"))
 
 
@@ -380,6 +379,6 @@ def test_usearch_problem_reports_why_usearch_cant_be_imported(
 
 
 def test_the_kind_setting_accepts_only_known_kinds() -> None:
-    assert VectorIndexSettings().kind == "auto"
+    assert VectorIndexSettings().kind == "exact"
     with pytest.raises(ValidationError):
         VectorIndexSettings(kind="faiss")  # pyright: ignore[reportArgumentType]

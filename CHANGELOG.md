@@ -32,6 +32,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 
+### Changed
+- **Exact vector search is the default** (`vector_index.kind: exact`; ADR-003 amendment): on
+  Windows it is faster than HNSW below ~250k chunks, needs no build time and never misses. HNSW
+  is an option (`kind: hnsw`). The `auto` setting is removed.
+
 ### Fixed
 - DeepSearch works when Windows Smart App Control blocks usearch (seen on the dev machine on
   2026-12-09): `auto` (the default) falls back to exact search, an HNSW index that can no longer be

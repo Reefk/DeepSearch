@@ -2,17 +2,17 @@
 
 Two kinds sit behind one interface, ``VectorIndex`` (ADR-003):
 
-* **HNSW** (``store/hnsw.py``): a graph that links every vector to a few close neighbours, so a
-  search looks at a few thousand vectors instead of all of them. Approximate, and built with the
-  usearch library.
-* **Exact** (``store/exact.py``): compares the query with every vector. Always the true top
-  results, nothing to build, and only numpy. Phase 2 measures where each one is better.
+* **Exact** (``store/exact.py``, the default): compares the query with every vector. Always the
+  true top results, nothing to build, and only numpy.
+* **HNSW** (``store/hnsw.py``, optional): a graph that links every vector to a few close
+  neighbours, so a search looks at a few thousand vectors instead of all of them. Approximate,
+  built with the usearch library.
 
-``vector_index.kind`` in ``config.yaml`` picks the kind of a *new* index: ``hnsw``, ``exact``, or
-``auto`` (the default): HNSW when usearch can be loaded, exact when it can't. Windows Smart App
-Control blocked usearch's compiled file on the dev machine on 2026-12-09, and it can do the same on
-a user's PC, so DeepSearch must still work without it. A saved index is opened as whatever kind its
-file holds.
+``vector_index.kind`` in ``config.yaml`` picks the kind of a *new* index: ``exact`` (the default)
+or ``hnsw``. The Phase 2 benchmark (ADR-003 amendment, 2026-12-09) chose exact: on Windows it is
+faster than HNSW below ~250k chunks, needs no build time, and keeps working when Windows Smart App
+Control blocks usearch's compiled file (it did on the dev machine). A saved index is opened as
+whatever kind its file holds.
 
 Shared rules (ADR-003):
 
@@ -123,17 +123,15 @@ def usearch_problem() -> str | None:
 def new_index(dims: int, settings: VectorIndexSettings | None = None) -> VectorIndex:
     """An empty index of the kind ``settings.kind`` asks for (see the module docstring)."""
     settings = VectorIndexSettings() if settings is None else settings
-    problem = usearch_problem()
-    if settings.kind == "exact" or (settings.kind == "auto" and problem is not None):
-        if settings.kind == "auto":
-            log.warning("usearch can't be loaded (%s): using exact vector search", problem)
+    if settings.kind == "exact":
         from deepsearch.store.exact import ExactIndex
 
         return ExactIndex(dims)
+    problem = usearch_problem()
     if problem is not None:
         raise VectorIndexError(
             f"vector_index.kind is 'hnsw', but usearch can't be loaded on this computer "
-            f"({problem}). Set it to 'auto' or 'exact'."
+            f"({problem}). Set it to 'exact'."
         )
     from deepsearch.store.hnsw import HnswIndex
 

@@ -3,6 +3,7 @@
 The real model is tested in tests/integration/test_e5_model.py.
 """
 
+import dataclasses
 import importlib
 import importlib.util
 import subprocess
@@ -242,9 +243,33 @@ def test_hub_kernels_are_turned_off_and_our_prompts_are_used(
     model = sentence_transformer._load(SPEC, device="cpu", local_files_only=True)
 
     [made] = FakeSentenceTransformer.made
-    assert made["model_kwargs"] == {"use_kernels": False}
+    assert made["model_kwargs"]["use_kernels"] is False
     assert made["local_files_only"] is True
     assert model.default_prompt_name is None  # type: ignore[attr-defined]
+    assert made["trust_remote_code"] is False  # a model's own code runs only when allowed
+
+
+def test_a_model_allowed_to_run_its_own_code_gets_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_libraries(monkeypatch, FakeSentenceTransformer)
+    spec = dataclasses.replace(SPEC, trust_remote_code=True)
+
+    sentence_transformer._load(spec, device="cpu", local_files_only=True)
+
+    assert FakeSentenceTransformer.made[0]["trust_remote_code"] is True
+
+
+@pytest.mark.parametrize(
+    ("device", "dtype"), [("cpu", "float32"), ("auto", "float32"), ("cuda", "auto")]
+)
+def test_on_the_cpu_weights_are_loaded_in_32_bit(
+    monkeypatch: pytest.MonkeyPatch, device: sentence_transformer.Device, dtype: str
+) -> None:
+    """16-bit weights run many times slower on a laptop CPU; a GPU keeps the stored precision."""
+    fake_libraries(monkeypatch, FakeSentenceTransformer)
+
+    sentence_transformer._load(SPEC, device=device, local_files_only=True)
+
+    assert FakeSentenceTransformer.made[0]["model_kwargs"]["dtype"] == dtype
 
 
 @pytest.mark.parametrize("model_class", [type(None), BlockedSentenceTransformer])

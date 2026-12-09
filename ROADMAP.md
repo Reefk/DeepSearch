@@ -338,8 +338,10 @@ almost every later decision (model, chunk size, storage profiles, score threshol
     solution of the MAFAT Hebrew retrieval challenge was built on e5-large or bge-m3 (no Matryoshka:
     the Hebrew yardstick);
   - Qwen3-Embedding-0.6B (Apache 2.0) and Nemotron-3-Embed-1B (OpenMDW-1.1);
-  - EmbeddingGemma 2 (Apache 2.0) — the simplest option: one model for text and images (Phase 6),
-    in one vector space. Test it first; replace only the text model if the evaluation shows a gap;
+  - EmbeddingGemma 2 (Apache 2.0) — dropped from this comparison (owner, 2026-12-09): it also reads
+    images and video, and sentence-transformers can't load it without torchvision, a compiled
+    library we don't otherwise need. It stays the first image candidate for Phase 6, which decides
+    on torchvision;
   - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024);
   - granite-embedding-311m-multilingual-r2 (Apache 2.0; added by the owner, 2026-12-09, from the
     Phase 2 radar): Hebrew is one of its 52 "enhanced retrieval" languages, Matryoshka 768–128,
@@ -656,7 +658,8 @@ to the matching documents.
   present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
   so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
-  First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU);
+  First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
+  loading it needs torchvision: check its license and Smart App Control before adopting);
   fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
   Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
   trained on images that contain text, tables and charts, which also matters for Phase 10's scanned

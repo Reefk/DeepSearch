@@ -42,6 +42,20 @@ machine on 2026-12-07), and then the import alone stops every model from loading
 be imported, it is hidden (``_hide_unloadable``)."""
 
 
+CPU_DTYPE = "float32"
+"""Number precision of the model's weights when it runs on the CPU.
+
+Many models are stored in 16-bit precision (``bfloat16`` / ``float16``) to halve the download,
+and transformers 5.x keeps that precision when it loads them. A laptop CPU has no fast 16-bit math:
+on the dev machine Qwen3-Embedding-0.6B embedded 0.10 chunks/s in bfloat16 and 0.61 in float32
+(2026-12-09). So on the CPU every model is loaded in 32-bit. A GPU (``device: cuda``) is fast in
+16-bit, so there the stored precision is kept."""
+
+
+def _weights_dtype(device: Device) -> str:
+    return "auto" if device == "cuda" else CPU_DTYPE  # "auto" = as stored in the model's files
+
+
 class LoadedModel(Protocol):
     """The parts of a loaded ``SentenceTransformer`` that we use (unit tests pass a stand-in)."""
 
@@ -158,7 +172,11 @@ def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedM
             revision=spec.revision,
             device=None if device == "auto" else device,
             local_files_only=local_files_only,
-            model_kwargs={"use_kernels": False},  # see UNNEEDED_LIBRARY
+            trust_remote_code=spec.trust_remote_code,  # only for reviewed, pinned versions
+            model_kwargs={
+                "use_kernels": False,  # see UNNEEDED_LIBRARY
+                "dtype": _weights_dtype(device),  # see CPU_DTYPE
+            },
         )
     except OSError as exc:  # what the library raises for missing files and network failures
         if local_files_only:

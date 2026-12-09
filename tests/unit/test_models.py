@@ -36,8 +36,9 @@ def test_every_model_is_pinned_and_records_its_license(spec: ModelSpec) -> None:
 
 
 def test_an_unknown_model_names_the_known_ones() -> None:
-    with pytest.raises(ModelError, match=f"Known models: {E5}"):
+    with pytest.raises(ModelError, match="Known models: ") as raised:
         get_model("bert-base-uncased")
+    assert all(name in str(raised.value) for name in MODELS)
 
 
 def test_e5_queries_and_documents_get_their_own_prompts() -> None:
@@ -176,3 +177,16 @@ def test_the_fake_counts_words_and_punctuation() -> None:
     assert embedder.count_tokens("Hello, world!") == 4
     assert embedder.count_tokens("שלום עולם") == 2
     assert embedder.count_tokens("") == 0
+
+
+def test_only_reviewed_models_may_run_their_own_code() -> None:
+    """A model's own Python code runs on the user's computer: each one allowed is named here, and
+    its registry comment records the review of the code at the pinned version."""
+    allowed = [spec.name for spec in MODELS.values() if spec.trust_remote_code]
+    assert allowed == ["perplexity-ai/pplx-embed-v1-0.6b"]
+
+
+def test_only_the_jina_candidate_is_non_commercial() -> None:
+    assert [spec.name for spec in MODELS.values() if not spec.commercial_use] == [
+        "jinaai/jina-embeddings-v5-text-small-retrieval"
+    ]

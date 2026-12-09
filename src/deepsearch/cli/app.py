@@ -24,6 +24,17 @@ from deepsearch import __version__
 from deepsearch.cli import output
 from deepsearch.core.config import ConfigError, Settings, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
+from deepsearch.eval.pool import (
+    Hit,
+    SheetError,
+    apply_marks,
+    dump_queries,
+    marks_from_queries,
+    merge,
+    read_sheet,
+    search_corpus,
+    write_sheet,
+)
 from deepsearch.eval.queries import QueryFileError, load_queries
 from deepsearch.eval.report import read_json, safe_name, write_report
 from deepsearch.eval.runner import run_eval
@@ -319,11 +330,7 @@ def evaluate(
         _fail(err, str(exc))
     run_name = name or (config.stem if config is not None else "default")
     base = queries.resolve().parent.parent  # eval/ for eval/queries/x.jsonl
-    cache = base / "cache" / safe_name(run_name)
-    storage = settings.storage.model_copy(
-        update={"db_path": cache / "index.db", "vectors_path": cache / "vectors.index"}
-    )
-    settings = settings.model_copy(update={"storage": storage})
+    settings = _in_eval_cache(settings, base, run_name)
     embedder = _load_model(err, settings)
     try:
         with err.status("Indexing the corpus and running the queries..."):
@@ -339,6 +346,15 @@ def evaluate(
     except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:
         _fail(err, str(exc))
     _print(out_console, output.eval_summary(result, report_path))
+
+
+def _in_eval_cache(settings: Settings, base: Path, run_name: str) -> Settings:
+    """``settings`` with the index in ``base``/cache/<run name>/, never the user's own index."""
+    cache = base / "cache" / safe_name(run_name)
+    storage = settings.storage.model_copy(
+        update={"db_path": cache / "index.db", "vectors_path": cache / "vectors.index"}
+    )
+    return settings.model_copy(update={"storage": storage})
 
 
 @eval_app.command("compare")
@@ -376,6 +392,105 @@ def eval_compare(
         _fail(err, f"Quality dropped by more than {max_drop}: {listed}")
     gated = " and ".join(LABELS[metric] for metric in GATED)
     _print(out, [Text(f"Quality gate passed: {gated} within {max_drop} of A.", style="green")])
+
+
+@eval_app.command("pool")
+def eval_pool(
+    queries: Annotated[
+        Path, typer.Option("--queries", help="The queries file (.jsonl); grades may be missing.")
+    ],
+    corpus: Annotated[Path, typer.Option("--corpus", help="The folder to search.")],
+    configs: Annotated[
+        list[Path],
+        typer.Option(
+            "--config",
+            help="A config.yaml per method to pool, e.g. eval/configs/arctic.yaml. Repeat it.",
+        ),
+    ],
+    top: Annotated[int, typer.Option("--top", min=1, help="Files kept per method.")] = 10,
+    sheet: Annotated[
+        Path | None,
+        typer.Option("--sheet", help="The grading sheet. Default: <queries>-grading.md beside it."),
+    ] = None,
+) -> None:
+    """Search every query with each method and write one grading sheet (Markdown) for all.
+
+    Each method's index is kept in cache/<config name>/ next to the queries' folder, as for
+    `deepsearch eval`. Grades already in the queries file, or in an earlier sheet, are kept.
+    """
+    out, err = _consoles()
+    sheet = sheet or queries.with_name(f"{queries.stem}-grading.md")
+    try:
+        loaded = load_queries(queries, corpus=corpus, draft=True)
+        marks = marks_from_queries(loaded)
+        if sheet.is_file():  # grades written there but not applied yet win
+            marks |= read_sheet(sheet.read_text(encoding="utf-8"))
+        settings = [(config.stem, load_settings(config)) for config in configs]
+    except (ConfigError, QueryFileError, SheetError, OSError) as exc:
+        _fail(err, str(exc))
+    if not loaded:
+        _fail(err, f"{queries.name} has no queries")
+    base = queries.resolve().parent.parent
+    runs: dict[str, dict[str, list[Hit]]] = {}
+    for method, method_settings in settings:
+        method_settings = _in_eval_cache(method_settings, base, method)
+        embedder = _load_model(err, method_settings)
+        try:
+            with err.status(f"{method}: indexing the corpus and searching..."):
+                runs[method] = search_corpus(
+                    loaded, corpus=corpus, embedder=embedder, settings=method_settings, top=top
+                )
+        except (SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:
+            _fail(err, f"{method}: {exc}")
+        del embedder  # one model in memory at a time
+    pools = merge(loaded, runs)
+    try:
+        text = write_sheet(
+            loaded, pools, methods=list(runs), top=top, queries_file=queries.name, marks=marks
+        )
+        sheet.write_text(text, encoding="utf-8")
+    except (SheetError, OSError) as exc:
+        _fail(err, str(exc))
+    files = sum(len(pool) for pool in pools.values())
+    _print(
+        out,
+        [
+            Text(f"Pooled {len(loaded)} queries from {len(runs)} methods: {files} files to grade."),
+            Text(f"Grading sheet: {sheet}"),
+        ],
+    )
+
+
+@eval_app.command("grade")
+def eval_grade(
+    sheet: Annotated[Path, typer.Argument(help="The grading sheet, after grading.")],
+    queries: Annotated[Path, typer.Option("--queries", help="The queries file to update.")],
+    corpus: Annotated[Path, typer.Option("--corpus", help="The folder the files are under.")],
+) -> None:
+    """Write the grades from a grading sheet into the queries file.
+
+    Every query must end up with an answer (2) or be marked as having none; otherwise nothing is
+    saved and the ungraded queries are listed.
+    """
+    out, err = _consoles()
+    try:
+        loaded = load_queries(queries, corpus=corpus, draft=True)
+        graded = apply_marks(loaded, read_sheet(sheet.read_text(encoding="utf-8")), corpus=corpus)
+        queries.write_text(dump_queries(graded), encoding="utf-8")
+        load_queries(queries, corpus=corpus)  # the saved file must pass the strict check
+    except (QueryFileError, SheetError, OSError) as exc:
+        _fail(err, str(exc))
+    answered = sum(1 for query in graded if query.relevant)
+    _print(
+        out,
+        [
+            Text(
+                f"Saved {len(graded)} queries to {queries.name}: {answered} with answers, "
+                f"{len(graded) - answered} with none.",
+                style="green",
+            )
+        ],
+    )
 
 
 models_app = typer.Typer(

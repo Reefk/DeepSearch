@@ -1,0 +1,3 @@
+# Evaluation variant: bge-m3 (1024 dims; the Hebrew yardstick).
+models:
+  embedder: BAAI/bge-m3

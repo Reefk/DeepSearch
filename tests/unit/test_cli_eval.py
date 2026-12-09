@@ -191,3 +191,89 @@ def test_compare_explains_a_file_it_cant_read(workdir: Path) -> None:
 
     assert result.exit_code == 1
     assert "Can't compare not-a-report.json and missing.json" in visible(result.output)
+
+
+# --- eval pool / eval grade -------------------------------------------------------------------
+
+DRAFT = {**QUERY, "relevant": {}}
+NO_ANSWER = {**QUERY, "id": "en-002", "query": "sailing lessons", "relevant": {}}
+
+
+def pool(*extra: str) -> Result:
+    for name in ("a", "b"):
+        Path(f"eval/configs/{name}.yaml").parent.mkdir(parents=True, exist_ok=True)
+        Path(f"eval/configs/{name}.yaml").write_text("{}\n", encoding="utf-8")
+    return run(
+        "pool",
+        "--queries",
+        "eval/queries/q.jsonl",
+        "--corpus",
+        "מסמכים",
+        "--config",
+        "eval/configs/a.yaml",
+        "--config",
+        "eval/configs/b.yaml",
+        *extra,
+    )
+
+
+def test_pool_writes_one_sheet_for_all_methods_and_keeps_each_index(workdir: Path) -> None:
+    write_queries(workdir / "eval" / "queries" / "q.jsonl", DRAFT, NO_ANSWER)
+
+    result = pool()
+
+    assert result.exit_code == 0, visible(result.output)
+    assert "Pooled 2 queries from 2 methods: 4 files to grade." in visible(result.output)
+    text = (workdir / "eval" / "queries" / "q-grading.md").read_text(encoding="utf-8")
+    assert "Pooled from a, b (top 10 each)." in text
+    assert "## en-001: tomato basil\n- [ ] Nothing here answers it\n" in text
+    assert "`home/tomato_soup.md` (a #" in text and ", b #" in text
+    for name in ("a", "b"):
+        assert (workdir / "eval" / "cache" / name / "index.db").is_file()
+
+
+def test_grade_writes_the_marks_into_the_queries_file(workdir: Path) -> None:
+    queries = workdir / "eval" / "queries" / "q.jsonl"
+    write_queries(queries, DRAFT, NO_ANSWER)
+    assert pool().exit_code == 0
+    sheet = queries.with_name("q-grading.md")
+    text = sheet.read_text(encoding="utf-8")
+    text = text.replace("- [ ] `home/tomato_soup.md`", "- [2] `home/tomato_soup.md`", 1)
+    second = text.index("## en-002")
+    text = text[:second] + text[second:].replace("- [ ] Nothing", "- [x] Nothing", 1)
+    sheet.write_text(text, encoding="utf-8")
+
+    result = run("grade", str(sheet), "--queries", str(queries), "--corpus", "מסמכים")
+
+    assert result.exit_code == 0, visible(result.output)
+    assert "Saved 2 queries to q.jsonl: 1 with answers, 1 with none." in visible(result.output)
+    saved = [json.loads(line) for line in queries.read_text(encoding="utf-8").splitlines()]
+    assert saved[0]["relevant"] == {"home/tomato_soup.md": 2}
+    assert (saved[1]["type"], saved[1]["relevant"]) == ("no_answer", {})
+
+
+def test_grade_saves_nothing_while_a_query_is_ungraded(workdir: Path) -> None:
+    queries = workdir / "eval" / "queries" / "q.jsonl"
+    write_queries(queries, DRAFT, NO_ANSWER)
+    assert pool().exit_code == 0
+    before = queries.read_text(encoding="utf-8")
+
+    result = run(
+        "grade", "eval/queries/q-grading.md", "--queries", str(queries), "--corpus", "מסמכים"
+    )
+
+    assert result.exit_code == 1
+    assert "en-001, en-002. Nothing was saved." in visible(result.output)
+    assert queries.read_text(encoding="utf-8") == before
+
+
+def test_pooling_again_keeps_the_marks_not_yet_saved(workdir: Path) -> None:
+    write_queries(workdir / "eval" / "queries" / "q.jsonl", DRAFT)
+    assert pool().exit_code == 0
+    sheet = workdir / "eval" / "queries" / "q-grading.md"
+    graded = sheet.read_text(encoding="utf-8").replace("- [ ] `notes.txt`", "- [1] `notes.txt`")
+    sheet.write_text(graded, encoding="utf-8")
+
+    assert pool("--top", "1").exit_code == 0  # notes.txt isn't in the top 1 any more
+
+    assert "- [1] `notes.txt`" in sheet.read_text(encoding="utf-8")

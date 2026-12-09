@@ -177,7 +177,7 @@ def _search_all(
         start = clock()
         hits = search.search(query.query, TOP)
         latency_ms = (clock() - start) * 1000
-        found = [_under(corpus, hit.path) for hit in hits]
+        found = [under_corpus(corpus, hit.path) for hit in hits]
         relevant = dict(query.relevant)
         results.append(
             QueryResult(
@@ -199,7 +199,7 @@ def _search_all(
     return results
 
 
-def _under(corpus: Path, path: str) -> str:
+def under_corpus(corpus: Path, path: str) -> str:
     """``path`` as the queries file writes it: under the corpus folder, with ``/``."""
     try:
         return Path(path).relative_to(corpus).as_posix()

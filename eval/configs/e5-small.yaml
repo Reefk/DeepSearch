@@ -1,0 +1,3 @@
+# Evaluation variant: the Phase 1 model, multilingual-e5-small (384 dims).
+models:
+  embedder: intfloat/multilingual-e5-small

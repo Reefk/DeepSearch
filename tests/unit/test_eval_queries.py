@@ -129,5 +129,16 @@ def test_with_a_corpus_every_relevant_file_must_exist(tmp_path: Path) -> None:
     assert len(load_queries(path, corpus=corpus)) == 1
 
 
+def test_a_draft_may_have_ungraded_queries_but_keeps_every_other_rule(tmp_path: Path) -> None:
+    """Drafts are what pooling starts from: questions written, answers not graded yet."""
+    path = write(tmp_path, changed(relevant={}), changed(id="en-002", relevant={"a.txt": 1}))
+
+    assert [query.relevant for query in load_queries(path, draft=True)] == [{}, {"a.txt": 1}]
+    with pytest.raises(QueryFileError, match="needs at least one answer"):
+        load_queries(path)
+    with pytest.raises(QueryFileError, match="grades are 1 or 2"):
+        load_queries(write(tmp_path, changed(relevant={"a.txt": 5})), draft=True)
+
+
 def test_the_known_types_include_the_later_phases() -> None:
     assert {"cross_lingual", "image", "no_answer"} <= set(QUERY_TYPES)

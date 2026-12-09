@@ -24,6 +24,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - `deepsearch eval compare A.json B.json [--max-drop 0.02]`: each metric in both runs and the
   change, overall and per query type; with `--max-drop`, exit code 1 if nDCG@10 or Recall@10 fell
   by more (the quality gate). Runs of different queries or grades are refused.
+- Grading by pooling, for a new set of queries: `deepsearch eval pool --queries Q --corpus C
+  --config A --config B` searches every query with each configuration and writes one Markdown
+  grading sheet with each query's merged top files (who found them, at which rank, a snippet);
+  `deepsearch eval grade SHEET --queries Q --corpus C` writes the grades into the queries file, and
+  saves nothing while a query is left ungraded. Grades already given are kept when pooling again.
+  `eval/configs/e5-small.yaml`, `arctic.yaml` and `bge-m3.yaml` select the model.
 - Quality gate in CI: the `quality-gate` job evaluates the test corpus with the real model and
   fails if nDCG@10 or Recall@10 falls more than 2 points below `eval/baseline.json` (first
   baseline: nDCG@10 0.947, Recall@10 0.990 with e5-small).

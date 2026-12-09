@@ -60,16 +60,17 @@ class EvalQuery:
     relevant."""
 
 
-def load_queries(path: Path, *, corpus: Path | None = None) -> list[EvalQuery]:
+def load_queries(path: Path, *, corpus: Path | None = None, draft: bool = False) -> list[EvalQuery]:
     """Read and check the queries in ``path``. With ``corpus``, every relevant file must exist in
-    that folder."""
+    that folder. A ``draft`` file may have queries that aren't graded yet (``pool.py`` grades
+    them); every other rule still holds."""
     queries: list[EvalQuery] = []
     seen: set[str] = set()
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
         try:
-            query = _parse(line, corpus)
+            query = _parse(line, corpus, draft=draft)
         except ValueError as exc:
             raise QueryFileError(f"{path.name}, line {number}: {exc}") from exc
         if query.id in seen:
@@ -79,7 +80,7 @@ def load_queries(path: Path, *, corpus: Path | None = None) -> list[EvalQuery]:
     return queries
 
 
-def _parse(line: str, corpus: Path | None) -> EvalQuery:
+def _parse(line: str, corpus: Path | None, *, draft: bool = False) -> EvalQuery:
     try:
         raw: object = json.loads(line)
     except json.JSONDecodeError as exc:
@@ -103,7 +104,7 @@ def _parse(line: str, corpus: Path | None) -> EvalQuery:
 
     if query_type == "no_answer" and relevant:
         raise ValueError(f"{query_id}: a no_answer query can't have relevant files")
-    if query_type != "no_answer" and 2 not in relevant.values():
+    if query_type != "no_answer" and 2 not in relevant.values() and not draft:
         raise ValueError(f"{query_id}: an answerable query needs at least one answer (grade 2)")
     return EvalQuery(
         id=query_id,

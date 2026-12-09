@@ -1,0 +1,3 @@
+# Evaluation variant: snowflake-arctic-embed-l-v2.0 (1024 dims, Matryoshka 256).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0

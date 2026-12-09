@@ -97,14 +97,8 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | Name | Source | License | Commercial use | Used for |
 |---|---|---|---|---|
 | multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | yes | Default text embedding model in Phase 1 (384 dims, 512 tokens, multilingual incl. Hebrew). Registry: `src/deepsearch/models/registry.py`. Final choice in Phase 2. |
-| multilingual-e5-large-instruct | [intfloat/multilingual-e5-large-instruct](https://huggingface.co/intfloat/multilingual-e5-large-instruct) @ `274baa43b0e13e37fafa6428dbc7938e62e5c439` | MIT | yes | Phase 2 comparison candidate: Hebrew yardstick (no Matryoshka). 1024 dims, 512 tokens. |
 | bge-m3 | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) @ `5617a9f61b028005a4858fdac845db406aefb181` | MIT | yes | Phase 2 comparison candidate: Hebrew yardstick (no Matryoshka). 1024 dims, 8k tokens. |
 | snowflake-arctic-embed-l-v2.0 | [Snowflake/snowflake-arctic-embed-l-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-l-v2.0) @ `ac6544c8a46e00af67e330e85a9028c66b8cfd9a` | Apache-2.0 | yes | Phase 2 comparison candidate: 1024 dims (Matryoshka 256), 8k tokens, 74 languages incl. Hebrew. |
-| Qwen3-Embedding-0.6B | [Qwen/Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) @ `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3` | Apache-2.0 | yes | Phase 2 comparison candidate: 1024 dims (Matryoshka), 32k tokens. |
-| Nemotron-3-Embed-1B | [nvidia/Nemotron-3-Embed-1B-BF16](https://huggingface.co/nvidia/Nemotron-3-Embed-1B-BF16) @ `0cdc5d16d358570653f9cbc2cff1f15cdf47cbdb` | OpenMDW-1.1 | yes | Phase 2 comparison candidate: 2048 dims (slice to 1024/512), 32k tokens. |
-| jina-embeddings-v5-text-small (retrieval) | [jinaai/jina-embeddings-v5-text-small-retrieval](https://huggingface.co/jinaai/jina-embeddings-v5-text-small-retrieval) @ `6856e76bb72982e58de0620458a4e8b3614da340` | CC-BY-NC-4.0 | **no** (allowed by ADR-014) | Phase 2 comparison candidate: 1024 dims (Matryoshka down to 32), 32k tokens. |
-| granite-embedding-311m-multilingual-r2 | [ibm-granite/granite-embedding-311m-multilingual-r2](https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2) @ `44399559930365213510b1ee2eb15ded83374f0e` | Apache-2.0 | yes | Phase 2 comparison candidate: 768 dims (Matryoshka 512–128), 32k tokens, Hebrew among 52 trained languages. |
-| pplx-embed-v1-0.6b | [perplexity-ai/pplx-embed-v1-0.6b](https://huggingface.co/perplexity-ai/pplx-embed-v1-0.6b) @ `2c4d510dd4a732063c31a0f70193e35067b51fd8` | MIT | yes | Phase 2 comparison candidate: 1024 dims, native int8, 32k tokens. Runs its own code (`trust_remote_code`), reviewed at this revision. |
 
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score

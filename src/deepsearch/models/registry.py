@@ -78,23 +78,9 @@ MODELS: dict[str, ModelSpec] = {
             license="MIT",
             commercial_use=True,
         ),
-        # --- Phase 2 model comparison candidates (ROADMAP, ADR-005 to come). Prompts, sizes and
-        # limits from each model card at the pinned version, checked on 2026-12-09. ---
-        # Proven on Hebrew (MAFAT challenge); no Matryoshka, so a Hebrew yardstick only.
-        ModelSpec(
-            name="intfloat/multilingual-e5-large-instruct",
-            revision="274baa43b0e13e37fafa6428dbc7938e62e5c439",
-            dims=1024,
-            max_tokens=512,
-            query_template=(
-                "Instruct: Given a web search query, retrieve relevant passages that answer the "
-                "query\nQuery: {text}"
-            ),
-            document_template="{text}",
-            titled_document_template="{title}\n\n{text}",
-            license="MIT",
-            commercial_use=True,
-        ),
+        # --- Phase 2 model comparison, round 2 (ROADMAP, ADR-005 to come). Round 1 on the laptop
+        # (2026-12-09) dropped six candidates, mostly for CPU speed; the owner kept these two.
+        # Prompts, sizes and limits from each model card at the pinned version. ---
         # Proven on Hebrew; no prefixes; no Matryoshka (a Hebrew yardstick only).
         ModelSpec(
             name="BAAI/bge-m3",
@@ -120,78 +106,6 @@ MODELS: dict[str, ModelSpec] = {
             license="Apache-2.0",
             commercial_use=True,
             matryoshka_dims=(256,),
-        ),
-        # Instruction on queries only (the library's "query" prompt, written out here).
-        ModelSpec(
-            name="Qwen/Qwen3-Embedding-0.6B",
-            revision="97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
-            dims=1024,
-            max_tokens=32768,
-            query_template=(
-                "Instruct: Given a web search query, retrieve relevant passages that answer the "
-                "query\nQuery:{text}"
-            ),
-            document_template="{text}",
-            titled_document_template="{title}\n\n{text}",
-            license="Apache-2.0",
-            commercial_use=True,
-            matryoshka_dims=(768, 512, 256, 128),
-        ),
-        # Hebrew isn't among the 34 languages it was evaluated on. 2048 dims, sliceable.
-        ModelSpec(
-            name="nvidia/Nemotron-3-Embed-1B-BF16",
-            revision="0cdc5d16d358570653f9cbc2cff1f15cdf47cbdb",
-            dims=2048,
-            max_tokens=32768,
-            query_template="query: {text}",
-            document_template="passage: {text}",
-            titled_document_template="passage: {title}\n\n{text}",
-            license="OpenMDW-1.1",
-            commercial_use=True,
-            matryoshka_dims=(1024, 512),
-        ),
-        # The retrieval variant of jina v5 small (the base repository needs a task adapter).
-        ModelSpec(
-            name="jinaai/jina-embeddings-v5-text-small-retrieval",
-            revision="6856e76bb72982e58de0620458a4e8b3614da340",
-            dims=1024,
-            max_tokens=32768,
-            query_template="Query: {text}",
-            document_template="Document: {text}",
-            titled_document_template="Document: {title}\n\n{text}",
-            license="CC-BY-NC-4.0",
-            commercial_use=False,
-            matryoshka_dims=(768, 512, 256, 128, 64, 32),
-        ),
-        # Hebrew is one of its 52 languages with retrieval training; no prefixes.
-        ModelSpec(
-            name="ibm-granite/granite-embedding-311m-multilingual-r2",
-            revision="44399559930365213510b1ee2eb15ded83374f0e",
-            dims=768,
-            max_tokens=32768,
-            query_template="{text}",
-            document_template="{text}",
-            titled_document_template="{title}\n\n{text}",
-            license="Apache-2.0",
-            commercial_use=True,
-            matryoshka_dims=(512, 384, 256, 128),
-        ),
-        # Native int8 output (compare by cosine: we normalize). Its card says Matryoshka but lists
-        # no sizes, so none are allowed until measured. Needs its own code: modeling.py,
-        # configuration.py and st_quantize.py at this revision were read on 2026-12-09: a Qwen3
-        # model with bidirectional attention and an int8/binary rounding step; no file, network
-        # or system access.
-        ModelSpec(
-            name="perplexity-ai/pplx-embed-v1-0.6b",
-            revision="2c4d510dd4a732063c31a0f70193e35067b51fd8",
-            dims=1024,
-            max_tokens=32768,
-            query_template="{text}",
-            document_template="{text}",
-            titled_document_template="{title}\n\n{text}",
-            license="MIT",
-            commercial_use=True,
-            trust_remote_code=True,
         ),
     ]
 }

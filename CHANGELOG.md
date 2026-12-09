@@ -29,10 +29,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   baseline: nDCG@10 0.947, Recall@10 0.990 with e5-small).
 - Nightly evaluation (`nightly.yml`): the test corpus on Ubuntu and Windows with each vector index
   kind (`eval/configs/exact.yaml`, `hnsw.yaml`), compared with the baseline, reports kept.
-- Eight embedding model candidates in the registry (pinned versions, prompts from each model card),
-  and `scripts/bench_models.py`: download size, load time, memory, indexing speed, query time and
-  test-corpus quality per model, each in a fresh process. A registry entry can allow a model's own
-  code (`trust_remote_code`) only after that code was reviewed at the pinned version.
+- `scripts/bench_models.py`: download size, load time, memory, indexing speed, query time and
+  test-corpus quality per model, each in a fresh process. It compared eight candidates on the dev
+  laptop; two go on to the private-corpus comparison and are in the registry (pinned, prompts from
+  their model cards): bge-m3 and snowflake-arctic-embed-l-v2.0. A registry entry can allow a model's
+  own code (`trust_remote_code`) only after that code was reviewed at the pinned version.
 - On the CPU every model is loaded in 32-bit precision. Models stored in 16-bit were kept in 16-bit
   by transformers 5.x and ran up to 6× slower (Qwen3-Embedding-0.6B: 0.10 → 0.61 chunks/s).
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW

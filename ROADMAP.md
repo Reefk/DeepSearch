@@ -368,6 +368,12 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   query's time) and drops the ones too slow for a laptop; the quality numbers of that round don't
   decide anything (the English test corpus is too easy). The second round ranks the rest on the
   private corpus (task 11).
+  **Round 1 result** (2026-12-09, owner kept the recommended three): e5-small 9.7 chunks/s,
+  arctic-embed-l-v2.0 0.87, bge-m3 0.81 go to round 2. Dropped: e5-large-instruct (0.86, as slow as
+  arctic and weaker on the test corpus), granite (0.69, weakest), pplx and Qwen3 (~0.45, half
+  arctic's speed and no better), Nemotron-3 (0.31, 5 GB of memory) and jina v5 (0.21,
+  non-commercial). They can come back in Phase 5 if bge-m3 and arctic are weak on Hebrew. Models
+  stored in 16-bit are loaded in 32-bit on the CPU: 16-bit ran up to 10x slower there.
   Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.

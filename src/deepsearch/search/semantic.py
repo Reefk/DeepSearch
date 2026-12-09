@@ -22,7 +22,13 @@ from deepsearch.core.config import Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileStatus, IndexModel
-from deepsearch.store.vectors import HnswIndex, Neighbour, VectorIndex, VectorIndexError
+from deepsearch.store.vectors import (
+    Neighbour,
+    VectorIndex,
+    VectorIndexError,
+    load_index,
+    new_index,
+)
 
 log = logging.getLogger(__name__)
 
@@ -74,11 +80,11 @@ class SemanticSearch:
             )
         path = settings.storage.vectors_path
         try:
-            index = HnswIndex.load(path, dims=embedder.dims, settings=settings.vector_index)
+            index = load_index(path, dims=embedder.dims, settings=settings.vector_index)
         except VectorIndexError as exc:
             if catalog.status_counts(conn)[FileStatus.INDEXED]:
                 raise SearchError(f"{exc}. Run `deepsearch index` to build it again.") from exc
-            index = HnswIndex(embedder.dims, settings.vector_index)  # nothing indexed yet
+            index = new_index(embedder.dims, settings.vector_index)  # nothing indexed yet
         return cls(conn, index, embedder)
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:

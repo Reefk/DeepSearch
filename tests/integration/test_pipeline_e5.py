@@ -18,7 +18,7 @@ from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
-from deepsearch.store.vectors import HnswIndex
+from deepsearch.store.vectors import VectorIndex, load_index
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
 
@@ -30,8 +30,8 @@ class Indexed:
     conn: sqlite3.Connection
     report: IndexReport
 
-    def index(self) -> HnswIndex:
-        return HnswIndex.load(self.settings.storage.vectors_path, dims=self.e5.dims)
+    def index(self) -> VectorIndex:
+        return load_index(self.settings.storage.vectors_path, dims=self.e5.dims)
 
 
 @pytest.fixture(scope="module")

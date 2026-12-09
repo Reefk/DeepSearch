@@ -63,8 +63,8 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | narwhals | 2.30.0 | MIT | (via scikit-learn) |
 | tomlkit | 0.15.3 | MIT | (via kernels) |
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
-| usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled; import-tested under Smart App Control. |
-| numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; import-tested under Smart App Control. |
+| usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then DeepSearch falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
+| numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; blocked by Smart App Control on the dev machine since 2026-12-09 (see usearch). |
 
 ### Development only
 | Name | Version | License | Why |

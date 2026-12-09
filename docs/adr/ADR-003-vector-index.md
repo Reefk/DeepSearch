@@ -4,7 +4,8 @@
   2026-12-06, re-confirmed the same day: "keep it small"); amended 2026-12-07 (owner): when the
   index is saved, and a delta file for Phase 7; note 2026-12-07: vectors are added on one
   thread because of a usearch bug; amendment **proposed** 2026-12-07 (owner, from the Kensaku
-  review): exact search below a size threshold, decided by Phase 2's measurements (all at the end)
+  review): exact search below a size threshold, decided by Phase 2's measurements (all at the end);
+  note 2026-12-09 (owner): Smart App Control blocked usearch, exact search is the fallback
 - **Date:** 2026-12-06
 - **Phase:** 1
 
@@ -36,7 +37,9 @@ Consistency with SQLite:
 usearch's HNSW graph, inner product on vectors of length 1 (= cosine similarity), float16, keyed by
 chunk id; the vectors live **only** in its file (option B). Settings in `config.yaml`
 (`vector_index:`): connectivity **16**, expansion_add **128**, expansion_search **512**.
-Implementation: `src/deepsearch/store/vectors.py` (`VectorIndex` interface, `HnswIndex`).
+Implementation: `src/deepsearch/store/vectors.py` (`VectorIndex` interface, choosing the kind),
+`src/deepsearch/store/hnsw.py` (`HnswIndex`); since 2026-12-09 also `store/exact.py` (see the note
+at the end).
 
 How the two stores stay consistent (the pipeline does this in task 8):
 1. A file's chunks are written to SQLite with status `pending`, in one transaction.
@@ -201,3 +204,26 @@ plus HNSW would store them twice, against D1 ("keep it small"). Both fit behind 
 while indexing runs, RAM and disk per chunk, saving cost, float32 against int8, and HNSW's recall
 against it on the evaluation set. The threshold comes from those numbers. If accepted, ADR-011's
 "≥ 0.99 recall in every profile" rule applies only where HNSW is used.
+
+## Note (2026-12-09): Smart App Control blocked usearch; exact search is the fallback
+On 2026-12-09 Windows Smart App Control started blocking usearch's compiled file and numkong's on
+the dev machine (Code Integrity events 3033 and 3077). The files had not changed since 2026-12-05:
+Windows changed its verdict, as it did for `kernels` on 2026-12-07. The same can happen on a
+user's PC, and then the whole CLI failed to start, even `--version`.
+
+Owner's decision (option A of three; turning Smart App Control off and testing in WSL were the
+others): build the exact index now, which was this phase's first task anyway, and use it when
+usearch can't be loaded.
+- `ExactIndex` (`store/exact.py`, numpy only) implements `VectorIndex`: float32 in memory, float16
+  on disk (776 bytes per chunk at 384 dimensions), file marked by a `DSEXACT` header.
+- `vector_index.kind`: `auto` (default; HNSW when usearch loads, else exact), `hnsw` or `exact`.
+  It applies to a new index; a saved index opens as the kind its file holds. An HNSW file that
+  can't be read without usearch is treated like a damaged file: every file is embedded again (the
+  vectors live only in that file, D1), with the reason in the report.
+- usearch is imported only when an HNSW index is used, so the CLI starts without it.
+- Tests: the interface tests run on both kinds. On the dev machine the HNSW ones are skipped with
+  the reason shown while usearch is blocked; on CI (no Smart App Control) usearch must load, or the
+  run fails, so HNSW stays tested.
+
+This doesn't decide the proposed amendment above: which kind is the default, and from what size,
+is still measured in Phase 2.

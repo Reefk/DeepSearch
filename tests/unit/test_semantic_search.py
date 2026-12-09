@@ -8,12 +8,14 @@ import math
 import sqlite3
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
 import pytest
+from usearch_check import require_usearch
 
-from deepsearch.core.config import Settings, StorageSettings
+from deepsearch.core.config import Settings, StorageSettings, VectorIndexSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
@@ -22,7 +24,7 @@ from deepsearch.search.semantic import FileHit, SearchError, SemanticSearch
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileFacts, NewChunk
 from deepsearch.store.db import connect
-from deepsearch.store.vectors import HnswIndex
+from deepsearch.store.vectors import VectorIndex, new_index
 
 DIMS = 8
 QUERY = "where is the answer"
@@ -71,9 +73,18 @@ def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     connection.close()  # Windows can't delete the temp folder while the file is open
 
 
+@pytest.fixture(params=["exact", "hnsw"])
+def kind(request: pytest.FixtureRequest) -> Literal["exact", "hnsw"]:
+    """Every test here runs on both kinds of vector index (HNSW is skipped where usearch is
+    blocked, see usearch_check)."""
+    if request.param == "hnsw":
+        require_usearch()
+    return request.param
+
+
 @pytest.fixture
-def index() -> HnswIndex:
-    return HnswIndex(DIMS)
+def index(kind: Literal["exact", "hnsw"]) -> VectorIndex:
+    return new_index(DIMS, VectorIndexSettings(kind=kind))
 
 
 @pytest.fixture
@@ -82,13 +93,13 @@ def embedder() -> StubEmbedder:
 
 
 @pytest.fixture
-def search(conn: sqlite3.Connection, index: HnswIndex, embedder: StubEmbedder) -> SemanticSearch:
+def search(conn: sqlite3.Connection, index: VectorIndex, embedder: StubEmbedder) -> SemanticSearch:
     return SemanticSearch(conn, index, embedder)
 
 
 def add_file(
     conn: sqlite3.Connection,
-    index: HnswIndex,
+    index: VectorIndex,
     name: str,
     scores: Sequence[float],
     *,
@@ -111,7 +122,7 @@ def names(hits: Sequence[FileHit]) -> list[str]:
 
 
 def test_a_file_scores_as_its_best_chunk(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     add_file(conn, index, "one-great-page.txt", [0.9, 0.1])
     add_file(conn, index, "many-good-pages.txt", [0.8, 0.8, 0.8])
@@ -123,7 +134,7 @@ def test_a_file_scores_as_its_best_chunk(
 
 
 def test_the_result_points_at_the_best_chunk(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     ids = add_file(conn, index, "report.txt", [0.2, 0.95, 0.3])
 
@@ -140,7 +151,7 @@ def test_the_result_points_at_the_best_chunk(
 
 
 def test_top_keeps_the_best_files_in_order(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     for n, score in enumerate([0.3, 0.9, 0.5, 0.7, 0.1]):
         add_file(conn, index, f"file{n}.txt", [score])
@@ -151,7 +162,7 @@ def test_top_keeps_the_best_files_in_order(
 
 
 def test_more_chunks_are_fetched_when_the_closest_come_from_few_files(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     # The 40 closest chunks are all in one file; the second file is found only after them.
     add_file(conn, index, "long.txt", [0.99 - n * 0.002 for n in range(40)])
@@ -161,7 +172,7 @@ def test_more_chunks_are_fetched_when_the_closest_come_from_few_files(
 
 
 def test_fewer_files_than_top_are_all_returned(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     add_file(conn, index, "a.txt", [0.5, 0.4])
     add_file(conn, index, "b.txt", [0.6])
@@ -170,7 +181,7 @@ def test_fewer_files_than_top_are_all_returned(
 
 
 def test_an_empty_index_or_a_blank_query_finds_nothing(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch, embedder: StubEmbedder
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch, embedder: StubEmbedder
 ) -> None:
     assert search.search(QUERY) == []
 
@@ -186,7 +197,7 @@ def test_top_must_be_at_least_1(search: SemanticSearch) -> None:
 
 
 def test_only_files_marked_indexed_are_returned(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     add_file(conn, index, "being-indexed.txt", [0.99], indexed=False)  # vectors not saved yet
     index.add([999], np.stack([at(0.98)]))  # a leftover: no such chunk in the database
@@ -196,7 +207,7 @@ def test_only_files_marked_indexed_are_returned(
 
 
 def test_the_query_is_embedded_with_the_query_prompt(
-    conn: sqlite3.Connection, index: HnswIndex, search: SemanticSearch, embedder: StubEmbedder
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch, embedder: StubEmbedder
 ) -> None:
     add_file(conn, index, "a.txt", [0.5])
 
@@ -209,11 +220,12 @@ def test_the_query_is_embedded_with_the_query_prompt(
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
+def settings(tmp_path: Path, kind: Literal["exact", "hnsw"]) -> Settings:
     return Settings(
         storage=StorageSettings(
             db_path=tmp_path / "data" / "index.db", vectors_path=tmp_path / "data" / "v.usearch"
-        )
+        ),
+        vector_index=VectorIndexSettings(kind=kind),
     )
 
 

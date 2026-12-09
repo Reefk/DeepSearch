@@ -60,6 +60,9 @@ storage:
   vectors_path: data/vectors.usearch
 
 vector_index:
+  # auto: the HNSW graph when its library (usearch) can be loaded, else exact search, which
+  # compares the query with every vector. hnsw / exact: always that kind. Applies to a new index.
+  kind: auto
   # Links per vector in the search graph (fixed when the index is built). 16 -> 916 bytes per chunk.
   connectivity: 16
   # Candidates looked at when a vector is added (graph quality).

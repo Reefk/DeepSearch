@@ -9,11 +9,13 @@ import os
 import shutil
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
+from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pytest
+from usearch_check import require_usearch
 
 from deepsearch.core.config import (
     ChunkingSettings,
@@ -29,9 +31,10 @@ from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
-from deepsearch.store import catalog
+from deepsearch.store import catalog, vectors
 from deepsearch.store.db import connect, get_meta
-from deepsearch.store.vectors import HnswIndex
+from deepsearch.store.exact import ExactIndex
+from deepsearch.store.vectors import VectorIndex, load_index
 from deepsearch.text.chunker import Chunk
 from deepsearch.text.names import name_and_folder
 
@@ -117,12 +120,22 @@ def root(tmp_path: Path) -> Path:
     return folder
 
 
+@pytest.fixture(params=["exact", "hnsw"])
+def kind(request: pytest.FixtureRequest) -> Literal["exact", "hnsw"]:
+    """Every test here runs on both kinds of vector index (HNSW is skipped where usearch is
+    blocked, see usearch_check)."""
+    if request.param == "hnsw":
+        require_usearch()
+    return request.param
+
+
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
+def settings(tmp_path: Path, kind: Literal["exact", "hnsw"]) -> Settings:
     data = tmp_path / "נתונים"
     return Settings(
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
         chunking=ChunkingSettings(max_tokens=64, overlap_tokens=8),
+        vector_index=VectorIndexSettings(kind=kind),
     )
 
 
@@ -171,8 +184,8 @@ def chunk_ids_of(conn: sqlite3.Connection, path: Path) -> list[int]:
     return [row[0] for row in rows]
 
 
-def saved_index(settings: Settings, dims: int = DIMS) -> HnswIndex:
-    return HnswIndex.load(settings.storage.vectors_path, dims=dims)
+def saved_index(settings: Settings, dims: int = DIMS) -> VectorIndex:
+    return load_index(settings.storage.vectors_path, dims=dims)
 
 
 def assert_in_step(conn: sqlite3.Connection, settings: Settings, dims: int = DIMS) -> None:
@@ -453,7 +466,7 @@ def test_saves_every_few_minutes_during_a_long_run_and_marks_files_after_each_sa
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
     every_minute = settings.model_copy(
-        update={"vector_index": VectorIndexSettings(save_every_minutes=1)}
+        update={"vector_index": settings.vector_index.model_copy(update={"save_every_minutes": 1})}
     )
     clock = FakeClock()
     indexed_before_each_save: list[int] = []
@@ -576,6 +589,32 @@ def test_a_damaged_index_file_is_replaced(
     assert report.redo_all.startswith("the vector index file can't be used")
     assert report.embedded == 4
     assert_in_step(conn, settings)
+
+
+def test_an_hnsw_index_is_replaced_by_an_exact_one_when_usearch_gets_blocked(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows Smart App Control blocked usearch on the dev machine overnight (2026-12-09). The
+    HNSW file can't be read without it, and the vectors live only there (D1), so every file is
+    embedded again into an exact index, with the reason in the report."""
+    data = tmp_path / "data"
+    auto = Settings(
+        storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
+        chunking=ChunkingSettings(max_tokens=64, overlap_tokens=8),
+    )
+    with closing(connect(auto.storage.db_path)) as connection:
+        run(root, connection, auto)
+        # Any file that isn't an exact index is read as HNSW: stands in for yesterday's graph.
+        auto.storage.vectors_path.write_bytes(b"an HNSW graph from before the block")
+        monkeypatch.setattr(vectors, "usearch_problem", lambda: "DLL load failed (blocked)")
+
+        report = run(root, connection, auto)
+
+        assert report.redo_all is not None
+        assert "usearch can't be loaded on this computer (DLL load failed" in report.redo_all
+        assert report.embedded == 4
+        assert isinstance(saved_index(auto), ExactIndex)
+        assert_in_step(connection, auto)
 
 
 @pytest.mark.parametrize(

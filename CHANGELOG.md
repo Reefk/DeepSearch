@@ -6,6 +6,18 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- Exact vector search (`ExactIndex`, numpy only): compares the query with every vector, so it
+  always returns the true top results; 776 bytes per chunk on disk at 384 dimensions. Equal scores
+  come back in chunk-id order. `vector_index.kind` (`auto` / `hnsw` / `exact`) picks the kind of a
+  new index; a saved index opens as the kind its file holds.
+
+### Fixed
+- DeepSearch works when Windows Smart App Control blocks usearch (seen on the dev machine on
+  2026-12-09): `auto` (the default) falls back to exact search, an HNSW index that can no longer be
+  read is rebuilt with the reason in the report, and `deepsearch --version` / `stats` no longer
+  import usearch at all.
+
 ## [0.1.0] - 2026-12-08
 
 Phase 1 — Semantic core: index folders of English documents and search them by meaning from the

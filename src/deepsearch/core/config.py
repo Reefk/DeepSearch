@@ -114,8 +114,13 @@ class StorageSettings(_Section):
 
 
 class VectorIndexSettings(_Section):
-    """The HNSW graph (ADR-003). Defaults pass the >= 0.99 recall test; measured 2026-12-06."""
+    """The vector index (ADR-003). The HNSW defaults pass the >= 0.99 recall test (2026-12-06)."""
 
+    kind: Literal["auto", "hnsw", "exact"] = "auto"
+    """The kind of a new index. ``hnsw``: an approximate graph (usearch). ``exact``: compares the
+    query with every vector (numpy only). ``auto``: HNSW when usearch can be loaded, else exact
+    (Windows Smart App Control can block usearch). A saved index keeps the kind it was made with.
+    Phase 2 measures which one should be the default, and from what size (ADR-003)."""
     connectivity: int = Field(default=16, ge=4, le=64)
     """Links per vector. More links: a little more accurate, a bigger file (at 384 dims: 16 -> 916
     bytes per chunk, 32 -> 1,044). Fixed when the index is built."""

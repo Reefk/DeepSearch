@@ -58,7 +58,7 @@ from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileFacts, FileRecord, FileStatus, IndexModel, NewChunk
 from deepsearch.store.db import get_meta, set_meta, transaction
-from deepsearch.store.vectors import HnswIndex, VectorIndex, VectorIndexError
+from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.names import name_and_folder
 
@@ -222,14 +222,14 @@ class _Run:
                     set_meta(self._conn, key, value)
         if self._fresh_reason is None:
             try:
-                return HnswIndex.load(self._path, dims=dims, settings=self._settings.vector_index)
+                return load_index(self._path, dims=dims, settings=self._settings.vector_index)
             except VectorIndexError as exc:
                 if self._path.exists():
                     self._fresh_reason = f"the vector index file can't be used: {exc}"
                     log.warning("Starting a new vector index: %s", self._fresh_reason)
                 else:
                     self._fresh_reason = f"the vector index file is missing: {self._path}"
-        index = HnswIndex(dims, self._settings.vector_index)
+        index = new_index(dims, self._settings.vector_index)
         self._mark_dirty()  # write the new file even if nothing is added to it
         return index
 

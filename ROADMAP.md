@@ -312,7 +312,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   latency, broken down by language and type (language matters from Phase 5).
 - [x] **Runner:** runs all queries against a given configuration and produces
   `eval/reports/<date>-<variant>.md` and JSON.
-- [ ] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
+- [x] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
 - [ ] **Fixture queries** (committed to git): ~40 English queries drafted by Claude (keyword,
   paraphrase in other words than the file's, identifiers like `INV-2024-11`, file names, and ~5
   `no_answer`), plus ~10 written by the owner from the file titles only, so the set doesn't just reuse

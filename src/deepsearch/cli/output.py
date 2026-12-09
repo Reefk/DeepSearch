@@ -11,6 +11,7 @@ from pathlib import Path
 from rich.markup import escape
 from rich.text import Text
 
+from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
@@ -197,3 +198,31 @@ def eval_summary(result: EvalResult, report_path: Path) -> list[Text]:
         Text(f"  Per query: p50 {overall.latency_p50_ms} ms, p95 {overall.latency_p95_ms} ms"),
         Text(f"Report: {report_path} (and .json)"),
     ]
+
+
+def comparison(
+    changes: Sequence[Change],
+    names: tuple[str, str],
+    latencies: tuple[tuple[float, float], tuple[float, float]],
+) -> list[Text]:
+    """``deepsearch eval compare``: each metric in A and B and the change, overall then per type."""
+
+    def number(value: float | None) -> str:
+        return "    -" if value is None else f"{value:.3f}"
+
+    lines = [Text(f"A = {names[0]}   B = {names[1]}", style="bold")]
+    group = ""
+    for change in changes:
+        if change.group != group:
+            group = change.group
+            lines.append(Text(f"{'All queries' if group == 'all' else group}:", style="bold"))
+        delta = change.delta
+        style = "" if delta is None or abs(delta) < 0.0005 else ("green" if delta > 0 else "red")
+        shown = "     -" if delta is None else f"{delta:+.3f}"
+        lines.append(
+            Text(f"  {LABELS[change.metric]:<10} {number(change.a)}  ->  {number(change.b)}  ")
+            + Text(shown, style=style)
+        )
+    (p50_a, p95_a), (p50_b, p95_b) = latencies
+    lines.append(Text(f"Per query: p50 {p50_a} -> {p50_b} ms, p95 {p95_a} -> {p95_b} ms"))
+    return lines

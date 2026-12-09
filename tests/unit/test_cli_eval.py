@@ -132,3 +132,62 @@ def test_a_relevant_file_missing_from_the_corpus_is_an_error(workdir: Path) -> N
 
     assert result.exit_code == 1
     assert "not in the corpus: x.md" in visible(result.output)
+
+
+# --- deepsearch eval compare ---
+
+
+def report(workdir: Path, name: str, *args: str) -> Path:
+    result = run("--queries", "eval/queries/q.jsonl", "--corpus", "מסמכים", "--name", name, *args)
+    assert result.exit_code == 0, visible(result.output)
+    (path,) = (workdir / "eval" / "reports").glob(f"*-{name}.json")
+    return path
+
+
+def lowered(path: Path, ndcg: float) -> Path:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["overall"]["ndcg_10"] = ndcg
+    data["name"] = "worse"
+    worse = path.with_name("worse.json")
+    worse.write_text(json.dumps(data), encoding="utf-8")
+    return worse
+
+
+def test_compare_shows_each_metric_in_both_runs(workdir: Path) -> None:
+    first = report(workdir, "first")
+    second = report(workdir, "second")
+
+    result = runner.invoke(app, ["eval", "compare", str(first), str(second)])
+
+    assert result.exit_code == 0, visible(result.output)
+    output = visible(result.output)
+    assert "A = first   B = second" in output
+    assert "nDCG@10    1.000  ->  1.000  +0.000" in output
+    assert "keyword:" in output
+    assert "Per query: p50" in output
+
+
+def test_the_quality_gate_passes_and_fails(workdir: Path) -> None:
+    baseline = report(workdir, "baseline")
+    worse = lowered(baseline, 0.9)
+
+    passed = runner.invoke(
+        app, ["eval", "compare", str(baseline), str(baseline), "--max-drop", "0.02"]
+    )
+    failed = runner.invoke(
+        app, ["eval", "compare", str(baseline), str(worse), "--max-drop", "0.02"]
+    )
+
+    assert passed.exit_code == 0
+    assert "Quality gate passed: nDCG@10 and Recall@10 within 0.02 of A." in visible(passed.output)
+    assert failed.exit_code == 1
+    assert "Quality dropped by more than 0.02: nDCG@10 -0.100" in visible(failed.output)
+
+
+def test_compare_explains_a_file_it_cant_read(workdir: Path) -> None:
+    (workdir / "not-a-report.json").write_text("{}", encoding="utf-8")
+
+    result = runner.invoke(app, ["eval", "compare", "not-a-report.json", "missing.json"])
+
+    assert result.exit_code == 1
+    assert "Can't compare not-a-report.json and missing.json" in visible(result.output)

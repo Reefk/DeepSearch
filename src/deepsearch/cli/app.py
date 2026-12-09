@@ -23,8 +23,9 @@ from rich.text import Text
 from deepsearch import __version__
 from deepsearch.cli import output
 from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.queries import QueryFileError, load_queries
-from deepsearch.eval.report import safe_name, write_report
+from deepsearch.eval.report import read_json, safe_name, write_report
 from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile
@@ -338,6 +339,43 @@ def evaluate(
     except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:
         _fail(err, str(exc))
     _print(out_console, output.eval_summary(result, report_path))
+
+
+@eval_app.command("compare")
+def eval_compare(
+    a: Annotated[Path, typer.Argument(help="The first run's .json report (e.g. the baseline).")],
+    b: Annotated[Path, typer.Argument(help="The second run's .json report.")],
+    max_drop: Annotated[
+        float | None,
+        typer.Option(
+            "--max-drop",
+            min=0,
+            help="Fail (exit code 1) if nDCG@10 or Recall@10 falls by more than this, "
+            "e.g. 0.02 for 2 points. The CI quality gate uses it.",
+        ),
+    ] = None,
+) -> None:
+    """Show how each metric changed from run A to run B, overall and per query type."""
+    out, err = _consoles()
+    try:
+        run_a, run_b = read_json(a), read_json(b)
+        changes = compare(run_a, run_b)
+    except (CompareError, OSError, ValueError, KeyError, TypeError) as exc:
+        _fail(err, f"Can't compare {a.name} and {b.name}: {exc}")
+    _print(
+        out,
+        output.comparison(
+            changes, (str(run_a["name"]), str(run_b["name"])), (latency(run_a), latency(run_b))
+        ),
+    )
+    if max_drop is None:
+        return
+    fallen = drops(changes, max_drop)
+    if fallen:
+        listed = ", ".join(f"{LABELS[c.metric]} {c.delta:+.3f}" for c in fallen if c.delta)
+        _fail(err, f"Quality dropped by more than {max_drop}: {listed}")
+    gated = " and ".join(LABELS[metric] for metric in GATED)
+    _print(out, [Text(f"Quality gate passed: {gated} within {max_drop} of A.", style="green")])
 
 
 models_app = typer.Typer(

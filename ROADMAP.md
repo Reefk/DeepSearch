@@ -344,10 +344,28 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - granite-embedding-311m-multilingual-r2 (Apache 2.0; added by the owner, 2026-12-09, from the
     Phase 2 radar): Hebrew is one of its 52 "enhanced retrieval" languages, Matryoshka 768–128,
     32k-token input, no query/passage prefix;
+  - snowflake-arctic-embed-l-v2.0 (Apache 2.0; added by the owner, 2026-12-09): the same
+    XLM-RoBERTa base as bge-m3 (proven on Hebrew; Hebrew is in its 74 listed languages) but with
+    Matryoshka (1024, trained for 256), so it can be the default and not only a yardstick; 8k-token
+    input; `query: ` prefix on queries only;
+  - pplx-embed-v1-0.6b (MIT; added by the owner, 2026-12-09): Perplexity, Feb 2026, on Qwen3-0.6B;
+    trained for 1-byte (int8) vectors, which fits the small-index goal; no prefixes; 32k-token input.
+    Its 30 training languages aren't listed, so Hebrew is unknown. It runs its own code from the model
+    repository (`trust_remote_code`): reviewed at the pinned version (model math only, no file or
+    network access) and allowed for that version only;
+  - not added: llama-nemotron-embed-1b-v2 (owner, 2026-12-09): the older version of
+    Nemotron-3-Embed-1B, same size and slow on CPU, with Meta's Llama license on top of NVIDIA's. It
+    lists Hebrew among its 26 languages while Nemotron-3 wasn't evaluated on Hebrew, so it comes back
+    if Nemotron-3 is weak on Hebrew in Phase 5;
   - a static model (Model2Vec "potion", multilingual; from the Kensaku review, 2026-12-07): a lookup
     table instead of a neural network, so it embeds many times faster but ignores context. Not a
     default candidate: measured (Recall@10, nDCG@10, chunks/s, size on disk, license; its
     multilingual size checked, not assumed) as the possible fast first pass of Phase 7.
+  **Two rounds** (owner, 2026-12-09): a first round on the dev laptop with the test corpus measures
+  each model's download size, load time, memory, and speed (chunks per second while indexing, one
+  query's time) and drops the ones too slow for a laptop; the quality numbers of that round don't
+  decide anything (the English test corpus is too easy). The second round ranks the rest on the
+  private corpus (task 11).
   Recall@10 and nDCG@10 per model, at full, 512 and 256 dimensions for the models that support
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.

@@ -1,0 +1,65 @@
+name: Nightly evaluation
+
+# The full evaluation with the real model, every night and on demand: Ubuntu and Windows, with each
+# kind of vector index (eval/configs/). Each run is compared with eval/baseline.json like the CI
+# quality gate, and its reports are kept as artifacts. From the model comparison (ADR-005) on, the
+# candidate models are added here, not to the CI run on every push.
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: eval (${{ matrix.os }}, ${{ matrix.index }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        index: [exact, hnsw]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      - name: Evaluate the test corpus (offline)
+        shell: bash
+        env:
+          HF_HUB_OFFLINE: "1"
+          INDEX: ${{ matrix.index }}
+        run: >
+          uv run python -m deepsearch eval
+          --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
+          --config "eval/configs/$INDEX.yaml" --name "nightly-$INDEX" --out eval-nightly
+
+      - name: Compare with the baseline
+        shell: bash
+        run: uv run python -m deepsearch eval compare eval/baseline.json eval-nightly/*.json --max-drop 0.02
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-${{ matrix.os }}-${{ matrix.index }}
+          path: eval-nightly/

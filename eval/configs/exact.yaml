@@ -1,0 +1,3 @@
+# Evaluation variant: exact vector search (compares the query with every vector).
+vector_index:
+  kind: exact

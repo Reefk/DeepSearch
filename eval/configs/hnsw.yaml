@@ -1,0 +1,3 @@
+# Evaluation variant: the HNSW graph (needs usearch).
+vector_index:
+  kind: hnsw

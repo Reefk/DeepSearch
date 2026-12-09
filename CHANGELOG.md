@@ -27,6 +27,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - Quality gate in CI: the `quality-gate` job evaluates the test corpus with the real model and
   fails if nDCG@10 or Recall@10 falls more than 2 points below `eval/baseline.json` (first
   baseline: nDCG@10 0.947, Recall@10 0.990 with e5-small).
+- Nightly evaluation (`nightly.yml`): the test corpus on Ubuntu and Windows with each vector index
+  kind (`eval/configs/exact.yaml`, `hnsw.yaml`), compared with the baseline, reports kept.
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 

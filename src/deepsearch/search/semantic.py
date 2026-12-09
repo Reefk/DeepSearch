@@ -25,6 +25,7 @@ from deepsearch.core.config import Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileStatus, IndexModel
+from deepsearch.store.exact import ExactIndex
 from deepsearch.store.vectors import (
     Neighbour,
     VectorIndex,
@@ -89,6 +90,11 @@ class SemanticSearch:
                 raise SearchError(f"{exc}. Run `deepsearch index` to build it again.") from exc
             index = new_index(embedder.dims, settings.vector_index)  # nothing indexed yet
         return cls(conn, index, embedder)
+
+    @property
+    def vector_index_kind(self) -> str:
+        """Which kind of vector index is open: ``exact`` or ``hnsw`` (reports name it)."""
+        return "exact" if isinstance(self._index, ExactIndex) else "hnsw"
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The ``top`` files closest to ``query``, best first. A blank query finds nothing."""

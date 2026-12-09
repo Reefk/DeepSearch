@@ -11,6 +11,7 @@ from pathlib import Path
 from rich.markup import escape
 from rich.text import Text
 
+from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
 from deepsearch.search.semantic import FileHit
@@ -174,3 +175,25 @@ def _when(timestamp: str | None) -> str:
     if timestamp is None:
         return "never"
     return f"{timestamp[:10]} {timestamp[11:16]} UTC"
+
+
+def eval_summary(result: EvalResult, report_path: Path) -> list[Text]:
+    """The summary after ``deepsearch eval``: the main numbers and where the full report is."""
+    overall = result.overall
+
+    def number(value: float | None) -> str:
+        return "-" if value is None else f"{value:.3f}"
+
+    return [
+        Text(
+            f"{result.name}: {overall.queries} queries ({overall.scored} scored) on "
+            f"{result.index.files:,} files, {result.model}, {result.vector_index} index",
+            style="bold",
+        ),
+        Text(
+            f"  nDCG@10 {number(overall.ndcg_10)}   Recall@10 {number(overall.recall_10)}   "
+            f"MRR@10 {number(overall.mrr_10)}   Recall@5 {number(overall.recall_5)}"
+        ),
+        Text(f"  Per query: p50 {overall.latency_p50_ms} ms, p95 {overall.latency_p95_ms} ms"),
+        Text(f"Report: {report_path} (and .json)"),
+    ]

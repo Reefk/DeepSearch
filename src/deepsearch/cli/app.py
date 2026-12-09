@@ -23,6 +23,9 @@ from rich.text import Text
 from deepsearch import __version__
 from deepsearch.cli import output
 from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.eval.queries import QueryFileError, load_queries
+from deepsearch.eval.report import safe_name, write_report
+from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile
 from deepsearch.models.embedder import Embedder
@@ -253,6 +256,88 @@ def _size(path: Path) -> int:
         return path.stat().st_size
     except FileNotFoundError:
         return 0
+
+
+eval_app = typer.Typer(
+    help="Score search on queries with known answers (ROADMAP Phase 2).",
+    no_args_is_help=False,
+)
+app.add_typer(eval_app, name="eval")
+
+
+@eval_app.callback(invoke_without_command=True)
+def evaluate(
+    ctx: typer.Context,
+    queries: Annotated[
+        Path | None,
+        typer.Option(
+            "--queries", help="The queries file (.jsonl), e.g. eval/queries/fixture-en.jsonl."
+        ),
+    ] = None,
+    corpus: Annotated[
+        Path | None,
+        typer.Option("--corpus", help="The folder the queries' relevant files are under."),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", help="A config.yaml to evaluate. Default: the usual one."),
+    ] = None,
+    name: Annotated[
+        str | None,
+        typer.Option(
+            "--name", help="Name of the run in the report. Default: the --config file's name."
+        ),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out",
+            help="Folder for the reports. Default: reports/ next to the queries' folder.",
+        ),
+    ] = None,
+) -> None:
+    """Index the corpus, run every query and write a report (Markdown + JSON).
+
+    The index is kept in cache/<name>/ next to the queries' folder (eval/cache/ for
+    eval/queries/), so a second run only checks the files. The reports hold the queries and file
+    paths: a private queries file (eval/private/queries/) gets its reports in eval/private/.
+    """
+    if ctx.invoked_subcommand is not None:
+        return
+    out_console, err = _consoles()
+    if queries is None or corpus is None:
+        _fail(
+            err,
+            "Give the queries and the corpus, e.g. `deepsearch eval --queries "
+            "eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en`.",
+        )
+    try:
+        settings = load_settings(config)
+        loaded = load_queries(queries, corpus=corpus)
+    except (ConfigError, QueryFileError, OSError) as exc:
+        _fail(err, str(exc))
+    run_name = name or (config.stem if config is not None else "default")
+    base = queries.resolve().parent.parent  # eval/ for eval/queries/x.jsonl
+    cache = base / "cache" / safe_name(run_name)
+    storage = settings.storage.model_copy(
+        update={"db_path": cache / "index.db", "vectors_path": cache / "vectors.index"}
+    )
+    settings = settings.model_copy(update={"storage": storage})
+    embedder = _load_model(err, settings)
+    try:
+        with err.status("Indexing the corpus and running the queries..."):
+            result = run_eval(
+                loaded,
+                corpus=corpus,
+                embedder=embedder,
+                settings=settings,
+                name=run_name,
+                queries_file=queries.name,
+            )
+        _, report_path = write_report(result, out if out is not None else base / "reports")
+    except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:
+        _fail(err, str(exc))
+    _print(out_console, output.eval_summary(result, report_path))
 
 
 models_app = typer.Typer(

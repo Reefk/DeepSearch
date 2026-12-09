@@ -1,0 +1,198 @@
+"""The evaluation runner and its reports, on a tiny corpus with the fake model (word overlap)."""
+
+import json
+from collections.abc import Callable
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+
+from deepsearch.core.config import Settings, StorageSettings, VectorIndexSettings
+from deepsearch.eval.queries import EvalQuery
+from deepsearch.eval.report import read_json, safe_name, to_markdown, write_report
+from deepsearch.eval.runner import EvalResult, QueryResult, run_eval, summarize
+from deepsearch.models.fake import FakeEmbedder
+
+FILES = {
+    "tomato_soup.md": "# Tomato soup\n\nSimmer tomatoes with basil and garlic.",
+    "budget.txt": "The budget review moved to Thursday afternoon.",
+    "garden/roses.txt": "Prune the roses in early spring, before new growth.",
+    "garden/tomatoes.txt": "Tomato plants need sun and a stake.",
+}
+QUERIES = [
+    EvalQuery("en-001", "tomato basil garlic", "en", "keyword", "claude", {"tomato_soup.md": 2}),
+    EvalQuery("en-002", "budget review", "en", "keyword", "owner", {"budget.txt": 2}),
+    EvalQuery(
+        "en-003",
+        "tomato plants",
+        "en",
+        "paraphrase",
+        "claude",
+        {"garden/tomatoes.txt": 2, "tomato_soup.md": 1},
+    ),
+    EvalQuery("en-004", "quantum chromodynamics", "en", "no_answer", "claude", {}),
+]
+
+
+@pytest.fixture
+def corpus(tmp_path: Path) -> Path:
+    root = tmp_path / "קורפוס"  # a Hebrew folder name: paths must not assume English
+    for name, text in FILES.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    cache = tmp_path / "cache"
+    return Settings(
+        storage=StorageSettings(db_path=cache / "index.db", vectors_path=cache / "vectors.index"),
+        vector_index=VectorIndexSettings(kind="exact"),
+    )
+
+
+def ticking(step: float = 0.005) -> Callable[[], float]:
+    """A clock that moves ``step`` seconds each time it is read: every search takes 5 ms."""
+    now = [0.0]
+
+    def clock() -> float:
+        now[0] += step
+        return now[0]
+
+    return clock
+
+
+def evaluate(corpus: Path, settings: Settings, queries: list[EvalQuery] = QUERIES) -> EvalResult:
+    return run_eval(
+        queries,
+        corpus=corpus,
+        embedder=FakeEmbedder(256),
+        settings=settings,
+        name="fake run",
+        queries_file="q.jsonl",
+        clock=ticking(),
+    )
+
+
+# --- The runner ---
+
+
+def test_every_query_is_searched_and_scored(corpus: Path, settings: Settings) -> None:
+    result = evaluate(corpus, settings)
+
+    by_id = {query.id: query for query in result.queries}
+    assert by_id["en-001"].found[0] == "tomato_soup.md"
+    assert by_id["en-001"].ndcg_10 == 1.0
+    assert by_id["en-003"].found[0] == "garden/tomatoes.txt"  # under the corpus, with "/"
+    assert by_id["en-004"].ndcg_10 is None  # no answer: no score...
+    assert by_id["en-004"].top_score is not None  # ...but its best result's score is kept
+    assert all(query.latency_ms == pytest.approx(5.0) for query in result.queries)
+
+
+def test_the_summary_averages_the_scored_queries(corpus: Path, settings: Settings) -> None:
+    result = evaluate(corpus, settings)
+
+    assert (result.overall.queries, result.overall.scored) == (4, 3)
+    scored = [q.ndcg_10 for q in result.queries if q.ndcg_10 is not None]
+    assert result.overall.ndcg_10 == pytest.approx(sum(scored) / 3, abs=1e-4)
+    assert set(result.by_type) == {"keyword", "paraphrase", "no_answer"}
+    assert result.by_type["no_answer"].ndcg_10 is None
+    assert set(result.by_author) == {"claude", "owner"}
+    assert set(result.by_lang) == {"en"}
+    assert result.overall.latency_p50_ms == pytest.approx(5.0)
+
+
+def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -> None:
+    result = evaluate(corpus, settings)
+
+    assert (result.model, result.vector_index) == ("fake-embedder", "exact")
+    assert result.chunking == "400 tokens, 50 overlap"
+    assert (result.index.files, result.index.embedded) == (4, 4)
+    assert result.corpus == "קורפוס"
+    assert result.created.endswith("+00:00")
+
+
+def test_a_second_run_only_checks_the_files(corpus: Path, settings: Settings) -> None:
+    first = evaluate(corpus, settings)
+    second = evaluate(corpus, settings)
+
+    assert second.index.embedded == 0
+    assert [q.found for q in second.queries] == [q.found for q in first.queries]
+
+
+def test_no_queries_or_no_corpus_is_an_error(corpus: Path, settings: Settings) -> None:
+    with pytest.raises(ValueError, match="no queries"):
+        evaluate(corpus, settings, queries=[])
+    with pytest.raises(ValueError, match="corpus folder doesn't exist"):
+        evaluate(corpus / "missing", settings)
+
+
+def test_summarize_with_nothing_scored() -> None:
+    only = QueryResult(
+        id="en-9",
+        query="q",
+        lang="en",
+        type="no_answer",
+        author="claude",
+        relevant={},
+        found=[],
+        top_score=0.4,
+        recall_5=None,
+        recall_10=None,
+        mrr_10=None,
+        ndcg_10=None,
+        latency_ms=7.0,
+    )
+    summary = summarize([only])
+    assert (summary.scored, summary.ndcg_10, summary.latency_p95_ms) == (0, None, 7.0)
+
+
+# --- The reports ---
+
+
+def test_the_markdown_report_shows_the_numbers_and_the_misses(
+    corpus: Path, settings: Settings
+) -> None:
+    result = evaluate(corpus, settings)
+    miss = QueryResult(
+        "en-099", "a | b", "en", "keyword", "owner", {"x.txt": 2}, ["y.txt"], 0.5, 0, 0, 0, 0, 3
+    )
+    result.queries.append(miss)
+
+    text = to_markdown(result)
+
+    assert text.startswith("# Evaluation: fake run\n")
+    assert "| All | 4 |" in text
+    for section in ("### By query type", "### By author", "### By language", "## Speed"):
+        assert section in text
+    assert "## Score of the top result" in text  # there is a no_answer query
+    assert "| en-099 | keyword | 0.000 | a \\| b | x.txt | y.txt |" in text  # "|" escaped
+
+
+def test_without_misses_the_report_says_so(corpus: Path, settings: Settings) -> None:
+    answerable = [query for query in QUERIES if query.id in ("en-001", "en-002")]
+    text = to_markdown(evaluate(corpus, settings, answerable))
+    assert "No query scored below nDCG@10 0.5." in text
+    assert "Score of the top result" not in text  # no no_answer query to compare with
+
+
+def test_reports_are_written_as_json_and_markdown(
+    corpus: Path, settings: Settings, tmp_path: Path
+) -> None:
+    result = evaluate(corpus, settings)
+
+    json_path, markdown_path = write_report(result, tmp_path / "reports")
+
+    stem = f"{result.created[:10]}-fake-run"
+    assert (json_path.name, markdown_path.name) == (f"{stem}.json", f"{stem}.md")
+    assert read_json(json_path) == json.loads(json.dumps(asdict(result)))
+    assert "קורפוס" in json_path.read_text(encoding="utf-8")  # Hebrew kept as letters
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("e5 small", "e5-small"), ("a/b\\c:d", "a-b-c-d"), ("///", "run"), ("עברית", "עברית")],
+)
+def test_run_names_become_safe_file_names(name: str, expected: str) -> None:
+    assert safe_name(name) == expected

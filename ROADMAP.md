@@ -308,9 +308,9 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   `owner`) shows whether Claude's queries, written after reading the documents, score higher than
   the owner's. Grades: 2 = the answer, 1 = partly relevant, not listed = 0. A unit test checks the
   format and that every listed file exists (`tests/unit/test_eval_queries.py`).
-- [ ] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
+- [x] **Metrics** (`eval/metrics.py`): Recall@k, MRR@10, nDCG@10 (with graded relevance), p50 and p95
   latency, broken down by language and type (language matters from Phase 5).
-- [ ] **Runner:** runs all queries against a given configuration and produces
+- [x] **Runner:** runs all queries against a given configuration and produces
   `eval/reports/<date>-<variant>.md` and JSON.
 - [ ] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
 - [ ] **Fixture queries** (committed to git): ~40 English queries drafted by Claude (keyword,

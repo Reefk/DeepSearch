@@ -1,0 +1,47 @@
+"""The ROADMAP's end-to-end check for Phase 2: ``deepsearch eval`` on the test corpus and its
+queries, as a separate process with the real model, produces a report.
+
+``model`` marker: CI runs it in the job that has the model cached (``HF_HUB_OFFLINE=1``). The
+queries file is copied into a temporary eval/ folder, so the index cache and the reports go there
+and not into the repository.
+"""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from cli_process import run_cli
+
+pytestmark = pytest.mark.model
+
+REPO = Path(__file__).parents[2]
+CORPUS = REPO / "tests" / "fixtures" / "corpus" / "en"
+QUERIES = REPO / "eval" / "queries" / "fixture-en.jsonl"
+
+
+def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
+    queries = tmp_path / "eval" / "queries" / QUERIES.name
+    queries.parent.mkdir(parents=True)
+    shutil.copy(QUERIES, queries)
+
+    finished = run_cli(
+        "eval",
+        "--queries",
+        str(queries),
+        "--corpus",
+        str(CORPUS),
+        "--name",
+        "e2e",
+        cwd=tmp_path,
+        env={"HF_HUB_OFFLINE": "1"},
+    )
+
+    assert finished.code == 0, finished.stderr
+    assert "e2e: 56 queries" in finished.stdout
+    (report,) = (tmp_path / "eval" / "reports").glob("*-e2e.json")
+    result = json.loads(report.read_text(encoding="utf-8"))
+    assert result["index"]["files"] == 100
+    # A sanity floor, not the quality gate: e5-small scored nDCG@10 0.947 here on 2026-12-09.
+    assert result["overall"]["ndcg_10"] >= 0.85
+    assert result["overall"]["recall_10"] >= 0.9

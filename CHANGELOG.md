@@ -16,6 +16,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - `deepsearch.eval`: a checked loader for the evaluation queries (`queries.py`, mistakes named
   by line) and the metrics Recall@k, MRR@10, nDCG@10 (graded) and latency percentiles
   (`metrics.py`), tested against hand calculations.
+- `deepsearch eval --queries <file> --corpus <folder> [--config] [--name] [--out]`: indexes the
+  corpus (kept in `cache/<name>/` next to the queries' folder), runs every query, and writes a
+  Markdown and a JSON report: averages overall and by type, author and language, latency p50/p95,
+  top-result scores with and without an answer, and the worst misses. A private queries file
+  gets private reports.
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 

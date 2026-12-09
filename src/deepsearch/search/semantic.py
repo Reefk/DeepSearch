@@ -4,6 +4,9 @@
 2. The vector index returns the closest chunks (HNSW, ADR-003).
 3. Chunks are grouped by file. A file scores as its **best** chunk, and the result points at that
    chunk: its page, paragraph or lines.
+4. Equal scores are ordered by path (files) and by chunk id (chunks of one file), so the same
+   query gives the same results every run, whatever order the index returns ties in. Evaluation
+   numbers depend on it (Phase 2), and copies of one file score exactly the same.
 
 Why the best chunk and not the sum or the average: summing favours long files (more chunks, more
 points), and averaging punishes a long file whose answer is on one page. The best passage decides.
@@ -106,7 +109,8 @@ class SemanticSearch:
             wanted = min(total, wanted * 4)
 
     def _best_chunk_per_file(self, neighbours: Sequence[Neighbour]) -> list[FileHit]:
-        ranked = sorted(neighbours, key=lambda neighbour: neighbour.score, reverse=True)
+        # Between equal scores, the first chunk of a file stands for it: the earliest passage.
+        ranked = sorted(neighbours, key=lambda neighbour: (-neighbour.score, neighbour.chunk_id))
         rows = catalog.indexed_chunk_rows(self._conn, [n.chunk_id for n in ranked])
         best: dict[int, FileHit] = {}  # by file id, in the order first seen: best first
         for neighbour in ranked:
@@ -122,7 +126,7 @@ class SemanticSearch:
                 locator_end=row.locator_end,
                 text=row.text,
             )
-        return list(best.values())
+        return sorted(best.values(), key=lambda hit: (-hit.score, hit.path))
 
 
 def _describe(model: IndexModel) -> str:

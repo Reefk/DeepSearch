@@ -133,6 +133,27 @@ def test_a_file_scores_as_its_best_chunk(
     assert [hit.score for hit in hits] == pytest.approx([0.9, 0.8], abs=2e-3)
 
 
+def test_equal_scores_are_ordered_by_path_whatever_the_order_added(
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
+) -> None:
+    """Two runs of the same evaluation must give the same numbers (Phase 2)."""
+    for name in ("c.txt", "a.txt", "best.txt", "b.txt"):
+        add_file(conn, index, name, [0.9 if name == "best.txt" else 0.7])
+
+    assert names(search.search(QUERY)) == ["best.txt", "a.txt", "b.txt", "c.txt"]
+    assert names(search.search(QUERY, top=2)) == ["best.txt", "a.txt"]
+
+
+def test_between_equal_chunks_the_result_points_at_the_first(
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
+) -> None:
+    ids = add_file(conn, index, "repeats.txt", [0.4, 0.8, 0.8])
+
+    (hit,) = search.search(QUERY)
+
+    assert (hit.chunk_id, hit.locator_start) == (ids[1], 2)
+
+
 def test_the_result_points_at_the_best_chunk(
     conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:

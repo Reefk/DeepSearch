@@ -390,7 +390,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - plus a per-file text cap for the keyword index (Kensaku reads at most 4 MB of text per file).
 
   Decided in an ADR-004 amendment, and per profile in ADR-011 if the caps differ.
-- [ ] **Repeatable order:** results with equal scores are ordered by path (today they keep the
+- [x] **Repeatable order:** results with equal scores are ordered by path (today they keep the
   index's order), so two runs of the same evaluation give the same numbers.
 - [ ] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
   vectors between files with the same content hash changes the database layout, and this phase's model

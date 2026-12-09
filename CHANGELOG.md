@@ -11,6 +11,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   always returns the true top results; 776 bytes per chunk on disk at 384 dimensions. Equal scores
   come back in chunk-id order. `vector_index.kind` (`auto` / `hnsw` / `exact`) picks the kind of a
   new index; a saved index opens as the kind its file holds.
+- Repeatable results: files with equal scores are ordered by path, and a file's equal chunks by
+  chunk id, so the same query gives the same results every run.
+- `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
+  indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 
 ### Fixed
 - DeepSearch works when Windows Smart App Control blocks usearch (seen on the dev machine on

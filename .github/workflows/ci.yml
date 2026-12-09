@@ -97,6 +97,52 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: uv run python -m pytest -m "integration or model"
 
+  # Search quality must not fall: evaluate the test corpus with the real model and compare with
+  # eval/baseline.json. More than 2 points down on nDCG@10 or Recall@10 fails the run. The
+  # baseline changes only deliberately, in its own commit with before/after numbers (CLAUDE.md §4).
+  quality-gate:
+    name: quality gate (real model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      - name: Evaluate the test corpus (offline)
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: >
+          uv run python -m deepsearch eval
+          --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
+          --name ci --out eval-ci
+
+      - name: Compare with the baseline
+        shell: bash
+        run: uv run python -m deepsearch eval compare eval/baseline.json eval-ci/*-ci.json --max-drop 0.02
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-gate-report
+          path: eval-ci/
+
   secrets:
     name: secret scan (gitleaks, full history)
     runs-on: ubuntu-latest

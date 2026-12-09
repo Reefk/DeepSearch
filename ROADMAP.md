@@ -405,7 +405,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   without running the model, to learn how much text there really is (office files are mostly images
   and formatting); with the measured speed, it decides whether ONNX int8 is required or a bonus. The
   same count feeds Phase 11's size estimates.
-- [ ] `eval/baseline.json`: baseline metrics on the fixture corpus.
+- [x] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**
 - Unit: metrics against hand calculations, including edge cases (no relevant docs, a single relevant

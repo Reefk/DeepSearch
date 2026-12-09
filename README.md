@@ -45,7 +45,7 @@ Windows with Smart App Control on.
 uv sync
 uv run python -m deepsearch --version
 uv run ruff check . && uv run ruff format --check . && uv run pyright
-uv run python -m pytest -m "unit or integration or e2e"
+uv run python -m pytest -m "unit or integration or e2e or model"
 ```
 
 Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·

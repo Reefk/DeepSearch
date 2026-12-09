@@ -291,7 +291,7 @@ quality gate in CI.
 almost every later decision (model, chunk size, storage profiles, score threshold) is measured on it.
 
 **Tasks**
-- [ ] **First step** (owner, 2026-12-08): add the `model` pytest marker (tests that load the real
+- [x] **First step** (owner, 2026-12-08): add the `model` pytest marker (tests that load the real
   model; the CI real-model job runs them) to CLAUDE.md §4's marker list and to the local-checks
   command, so the rules match what the code and CI already do.
 - [ ] `queries.jsonl` format:

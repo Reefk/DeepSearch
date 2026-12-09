@@ -61,7 +61,7 @@ DEFAULT_BRANCH: main
 - Repo creation happens once, in Phase 0:
   `gh auth status` → ask the owner **public or private** → `gh repo create <name> --<visibility> --source . --remote origin --push`.
 - Work directly on `main` (owner's choice). Therefore:
-  - **Never push without local checks green:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run python -m pytest -m "unit or integration or e2e"`
+  - **Never push without local checks green:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run python -m pytest -m "unit or integration or e2e or model"`
     (plus `e2e_ui` from Phase 4). Always `python -m pytest`, never the `pytest` launcher: Windows Smart
     App Control on the owner's machine blocks unsigned launcher `.exe`s (same for `deepsearch`).
   - After every push: `gh run watch` (or poll `gh run list`). If CI goes red, fixing it is the next task.
@@ -78,8 +78,10 @@ DEFAULT_BRANCH: main
 
 ## 4. Testing & CI rules
 - Every feature ships with tests at the levels listed for it in ROADMAP.md (unit / integration / e2e).
-- pytest markers: `unit`, `integration`, `e2e`, `e2e_ui`, `slow`. Unit tests use `FakeEmbedder`,
-  `FakeReranker` etc. — no model downloads, no network.
+- pytest markers: `unit`, `integration`, `e2e`, `e2e_ui`, `model`, `slow`. The level markers come
+  from the test's folder (`tests/conftest.py`). `model` marks tests that load the real embedding
+  model; CI runs them in the job that has the model cached, the other jobs skip them. Unit tests use
+  `FakeEmbedder`, `FakeReranker` etc. — no model downloads, no network.
 - **Never** delete, skip, `xfail`, or loosen a failing test to get green. If a test is wrong, explain why
   to the owner and fix it in a separate `test:` commit.
 - **Quality gate** (from Phase 2): `eval/baseline.json` is only updated deliberately, in its own commit,

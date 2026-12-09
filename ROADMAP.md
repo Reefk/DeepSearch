@@ -328,6 +328,14 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   queries (English for now; Hebrew queries are added in Phase 5), starting with ~30 written from real
   needs. Labeling by pooling: for each query, the runner shows the top results of several methods and
   the owner ticks the relevant ones. The README numbers come from it.
+  Progress (2026-12-09): 395 of the owner's files (studies, notes, project docs, downloads, CVs),
+  picked by a script that left out sensitive folders on purpose, plus 100 synthetic files on topics
+  the owner's files don't cover (pets, sport, cooking, home repairs, finance, space, geology…), with
+  near-neighbours and long PDFs, so the result is not proven only on the owner's own topics. 48
+  queries so far: 28 from the owner's edited list, 20 more by Claude in his style (approved). All
+  three models indexed the corpus (e5-small 11.5 min, Arctic 1 h 35 min, bge-m3 1 h 33 min for ~4,900
+  chunks). `eval pool` built the grading sheet from their top 10s: 952 files to grade. Next: the
+  owner grades, `eval grade`, then the comparison.
 - [ ] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
   follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 11
   storage profiles depend on it); models without it stay in only as a Hebrew-quality yardstick. Other

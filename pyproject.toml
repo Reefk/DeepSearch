@@ -80,6 +80,7 @@ strict = [
     "src/deepsearch/text",
     "src/deepsearch/search",
     "src/deepsearch/store",
+    "src/deepsearch/eval",
 ]
 
 # ---------------------------------------------------------------- pytest

@@ -294,7 +294,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
 - [x] **First step** (owner, 2026-12-08): add the `model` pytest marker (tests that load the real
   model; the CI real-model job runs them) to CLAUDE.md §4's marker list and to the local-checks
   command, so the rules match what the code and CI already do.
-- [ ] `queries.jsonl` format:
+- [x] `queries.jsonl` format:
   ```json
   {"id": "en-012", "query": "summary of the lecture on neural networks", "lang": "en",
    "type": "paraphrase", "author": "claude",

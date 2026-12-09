@@ -1,77 +1,133 @@
-"""The evaluation queries are well-formed and point at real files of the test corpus.
+"""The evaluation queries: the loader's checks, and the fixture set that uses it.
 
-Format (ROADMAP Phase 2), one JSON object per line of ``eval/queries/fixture-en.jsonl``::
-
-    {"id": "en-012", "query": "...", "lang": "en", "type": "paraphrase", "author": "claude",
-     "relevant": {"work/invoices/invoice-INV-2024-11.docx": 2}}
-
-``relevant`` maps a file (its path under ``tests/fixtures/corpus/en/``) to a grade: 2 = the
-answer, 1 = partly relevant. Files not listed count as 0. ``author`` records who wrote the query,
-so that queries written by Claude (who has read the documents) can be compared with the owner's.
+The format is described in ``src/deepsearch/eval/queries.py``.
 """
 
 import json
-import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from deepsearch.eval.queries import QUERY_TYPES, EvalQuery, QueryFileError, load_queries
+
 REPO = Path(__file__).parents[2]
 QUERIES_FILE = REPO / "eval" / "queries" / "fixture-en.jsonl"
 CORPUS = REPO / "tests" / "fixtures" / "corpus" / "en"
 
-KEYS = {"id", "query", "lang", "type", "author", "relevant"}
-TYPES = {
-    "keyword",  # words that appear in the answer
-    "paraphrase",  # the same meaning in other words
-    "identifier",  # an ID such as INV-2024-11
-    "file_name",  # words from the file's name or folder
-    "filter",  # with a condition such as a file type or a date (Phase 9)
-    "no_answer",  # nothing in the corpus answers it
-    "cross_lingual",  # Phase 5
-    "image",  # Phase 6
+GOOD: dict[str, Any] = {
+    "id": "en-001",
+    "query": "the invoice from the studio",
+    "lang": "en",
+    "type": "paraphrase",
+    "author": "owner",
+    "relevant": {"work/invoice.docx": 2, "work/notes.md": 1},
 }
 
 
-def load_queries() -> list[dict[str, Any]]:
-    lines = QUERIES_FILE.read_text(encoding="utf-8").splitlines()
-    return [json.loads(line) for line in lines if line.strip()]
+def write(tmp_path: Path, *lines: dict[str, Any] | str) -> Path:
+    path = tmp_path / "queries.jsonl"
+    text = [line if isinstance(line, str) else json.dumps(line) for line in lines]
+    path.write_text("\n".join(text) + "\n", encoding="utf-8")
+    return path
 
 
-QUERIES = load_queries()
+def changed(**fields: Any) -> dict[str, Any]:
+    return {**GOOD, **fields}
 
 
-def test_ids_are_unique() -> None:
-    ids = [query["id"] for query in QUERIES]
-    assert len(ids) == len(set(ids))
+# --- The fixture set ---
 
 
-@pytest.mark.parametrize("query", QUERIES, ids=lambda query: str(query.get("id")))
-def test_query_is_well_formed(query: dict[str, Any]) -> None:
-    assert set(query) == KEYS
-    assert re.fullmatch(r"en-\d{3}", query["id"])
-    assert query["query"].strip() == query["query"] != ""
-    assert query["lang"] == "en"
-    assert query["type"] in TYPES
-    assert query["author"] in {"claude", "owner"}
-
-    relevant: dict[str, int] = query["relevant"]
-    if query["type"] == "no_answer":
-        assert relevant == {}
-    else:
-        assert 2 in relevant.values(), "an answerable query needs at least one answer (grade 2)"
-    assert set(relevant.values()) <= {1, 2}
-    for path in relevant:
-        assert "\\" not in path and not path.startswith("/"), path
-        assert (CORPUS / path).is_file(), f"not in the test corpus: {path}"
+def test_the_fixture_queries_load_and_point_at_real_files() -> None:
+    queries = load_queries(QUERIES_FILE, corpus=CORPUS)
+    assert len(queries) >= 50
 
 
-def test_the_set_covers_the_query_types_of_phase_1() -> None:
-    counts = Counter(query["type"] for query in QUERIES)
+def test_the_fixture_set_covers_the_query_types_of_phase_1() -> None:
+    counts = Counter(query.type for query in load_queries(QUERIES_FILE))
     assert counts["keyword"] >= 5
     assert counts["paraphrase"] >= 10
     assert counts["identifier"] >= 4
     assert counts["file_name"] >= 3
     assert counts["no_answer"] >= 5
+
+
+# --- The loader ---
+
+
+def test_a_good_file_loads(tmp_path: Path) -> None:
+    no_answer = changed(id="en-002", type="no_answer", relevant={})
+
+    queries = load_queries(write(tmp_path, GOOD, "", no_answer))  # blank lines are skipped
+
+    assert queries == [
+        EvalQuery(
+            "en-001",
+            "the invoice from the studio",
+            "en",
+            "paraphrase",
+            "owner",
+            {"work/invoice.docx": 2, "work/notes.md": 1},
+        ),
+        EvalQuery("en-002", "the invoice from the studio", "en", "no_answer", "owner", {}),
+    ]
+
+
+def test_hebrew_queries_and_paths_load(tmp_path: Path) -> None:
+    hebrew = changed(id="he-001", query="חשבונית מהסטודיו", lang="he", relevant={"עבודה/א.docx": 2})
+    assert load_queries(write(tmp_path, hebrew))[0].relevant == {"עבודה/א.docx": 2}
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("{not json", "not valid JSON"),
+        ("[1, 2]", "must be a JSON object"),
+        ({k: v for k, v in GOOD.items() if k != "author"}, r"missing: \['author'\]"),
+        (changed(extra=1), r"unknown: \['extra'\]"),
+        (changed(id="EN-1"), "the id must look like en-012"),
+        (changed(query=" padded "), "without spaces at its ends"),
+        (changed(query=""), "without spaces at its ends"),
+        (changed(lang="fr"), "lang must be one of"),
+        (changed(type="vibes"), "type must be one of"),
+        (changed(author="gpt"), "author must be one of"),
+        (changed(relevant=["a.txt"]), "relevant must be an object"),
+        (changed(relevant={"work\\a.txt": 2}), "with '/'"),
+        (changed(relevant={"/etc/a.txt": 2}), "with '/'"),
+        (changed(relevant={"../a.txt": 2}), "can't leave the corpus"),
+        (changed(relevant={"a.txt": 3}), "grades are 1 or 2"),
+        (changed(relevant={"a.txt": True}), "grades are 1 or 2"),
+        (changed(relevant={"a.txt": 1}), "needs at least one answer"),
+        (changed(type="no_answer"), "can't have relevant files"),
+    ],
+)
+def test_mistakes_are_refused_with_the_line_number(
+    tmp_path: Path, line: dict[str, Any] | str, message: str
+) -> None:
+    path = write(tmp_path, changed(id="en-000"), line)
+
+    with pytest.raises(QueryFileError, match="queries.jsonl, line 2: .*" + message):
+        load_queries(path)
+
+
+def test_an_id_used_twice_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(QueryFileError, match="line 2: the id en-001 is used twice"):
+        load_queries(write(tmp_path, GOOD, GOOD))
+
+
+def test_with_a_corpus_every_relevant_file_must_exist(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus"
+    (corpus / "work").mkdir(parents=True)
+    (corpus / "work" / "invoice.docx").write_bytes(b"")
+    path = write(tmp_path, GOOD)
+
+    with pytest.raises(QueryFileError, match=r"not in the corpus: work/notes\.md"):
+        load_queries(path, corpus=corpus)
+    (corpus / "work" / "notes.md").write_text("", encoding="utf-8")
+    assert len(load_queries(path, corpus=corpus)) == 1
+
+
+def test_the_known_types_include_the_later_phases() -> None:
+    assert {"cross_lingual", "image", "no_answer"} <= set(QUERY_TYPES)

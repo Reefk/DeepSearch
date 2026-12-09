@@ -13,6 +13,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   new index; a saved index opens as the kind its file holds.
 - Repeatable results: files with equal scores are ordered by path, and a file's equal chunks by
   chunk id, so the same query gives the same results every run.
+- `deepsearch.eval`: a checked loader for the evaluation queries (`queries.py`, mistakes named
+  by line) and the metrics Recall@k, MRR@10, nDCG@10 (graded) and latency percentiles
+  (`metrics.py`), tested against hand calculations.
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 

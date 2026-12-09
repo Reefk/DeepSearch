@@ -55,7 +55,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 |---|---|---|---|---|
 | 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
-| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ⬜ |
+| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | 🚧 |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ⬜ |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
@@ -341,6 +341,9 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - EmbeddingGemma 2 (Apache 2.0) — the simplest option: one model for text and images (Phase 6),
     in one vector space. Test it first; replace only the text model if the evaluation shows a gap;
   - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024);
+  - granite-embedding-311m-multilingual-r2 (Apache 2.0; added by the owner, 2026-12-09, from the
+    Phase 2 radar): Hebrew is one of its 52 "enhanced retrieval" languages, Matryoshka 768–128,
+    32k-token input, no query/passage prefix;
   - a static model (Model2Vec "potion", multilingual; from the Kensaku review, 2026-12-07): a lookup
     table instead of a neural network, so it embeds many times faster but ignores context. Not a
     default candidate: measured (Recall@10, nDCG@10, chunks/s, size on disk, license; its
@@ -392,6 +395,8 @@ almost every later decision (model, chunk size, storage profiles, score threshol
 - [ ] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
   vectors between files with the same content hash changes the database layout, and this phase's model
   switch forces a full re-index anyway, so it is the cheapest moment. Results would list every location.
+  **Decided (owner, 2026-12-09): share them** — one copy of the chunks and vectors per content, every
+  location listed in the results (ADR-006). Built just before the re-index with the chosen model.
 - [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
   (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
   and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is

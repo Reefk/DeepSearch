@@ -44,3 +44,4 @@ playwright-report/
 .idea/
 .DS_Store
 Thumbs.db
+bench/

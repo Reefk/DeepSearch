@@ -68,12 +68,12 @@ allowed-confusables = ["י"]
 
 # ---------------------------------------------------------------- pyright
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
-# The fixture generator is imported by tests (see pytest pythonpath).
-extraPaths = ["tests/fixtures"]
+# Test helpers and the measuring scripts are imported by tests (see pytest pythonpath).
+extraPaths = ["tests/fixtures", "scripts"]
 typeCheckingMode = "standard"
 # CLAUDE.md §5: strict on the core logic packages.
 strict = [
@@ -86,8 +86,8 @@ strict = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--import-mode=importlib"]
-# Lets tests import the corpus generator in tests/fixtures/.
-pythonpath = ["tests/fixtures"]
+# Lets tests import the helpers in tests/fixtures/ and the measuring scripts in scripts/.
+pythonpath = ["tests/fixtures", "scripts"]
 # Markers are applied automatically from the test's folder (see tests/conftest.py).
 markers = [
     "unit: pure logic, no models, no network (Fake* doubles)",

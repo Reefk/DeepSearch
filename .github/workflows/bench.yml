@@ -1,0 +1,59 @@
+name: Vector index benchmark
+
+# Times the exact and HNSW vector indexes on the same machine (Phase 2, ADR-003's proposed
+# amendment). Started by hand from the Actions tab or `gh workflow run bench.yml`, never on push:
+# it takes up to an hour. The owner's laptop can't run the HNSW half while Windows Smart App
+# Control blocks usearch, so both halves run here for a fair comparison.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sizes:
+        description: "Index sizes in chunks, space-separated"
+        default: "50000 200000 500000 1000000"
+      hnsw_max:
+        description: "Largest HNSW size (it adds on one thread, ~2 ms per vector)"
+        default: "500000"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13" # keep in step with the local uv
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Run the benchmark
+        shell: bash
+        env:
+          SIZES: ${{ inputs.sizes }}
+          HNSW_MAX: ${{ inputs.hnsw_max }}
+        run: |
+          mkdir -p bench
+          # SIZES is split into separate numbers on purpose (no quotes).
+          uv run python scripts/bench_vectors.py --sizes $SIZES --hnsw-max "$HNSW_MAX" \
+            --out "bench/vectors-${{ matrix.os }}.json" | tee "bench/vectors-${{ matrix.os }}.md"
+
+      - name: Show the table on the run page
+        shell: bash
+        run: cat "bench/vectors-${{ matrix.os }}.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-vectors-${{ matrix.os }}
+          path: bench/

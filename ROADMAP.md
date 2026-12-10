@@ -400,6 +400,11 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   (Matryoshka 256) and 1-byte vectors (int8) in the vector index (exact by default): disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
+  Measured (2026-12-10, `scripts/bench_vector_size.py`, arctic, exact search): int8 costs nothing at
+  any length; 512 numbers cost nothing (private corpus nDCG@10 0.891 = full length; test corpus
+  0.981 vs 0.974); 256 costs 4 points on the private corpus (0.849) and 2.5 on the test corpus;
+  binary costs 3–4 points. Per GB of plain text: 1024 × float16 1,472 MB (today), 512 × int8
+  375 MB, 256 × int8 192 MB, 1024 × binary 97 MB. Owner's decision pending.
 - [x] **Exact search vs HNSW** (owner, 2026-12-07, from the Kensaku review; done first in this
   phase, because an exact index is also the reference HNSW is measured against). Exact search
   compares the query with every vector: always the true top 10, nothing to build, and a file that

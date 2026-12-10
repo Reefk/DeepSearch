@@ -46,6 +46,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 
+- `scripts/bench_vector_size.py`: index size against search quality on an index already built —
+  shorter vectors (Matryoshka) × float16 / int8 / binary numbers; only the queries are embedded.
+
 ### Changed
 - **The default embedding model is snowflake-arctic-embed-l-v2.0** (ADR-005): best on the private
   corpus (nDCG@10 0.891 against e5-small's 0.790) and on English questions about Hebrew files

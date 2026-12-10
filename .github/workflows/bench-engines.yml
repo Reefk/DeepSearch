@@ -1,0 +1,59 @@
+name: Engine speed benchmark
+
+# Indexing speed of the model + engine variants (ROADMAP task 14, "runs on ordinary PCs"):
+# GitHub's machines are a second kind of CPU next to the dev laptop. Started by hand from the
+# Actions tab or `gh workflow run bench-engines.yml`, never on push: it downloads ~4.5 GB of
+# models and takes up to an hour.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Turns per variant (the table shows the median)"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13" # keep in step with the local uv
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies, with the ONNX engine
+        run: uv sync --locked --extra onnx
+
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-bench-engines-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Run the benchmark
+        shell: bash
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          mkdir -p bench
+          uv run python scripts/bench_engines.py --rounds "$ROUNDS" | tee "bench/engines-${{ matrix.os }}.md"
+
+      - name: Show the table on the run page
+        shell: bash
+        run: cat "bench/engines-${{ matrix.os }}.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-engines-${{ matrix.os }}
+          path: bench/

@@ -81,6 +81,14 @@ def test_a_query_no_method_answered_has_an_empty_pool() -> None:
     assert merge([Q1, Q2], {"e5": {"en-001": [Hit("a.txt", "a")]}})["en-002"] == []
 
 
+def test_a_snippet_drops_the_files_own_title_marks_but_keeps_other_hashes() -> None:
+    text = "# Plan\n\n## Costs and the #1 issue C# fixes"
+
+    pools = merge([Q1], {"e5": {"en-001": [Hit("a.md", text)]}})
+
+    assert pools["en-001"][0].snippet == "Plan Costs and the #1 issue C# fixes"
+
+
 # --- the sheet ---------------------------------------------------------------------------------
 
 

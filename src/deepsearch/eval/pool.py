@@ -290,6 +290,11 @@ def dump_queries(queries: Sequence[EvalQuery]) -> str:
     return "\n".join(lines) + "\n"
 
 
+_TITLE_MARK = re.compile(r"(?:(?<=\s)|^)\\?#{1,6}\s+")
+"""A Markdown title mark (``## ``) inside a file's text: dropped, or the editor shows the snippet
+as one of the sheet's own titles."""
+
+
 def _snippet(text: str) -> str:
-    flat = " ".join(text.split())
+    flat = _TITLE_MARK.sub("", " ".join(text.split()))
     return flat if len(flat) <= SNIPPET_CHARS else flat[: SNIPPET_CHARS - 1].rstrip() + "…"

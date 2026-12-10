@@ -12,11 +12,16 @@ evaluations work this way), and the reason for pooling several different methods
 answers the others miss. A method added later is pooled again; grades already given are kept, so
 only its new files need grading.
 
-The sheet, one section per query::
+The sheet, one section per query; only the ``- [ ]`` lines are read back, the rest is for the
+reader::
 
-    ## en-003: notes from the statistics exam
+    ## Question en-003: notes from the statistics exam
+
+    **Answer:** `studies/stats/exam-2021.pdf`
+
     - [ ] Nothing here answers it
-    - [2] `studies/stats/exam-2021.pdf` (e5-small #1, arctic #2)
+    - [2] `studies/stats/exam-2021.pdf`
+      Found by: e5-small #1, arctic #2
       > The exam covers hypothesis tests and confidence intervals...
 
 The paths are between backticks, so a path can't contain one (``SheetError``).
@@ -138,10 +143,14 @@ def write_sheet(
     lines = [
         f"# Grading sheet: {queries_file}",
         "",
-        f"Pooled from {', '.join(methods)} (top {top} each).",
+        "**How to read it.** Each *Question* is one search. Under it are the files the models"
+        f" ({', '.join(methods)}; top {top} each) found for it, best first. Each file shows which"
+        " model found it at which rank (#1 = top), and a piece of its text.",
         "",
-        "Grade each file between the brackets: **2** = the answer, **1** = partly relevant,"
-        " empty = not relevant. If no file answers the question, put an **x** in its first line.",
+        "**How to grade.** Between the brackets before each file: **2** = this file is the"
+        " answer, **1** = partly relevant, empty = not relevant. If no file answers the question,"
+        f" put **x** on '{NOTHING}'. Files already marked come first, and *Answer* repeats them.",
+        "",
         "When done: `python -m deepsearch eval grade <this sheet> --queries <queries file>"
         " --corpus <corpus folder>`.",
     ]
@@ -150,21 +159,33 @@ def write_sheet(
         pool = list(pools.get(query.id, []))
         pooled = {candidate.path for candidate in pool}
         pool += [Candidate(path, "") for path in sorted(given.grades) if path not in pooled]
-        nothing = "x" if given.nothing else " "
-        lines += ["", f"## {query.id}: {query.query}", f"- [{nothing}] {NOTHING}"]
+        # Marked files first (2s, then 1s); the rest keep the pool's order (sorted is stable).
+        pool.sort(key=lambda candidate: -given.grades.get(candidate.path, 0))
+        lines += ["", "---", "", f"## Question {query.id}: {query.query}", ""]
+        lines += [_answer_line(given), "", f"- [{'x' if given.nothing else ' '}] {NOTHING}"]
         for candidate in pool:
             if "`" in candidate.path:
                 raise SheetError(f"a path with a backtick can't go in the sheet: {candidate.path}")
             grade = given.grades.get(candidate.path)
             where = ", ".join(f"{method} #{rank}" for method, rank in candidate.found)
-            line = f"- [{grade if grade else ' '}] `{candidate.path}`"
-            lines.append(f"{line} ({where})" if where else line)
+            lines.append(f"- [{grade if grade else ' '}] `{candidate.path}`")
+            lines.append(f"  Found by: {where or f'no method (not in any top {top})'}")
             if candidate.snippet:
                 lines.append(f"  > {candidate.snippet}")
     return "\n".join(lines) + "\n"
 
 
-_HEADING = re.compile(r"## ([a-z]{2}-\d{3,}): ")
+def _answer_line(given: Marks) -> str:
+    """The summary under a question: the files marked 2 when the sheet was written."""
+    if given.nothing:
+        return "**Answer:** nothing in the folder answers it."
+    answers = [f"`{path}`" for path, grade in sorted(given.grades.items()) if grade == 2]
+    if not answers:
+        return "**Answer:** not marked yet. Find it below and mark it 2."
+    return f"**Answer:** {', '.join(answers)}"
+
+
+_HEADING = re.compile(r"## Question ([a-z]{2}-\d{3,}): ")
 _ITEM = re.compile(r"- \[([^\]]*)\] (.*)")
 _PATH = re.compile(r"`([^`]+)`")
 

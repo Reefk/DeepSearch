@@ -98,23 +98,37 @@ def sheet(marks: dict[str, Marks] | None = None) -> str:
 def test_the_sheet_lists_each_query_with_its_pool_ungraded() -> None:
     text = sheet()
 
-    assert "Pooled from e5, arctic (top 10 each)." in text
-    assert "## en-001: question en-001\n- [ ] Nothing here answers it\n" in text
-    assert "- [ ] `a.txt` (e5 #1, arctic #1)\n  > alpha\n" in text
-    assert "- [ ] `notes/(1) d.md` (e5 #2)\n  > delta\n" in text
+    assert "(e5, arctic; top 10 each)" in text
+    assert (
+        "## Question en-001: question en-001\n\n"
+        "**Answer:** not marked yet. Find it below and mark it 2.\n\n"
+        "- [ ] Nothing here answers it\n"
+    ) in text
+    assert "- [ ] `a.txt`\n  Found by: e5 #1, arctic #1\n  > alpha\n" in text
+    assert "- [ ] `notes/(1) d.md`\n  Found by: e5 #2\n  > delta\n" in text
     assert read_sheet(text) == {"en-001": Marks({}), "en-002": Marks({})}
 
 
 def test_grades_given_before_are_filled_in_even_for_files_not_found_this_time() -> None:
     text = sheet({"en-001": Marks({"a.txt": 2, "c.txt": 1}), "en-002": Marks({}, nothing=True)})
 
-    assert "- [2] `a.txt` (e5 #1, arctic #1)" in text
-    assert "- [1] `c.txt`\n" in text  # no method found it this time: kept, without a snippet
-    assert "## en-002: question en-002\n- [x] Nothing here answers it" in text
+    assert "**Answer:** `a.txt`\n" in text
+    assert "- [2] `a.txt`\n  Found by: e5 #1, arctic #1" in text
+    # No method found it this time: kept, without a snippet.
+    assert "- [1] `c.txt`\n  Found by: no method (not in any top 10)\n" in text
+    assert "**Answer:** nothing in the folder answers it.\n\n- [x] Nothing here answers it" in text
     assert read_sheet(text) == {
         "en-001": Marks({"a.txt": 2, "c.txt": 1}),
         "en-002": Marks({}, nothing=True),
     }
+
+
+def test_marked_files_come_first_the_answers_before_the_partly_relevant() -> None:
+    text = sheet({"en-001": Marks({"notes/(1) d.md": 2, "c.txt": 1})})
+    first = text[text.index("## Question en-001") : text.index("## Question en-002")]
+
+    order = [first.index(f"`{path}`\n") for path in ("notes/(1) d.md", "c.txt", "a.txt")]
+    assert order == sorted(order)
 
 
 def test_marks_are_read_with_spaces_and_capitals_and_zero_means_not_relevant() -> None:
@@ -134,7 +148,7 @@ def test_marks_are_read_with_spaces_and_capitals_and_zero_means_not_relevant() -
         ("- [ ] `a.txt`", "- [3] `a.txt`", r"line \d+: a grade is 2, 1 or empty, got \[3\]"),
         ("- [ ] `a.txt`", "- [ ] a.txt", r"line \d+: expected a file path between backticks"),
         (f"- [ ] {NOTHING}", f"- [2] {NOTHING}", r"line \d+: put x or nothing"),
-        ("## en-002:", "## en-001:", r"line \d+: en-001 appears twice"),
+        ("## Question en-002:", "## Question en-001:", r"line \d+: en-001 appears twice"),
     ],
 )
 def test_a_mistake_in_the_sheet_names_its_line(old: str, new: str, message: str) -> None:

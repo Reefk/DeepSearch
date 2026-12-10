@@ -28,8 +28,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   --config A --config B` searches every query with each configuration and writes one Markdown
   grading sheet with each query's merged top files (who found them, at which rank, a snippet);
   `deepsearch eval grade SHEET --queries Q --corpus C` writes the grades into the queries file, and
-  saves nothing while a query is left ungraded. Grades already given are kept when pooling again.
-  `eval/configs/e5-small.yaml`, `arctic.yaml` and `bge-m3.yaml` select the model.
+  saves nothing while a query is left ungraded. Grades already given are kept when pooling again;
+  in the sheet, each question shows its *Answer* (the files marked 2) at the top, and the marked
+  files come first. `eval/configs/e5-small.yaml`, `arctic.yaml` and `bge-m3.yaml` select the model.
 - Quality gate in CI: the `quality-gate` job evaluates the test corpus with the real model and
   fails if nDCG@10 or Recall@10 falls more than 2 points below `eval/baseline.json` (first
   baseline: nDCG@10 0.947, Recall@10 0.990 with e5-small).

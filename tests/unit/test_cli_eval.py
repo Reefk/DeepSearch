@@ -225,9 +225,9 @@ def test_pool_writes_one_sheet_for_all_methods_and_keeps_each_index(workdir: Pat
     assert result.exit_code == 0, visible(result.output)
     assert "Pooled 2 queries from 2 methods: 4 files to grade." in visible(result.output)
     text = (workdir / "eval" / "queries" / "q-grading.md").read_text(encoding="utf-8")
-    assert "Pooled from a, b (top 10 each)." in text
-    assert "## en-001: tomato basil\n- [ ] Nothing here answers it\n" in text
-    assert "`home/tomato_soup.md` (a #" in text and ", b #" in text
+    assert "(a, b; top 10 each)" in text
+    assert "## Question en-001: tomato basil\n" in text
+    assert "`home/tomato_soup.md`\n  Found by: a #" in text and ", b #" in text
     for name in ("a", "b"):
         assert (workdir / "eval" / "cache" / name / "index.db").is_file()
 
@@ -239,7 +239,7 @@ def test_grade_writes_the_marks_into_the_queries_file(workdir: Path) -> None:
     sheet = queries.with_name("q-grading.md")
     text = sheet.read_text(encoding="utf-8")
     text = text.replace("- [ ] `home/tomato_soup.md`", "- [2] `home/tomato_soup.md`", 1)
-    second = text.index("## en-002")
+    second = text.index("## Question en-002")
     text = text[:second] + text[second:].replace("- [ ] Nothing", "- [x] Nothing", 1)
     sheet.write_text(text, encoding="utf-8")
 

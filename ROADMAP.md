@@ -22,6 +22,13 @@ Search inside recordings moved to [Future additions](#future-additions) ([ADR-00
   non-commercial licenses (CC BY-NC, e.g. the Jina models) are allowed (owner's decision, ADR-014). If
   it ever becomes commercial, every non-commercial model must be replaced, which means a full re-index.
 - Personal files, model weights and `.env` files never go into git.
+- **Runs on ordinary PCs** (owner, 2026-12-10: other people will use it): Windows, macOS and Linux,
+  Intel, AMD and ARM, with or without a graphics card. Nothing requires a GPU or a special chip
+  feature (AMX, BF16, AVX-512). Speedups that help every machine come first (a smaller model, int8
+  on ONNX Runtime); hardware-specific ones (a GPU, OpenVINO) are optional extras that switch on by
+  themselves when present. Defaults such as thread count and batch size are detected on each PC,
+  not tuned for the dev laptop, and speed is measured on more than one kind of machine (the CI
+  runners are the second one).
 - A phase isn't done without green tests in CI and an updated Vault.
 
 ## Language strategy
@@ -462,6 +469,16 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   without running the model, to learn how much text there really is (office files are mostly images
   and formatting); with the measured speed, it decides whether ONNX int8 is required or a bonus. The
   same count feeds Phase 11's size estimates.
+  **Plan (owner, 2026-12-10), under the "runs on ordinary PCs" rule:** measure first the two
+  speedups that help every machine: (a) ONNX Runtime with int8 for arctic-l, and (b)
+  snowflake-arctic-embed-m-v2.0 (same family, multilingual, Matryoshka, about a third of arctic-l's
+  core math), on the dev laptop and on a CI runner. Pass rule: at most ~0.02 lower nDCG@10 on the
+  private corpus (the noise level) and no real drop on the cross-lingual questions. Checked and
+  dropped for this hardware rule: BF16 / AMX (server chips only; 16-bit already ran up to 10× slower
+  on the dev CPU), unpadding (needs GPU kernels; chunks are filled to ~400 tokens and embedded per
+  file, so little padding is left) and arctic-embed-xs (English only). Later, if needed: dropping
+  the top layers (measured without fine-tuning), Model2Vec as a fast first pass or Economy mode, a
+  GPU or OpenVINO as automatic extras.
 - [x] `eval/baseline.json`: baseline metrics on the fixture corpus.
 
 **Tests**

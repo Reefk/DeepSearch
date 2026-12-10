@@ -36,8 +36,10 @@ jobs:
           version: "0.13.13" # keep in step with the local uv
           enable-cache: true
 
+      # With the optional ONNX engine (deepsearch[onnx]), so pyright checks its code against
+      # onnxruntime's real types.
       - name: Install Python 3.12 and locked dependencies
-        run: uv sync --locked
+        run: uv sync --locked --extra onnx
 
       # Same hooks as local commits (whitespace, EOF, large files, private keys, ruff).
       # Once per run is enough; they are OS-independent.

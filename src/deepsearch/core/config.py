@@ -109,6 +109,30 @@ class ModelSettings(_Section):
     """Size of the stored vectors: the model's full size or one of its Matryoshka sizes. Unset: the
     model's default (arctic: 512, ADR-011 amendment). Changing it embeds every file again."""
     device: Literal["auto", "cpu", "cuda"] = "auto"
+    """PyTorch only (``backend: torch``); ONNX Runtime runs on the CPU."""
+    backend: Literal["torch", "onnx"] = "torch"
+    """What runs the model: PyTorch (through sentence-transformers) or ONNX Runtime, with a
+    ready-made ``.onnx`` file from the model's repository (``deepsearch[onnx]``). Both give the
+    same kind of vectors, but not the exact same numbers, so changing it means indexing everything
+    again."""
+    onnx_file: str = "onnx/model_int8.onnx"
+    """For ``backend: onnx``: the file in the model's repository, e.g. ``onnx/model.onnx`` (32-bit
+    numbers) or ``onnx/model_int8.onnx`` (1-byte numbers: about 4x smaller, faster on most
+    CPUs)."""
+    threads: int | None = Field(default=None, ge=1)
+    """CPU threads for the model. Unset: the library's own choice (about one per core)."""
+
+    @property
+    def engine(self) -> str:
+        """What runs the model, as recorded with the index: ``torch``, or ``onnx`` and the file."""
+        return "torch" if self.backend == "torch" else f"onnx {self.onnx_file}"
+
+    @model_validator(mode="after")
+    def _check_onnx_file(self) -> Self:
+        path = self.onnx_file
+        if not path.endswith(".onnx") or path.startswith(("/", "\\")) or ".." in path.split("/"):
+            raise ValueError("onnx_file must be a .onnx file inside the model's repository")
+        return self
 
 
 class StorageSettings(_Section):

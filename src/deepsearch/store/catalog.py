@@ -27,7 +27,10 @@ ChunkIds = npt.NDArray[np.int64]
 
 _BATCH = 500
 """Chunk ids per ``IN (...)`` query, well under SQLite's limit on query parameters."""
-_MODEL_KEYS = ("embed_model", "embed_revision", "embed_dims")
+_MODEL_KEYS = ("embed_model", "embed_revision", "embed_dims", "embed_engine")
+LEGACY_ENGINE = "torch"
+"""The engine of an index made before ``embed_engine`` was recorded (2026-12-10): all were
+PyTorch."""
 
 
 class FileStatus(StrEnum):
@@ -111,17 +114,21 @@ class IndexModel:
     name: str
     revision: str
     dims: int
+    engine: str = LEGACY_ENGINE
+    """What ran the model (``ModelSettings.engine``): PyTorch and an int8 ONNX file give slightly
+    different vectors for the same text, so they don't mix in one index either."""
 
     def as_meta(self) -> dict[str, str]:
-        return dict(zip(_MODEL_KEYS, (self.name, self.revision, str(self.dims)), strict=True))
+        values = (self.name, self.revision, str(self.dims), self.engine)
+        return dict(zip(_MODEL_KEYS, values, strict=True))
 
 
 def index_model(conn: sqlite3.Connection) -> IndexModel | None:
     """The model of the stored vectors, or ``None`` if nothing was ever indexed."""
-    name, revision, dims = (get_meta(conn, key) for key in _MODEL_KEYS)
+    name, revision, dims, engine = (get_meta(conn, key) for key in _MODEL_KEYS)
     if name is None or revision is None or dims is None:
         return None
-    return IndexModel(name, revision, int(dims))
+    return IndexModel(name, revision, int(dims), engine or LEGACY_ENGINE)
 
 
 def status_counts(conn: sqlite3.Connection) -> dict[FileStatus, int]:

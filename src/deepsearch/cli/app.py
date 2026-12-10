@@ -41,6 +41,7 @@ from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.onnx import OnnxEmbedder, download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, download_model
 from deepsearch.search.semantic import SearchError, SemanticSearch
@@ -215,9 +216,14 @@ def _settings(err: Console) -> Settings:
 def _load_embedder(settings: Settings) -> Embedder:
     """The configured model, from the local cache (``deepsearch models download`` puts it there).
     Tests replace this function with one that returns a fake model."""
-    spec = get_model(settings.models.embedder)
+    models = settings.models
+    spec = get_model(models.embedder)
+    if models.backend == "onnx":
+        return OnnxEmbedder.load(
+            spec, onnx_file=models.onnx_file, dims=models.dims, threads=models.threads
+        )
     return SentenceTransformerEmbedder.load(
-        spec, dims=settings.models.dims, device=settings.models.device
+        spec, dims=models.dims, device=models.device, threads=models.threads
     )
 
 
@@ -511,13 +517,17 @@ def models_download(
 ) -> None:
     """Download an embedding model, at the version pinned in the model registry."""
     try:
-        spec = get_model(name or load_settings().models.embedder)
+        models = load_settings().models
+        spec = get_model(name or models.embedder)
         license_note = "" if spec.commercial_use else ", non-commercial use only"
         typer.echo(
             f"Downloading {spec.name} (version {spec.revision[:7]}, "
             f"license {spec.license}{license_note})..."
         )
-        download_model(spec)
+        if models.backend == "onnx":
+            download_onnx_model(spec, models.onnx_file)
+        else:
+            download_model(spec)
     except (ConfigError, ModelError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc

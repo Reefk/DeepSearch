@@ -1,0 +1,5 @@
+# Evaluation variant: snowflake-arctic-embed-l-v2.0 run by ONNX Runtime from its int8 file (task 14).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx

@@ -54,8 +54,16 @@ models:
   # Size of the stored vectors: the model's full size or one of its shorter (Matryoshka) sizes.
   # Unset: the model's default (arctic: 512 of 1024). Changing it means indexing everything again.
   # dims: 512
-  # auto | cpu | cuda
+  # auto | cpu | cuda (PyTorch only)
   device: auto
+  # What runs the model: torch (PyTorch) or onnx (ONNX Runtime, `uv sync --extra onnx`), with a
+  # ready-made file from the model's repository. Changing either means indexing everything again.
+  backend: torch
+  # For backend onnx: onnx/model_int8.onnx (1-byte numbers, smaller and faster on most CPUs) or
+  # onnx/model.onnx (32-bit). `deepsearch models download` fetches the configured file.
+  onnx_file: onnx/model_int8.onnx
+  # CPU threads for the model. Unset: about one per core.
+  # threads: 6
 
 storage:
   db_path: data/deepsearch.db

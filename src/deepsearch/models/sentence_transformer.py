@@ -103,9 +103,14 @@ class SentenceTransformerEmbedder:
         dims: int | None = None,
         device: Device = "auto",
         batch_size: int = 32,
+        threads: int | None = None,
     ) -> "SentenceTransformerEmbedder":
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
         model = _load(spec, device=device, local_files_only=True)
+        if threads is not None:
+            import torch  # already imported by _load
+
+            torch.set_num_threads(threads)
         return cls(spec, model, dims=dims, batch_size=batch_size)
 
     @property
@@ -152,6 +157,11 @@ def download_model(spec: ModelSpec) -> None:
 
 
 def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedModel:
+    if spec.onnx_only:
+        raise ModelError(
+            f"{spec.name} runs only with ONNX Runtime: set models.backend to onnx (see the "
+            "model registry)"
+        )
     _hide_unloadable(UNNEEDED_LIBRARY)  # before transformers first looks for it
     try:
         # Slow imports: see the module docstring.

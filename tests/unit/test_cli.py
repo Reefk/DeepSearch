@@ -12,6 +12,7 @@ from deepsearch import __version__
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
 from deepsearch.core.config import ModelSettings, Settings
+from deepsearch.models.onnx import OnnxEmbedder
 from deepsearch.models.registry import MODELS, ModelError, ModelSpec
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 
@@ -66,7 +67,36 @@ def test_the_model_is_loaded_with_the_configured_vector_size(
     cli_app._load_embedder(Settings(models=ModelSettings(dims=256)))  # pyright: ignore[reportPrivateUsage]
     cli_app._load_embedder(Settings())  # pyright: ignore[reportPrivateUsage]
 
-    assert asked == [{"dims": 256, "device": "auto"}, {"dims": None, "device": "auto"}]
+    assert asked == [
+        {"dims": 256, "device": "auto", "threads": None},
+        {"dims": None, "device": "auto", "threads": None},
+    ]
+
+
+def test_the_onnx_backend_loads_the_configured_onnx_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[object] = []
+    monkeypatch.setattr(OnnxEmbedder, "load", lambda spec, **options: asked.append(options))
+    models = ModelSettings(backend="onnx", onnx_file="onnx/model.onnx", threads=6)
+
+    cli_app._load_embedder(Settings(models=models))  # pyright: ignore[reportPrivateUsage]
+
+    assert asked == [{"onnx_file": "onnx/model.onnx", "dims": None, "threads": 6}]
+
+
+def test_models_download_fetches_the_onnx_file_for_the_onnx_backend(
+    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    onnx_downloads: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        cli_app, "download_onnx_model", lambda spec, file: onnx_downloads.append((spec.name, file))
+    )
+    monkeypatch.setenv("DEEPSEARCH_MODELS__BACKEND", "onnx")
+
+    result = runner.invoke(app, ["models", "download"])
+
+    assert result.exit_code == 0, result.output
+    assert downloads == []  # not the PyTorch files
+    assert onnx_downloads == [("Snowflake/snowflake-arctic-embed-l-v2.0", "onnx/model_int8.onnx")]
 
 
 def test_models_download_fetches_the_configured_model(downloads: list[ModelSpec]) -> None:

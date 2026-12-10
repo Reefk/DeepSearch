@@ -20,6 +20,7 @@ from usearch_check import require_usearch
 from deepsearch.core.config import (
     ChunkingSettings,
     IndexSettings,
+    ModelSettings,
     Settings,
     StorageSettings,
     VectorIndexSettings,
@@ -640,6 +641,34 @@ def test_a_new_model_means_embedding_everything_again(
     assert report.embedded == 4
     assert get_meta(conn, changed) == stored
     assert_in_step(conn, settings, dims)
+
+
+def test_another_engine_means_embedding_everything_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    # PyTorch and an int8 ONNX file give slightly different vectors: they must not mix.
+    run(root, conn, settings)
+    onnx = settings.model_copy(update={"models": ModelSettings(backend="onnx")})
+
+    report = run(root, conn, onnx)
+
+    assert report.redo_all is not None
+    assert "embed_engine" in report.redo_all
+    assert report.embedded == 4
+    assert get_meta(conn, "embed_engine") == "onnx onnx/model_int8.onnx"
+
+
+def test_an_index_from_before_the_engine_was_recorded_is_kept(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    conn.execute("DELETE FROM meta WHERE key = 'embed_engine'")  # as an index made before
+    conn.commit()
+
+    report = run(root, conn, settings)  # PyTorch, as every index before was
+
+    assert report.redo_all is None
+    assert report.embedded == 0
 
 
 def test_new_chunk_sizes_mean_chunking_everything_again(

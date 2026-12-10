@@ -21,8 +21,9 @@ jobs:
           version: "0.13.13"
           enable-cache: true
 
+      # Optional extras too (deepsearch[onnx]): their licenses count as much as the core's.
       - name: Install locked dependencies
-        run: uv sync --locked
+        run: uv sync --locked --all-extras
 
       # Policy (CLAUDE.md §7): no GPL-family licenses, including LGPL and AGPL.
       # An exception needs an explicit decision (ADR), not a silent pass. Packages with an approved

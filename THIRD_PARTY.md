@@ -66,6 +66,17 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then DeepSearch falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
 | numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; blocked by Smart App Control on the dev machine since 2026-12-09 (see usearch). |
 
+### Optional: the ONNX engine (`deepsearch[onnx]`, `uv sync --extra onnx`)
+Task 14 (2026-12-10): `models.backend: onnx` runs a model's ready-made `.onnx` file instead of
+PyTorch. `optimum-onnx` (sentence-transformers' own ONNX route) was not added: every version needs
+transformers < 4.58, and we use 5.x. We don't need it: the model repositories ship the ONNX files.
+
+| Name | Version | License | Why |
+|---|---|---|---|
+| onnxruntime | 1.32.0 | MIT | Runs `.onnx` model files on the CPU (Windows, macOS, Linux; x86 and ARM), including int8 versions. Compiled; import-tested under Smart App Control (2026-12-10). |
+| flatbuffers | 25.12.19 | Apache-2.0 | (via onnxruntime) |
+| protobuf | 7.37.0 | BSD-3-Clause | (via onnxruntime) reads the `.onnx` file format |
+
 ### Development only
 | Name | Version | License | Why |
 |---|---|---|---|
@@ -99,6 +110,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | yes | Phase 1 default; since ADR-005 the model of the tests and CI (384 dims, 512 tokens, multilingual incl. Hebrew; small and fast). Registry: `src/deepsearch/models/registry.py`. |
 | bge-m3 | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) @ `5617a9f61b028005a4858fdac845db406aefb181` | MIT | yes | Hebrew yardstick for Phase 5 (ADR-005; no Matryoshka, so not the default). 1024 dims, 8k tokens. |
 | snowflake-arctic-embed-l-v2.0 | [Snowflake/snowflake-arctic-embed-l-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-l-v2.0) @ `ac6544c8a46e00af67e330e85a9028c66b8cfd9a` | Apache-2.0 | yes | **Default text embedding model** (ADR-005, 2026-12-10): 1024 dims (Matryoshka 256), 8k tokens, 74 languages incl. Hebrew. |
+| snowflake-arctic-embed-m-v2.0 | [Snowflake/snowflake-arctic-embed-m-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0) @ `95c2741480856aa9666782eb4afe11959938017f` | Apache-2.0 | yes | Task 14 speed candidate (2026-12-10): arctic-l's smaller sibling, 768 dims (Matryoshka 256), 8k tokens, multilingual. ONNX files only (`onnx_only`): its PyTorch version needs model code from its repository, which wasn't reviewed. |
 
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score

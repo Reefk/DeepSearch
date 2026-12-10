@@ -24,6 +24,11 @@ dependencies = [
 [project.scripts]
 deepsearch = "deepsearch.cli.app:app"
 
+[project.optional-dependencies]
+onnx = [
+    "onnxruntime>=1.32.0",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
 build-backend = "uv_build"

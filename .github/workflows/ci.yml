@@ -79,10 +79,11 @@ jobs:
           version: "0.13.13"
           enable-cache: true
 
+      # With the optional ONNX engine (deepsearch[onnx]), tested here against PyTorch.
       - name: Install Python 3.12 and locked dependencies
-        run: uv sync --locked
+        run: uv sync --locked --extra onnx
 
-      # The models (~470 MB for e5-small) are kept between runs. The pinned versions live in the
+      # The models (~470 MB for e5-small, ~470 MB more for its ONNX file) are kept between runs. The pinned versions live in the
       # registry, so changing a pin starts a new cache.
       - name: Hugging Face model cache
         uses: actions/cache@v6
@@ -93,6 +94,13 @@ jobs:
       # Also the CLI's own download path. With the cache restored it doesn't touch the network:
       # the files of a pinned version are found locally.
       - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      # tests/integration/test_onnx_model.py: the same model from its 32-bit ONNX file.
+      - name: Download the model's ONNX file
+        env:
+          DEEPSEARCH_MODELS__BACKEND: onnx
+          DEEPSEARCH_MODELS__ONNX_FILE: onnx/model.onnx
         run: uv run python -m deepsearch models download
 
       # Offline from here on: a test that tried to reach the network would fail.

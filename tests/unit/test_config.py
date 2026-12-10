@@ -96,6 +96,11 @@ def test_windows_path_in_env_var_is_kept_verbatim() -> None:
         ("vector_index:\n  connectivity: 2\n", "connectivity"),  # below the minimum of 4
         ("vector_index:\n  expansion_search: 0\n", "expansion_search"),
         ("vector_index:\n  save_every_minutes: 0\n", "save_every_minutes"),
+        ("models:\n  backend: tensorflow\n", "backend"),
+        ("models:\n  onnx_file: onnx/model.bin\n", "onnx_file"),  # not an .onnx file
+        ("models:\n  onnx_file: ../../secret.onnx\n", "onnx_file"),  # outside the repository
+        ("models:\n  onnx_file: /model.onnx\n", "onnx_file"),
+        ("models:\n  threads: 0\n", "threads"),
     ],
 )
 def test_invalid_file_raises_clear_error(tmp_path: Path, text: str, message: str) -> None:
@@ -143,3 +148,10 @@ def test_env_value_that_is_not_yaml_is_kept_as_string() -> None:
     settings = load_settings(None, environ={"DEEPSEARCH_MODELS__EMBEDDER": "[unclosed"})
 
     assert settings.models.embedder == "[unclosed"
+
+
+def test_the_engine_names_what_runs_the_model() -> None:
+    assert Settings().models.backend == "torch"
+    assert Settings().models.engine == "torch"
+    onnx = load_settings(None, environ={"DEEPSEARCH_MODELS__BACKEND": "onnx"})
+    assert onnx.models.engine == "onnx onnx/model_int8.onnx"

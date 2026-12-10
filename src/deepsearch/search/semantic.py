@@ -75,7 +75,9 @@ class SemanticSearch:
         cls, conn: sqlite3.Connection, embedder: Embedder, settings: Settings
     ) -> "SemanticSearch":
         """Check that the index was made with ``embedder``'s model, and load it."""
-        current = IndexModel(embedder.spec.name, embedder.spec.revision, embedder.dims)
+        current = IndexModel(
+            embedder.spec.name, embedder.spec.revision, embedder.dims, settings.models.engine
+        )
         stored = catalog.index_model(conn)
         if stored is not None and stored != current:
             raise SearchError(
@@ -136,4 +138,7 @@ class SemanticSearch:
 
 
 def _describe(model: IndexModel) -> str:
-    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims})"
+    return (
+        f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims}, "
+        f"run by {model.engine})"
+    )

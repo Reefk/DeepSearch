@@ -41,6 +41,9 @@ class ModelSpec:
     trust_remote_code: bool = False
     """The model needs Python code from its own repository. Only for a version whose code was read
     (see the entry's comment): with the revision pinned, that code can't change."""
+    onnx_only: bool = False
+    """Only its ready-made ONNX files are used (``models.backend: onnx``): its PyTorch version
+    needs code from its repository that hasn't been reviewed, while an ONNX file is data only."""
 
     def __post_init__(self) -> None:
         templates = (self.query_template, self.document_template, self.titled_document_template)
@@ -122,6 +125,24 @@ MODELS: dict[str, ModelSpec] = {
             commercial_use=True,
             matryoshka_dims=(512, 256),
             default_dims=512,
+        ),
+        # Task 14 candidate (2026-12-10): arctic-l's smaller sibling, for speed on ordinary PCs
+        # (about a third of its core math). Multilingual, Matryoshka trained for 256, 8k-token input
+        # (its tokenizer allows 32k; the model card says 8k), prefix on queries only. Its PyTorch
+        # version runs Alibaba's "gte" model code from the repository, so it is used through its
+        # ONNX files only.
+        ModelSpec(
+            name="Snowflake/snowflake-arctic-embed-m-v2.0",
+            revision="95c2741480856aa9666782eb4afe11959938017f",
+            dims=768,
+            max_tokens=8192,
+            query_template="query: {text}",
+            document_template="{text}",
+            titled_document_template="{title}\n\n{text}",
+            license="Apache-2.0",
+            commercial_use=True,
+            matryoshka_dims=(256,),
+            onnx_only=True,
         ),
     ]
 }

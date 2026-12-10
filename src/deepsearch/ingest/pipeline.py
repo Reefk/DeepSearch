@@ -56,7 +56,14 @@ from deepsearch.ingest.scanner import (
 )
 from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.store import catalog
-from deepsearch.store.catalog import FileFacts, FileRecord, FileStatus, IndexModel, NewChunk
+from deepsearch.store.catalog import (
+    LEGACY_ENGINE,
+    FileFacts,
+    FileRecord,
+    FileStatus,
+    IndexModel,
+    NewChunk,
+)
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
 from deepsearch.text.chunker import Chunk, chunk_segments
@@ -209,6 +216,8 @@ class _Run:
         dims = self._embedder.dims
         wanted = _vector_settings(self._embedder, self._settings)
         stored = {key: get_meta(self._conn, key) for key in wanted}
+        if stored["embed_model"] is not None and stored["embed_engine"] is None:
+            stored["embed_engine"] = LEGACY_ENGINE  # made before the engine was recorded
         if any(value is not None for value in stored.values()) and stored != wanted:
             changed = ", ".join(key for key in wanted if stored[key] != wanted[key])
             self._fresh_reason = f"the model or chunk settings changed ({changed})"
@@ -359,7 +368,9 @@ class _Run:
 
 def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:
     """Everything the stored vectors depend on: if one of these changes, they must be redone."""
-    model = IndexModel(embedder.spec.name, embedder.spec.revision, embedder.dims)
+    model = IndexModel(
+        embedder.spec.name, embedder.spec.revision, embedder.dims, settings.models.engine
+    )
     return {
         **model.as_meta(),
         "chunk_max_tokens": str(settings.chunking.max_tokens),

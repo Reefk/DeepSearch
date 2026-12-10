@@ -168,7 +168,8 @@ def stats(
 
 
 def _model(model: IndexModel) -> str:
-    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims})"
+    engine = "" if model.engine == "torch" else f", run by {model.engine}"
+    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims}{engine})"
 
 
 def _when(timestamp: str | None) -> str:

@@ -288,7 +288,22 @@ def test_the_index_model_is_kept_in_meta(db: sqlite3.Connection) -> None:
         "embed_model": MODEL,
         "embed_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
         "embed_dims": "384",
+        "embed_engine": "torch",
     }
+
+
+def test_an_index_made_before_the_engine_was_recorded_is_pytorch(db: sqlite3.Connection) -> None:
+    for key, value in [("embed_model", MODEL), ("embed_revision", "a" * 40), ("embed_dims", "384")]:
+        set_meta(db, key, value)
+    assert index_model(db) == IndexModel(MODEL, "a" * 40, 384, "torch")
+
+
+def test_the_engine_is_part_of_the_index_model(db: sqlite3.Connection) -> None:
+    model = IndexModel(MODEL, "a" * 40, 384, "onnx onnx/model_int8.onnx")
+    for key, value in model.as_meta().items():
+        set_meta(db, key, value)
+    assert index_model(db) == model
+    assert index_model(db) != IndexModel(MODEL, "a" * 40, 384)
 
 
 def test_status_counts_list_every_state(db: sqlite3.Connection) -> None:

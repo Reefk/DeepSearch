@@ -1,0 +1,5 @@
+# Evaluation variant: snowflake-arctic-embed-m-v2.0 (768 dims, Matryoshka 256), ONNX int8 (task 14).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-m-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx

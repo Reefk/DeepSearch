@@ -10,12 +10,12 @@ import re
 from pathlib import Path
 
 import pytest
-from cli_process import Finished, run_cli
+from cli_process import TEST_MODEL, Finished, run_cli
 
 pytestmark = pytest.mark.model
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
-OFFLINE = {"HF_HUB_OFFLINE": "1"}
+OFFLINE = {"HF_HUB_OFFLINE": "1", **TEST_MODEL}
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +57,7 @@ def test_search_finds_the_file_in_the_top_3(
 
 
 def test_stats_after_indexing(indexed: Finished, workdir: Path) -> None:
-    result = run_cli("stats", cwd=workdir)
+    result = run_cli("stats", cwd=workdir, env=TEST_MODEL)
 
     assert result.code == 0, result.stderr
     assert "100 indexed · 0 waiting · 0 with no text · 0 failed" in result.stdout

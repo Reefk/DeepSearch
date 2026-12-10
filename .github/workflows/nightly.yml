@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Tests and the quality gate run on the small model, not the default (ADR-005): it is cached here
+# and ~10x faster. eval/baseline.json is this model's.
+env:
+  DEEPSEARCH_MODELS__EMBEDDER: intfloat/multilingual-e5-small
+
 jobs:
   eval:
     name: eval (${{ matrix.os }}, ${{ matrix.index }})

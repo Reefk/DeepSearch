@@ -14,6 +14,10 @@ from pathlib import Path
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
+TEST_MODEL = {"DEEPSEARCH_MODELS__EMBEDDER": "intfloat/multilingual-e5-small"}
+"""Tests that load a real model use multilingual-e5-small, the small model CI keeps cached, not
+the default (ADR-005: arctic, 2.3 GB and ~10x slower)."""
+
 
 @dataclass(frozen=True)
 class Finished:

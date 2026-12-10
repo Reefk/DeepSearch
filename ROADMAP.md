@@ -336,7 +336,9 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   three models indexed the corpus (e5-small 11.5 min, Arctic 1 h 35 min, bge-m3 1 h 33 min for ~4,900
   chunks). `eval pool` built the grading sheet from their top 10s: 952 files to grade. Next: the
   owner grades, `eval grade`, then the comparison.
-- [ ] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
+  Graded (2026-12-10): the owner graded 7 queries and asked Claude to grade the other 38 the same
+  way; 45 have answers, 3 have none. Still to grow toward 100 queries (Hebrew ones in Phase 5).
+- [x] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
   follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 11
   storage profiles depend on it); models without it stay in only as a Hebrew-quality yardstick. Other
   criteria: maximum input length against the chunk size, CPU speed, and Hebrew. Any model change after
@@ -388,6 +390,12 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   **One model or two** (text and images): Phase 2 picks the text model and prefers one that also
   embeds images when it scores within a few points of the best; the final call is made in Phase 6 with
   image queries. Either way works: a separate image index is merged by rank.
+  **Round 2 result → ADR-005** (2026-12-10, owner): **snowflake-arctic-embed-l-v2.0 is the
+  default.** Private corpus, 45 graded queries, nDCG@10: arctic 0.891, bge-m3 0.869, e5-small
+  0.790; English questions about Hebrew files 0.995 / 0.852 / 0.336. arctic and bge-m3 are within
+  noise; only arctic has Matryoshka. Indexing is ~8x slower than e5-small (tasks 13–14). Tests
+  and CI keep e5-small (fast, cached, the baseline's model); bge-m3 stays as the Phase 5 Hebrew
+  yardstick. The 256-dimension measurement moves to task 13.
 - [ ] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
   (Matryoshka 256) and 1-byte vectors (int8) in the vector index (exact by default): disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers

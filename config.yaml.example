@@ -49,8 +49,8 @@ chunking:
   overlap_tokens: 50
 
 models:
-  # Embedding model (Hugging Face id).
-  embedder: intfloat/multilingual-e5-small
+  # Embedding model (Hugging Face id). ADR-005; changing it means indexing everything again.
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
   # auto | cpu | cuda
   device: auto
 

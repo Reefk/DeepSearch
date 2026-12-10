@@ -102,8 +102,9 @@ class ChunkingSettings(_Section):
 
 
 class ModelSettings(_Section):
-    embedder: str = "intfloat/multilingual-e5-small"
-    """Embedding model name (Hugging Face id). Final choice is made by measurement in Phase 2."""
+    embedder: str = "Snowflake/snowflake-arctic-embed-l-v2.0"
+    """Embedding model name (Hugging Face id). Chosen by the Phase 2 comparison (ADR-005); tests and
+    CI use the small multilingual-e5-small instead, for speed."""
     device: Literal["auto", "cpu", "cuda"] = "auto"
 
 

@@ -57,9 +57,9 @@ def test_models_download_fetches_the_configured_model(downloads: list[ModelSpec]
     result = runner.invoke(app, ["models", "download"])
 
     assert result.exit_code == 0, result.output
-    assert [spec.name for spec in downloads] == ["intfloat/multilingual-e5-small"]
-    assert "version 614241f, license MIT)" in result.stdout
-    assert "Ready: intfloat/multilingual-e5-small" in result.stdout
+    assert [spec.name for spec in downloads] == ["Snowflake/snowflake-arctic-embed-l-v2.0"]
+    assert "version ac6544c, license Apache-2.0)" in result.stdout
+    assert "Ready: Snowflake/snowflake-arctic-embed-l-v2.0" in result.stdout
 
 
 def test_models_download_says_when_a_model_is_non_commercial(
@@ -86,5 +86,6 @@ def test_models_download_reports_a_failed_download(
     result = runner.invoke(app, ["models", "download"])
 
     assert result.exit_code == 1
-    assert "Error: Could not download intfloat/multilingual-e5-small: no internet" in result.stderr
+    error = "Error: Could not download Snowflake/snowflake-arctic-embed-l-v2.0: no internet"
+    assert error in result.stderr
     assert "Ready" not in result.stdout

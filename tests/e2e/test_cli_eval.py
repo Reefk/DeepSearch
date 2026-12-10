@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from cli_process import run_cli
+from cli_process import TEST_MODEL, run_cli
 
 pytestmark = pytest.mark.model
 
@@ -34,7 +34,7 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
         "--name",
         "e2e",
         cwd=tmp_path,
-        env={"HF_HUB_OFFLINE": "1"},
+        env={"HF_HUB_OFFLINE": "1", **TEST_MODEL},
     )
 
     assert finished.code == 0, finished.stderr

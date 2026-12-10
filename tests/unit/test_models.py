@@ -15,14 +15,17 @@ from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import MODELS, ModelError, ModelSpec, get_model
 
 E5 = "intfloat/multilingual-e5-small"
+ARCTIC = "Snowflake/snowflake-arctic-embed-l-v2.0"
 
 
 # --- registry ---------------------------------------------------------------------------------
 
 
-def test_the_default_model_is_registered() -> None:
+def test_the_default_model_is_registered_and_can_shorten_its_vectors() -> None:
+    """ADR-005: arctic. The default must support Matryoshka (the small-index profiles need it)."""
     spec = get_model(Settings().models.embedder)
-    assert (spec.name, spec.dims, spec.max_tokens) == (E5, 384, 512)
+    assert (spec.name, spec.dims, spec.max_tokens) == (ARCTIC, 1024, 8192)
+    assert spec.matryoshka_dims == (256,)
 
 
 @pytest.mark.parametrize("spec", MODELS.values(), ids=lambda spec: spec.name)

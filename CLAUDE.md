@@ -61,7 +61,7 @@ DEFAULT_BRANCH: main
 - Repo creation happens once, in Phase 0:
   `gh auth status` → ask the owner **public or private** → `gh repo create <name> --<visibility> --source . --remote origin --push`.
 - Work directly on `main` (owner's choice). Therefore:
-  - **Never push without local checks green:** `uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run python -m pytest -m "unit or integration or e2e or model"`
+  - **Never push without local checks green:** `uv run ruff check . && uv run ruff format --check . && uv run python -m pyright && uv run python -m pytest -m "unit or integration or e2e or model"`
     (plus `e2e_ui` from Phase 4). Always `python -m pytest`, never the `pytest` launcher: Windows Smart
     App Control on the owner's machine blocks unsigned launcher `.exe`s (same for `deepsearch`).
   - After every push: `gh run watch` (or poll `gh run list`). If CI goes red, fixing it is the next task.

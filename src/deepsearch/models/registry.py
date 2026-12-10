@@ -64,7 +64,8 @@ class ModelSpec:
 MODELS: dict[str, ModelSpec] = {
     spec.name: spec
     for spec in [
-        # Phase 1 default (D5). Multilingual (incl. Hebrew), small enough for a CPU. Its model card
+        # Phase 1 default (D5); now the model of the tests and CI, which need a small, fast one
+        # (ADR-005). Multilingual (incl. Hebrew), small enough for a CPU. Its model card
         # asks for "query: " and "passage: " prefixes; the library's config doesn't add them, so we
         # do.
         ModelSpec(
@@ -78,8 +79,9 @@ MODELS: dict[str, ModelSpec] = {
             license="MIT",
             commercial_use=True,
         ),
-        # --- Phase 2 model comparison, round 2 (ROADMAP, ADR-005 to come). Round 1 on the laptop
-        # (2026-12-09) dropped six candidates, mostly for CPU speed; the owner kept these two.
+        # --- Phase 2 model comparison (ROADMAP, ADR-005). Round 1 on the laptop (2026-12-09)
+        # dropped six candidates, mostly for CPU speed; round 2 on the private corpus (2026-12-10)
+        # chose arctic as the default. bge-m3 stays as the Hebrew yardstick for Phase 5.
         # Prompts, sizes and limits from each model card at the pinned version. ---
         # Proven on Hebrew; no prefixes; no Matryoshka (a Hebrew yardstick only).
         ModelSpec(
@@ -93,7 +95,8 @@ MODELS: dict[str, ModelSpec] = {
             license="MIT",
             commercial_use=True,
         ),
-        # bge-m3's base (XLM-RoBERTa, 74 languages incl. Hebrew) with Matryoshka trained for 256.
+        # The default (ADR-005). bge-m3's base (XLM-RoBERTa, 74 languages incl. Hebrew) with
+        # Matryoshka trained for 256.
         # Prefix on queries only.
         ModelSpec(
             name="Snowflake/snowflake-arctic-embed-l-v2.0",

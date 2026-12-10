@@ -96,9 +96,9 @@ Every dependency and model is recorded here **before** it is added. Policy:
 ## Models
 | Name | Source | License | Commercial use | Used for |
 |---|---|---|---|---|
-| multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | yes | Default text embedding model in Phase 1 (384 dims, 512 tokens, multilingual incl. Hebrew). Registry: `src/deepsearch/models/registry.py`. Final choice in Phase 2. |
-| bge-m3 | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) @ `5617a9f61b028005a4858fdac845db406aefb181` | MIT | yes | Phase 2 comparison candidate: Hebrew yardstick (no Matryoshka). 1024 dims, 8k tokens. |
-| snowflake-arctic-embed-l-v2.0 | [Snowflake/snowflake-arctic-embed-l-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-l-v2.0) @ `ac6544c8a46e00af67e330e85a9028c66b8cfd9a` | Apache-2.0 | yes | Phase 2 comparison candidate: 1024 dims (Matryoshka 256), 8k tokens, 74 languages incl. Hebrew. |
+| multilingual-e5-small | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) @ `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT | yes | Phase 1 default; since ADR-005 the model of the tests and CI (384 dims, 512 tokens, multilingual incl. Hebrew; small and fast). Registry: `src/deepsearch/models/registry.py`. |
+| bge-m3 | [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) @ `5617a9f61b028005a4858fdac845db406aefb181` | MIT | yes | Hebrew yardstick for Phase 5 (ADR-005; no Matryoshka, so not the default). 1024 dims, 8k tokens. |
+| snowflake-arctic-embed-l-v2.0 | [Snowflake/snowflake-arctic-embed-l-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-l-v2.0) @ `ac6544c8a46e00af67e330e85a9028c66b8cfd9a` | Apache-2.0 | yes | **Default text embedding model** (ADR-005, 2026-12-10): 1024 dims (Matryoshka 256), 8k tokens, 74 languages incl. Hebrew. |
 
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score

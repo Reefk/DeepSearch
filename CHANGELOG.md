@@ -47,6 +47,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
 
 ### Changed
+- **The default embedding model is snowflake-arctic-embed-l-v2.0** (ADR-005): best on the private
+  corpus (nDCG@10 0.891 against e5-small's 0.790) and on English questions about Hebrew files
+  (0.995 against 0.336), with Matryoshka for smaller indexes later. A 2.3 GB download, and indexing
+  is ~8x slower on a CPU. An index made with e5-small has to be made again. Tests and CI keep
+  multilingual-e5-small (`DEEPSEARCH_MODELS__EMBEDDER`).
+- The grading sheet's snippets drop the file's own Markdown title marks (`#`).
 - **Exact vector search is the default** (`vector_index.kind: exact`; ADR-003 amendment): on
   Windows it is faster than HNSW below ~250k chunks, needs no build time and never misses. HNSW
   is an option (`kind: hnsw`). The `auto` setting is removed.

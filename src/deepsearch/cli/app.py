@@ -216,7 +216,9 @@ def _load_embedder(settings: Settings) -> Embedder:
     """The configured model, from the local cache (``deepsearch models download`` puts it there).
     Tests replace this function with one that returns a fake model."""
     spec = get_model(settings.models.embedder)
-    return SentenceTransformerEmbedder.load(spec, device=settings.models.device)
+    return SentenceTransformerEmbedder.load(
+        spec, dims=settings.models.dims, device=settings.models.device
+    )
 
 
 def _load_model(err: Console, settings: Settings) -> Embedder:

@@ -210,12 +210,12 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     model_name, chunks, files = read_index(args.index, args.corpus)
     graded = [query for query in load_queries(args.queries) if query.relevant]
-    embedder = SentenceTransformerEmbedder.load(get_model(model_name), device="cpu")
+    full = chunks.shape[1]  # the index's size: the model's default may be shorter
+    embedder = SentenceTransformerEmbedder.load(get_model(model_name), dims=full, device="cpu")
     queries = embedder.embed_queries([query.query for query in graded])
 
     rows = [
-        measure(chunks, files, queries, graded, variant)
-        for variant in variants(chunks.shape[1], args.sizes)
+        measure(chunks, files, queries, graded, variant) for variant in variants(full, args.sizes)
     ]
     OUT.mkdir(exist_ok=True)
     table = markdown(args.name, model_name, len(files), len(graded), rows)

@@ -51,6 +51,9 @@ chunking:
 models:
   # Embedding model (Hugging Face id). ADR-005; changing it means indexing everything again.
   embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  # Size of the stored vectors: the model's full size or one of its shorter (Matryoshka) sizes.
+  # Unset: the model's default (arctic: 512 of 1024). Changing it means indexing everything again.
+  # dims: 512
   # auto | cpu | cuda
   device: auto
 
@@ -64,6 +67,9 @@ vector_index:
   # hnsw: an approximate search graph (needs usearch), for very large indexes. Applies to a new
   # index. The settings below are for hnsw only.
   kind: exact
+  # Bytes per number in a new exact index: int8 (1 byte, the default; no loss measured) or
+  # float16 (2 bytes). hnsw always uses float16.
+  precision: int8
   # Links per vector in the search graph (fixed when the index is built). 16 -> 916 bytes per chunk.
   connectivity: 16
   # Candidates looked at when a vector is added (graph quality).

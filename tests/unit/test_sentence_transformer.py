@@ -111,6 +111,14 @@ def test_a_matryoshka_size_cuts_the_vector_and_normalizes_again() -> None:
     np.testing.assert_allclose(vectors, expected, rtol=1e-6)
 
 
+def test_the_models_default_size_is_used_unless_another_is_asked_for() -> None:
+    """arctic stores 512 of its 1024 numbers by default (ADR-011 amendment)."""
+    spec = dataclasses.replace(SPEC, default_dims=4)
+
+    assert SentenceTransformerEmbedder(spec, StandInModel()).dims == 4
+    assert SentenceTransformerEmbedder(spec, StandInModel(), dims=8).dims == 8
+
+
 def test_a_size_the_model_was_not_trained_for_is_refused() -> None:
     with pytest.raises(ModelError, match="size 8, 4, not 5"):
         make(dims=5)

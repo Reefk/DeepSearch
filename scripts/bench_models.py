@@ -102,13 +102,13 @@ def measure(name: str, *, chunks: int, tokens: int, queries: int) -> dict[str, A
 
     start = time.perf_counter()
     try:
-        embedder = SentenceTransformerEmbedder.load(spec, device="cpu")
+        embedder = SentenceTransformerEmbedder.load(spec, dims=spec.dims, device="cpu")
         result["download_s"] = 0.0
     except ModelError:
         download_model(spec)
         result["download_s"] = round(time.perf_counter() - start, 1)
         start = time.perf_counter()
-        embedder = SentenceTransformerEmbedder.load(spec, device="cpu")
+        embedder = SentenceTransformerEmbedder.load(spec, dims=spec.dims, device="cpu")
     result["load_s"] = round(time.perf_counter() - start, 2)
     result["disk_mb"] = round(folder_bytes(hub_folder(name)) / 1e6)
     result["memory_mb"] = round((memory_bytes() - before) / 1e6)

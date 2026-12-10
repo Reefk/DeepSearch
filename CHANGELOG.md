@@ -45,11 +45,16 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   by transformers 5.x and ran up to 6× slower (Qwen3-Embedding-0.6B: 0.10 → 0.61 chunks/s).
 - `scripts/bench_vectors.py` and the hand-started `bench.yml` workflow: time the exact and HNSW
   indexes as they grow (search p50/p95 idle and busy, recall@10, build, memory, file, save, load).
-
 - `scripts/bench_vector_size.py`: index size against search quality on an index already built —
   shorter vectors (Matryoshka) × float16 / int8 / binary numbers; only the queries are embedded.
 
 ### Changed
+- **Smaller vectors by default (ADR-011 amendment):** arctic's vectors are stored at 512 of their
+  1024 numbers, each in 1 byte (int8, with one scale per vector): ~375 MB of vectors per GB of plain
+  text instead of ~1,472, with no loss measured (nDCG@10 0.891 private, 0.981 test corpus). New
+  settings `models.dims` and `vector_index.precision`. The exact index file is format 2 (format 1
+  still opens); an index made at another size is embedded again on the next `deepsearch index`.
+  HNSW keeps float16 (its int8 fails the ≥ 0.99 recall rule).
 - **The default embedding model is snowflake-arctic-embed-l-v2.0** (ADR-005): best on the private
   corpus (nDCG@10 0.891 against e5-small's 0.790) and on English questions about Hebrew files
   (0.995 against 0.336), with Matryoshka for smaller indexes later. A 2.3 GB download, and indexing

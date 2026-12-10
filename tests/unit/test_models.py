@@ -22,10 +22,22 @@ ARCTIC = "Snowflake/snowflake-arctic-embed-l-v2.0"
 
 
 def test_the_default_model_is_registered_and_can_shorten_its_vectors() -> None:
-    """ADR-005: arctic. The default must support Matryoshka (the small-index profiles need it)."""
+    """ADR-005: arctic. The default must support Matryoshka (the small-index profiles need it).
+    It stores 512 of its 1024 numbers: no loss measured (ADR-011 amendment, 2026-12-10)."""
     spec = get_model(Settings().models.embedder)
     assert (spec.name, spec.dims, spec.max_tokens) == (ARCTIC, 1024, 8192)
-    assert spec.matryoshka_dims == (256,)
+    assert spec.matryoshka_dims == (512, 256)
+    assert spec.index_dims == 512
+
+
+def test_a_model_without_a_default_size_stores_its_full_size() -> None:
+    assert get_model(E5).index_dims == 384
+
+
+def test_a_default_size_the_model_cant_make_is_refused() -> None:
+    spec = get_model(ARCTIC)
+    with pytest.raises(ModelError, match="not 300"):
+        dataclasses.replace(spec, default_dims=300)
 
 
 @pytest.mark.parametrize("spec", MODELS.values(), ids=lambda spec: spec.name)

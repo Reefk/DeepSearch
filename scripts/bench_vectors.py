@@ -199,7 +199,10 @@ def measure(
 ) -> list[Row]:
     gc.collect()
     before = memory_bytes()
-    index = new_index(data.shape[1], VectorIndexSettings(kind=kind))
+    # Both kinds at float16, so they are compared on equal terms (HNSW has no int8). The size of
+    # the numbers is scripts/bench_vector_size.py's question; search speed is the same either
+    # way, as the exact index computes in float32.
+    index = new_index(data.shape[1], VectorIndexSettings(kind=kind, precision="float16"))
     rows: list[Row] = []
     added = 0
     build_s = 0.0

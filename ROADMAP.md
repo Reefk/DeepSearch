@@ -396,7 +396,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   noise; only arctic has Matryoshka. Indexing is ~8x slower than e5-small (tasks 13–14). Tests
   and CI keep e5-small (fast, cached, the baseline's model); bge-m3 stays as the Phase 5 Hebrew
   yardstick. The 256-dimension measurement moves to task 13.
-- [ ] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
+- [x] **Index size** (owner's request, 2026-12-06: keep the index small): measure shorter vectors
   (Matryoshka 256) and 1-byte vectors (int8) in the vector index (exact by default): disk size per GB of text against
   Recall@10 and nDCG@10. Today's size: ~650 MB of vectors per GB of plain text (e5-small, 384 numbers
   at 2 bytes each). Decided together with ADR-005.
@@ -404,7 +404,13 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   any length; 512 numbers cost nothing (private corpus nDCG@10 0.891 = full length; test corpus
   0.981 vs 0.974); 256 costs 4 points on the private corpus (0.849) and 2.5 on the test corpus;
   binary costs 3–4 points. Per GB of plain text: 1024 × float16 1,472 MB (today), 512 × int8
-  375 MB, 256 × int8 192 MB, 1024 × binary 97 MB. Owner's decision pending.
+  375 MB, 256 × int8 192 MB, 1024 × binary 97 MB.
+  **Done (2026-12-10), owner's decision (ADR-011 amendment): 512 numbers × int8 is the default**,
+  4× smaller than before (~375 MB of vectors per GB of plain text). `models.dims` (unset: the
+  model's default, arctic 512) and `vector_index.precision` (`int8` / `float16`); the exact file is
+  format 2 (format 1 still opens). HNSW stays float16: usearch's int8 uses one fixed scale and kept
+  only 96.4% of the true top-10 chunks on arctic vectors, below the ≥ 0.99 rule. Checked end to
+  end: arctic on the test corpus re-indexed itself and scored nDCG@10 0.981, as measured.
 - [x] **Exact search vs HNSW** (owner, 2026-12-07, from the Kensaku review; done first in this
   phase, because an exact index is also the reference HNSW is measured against). Exact search
   compares the query with every vector: always the true top 10, nothing to build, and a file that
@@ -961,7 +967,7 @@ to be more accurate.
 |---|---|---|---|
 | Chunk size / overlap (tokens) | 512 / 0 | 400 / 50 | ~256 / 64 |
 | Vector size | 256 | 512 | the model's full size |
-| Number precision | int8 | float16 | float16 |
+| Number precision | int8 | int8 (the default since Phase 2, ADR-011 amendment) | float16 |
 | Chunk text | not stored: only the locator (file + offsets/page) and the reader's version; the text is read from the source file when needed | stored, compressed (zlib first) | stored as is |
 
 Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from

@@ -34,7 +34,10 @@ class ModelSpec:
     license: str
     commercial_use: bool
     matryoshka_dims: tuple[int, ...] = ()
-    """Shorter sizes the model was trained to support (its vectors can be cut to these sizes)."""
+    """Shorter sizes its vectors can be cut to without losing quality: sizes the model was trained
+    for, or sizes measured on our evaluation set (see the entry's comment)."""
+    default_dims: int | None = None
+    """The size DeepSearch stores when ``models.dims`` isn't set; None: the full size."""
     trust_remote_code: bool = False
     """The model needs Python code from its own repository. Only for a version whose code was read
     (see the entry's comment): with the revision pinned, that code can't change."""
@@ -45,6 +48,13 @@ class ModelSpec:
             raise ValueError(f"{self.name}: every template needs a {{text}} placeholder")
         if "{title}" not in self.titled_document_template:
             raise ValueError(f"{self.name}: the titled template needs a {{title}} placeholder")
+        if self.default_dims is not None:
+            self.check_dims(self.default_dims)
+
+    @property
+    def index_dims(self) -> int:
+        """The size of the vectors DeepSearch stores by default."""
+        return self.dims if self.default_dims is None else self.default_dims
 
     def format_query(self, text: str) -> str:
         return self.query_template.format(text=text)
@@ -96,7 +106,9 @@ MODELS: dict[str, ModelSpec] = {
             commercial_use=True,
         ),
         # The default (ADR-005). bge-m3's base (XLM-RoBERTa, 74 languages incl. Hebrew) with
-        # Matryoshka trained for 256.
+        # Matryoshka trained for 256. 512 is not on the model card but lost nothing on our
+        # evaluation set (nDCG@10 0.891 private, 0.981 test corpus, against 0.891 and 0.974 at
+        # 1024), so it is stored by default: half the size (ADR-011 amendment, 2026-12-10).
         # Prefix on queries only.
         ModelSpec(
             name="Snowflake/snowflake-arctic-embed-l-v2.0",
@@ -108,7 +120,8 @@ MODELS: dict[str, ModelSpec] = {
             titled_document_template="{title}\n\n{text}",
             license="Apache-2.0",
             commercial_use=True,
-            matryoshka_dims=(256,),
+            matryoshka_dims=(512, 256),
+            default_dims=512,
         ),
     ]
 }

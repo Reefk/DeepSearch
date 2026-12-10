@@ -219,6 +219,8 @@ others): build the exact index now, which was this phase's first task anyway, an
 usearch can't be loaded.
 - `ExactIndex` (`store/exact.py`, numpy only) implements `VectorIndex`: float32 in memory, float16
   on disk (776 bytes per chunk at 384 dimensions), file marked by a `DSEXACT` header.
+  Since 2026-12-10 (ADR-011 amendment) it stores int8 by default: file format 2 adds the precision
+  and one float32 scale per vector (524 bytes per chunk at 512 dimensions); format 1 still opens.
 - `vector_index.kind`: `auto` (default then; HNSW when usearch loads, else exact), `hnsw` or `exact`
   (`auto` was removed by the amendment below).
   It applies to a new index; a saved index opens as the kind its file holds. An HNSW file that

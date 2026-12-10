@@ -86,7 +86,7 @@ class SentenceTransformerEmbedder:
             raise ModelError(
                 f"{spec.name} makes vectors of size {made}, but the registry says {spec.dims}"
             )
-        dims = spec.dims if dims is None else dims
+        dims = spec.index_dims if dims is None else dims
         spec.check_dims(dims)
         if batch_size < 1:
             raise ValueError(f"batch_size must be at least 1, got {batch_size}")

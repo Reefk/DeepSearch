@@ -8,6 +8,10 @@ least 99% of what the exact search finds.
 
 The rules all indexes share are in ``store/vectors.py``. Specific to this one:
 
+* **Always float16**, whatever ``vector_index.precision`` says. usearch's int8 rounds every
+  vector with one fixed scale (not one per vector, as the exact index does); on real arctic vectors
+  at 512 numbers that alone kept only 96.4% of the true top 10 chunks, below the >= 0.99 recall
+  rule for HNSW (ADR-011 amendment), before the graph's own approximation (2026-12-10).
 * **Vectors are added on one thread**: parallel adds can leave a vector that no search finds
   (``_ADD_THREADS``).
 * **The file is written by Python**: usearch's own file functions can't open a path with
@@ -31,6 +35,7 @@ from deepsearch.core.config import VectorIndexSettings
 from deepsearch.models.embedder import Vectors
 from deepsearch.store.vectors import (
     Neighbour,
+    Precision,
     VectorIndexError,
     checked_query,
     checked_rows,
@@ -99,6 +104,10 @@ class HnswIndex:
     @property
     def dims(self) -> int:
         return self._dims
+
+    @property
+    def precision(self) -> Precision:
+        return "float16"  # see the module docstring
 
     def __len__(self) -> int:
         return len(self._index)

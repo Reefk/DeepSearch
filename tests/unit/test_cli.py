@@ -11,7 +11,9 @@ from typer.testing import CliRunner
 from deepsearch import __version__
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
+from deepsearch.core.config import ModelSettings, Settings
 from deepsearch.models.registry import MODELS, ModelError, ModelSpec
+from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 
 runner = CliRunner()
 
@@ -51,6 +53,20 @@ def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[ModelSpec
     requested: list[ModelSpec] = []
     monkeypatch.setattr(cli_app, "download_model", requested.append)
     return requested
+
+
+def test_the_model_is_loaded_with_the_configured_vector_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[object] = []
+    monkeypatch.setattr(
+        SentenceTransformerEmbedder, "load", lambda spec, **options: asked.append(options)
+    )
+
+    cli_app._load_embedder(Settings(models=ModelSettings(dims=256)))  # pyright: ignore[reportPrivateUsage]
+    cli_app._load_embedder(Settings())  # pyright: ignore[reportPrivateUsage]
+
+    assert asked == [{"dims": 256, "device": "auto"}, {"dims": None, "device": "auto"}]
 
 
 def test_models_download_fetches_the_configured_model(downloads: list[ModelSpec]) -> None:

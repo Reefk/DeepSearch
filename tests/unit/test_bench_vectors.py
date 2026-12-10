@@ -15,7 +15,7 @@ def test_exact_search_is_measured_at_every_size() -> None:
     assert [row["chunks"] for row in rows] == [300, 1000]  # sorted
     assert all(row["recall_at_10"] == 1.0 for row in rows)
     assert all(row["busy_p50_ms"] is None for row in rows)
-    assert rows[1]["file_mb"] == pytest.approx((24 + 1000 * 776) / 1e6, abs=0.05)
+    assert rows[1]["file_mb"] == pytest.approx((32 + 1000 * 776) / 1e6, abs=0.05)
     assert result["skipped"] == {}
     table = bench_vectors.markdown(result)
     assert "| exact | 1,000 |" in table

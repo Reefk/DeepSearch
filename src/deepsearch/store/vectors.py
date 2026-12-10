@@ -18,7 +18,11 @@ Shared rules (ADR-003):
 
 * **Keys are chunk ids** (``chunks.id`` in SQLite). Ids are never reused, so a vector left behind
   by a crash can never point at another chunk; the pipeline drops ids the database doesn't know.
-* **float16 storage**: half the size of float32; scores change by less than 0.001.
+* **Small numbers** (``vector_index.precision``, ADR-011 amendment 2026-12-10): the exact index
+  stores each number in 1 byte (``int8``, the default) or 2 (``float16``); neither changed a
+  result on the evaluation set (``scripts/bench_vector_size.py``). HNSW always uses float16
+  (``store/hnsw.py`` says why). Each index rounds a vector to what it stores as soon as it is
+  added, so scores are the same before and after a save.
 * **The vectors live only in the index** (owner's decision D1, to keep it small): there is no
   second copy in SQLite. ``vectors()`` reads them back, which is how ``rebuilt()`` works without
   the embedding model.
@@ -34,7 +38,7 @@ import os
 import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import NamedTuple, Protocol
+from typing import Literal, NamedTuple, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -43,6 +47,9 @@ from deepsearch.core.config import VectorIndexSettings
 from deepsearch.models.embedder import Vectors
 
 log = logging.getLogger(__name__)
+
+Precision = Literal["float16", "int8"]
+"""How each number of a stored vector is kept (``vector_index.precision``)."""
 
 EXACT_MAGIC = b"DSEXACT\x00"
 """The first bytes of an exact index file; any other file is read as an HNSW graph."""
@@ -67,6 +74,9 @@ class VectorIndex(Protocol):
     @property
     def dims(self) -> int: ...
 
+    @property
+    def precision(self) -> Precision: ...
+
     def __len__(self) -> int: ...
 
     def __contains__(self, chunk_id: object) -> bool: ...
@@ -87,7 +97,8 @@ class VectorIndex(Protocol):
         ...
 
     def vectors(self, chunk_ids: Sequence[int]) -> Vectors:
-        """The stored vectors of these chunks, as float32 (stored as float16)."""
+        """The stored vectors of these chunks, as float32: what the index compares with a query,
+        so they differ slightly from the vectors added (rounded to the stored precision)."""
         ...
 
     def search(self, query: npt.NDArray[np.float32], k: int) -> list[Neighbour]:
@@ -126,7 +137,7 @@ def new_index(dims: int, settings: VectorIndexSettings | None = None) -> VectorI
     if settings.kind == "exact":
         from deepsearch.store.exact import ExactIndex
 
-        return ExactIndex(dims)
+        return ExactIndex(dims, settings.precision)
     problem = usearch_problem()
     if problem is not None:
         raise VectorIndexError(

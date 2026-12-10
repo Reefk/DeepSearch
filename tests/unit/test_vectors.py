@@ -1,4 +1,5 @@
-"""What every vector index must do (exact and HNSW alike), and how the kind is chosen.
+"""What every vector index must do (exact and HNSW alike, each with 2- and 1-byte numbers), and
+how the kind is chosen.
 
 The tests specific to one kind are in ``test_exact.py`` and ``test_hnsw.py``.
 """
@@ -35,15 +36,24 @@ def unit_vectors(n: int, dims: int = DIMS, seed: int = 0) -> Rows:
     return (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
 
 
-@pytest.fixture(params=["exact", "hnsw"])
+@pytest.fixture(params=["exact-float16", "exact-int8", "hnsw-float16"])
 def kind(request: pytest.FixtureRequest) -> str:
-    if request.param == "hnsw":
+    """The kind of index and the precision of its numbers."""
+    if str(request.param).startswith("hnsw"):
         require_usearch()
     return str(request.param)
 
 
 def make(kind: str, dims: int = DIMS) -> VectorIndex:
-    return new_index(dims, VectorIndexSettings(kind=kind))  # pyright: ignore[reportArgumentType]
+    name, precision = kind.split("-")
+    settings = VectorIndexSettings(kind=name, precision=precision)  # pyright: ignore[reportArgumentType]
+    return new_index(dims, settings)
+
+
+def rounding(kind: str) -> float:
+    """How far a stored number may be from the one added: float16 keeps ~3 decimal places; int8
+    moves a number by at most 1/254 of the vector's largest."""
+    return 2e-3 if kind.endswith("float16") else 5e-3
 
 
 def filled(kind: str, n: int = 100, first_id: int = 1) -> tuple[VectorIndex, list[int], Rows]:
@@ -71,12 +81,14 @@ def test_search_finds_the_nearest_chunks_best_first_with_their_scores(kind: str)
 
     hits = index.search(query, 5)
 
-    exact = np.argsort(-(rows @ query))[:5]
+    # The true order of what the index holds: rounding can swap two close neighbours.
+    exact = np.argsort(-(index.vectors(ids) @ query))[:5]
     assert [hit.chunk_id for hit in hits] == [ids[i] for i in exact]
     assert hits[0].chunk_id == 1007
-    assert hits[0].score == pytest.approx(1, abs=2e-3)
-    for hit in hits:  # scores are the inner products (float16 storage: ~3 decimal places)
-        assert hit.score == pytest.approx(float(rows[hit.chunk_id - 1000] @ query), abs=2e-3)
+    assert hits[0].score == pytest.approx(1, abs=rounding(kind))
+    for hit in hits:  # scores are the inner products, up to the stored numbers' rounding
+        expected = float(rows[hit.chunk_id - 1000] @ query)
+        assert hit.score == pytest.approx(expected, abs=rounding(kind))
     assert [hit.score for hit in hits] == sorted((hit.score for hit in hits), reverse=True)
     assert all(isinstance(hit, Neighbour) for hit in hits)
 
@@ -104,7 +116,7 @@ def test_adding_a_chunk_again_replaces_its_vector(kind: str) -> None:
     index.add([1], rows[1:2])
 
     assert len(index) == 2
-    np.testing.assert_allclose(index.vectors([1])[0], rows[1], atol=1e-3)
+    np.testing.assert_allclose(index.vectors([1])[0], rows[1], atol=rounding(kind))
 
 
 def test_removed_chunks_are_never_found(kind: str) -> None:
@@ -139,7 +151,7 @@ def test_vectors_are_read_back_as_stored(kind: str) -> None:
     back = index.vectors([5, 1])
 
     assert back.dtype == np.float32
-    np.testing.assert_allclose(back, rows[[4, 0]], atol=1e-3)  # float16 precision
+    np.testing.assert_allclose(back, rows[[4, 0]], atol=rounding(kind))
     assert index.vectors([]).shape == (0, DIMS)
     with pytest.raises(VectorIndexError, match=r"chunk ids \[77\]"):
         index.vectors([1, 77])
@@ -154,6 +166,7 @@ def test_save_and_load_in_a_folder_with_hebrew_letters(kind: str, tmp_path: Path
     loaded = load_index(path, dims=DIMS)
 
     assert type(loaded) is type(index)  # the file decides the kind
+    assert loaded.precision == index.precision  # and the precision
     assert sorted(loaded.chunk_ids()) == ids
     assert loaded.search(rows[9], 5) == index.search(rows[9], 5)
     assert [p.name for p in path.parent.iterdir()] == ["vectors.usearch"]
@@ -336,6 +349,20 @@ def test_hnsw_is_used_when_asked_for() -> None:
     assert isinstance(new_index(DIMS, VectorIndexSettings(kind="hnsw")), HnswIndex)
 
 
+def test_the_default_precision_is_int8_and_float16_can_be_asked_for() -> None:
+    """ADR-011 amendment (2026-12-10): 1-byte numbers lost nothing on the evaluation set."""
+    assert new_index(DIMS).precision == "int8"
+    assert new_index(DIMS, VectorIndexSettings(precision="float16")).precision == "float16"
+
+
+def test_hnsw_stores_float16_even_when_int8_is_asked_for() -> None:
+    require_usearch()
+
+    assert (
+        new_index(DIMS, VectorIndexSettings(kind="hnsw", precision="int8")).precision == "float16"
+    )
+
+
 def test_exact_is_used_when_asked_for_even_with_usearch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(vectors, "usearch_problem", lambda: None)
     assert isinstance(new_index(DIMS, VectorIndexSettings(kind="exact")), ExactIndex)
@@ -357,7 +384,7 @@ def test_an_hnsw_file_without_usearch_gives_a_clear_error(
 
 
 def test_an_exact_file_opens_without_usearch(usearch_blocked: str, tmp_path: Path) -> None:
-    filled("exact", 10)[0].save(tmp_path / "vectors.usearch")
+    filled("exact-int8", 10)[0].save(tmp_path / "vectors.usearch")
 
     assert isinstance(load_index(tmp_path / "vectors.usearch", dims=DIMS), ExactIndex)
 

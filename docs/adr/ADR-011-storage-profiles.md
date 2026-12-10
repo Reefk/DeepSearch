@@ -72,8 +72,28 @@ Owner's decisions, following a review of the Kensaku project:
 4. **Economy never reads an online-only OneDrive file from source:** reading it would download it.
    Its result shows the name and location only, and it isn't reranked.
 
+## Amendment (2026-12-10): the default vector size and precision (Phase 2, task 13)
+Measured with `scripts/bench_vector_size.py` on arctic's vectors (exact search, nDCG@10 on the
+private corpus, 45 queries / the test corpus, 50 queries). MB = vectors + chunk ids per GB of
+plain text (~716,000 chunks):
+
+| Vector | MB per GB of text | Private | Test corpus |
+|---|---|---|---|
+| 1024 × float16 (before) | 1,472 | 0.891 | 0.974 |
+| 1024 × int8 | 742 | 0.891 | 0.974 |
+| **512 × int8 (chosen)** | **375** | **0.891** | **0.981** |
+| 256 × int8 | 192 | 0.851 | 0.949 |
+| 1024 × binary (1 bit) | 97 | 0.859 | 0.954 |
+
+Owner's decision: **512 numbers in int8 are the default** (4× smaller, no measured loss). 512 is
+not on arctic's model card (trained for 256) but is registered as a size it keeps quality at, from
+this measurement. int8 rounds each vector with its own scale (stored as 4 bytes per vector).
+256 (−2.5 to −4 points) is the natural Economy size when the profiles arrive; binary is not offered.
+HNSW keeps float16: usearch's int8 uses one fixed scale for all vectors, which alone kept only
+96.4% of the true top-10 chunks at 512 numbers, below this ADR's ≥ 0.99 rule for HNSW.
+
 ## Evidence
-Not measured yet. Phase 2 (vector size, precision, chunk size against Recall@10 / nDCG@10) and
+Vector size and precision: measured, see the amendment above (2026-12-10). Chunk size (Phase 2) and
 Phase 3 (text storage and keyword index size) provide the numbers this ADR needs before it is
 accepted.
 

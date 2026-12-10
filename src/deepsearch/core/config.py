@@ -105,6 +105,9 @@ class ModelSettings(_Section):
     embedder: str = "Snowflake/snowflake-arctic-embed-l-v2.0"
     """Embedding model name (Hugging Face id). Chosen by the Phase 2 comparison (ADR-005); tests and
     CI use the small multilingual-e5-small instead, for speed."""
+    dims: int | None = Field(default=None, ge=1)
+    """Size of the stored vectors: the model's full size or one of its Matryoshka sizes. Unset: the
+    model's default (arctic: 512, ADR-011 amendment). Changing it embeds every file again."""
     device: Literal["auto", "cpu", "cuda"] = "auto"
 
 
@@ -130,6 +133,11 @@ class VectorIndexSettings(_Section):
     expansion_search: int = Field(default=512, ge=16)
     """How many candidates a search looks at. 64 (the library's default) found only 84% of the true
     top 10 on 150,000 text-like vectors; 512 found 100%, in under 2 ms."""
+    precision: Literal["float16", "int8"] = "int8"
+    """How each number of a new exact index's vectors is stored. ``int8`` (default): 1 byte, with
+    one 4-byte scale per vector; it lost nothing on the evaluation set and halves the file (ADR-011
+    amendment, 2026-12-10). ``float16``: 2 bytes. A saved index keeps the precision it was made
+    with. HNSW always uses float16: its int8 fails the >= 0.99 recall rule (``store/hnsw.py``)."""
     save_every_minutes: float = Field(default=10, gt=0)
     """During a long indexing run, save the index this often (and always at the end), but only if
     vectors were added or removed since the last save. Every save rewrites the whole file (~650 MB

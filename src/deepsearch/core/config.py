@@ -84,6 +84,36 @@ class IndexSettings(_Section):
     )
     """Folder names skipped only directly under a drive root (``C:\\Windows``), so a user's own
     folder that happens to be called "Windows" is still indexed."""
+    build_folders: list[str] = Field(
+        default_factory=lambda: ["build", "dist", "out", "target", "bin", "obj"]
+    )
+    """Folder names skipped only inside a code project: next to one of ``project_files``. They
+    hold what a build tool made (compiled files, logs, compressed data named ``.txt``), not
+    documents, while a user's own "build" or "out" folder elsewhere is still indexed. ``[]``
+    indexes them anyway."""
+    project_files: list[str] = Field(
+        default_factory=lambda: [
+            "package.json",  # JavaScript
+            "build.gradle",  # Java, Kotlin, Android
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts",
+            "gradlew",
+            "pom.xml",  # Maven
+            "Cargo.toml",  # Rust
+            "go.mod",
+            "pyproject.toml",  # Python
+            "setup.py",
+            "CMakeLists.txt",  # C, C++
+            "Makefile",
+            "*.sln",  # .NET
+            "*.csproj",
+            "*.fsproj",
+            "*.vbproj",
+            "*.vcxproj",
+        ]
+    )
+    """File names that mark a code project's folder (case-insensitive, ``*`` wildcards)."""
     extensions: list[str] = Field(default_factory=lambda: ["txt", "md", "docx", "pdf"])
     """File types to index (lower case, without the dot)."""
     max_file_size_mb: float = Field(default=50, gt=0)

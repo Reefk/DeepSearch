@@ -5,6 +5,7 @@ What is left out, and why:
 * names matching ``sensitive``: files that usually hold keys, passwords or tokens;
 * hidden files and folders: dot-names, and the Windows hidden or system attribute;
 * names matching ``exclude`` (anywhere), and ``system_folders`` directly under a drive root;
+* ``build_folders`` inside a code project: next to one of ``project_files``;
 * symlinks and junctions: never followed, so a link back to a parent folder can't loop forever;
 * OneDrive cloud-only placeholders: judged from the attributes alone, so nothing is downloaded;
 * file types not in ``extensions``, and files over the size limit.
@@ -33,6 +34,7 @@ class SkipReason(StrEnum):
     HIDDEN = "hidden"
     EXCLUDED = "excluded name"
     SYSTEM_FOLDER = "system folder"
+    BUILD_OUTPUT = "build output of a code project"
     LINK = "symlink or junction"
     CLOUD_ONLY = "cloud-only (not downloaded)"
     UNSUPPORTED = "unsupported type"
@@ -72,6 +74,10 @@ class ScanRules:
     """Bytes."""
     sensitive: tuple[str, ...] = ()
     """Lower-case name patterns."""
+    build_folders: frozenset[str] = frozenset()
+    """Lower-case folder names."""
+    project_files: tuple[str, ...] = ()
+    """Lower-case name patterns."""
 
     @classmethod
     def from_settings(cls, settings: IndexSettings) -> "ScanRules":
@@ -81,6 +87,8 @@ class ScanRules:
             system_folders=frozenset(name.lower() for name in settings.system_folders),
             max_file_size=int(settings.max_file_size_mb * 1024 * 1024),
             sensitive=tuple(pattern.lower() for pattern in settings.sensitive),
+            build_folders=frozenset(name.lower() for name in settings.build_folders),
+            project_files=tuple(pattern.lower() for pattern in settings.project_files),
         )
 
     def is_excluded(self, name: str) -> bool:
@@ -88,6 +96,10 @@ class ScanRules:
 
     def is_sensitive(self, name: str) -> bool:
         return _matches(name, self.sensitive)
+
+    def is_project(self, names: Iterable[str]) -> bool:
+        """A folder holding one of these names is a code project's folder."""
+        return any(_matches(name, self.project_files) for name in names)
 
 
 def _matches(name: str, patterns: tuple[str, ...]) -> bool:
@@ -123,8 +135,10 @@ def skip_reason(
     is_link: bool,
     at_drive_root: bool,
     rules: ScanRules,
+    in_project: bool = False,
 ) -> SkipReason | None:
-    """Why a folder entry is left out, or ``None`` to keep it. Decided from its listing alone."""
+    """Why a folder entry is left out, or ``None`` to keep it. Decided from its listing alone:
+    ``in_project`` says whether the folder it is listed in is a code project's folder."""
     if is_link:
         return SkipReason.LINK
     if rules.is_sensitive(name):
@@ -138,6 +152,8 @@ def skip_reason(
     if is_dir:
         if at_drive_root and name.lower() in rules.system_folders:
             return SkipReason.SYSTEM_FOLDER
+        if in_project and name.lower() in rules.build_folders:
+            return SkipReason.BUILD_OUTPUT
         return None
     if _extension(name) not in rules.extensions:
         return SkipReason.UNSUPPORTED
@@ -164,6 +180,7 @@ def _walk(
             continue
 
         at_drive_root = folder.parent == folder
+        in_project = rules.is_project(entry.name for entry in entries)
         subfolders: list[Path] = []
         for entry in entries:
             path = folder / entry.name
@@ -185,6 +202,7 @@ def _walk(
                 is_link=is_link,
                 at_drive_root=at_drive_root,
                 rules=rules,
+                in_project=in_project,
             )
             if reason is not None:
                 logger.debug("Skipped (%s): %s", reason, path)

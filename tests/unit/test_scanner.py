@@ -210,6 +210,58 @@ def test_system_folder_names_are_skipped_only_at_a_drive_root(tmp_path: Path) ->
     assert found(tmp_path) == ["Windows/notes about windows.txt"]
 
 
+# ---------------------------------------------------------------- build output of code projects
+
+
+def test_build_folders_are_skipped_only_inside_a_code_project(tmp_path: Path) -> None:
+    make(
+        tmp_path,
+        "app/build.gradle",  # an Android project
+        "app/build/outputs/mapping.txt",
+        "app/notes.md",
+        "site/package.json",
+        "site/dist/readme.md",
+        "mine/build/plan.txt",  # the user's own folders called "build" and "out"
+        "mine/out/report.md",
+    )
+    skipped: Counter[SkipReason] = Counter()
+    assert found(tmp_path, skipped=skipped) == [
+        "app/notes.md",
+        "mine/build/plan.txt",
+        "mine/out/report.md",
+    ]
+    assert skipped[SkipReason.BUILD_OUTPUT] == 2
+
+
+def test_project_files_match_wildcards_and_any_case(tmp_path: Path) -> None:
+    make(tmp_path, "Tool/Tool.csproj", "Tool/bin/readme.txt", "Tool/OBJ/x.txt")
+    make(tmp_path, "Crate/CARGO.TOML", "Crate/Target/doc/a.txt", "Crate/README.md")
+    assert found(tmp_path) == ["Crate/README.md"]
+
+
+def test_only_build_folders_right_next_to_the_project_file_are_skipped(tmp_path: Path) -> None:
+    make(tmp_path, "app/package.json", "app/docs/build/guide.md")
+    assert found(tmp_path) == ["app/docs/build/guide.md"]
+
+
+def test_an_empty_build_folders_list_indexes_them(tmp_path: Path) -> None:
+    make(tmp_path, "app/package.json", "app/build/log.txt")
+    rules = ScanRules.from_settings(IndexSettings(build_folders=[]))
+    assert found(tmp_path, rules) == ["app/build/log.txt"]
+
+
+def test_a_file_named_like_a_build_folder_is_kept() -> None:
+    def reason(name: str, *, is_dir: bool) -> SkipReason | None:
+        return skip_reason(
+            name, attributes=0, size=0, is_dir=is_dir, is_link=False,
+            at_drive_root=False, rules=RULES, in_project=True,
+        )  # fmt: skip
+
+    assert reason("build", is_dir=True) == SkipReason.BUILD_OUTPUT
+    assert reason("build", is_dir=False) == SkipReason.UNSUPPORTED  # no extension: not a document
+    assert reason("out.txt", is_dir=False) is None
+
+
 @pytest.mark.parametrize(
     "attribute",
     [

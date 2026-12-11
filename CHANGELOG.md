@@ -13,6 +13,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   ~35,000 chunks. Changing the cap embeds again only the files it affects. `deepsearch index` and
   `deepsearch stats` say how many chunks wait for keyword search. Schema version 3 (upgraded in
   place).
+- Build output of code projects is skipped: folders named `build`, `dist`, `out`, `target`,
+  `bin` or `obj` right next to a project file (`package.json`, `build.gradle`, `Cargo.toml`,
+  `*.csproj`…). A folder with such a name elsewhere is still indexed (`index.build_folders`,
+  `index.project_files`). In the owner's folders this left out 378 build files, among them 210
+  compressed files named `.txt` that couldn't be read.
 - Indexing handles each folder's files smallest first, so most files are searchable at the first
   save and huge ones come last.
 - **Copies share one set of chunks and vectors** (ADR-016): a file with the same bytes as a stored

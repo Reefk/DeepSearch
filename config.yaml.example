@@ -37,6 +37,11 @@ index:
     - .git-credentials
   # Folder names skipped only directly under a drive root, e.g. C:\Windows.
   system_folders: [Windows, Program Files, Program Files (x86), ProgramData]
+  # Folder names skipped only inside a code project (next to one of project_files): what a build
+  # tool made, not documents. Your own "build" or "out" folder elsewhere is still indexed.
+  # [] indexes them anyway.
+  build_folders: [build, dist, out, target, bin, obj]
+  project_files: [package.json, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, gradlew, pom.xml, Cargo.toml, go.mod, pyproject.toml, setup.py, CMakeLists.txt, Makefile, "*.sln", "*.csproj", "*.fsproj", "*.vbproj", "*.vcxproj"]
   # File types to index.
   extensions: [txt, md, docx, pdf]
   # Larger files are skipped.

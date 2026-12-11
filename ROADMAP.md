@@ -482,7 +482,9 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   same count feeds Phase 11's size estimates.
   **Count-only scan (2026-12-11, `scripts/scan_text.py`, numbers only):** two of the owner's folders
   (downloads and a documents folder): 1,483 files with text (txt 497, md 447, pdf 388, docx 151), 110 MB of text,
-  **80,824 chunks** (~41 MB of vectors); 71 without text, 210 unreadable (to check). Indexing all of
+  **80,824 chunks** (~41 MB of vectors); 71 without text, 210 unreadable (checked 2026-12-11:
+  compressed binary files named `.txt` inside code projects' `target` build folders, so the
+  refusal is correct). Indexing all of
   it would take ~37 h with ONNX int8 on the dev laptop (24-66 h with PyTorch), far over the 1-3 h
   target. But 4 files hold ~62,600 chunks (77%): one 26 MB course dataset copied 3 times (19,357
   chunks each) and an Android build's `mapping.txt` (4,552). Duplicates: 546 files, 45,516 chunks.
@@ -490,6 +492,11 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   files limited, ~10,000 chunks remain: ~3-5 h on the dev laptop with int8, ~1 h on a newer CPU.
   So the target needs all three: ONNX int8, shared duplicates, and a long-file rule (and possibly
   skipping build-output folders, like `node_modules`).
+  **Build folders (owner, 2026-12-11):** folders named `build`, `dist`, `out`, `target`, `bin` or
+  `obj` are skipped only inside a code project (next to `package.json`, `build.gradle`,
+  `Cargo.toml`, `*.csproj`…; `index.build_folders` and `index.project_files`). In the two folders
+  this left out 378 files (7.2 MB), the 210 unreadable ones among them, and kept the owner's own
+  folders with those names (10 files, found by a names-only walk).
   **Speed (2026-12-10, `scripts/bench_engines.py`):** arctic-l ONNX int8 vs PyTorch: 1.8x on the dev
   laptop, 3.1x on GitHub's Intel Xeon, 3.7x on its AMD EPYC. arctic-m ONNX int8 is 3.7-8.5x
   faster but fails the quality rule on the private corpus (nDCG@10 0.840 vs 0.891; cross-lingual
@@ -497,7 +504,14 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   **Decided (owner, 2026-12-11): ONNX Runtime with int8 is the default engine** (ADR-005
   amendment); PyTorch stays an option. Searches were 3-6x slower on laptops with fast and slow
   cores until idle threads were set to sleep instead of spinning (a library setting, so no per-PC
-  thread measurement is needed). Still open here: batch-size tuning.
+  thread measurement is needed).
+  **Batch size (2026-12-11, dev laptop, arctic-l ONNX int8, best of 3 interleaved rounds):** at
+  400 tokens, batches of 4-64 all gave 2.7-3.2 chunks/s, within the laptop's noise; at 100
+  tokens, a batch of 1 gave 9.6 chunks/s against 11.5-13.3 for 4-64. **Kept at 32.** Files are
+  embedded one at a time, so a small file is a small batch; grouping small files together would
+  save only a few percent (their short chunks are cheap), so it isn't built. Still open here: the
+  first real indexing of the owner's folders, against the 1-3 h target (~2.5 full chunks/s
+  suggests ~1-1.5 h for the ~11,000 chunks left).
   **Plan (owner, 2026-12-10), under the "runs on ordinary PCs" rule:** measure first the two
   speedups that help every machine: (a) ONNX Runtime with int8 for arctic-l, and (b)
   snowflake-arctic-embed-m-v2.0 (same family, multilingual, Matryoshka, about a third of arctic-l's

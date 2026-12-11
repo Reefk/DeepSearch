@@ -13,6 +13,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   ~35,000 chunks. Changing the cap embeds again only the files it affects. `deepsearch index` and
   `deepsearch stats` say how many chunks wait for keyword search. Schema version 3 (upgraded in
   place).
+- Groundwork for keyword search (Phase 3): a per-language text normalizer (`text/normalize.py`,
+  English in `text/english.py`). The same function cleans indexed text and queries: case,
+  accents (café → cafe), full-width letters, and identifiers kept whole and in parts
+  (`INV-2024-11` → `inv202411`, `inv`, `2024`, `11`). Not used by search yet.
 - Build output of code projects is skipped: folders named `build`, `dist`, `out`, `target`,
   `bin` or `obj` right next to a project file (`package.json`, `build.gradle`, `Cargo.toml`,
   `*.csproj`…). A folder with such a name elsewhere is still indexed (`index.build_folders`,

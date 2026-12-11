@@ -549,6 +549,12 @@ In the Vault: `Metrics.md` with the first table.
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
   The analyzer is **swappable per language** (owner, 2026-12-06): it is picked by each chunk's `lang`
   (and the query's), so Phase 5 adds Hebrew as a second implementation without changing callers.
+  **Built early (2026-12-11, owner's request to run a Phase 3 task in parallel):** `Normalizer`
+  (`normalize`, `terms`) and `get_normalizer(lang)`, English for every language until Phase 5;
+  NFKC, casefold and accent folding repeated until stable (idempotent); identifiers joined by
+  `- . / _ : '` give the whole form without separators plus the parts (`INV-2024-11` →
+  `inv202411 inv 2024 11`), so they survive FTS5's tokenizer. No stemming or stopwords yet.
+  Property tests: idempotence, symmetry, no crash, letters and digits only.
 - [ ] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
 - [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
   FTS5 together with the folder path. (In the vector index they are already prepended to the first

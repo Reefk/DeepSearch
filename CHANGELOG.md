@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+Phase 2: evaluation harness. Every change is now measured, and the measurements chose the model,
+the vector size, the search method and the indexing speedups. The owner's folders went from an
+estimated ~37 hours of indexing to 47 minutes.
+
 ### Added
 - **Long files: only the first 200 chunks are searched by meaning** (ADR-004 amendment,
   `chunking.max_chunks_per_file`, `null` for no cap). The rest of the file is stored for keyword
@@ -186,6 +191,7 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0
 [0.0.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1

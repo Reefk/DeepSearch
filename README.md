@@ -4,9 +4,9 @@
 
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
-> 🚧 Early development. [v0.1.0](CHANGELOG.md) (Phase 1) searches English documents (TXT,
-> Markdown, Word, PDF) by meaning from the command line, entirely offline. Next: Phase 2, an
-> evaluation harness that measures every later change. English first; Hebrew and cross-lingual
+> 🚧 Early development. [v0.2.0](CHANGELOG.md) (Phase 2) searches documents (TXT, Markdown, Word,
+> PDF) by meaning from the command line, entirely offline, and measures its own quality. Next:
+> Phase 3, keyword search combined with meaning search. English first; Hebrew and cross-lingual
 > search arrive in Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See
 > [ROADMAP.md](ROADMAP.md).
 
@@ -17,7 +17,7 @@ Local, bilingual (Hebrew + English) file search by **content and meaning**.
 - **Measured** — every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation table.
 - **Private by design** — everything runs locally; no paid APIs; your files never leave your machine.
 
-## Usage (English semantic search, Phase 1)
+## Usage (semantic search)
 ```bash
 uv sync
 uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB)
@@ -32,10 +32,37 @@ searchable, and nothing is downloaded. The index lives in `data/` under the
 folder you run the commands from; set `storage:` in `config.yaml` to keep it elsewhere
 (see `config.yaml.example`). Files that usually hold secrets (keys, certificates, password
 databases, `.env` and credential files) are never indexed; the list is `index.sensitive`.
+Copies of the same file are embedded once and listed together in the results. Build output of
+code projects is skipped. A long file gets vectors for its first 200 chunks; the rest is kept for
+keyword search (Phase 3).
 
-## Planned stack
-Python 3.12 · uv · SQLite (WAL, FTS5) · HNSW vector index · sentence-transformers ·
-FastAPI + Jinja2 + HTMX · pytest + Playwright · GitHub Actions (Ubuntu + Windows)
+## Measured (v0.2.0)
+`deepsearch eval` scores search quality on a set of questions with graded answers (nDCG@10,
+Recall@10, MRR@10, latency) and compares runs; CI fails a change that lowers quality by more than
+2 points. Two sets: a committed English test corpus (100 files, 56 questions) and a private one
+(~470 of the owner's own files plus synthetic ones, 48 real questions, kept out of git).
+
+| Private set (45 scored questions) | Phase 1 default (multilingual-e5-small) | **v0.2.0 default** (arctic-embed-l v2.0, ONNX int8, 512 dims) |
+|---|---|---|
+| nDCG@10 | 0.790 | **0.888** |
+| Cross-lingual (English question, Hebrew file) | 0.336 | **0.993** |
+| MRR@10 | 0.852 | **0.956** |
+| Query time, p50 | 21 ms | 26 ms |
+
+Indexing the owner's real folders (1,390 files, dev laptop): estimated ~37 hours before Phase 2's
+changes, **47 minutes** after them (ONNX Runtime with int8, copies shared, long files capped),
+with an index of 57 MB for 640 MB of files. Details: [ROADMAP.md](ROADMAP.md) Phase 2 and
+[docs/adr/](docs/adr/).
+
+## Evaluate
+```bash
+uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
+uv run python -m deepsearch eval compare old.json new.json      # the change in every metric
+```
+
+## Stack
+Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
+pytest · GitHub Actions (Ubuntu + Windows) · planned for the app: FastAPI + Jinja2 + HTMX, Playwright
 
 ## Development
 Requires [uv](https://docs.astral.sh/uv/). Tools run through `python -m`, which also works on

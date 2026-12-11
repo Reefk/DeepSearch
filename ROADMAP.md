@@ -62,7 +62,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 |---|---|---|---|---|
 | 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
-| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | 🚧 |
+| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ⬜ |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
@@ -320,7 +320,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
 - [x] **Runner:** runs all queries against a given configuration and produces
   `eval/reports/<date>-<variant>.md` and JSON.
 - [x] **Comparison:** `deepsearch eval compare A.json B.json` shows the delta for each metric.
-- [ ] **Fixture queries** (committed to git): ~40 English queries drafted by Claude (keyword,
+- [x] **Fixture queries** (committed to git): ~40 English queries drafted by Claude (keyword,
   paraphrase in other words than the file's, identifiers like `INV-2024-11`, file names, and ~5
   `no_answer`), plus ~10 written by the owner from the file titles only, so the set doesn't just reuse
   the documents' wording. Relevance graded 0–2; the owner reviews and has the final say. The fixture
@@ -331,7 +331,8 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   documents whose answers sit deep inside; 48 queries by Claude are in `eval/queries/fixture-en.jsonl`,
   plus 8 by the owner (written from the file names and one-line summaries, graded by Claude, approved
   by the owner). The owner's are short and loose ("lab tests", "city auto meeting", one typo kept).
-- [ ] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files (copies) and 100
+  Closed at 56 queries (48 + 8 by the owner instead of ~10).
+- [x] **Private corpus** (outside git, in `eval/private/`): 300–500 of your own files (copies) and 100
   queries (English for now; Hebrew queries are added in Phase 5), starting with ~30 written from real
   needs. Labeling by pooling: for each query, the runner shows the top results of several methods and
   the owner ticks the relevant ones. The README numbers come from it.
@@ -345,6 +346,8 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   owner grades, `eval grade`, then the comparison.
   Graded (2026-12-10): the owner graded 7 queries and asked Claude to grade the other 38 the same
   way; 45 have answers, 3 have none. Still to grow toward 100 queries (Hebrew ones in Phase 5).
+  **Closed at 48 queries (owner, 2026-12-12):** growing toward 100 moves to Phase 3, where
+  keyword search needs more exact-word questions anyway.
 - [x] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
   follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 11
   storage profiles depend on it); models without it stay in only as a Hebrew-quality yardstick. Other
@@ -592,6 +595,9 @@ In the Vault: `Metrics.md` with the first table.
     reader's version and checks size + mtime before using the stored offsets.
 
   Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
+- [ ] **Private test set toward 100 queries** (moved from Phase 2, owner, 2026-12-12): more of the
+  owner's real questions, especially exact words, identifiers and file names, which keyword
+  search should win; graded by pooling as before.
 - [ ] **Match explanation** per result: `words`, `meaning` or `both`.
 - [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, BM25 with and without stopwords
   (owner, 2026-12-06: measured on nDCG@10 **and** the keyword index's size; the list is per language,

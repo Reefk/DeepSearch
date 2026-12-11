@@ -456,16 +456,18 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   Decided in an ADR-004 amendment, and per profile in ADR-011 if the caps differ.
 - [x] **Repeatable order:** results with equal scores are ordered by path (today they keep the
   index's order), so two runs of the same evaluation give the same numbers.
-- [ ] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
+- [x] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and
   vectors between files with the same content hash changes the database layout, and this phase's model
   switch forces a full re-index anyway, so it is the cheapest moment. Results would list every location.
   **Decided (owner, 2026-12-09): share them** — one copy of the chunks and vectors per content, every
   location listed in the results (**ADR-016**; first written as ADR-006, which ADR-002 already
   reserves for Phase 3's fusion). Built just before the re-index with the chosen model.
-  Plan proposed 2026-12-11 (awaiting the owner's approval): a `contents` table (one row per unique
-  content hash) owns the chunks; each file points to its content; results show one entry per
-  content with its other locations; existing indexes are upgraded in place (no re-embedding).
-  The count-only scan found 546 duplicate files holding 45,516 of 80,824 chunks.
+  **Built 2026-12-11** (plan approved by the owner the same day): a `contents` table (one row per
+  unique content hash) owns the chunks; each file points to its content; a copy is linked without
+  being read or embedded; results show one entry per content with its other locations; existing
+  indexes are upgraded in place (schema version 2, no re-embedding; the private index gave the
+  same numbers after the upgrade). The count-only scan found 546 duplicate files holding 45,516 of
+  80,824 chunks.
 - [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
   (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
   and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is

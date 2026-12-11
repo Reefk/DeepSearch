@@ -85,6 +85,7 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     lines = [Text(f"Done in {duration(seconds)}: {report.found:,} files found.", style="bold")]
     counts = [
         (report.embedded, f"embedded ({report.chunks:,} chunks)"),
+        (report.copies, "copies of other files (they share their chunks: nothing embedded)"),
         (report.unchanged, "unchanged"),
         (report.touched, "same content, new date (nothing redone)"),
         (report.empty, "with no text (e.g. scanned PDFs)"),
@@ -114,8 +115,13 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     return lines
 
 
+COPIES_SHOWN = 3
+"""Other locations of a result (copies, ADR-016) listed in full; the rest are counted."""
+
+
 def hits(results: Sequence[FileHit]) -> list[Text]:
-    """Search results: name, place and score, then the full path and a snippet of the best chunk."""
+    """Search results: name, place and score, then the full path, the copies' paths and a snippet
+    of the best chunk."""
     if not results:
         return [Text("No results.")]
     lines: list[Text] = []
@@ -125,7 +131,12 @@ def hits(results: Sequence[FileHit]) -> list[Text]:
         head.append(Path(hit.path).name, style="bold cyan")
         head.append(f"  {locator(hit.locator_kind, hit.locator_start, hit.locator_end)}", "green")
         head.append(f"  {hit.score:.2f}", style="dim")
-        lines += [head, Text(f"    {hit.path}", style="dim"), Text(f"    {snippet(hit.text)}")]
+        lines += [head, Text(f"    {hit.path}", style="dim")]
+        lines += [Text(f"    also at {path}", style="dim") for path in hit.also_at[:COPIES_SHOWN]]
+        if len(hit.also_at) > COPIES_SHOWN:
+            more = len(hit.also_at) - COPIES_SHOWN
+            lines.append(Text(f"    and {more:,} more {'copy' if more == 1 else 'copies'}", "dim"))
+        lines.append(Text(f"    {snippet(hit.text)}"))
     return lines
 
 
@@ -150,7 +161,7 @@ def stats(
             f"{files[FileStatus.INDEXED]:,} indexed · {files[FileStatus.PENDING]:,} waiting · "
             f"{files[FileStatus.EMPTY]:,} with no text · {files[FileStatus.FAILED]:,} failed",
         ),
-        ("Chunks", f"{summary.chunks:,}"),
+        ("Chunks", f"{summary.chunks:,}" + _shared(summary.copies)),
         ("Indexed files", f"{size(summary.indexed_bytes)} on disk"),
         ("Last indexed", _when(summary.last_indexed_at)),
     ]
@@ -165,6 +176,14 @@ def stats(
             line.append(f"  {failed.error}", style="dim")
             lines.append(line)
     return lines
+
+
+def _shared(copies: int) -> str:
+    if not copies:
+        return ""
+    if copies == 1:
+        return "  (1 indexed file is a copy of another and shares its chunks)"
+    return f"  ({copies:,} indexed files are copies of others and share their chunks)"
 
 
 def _model(model: IndexModel) -> str:

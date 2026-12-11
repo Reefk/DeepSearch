@@ -92,6 +92,7 @@ def test_the_index_report_shows_only_what_happened() -> None:
         unchanged=7,
         embedded=3,
         chunks=12,
+        copies=1,
         skipped=Counter({SkipReason.HIDDEN: 2, SkipReason.UNSUPPORTED: 1}),
     )
 
@@ -100,6 +101,7 @@ def test_the_index_report_shows_only_what_happened() -> None:
     assert lines == [
         "Done in 1 min 35 s: 10 files found.",
         "        3  embedded (12 chunks)",
+        "        1  copies of other files (they share their chunks: nothing embedded)",
         "        7  unchanged",
         "Skipped: 2 hidden, 1 unsupported type.",
     ]
@@ -136,6 +138,47 @@ def test_a_hit_shows_name_place_score_path_and_snippet() -> None:
         "    C:/docs/policy.pdf",
         "    Policy HI-4410-2025 covers",
     ]
+
+
+def test_a_hit_lists_its_copies_and_counts_the_rest() -> None:
+    copies = tuple(f"D:/backup {n}/policy.pdf" for n in range(1, 6))
+    hit = FileHit("C:/docs/policy.pdf", 0.8712, 7, "page", 2, 3, "covers", also_at=copies)
+
+    assert plain(output.hits([hit])) == [
+        " 1. policy.pdf  pages 2-3  0.87",
+        "    C:/docs/policy.pdf",
+        "    also at D:/backup 1/policy.pdf",
+        "    also at D:/backup 2/policy.pdf",
+        "    also at D:/backup 3/policy.pdf",
+        "    and 2 more copies",
+        "    covers",
+    ]
+
+
+def test_stats_say_how_many_files_are_copies() -> None:
+    summary = IndexSummary(
+        files={**dict.fromkeys(FileStatus, 0), FileStatus.INDEXED: 3},
+        chunks=40,
+        indexed_bytes=0,
+        last_indexed_at=None,
+        failed=[],
+        copies=1,
+    )
+
+    lines = plain(
+        output.stats(
+            summary,
+            None,
+            db_path=Path("C:/data/deepsearch.db"),
+            db_bytes=4096,
+            vectors_path=Path("C:/data/vectors.usearch"),
+            vectors_bytes=None,
+        )
+    )
+
+    assert (
+        lines[4] == "Chunks        40  (1 indexed file is a copy of another and shares its chunks)"
+    )
 
 
 def test_stats_say_how_many_failed_files_are_listed() -> None:

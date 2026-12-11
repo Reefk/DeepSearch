@@ -7,6 +7,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
+- **Copies share one set of chunks and vectors** (ADR-016): a file with the same bytes as a stored
+  one is linked to its content instead of being read and embedded again, and is searchable at once.
+  Search shows one result per content with every location (`also at ...`); `deepsearch index`
+  counts the copies and `deepsearch stats` says how many files are copies. In the owner's folders,
+  copies held 45,516 of 80,824 chunks. The index database moves to schema version 2, upgraded in
+  place on first use without embedding anything. Evaluation still counts copies as separate files.
 - Exact vector search (`ExactIndex`, numpy only): compares the query with every vector, so it
   always returns the true top results; 776 bytes per chunk on disk at 384 dimensions. Equal scores
   come back in chunk-id order. `vector_index.kind` (`auto` / `hnsw` / `exact`) picks the kind of a

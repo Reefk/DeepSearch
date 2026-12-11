@@ -253,6 +253,25 @@ def test_a_cached_folder_without_the_onnx_file_is_not_downloaded(
 
 
 def test_an_onnx_only_model_is_refused_by_the_pytorch_engine() -> None:
-    onnx_only = dataclasses.replace(SPEC, onnx_only=True)
+    onnx_only = dataclasses.replace(SPEC, onnx_file="onnx/model_int8.onnx", onnx_only=True)
     with pytest.raises(ModelError, match="runs only with ONNX Runtime"):
         SentenceTransformerEmbedder.load(onnx_only)
+
+
+def test_idle_threads_sleep_instead_of_spinning(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Spinning made searches 3-6x slower on CPUs with fast and slow cores.
+    import onnxruntime as ort
+
+    made: list[Any] = []
+    monkeypatch.setattr(
+        ort, "InferenceSession", lambda path, options, providers: made.append(options)
+    )
+
+    onnx._session(SPEC, Path("model.onnx"), threads=None)  # pyright: ignore[reportPrivateUsage]
+    onnx._session(SPEC, Path("model.onnx"), threads=6)  # pyright: ignore[reportPrivateUsage]
+
+    assert [o.get_session_config_entry("session.intra_op.allow_spinning") for o in made] == [
+        "0",
+        "0",
+    ]
+    assert [o.intra_op_num_threads for o in made] == [0, 6]

@@ -41,6 +41,10 @@ class ModelSpec:
     trust_remote_code: bool = False
     """The model needs Python code from its own repository. Only for a version whose code was read
     (see the entry's comment): with the revision pinned, that code can't change."""
+    onnx_file: str | None = None
+    """The ready-made ONNX file in the repository that the default engine runs (``models.backend:
+    onnx``): its int8 version where the repository has one that runs on any CPU, else the 32-bit
+    one. None: the model has none and needs ``models.backend: torch``."""
     onnx_only: bool = False
     """Only its ready-made ONNX files are used (``models.backend: onnx``): its PyTorch version
     needs code from its repository that hasn't been reviewed, while an ONNX file is data only."""
@@ -51,6 +55,8 @@ class ModelSpec:
             raise ValueError(f"{self.name}: every template needs a {{text}} placeholder")
         if "{title}" not in self.titled_document_template:
             raise ValueError(f"{self.name}: the titled template needs a {{title}} placeholder")
+        if self.onnx_only and self.onnx_file is None:
+            raise ValueError(f"{self.name}: a model used through ONNX only needs an onnx_file")
         if self.default_dims is not None:
             self.check_dims(self.default_dims)
 
@@ -91,6 +97,8 @@ MODELS: dict[str, ModelSpec] = {
             titled_document_template="passage: {title}\n\n{text}",
             license="MIT",
             commercial_use=True,
+            # Its only int8 file is made for AVX-512 VNNI CPUs, so the 32-bit one.
+            onnx_file="onnx/model.onnx",
         ),
         # --- Phase 2 model comparison (ROADMAP, ADR-005). Round 1 on the laptop (2026-12-09)
         # dropped six candidates, mostly for CPU speed; round 2 on the private corpus (2026-12-10)
@@ -107,6 +115,7 @@ MODELS: dict[str, ModelSpec] = {
             titled_document_template="{title}\n\n{text}",
             license="MIT",
             commercial_use=True,
+            onnx_file="onnx/model.onnx",  # its only ONNX file (32-bit)
         ),
         # The default (ADR-005). bge-m3's base (XLM-RoBERTa, 74 languages incl. Hebrew) with
         # Matryoshka trained for 256. 512 is not on the model card but lost nothing on our
@@ -125,6 +134,9 @@ MODELS: dict[str, ModelSpec] = {
             commercial_use=True,
             matryoshka_dims=(512, 256),
             default_dims=512,
+            # int8: same quality on the private corpus (nDCG@10 0.888 vs 0.891 with PyTorch),
+            # indexing 1.8-3.7x faster (ADR-005 amendment, 2026-12-11).
+            onnx_file="onnx/model_int8.onnx",
         ),
         # Task 14 candidate (2026-12-10): arctic-l's smaller sibling, for speed on ordinary PCs
         # (about a third of its core math). Multilingual, Matryoshka trained for 256, 8k-token input
@@ -142,6 +154,7 @@ MODELS: dict[str, ModelSpec] = {
             license="Apache-2.0",
             commercial_use=True,
             matryoshka_dims=(256,),
+            onnx_file="onnx/model_int8.onnx",
             onnx_only=True,
         ),
     ]

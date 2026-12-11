@@ -61,4 +61,7 @@ def test_stats_after_indexing(indexed: Finished, workdir: Path) -> None:
 
     assert result.code == 0, result.stderr
     assert "100 indexed · 0 waiting · 0 with no text · 0 failed" in result.stdout
-    assert "intfloat/multilingual-e5-small (version 614241f, vectors of size 384)" in result.stdout
+    assert (
+        "intfloat/multilingual-e5-small (version 614241f, vectors of size 384, "
+        "run by ONNX Runtime (onnx/model.onnx))" in result.stdout
+    )

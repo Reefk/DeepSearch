@@ -21,7 +21,7 @@ jobs:
           version: "0.13.13"
           enable-cache: true
 
-      # Optional extras too (deepsearch[onnx]): their licenses count as much as the core's.
+      # Optional extras too, if any are added: their licenses count as much as the core's.
       - name: Install locked dependencies
         run: uv sync --locked --all-extras
 

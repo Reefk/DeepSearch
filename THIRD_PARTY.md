@@ -65,15 +65,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
 | usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then DeepSearch falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
 | numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; blocked by Smart App Control on the dev machine since 2026-12-09 (see usearch). |
-
-### Optional: the ONNX engine (`deepsearch[onnx]`, `uv sync --extra onnx`)
-Task 14 (2026-12-10): `models.backend: onnx` runs a model's ready-made `.onnx` file instead of
-PyTorch. `optimum-onnx` (sentence-transformers' own ONNX route) was not added: every version needs
-transformers < 4.58, and we use 5.x. We don't need it: the model repositories ship the ONNX files.
-
-| Name | Version | License | Why |
-|---|---|---|---|
-| onnxruntime | 1.32.0 | MIT | Runs `.onnx` model files on the CPU (Windows, macOS, Linux; x86 and ARM), including int8 versions. Compiled; import-tested under Smart App Control (2026-12-10). |
+| onnxruntime | 1.32.0 | MIT | The default engine (ADR-005 amendment, 2026-12-11): runs a model's ready-made `.onnx` file on the CPU (Windows, macOS, Linux; x86 and ARM), including int8 versions. Added as an optional extra in task 14 (2026-12-10), required since 2026-12-11. `optimum-onnx` (sentence-transformers' own ONNX route) was not added: every version needs transformers < 4.58, and we use 5.x; the model repositories ship the ONNX files. Compiled; import-tested under Smart App Control (2026-12-10). |
 | flatbuffers | 25.12.19 | Apache-2.0 | (via onnxruntime) |
 | protobuf | 7.37.0 | BSD-3-Clause | (via onnxruntime) reads the `.onnx` file format |
 

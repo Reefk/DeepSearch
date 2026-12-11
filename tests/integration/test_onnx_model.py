@@ -5,9 +5,9 @@ Both engines run the same network with the same numbers, so their vectors must m
 exactly; that proves the ONNX engine's own steps (tokens, padding, token types, mean pooling,
 prompts) are right. Speed and int8 quality are measured on the evaluation sets, not here.
 
-Needs onnxruntime (``uv sync --extra onnx``) and the ONNX file downloaded once:
-``DEEPSEARCH_MODELS__BACKEND=onnx DEEPSEARCH_MODELS__ONNX_FILE=onnx/model.onnx python -m
-deepsearch models download`` (CI does both in its integration job).
+Needs both downloaded once: ``DEEPSEARCH_MODELS__EMBEDDER=intfloat/multilingual-e5-small python
+-m deepsearch models download`` (the ONNX file, the default engine), and the same with
+``DEEPSEARCH_MODELS__BACKEND=torch`` (CI does both in its integration job).
 """
 
 import numpy as np

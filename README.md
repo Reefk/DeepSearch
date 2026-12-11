@@ -20,7 +20,7 @@ Local, bilingual (Hebrew + English) file search by **content and meaning**.
 ## Usage (English semantic search, Phase 1)
 ```bash
 uv sync
-uv run python -m deepsearch models download          # once: the embedding model (~2.3 GB)
+uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB)
 uv run python -m deepsearch index "C:\Users\me\Documents"
 uv run python -m deepsearch search "the lease for the apartment on Elm Avenue"
 uv run python -m deepsearch stats                    # files, chunks, sizes on disk, model

@@ -11,7 +11,7 @@ Every variant embeds the same full-size chunks (``--tokens`` tokens each by the 
 tokenizer, cut from the English test corpus), with the batch size indexing uses. Quality is not
 measured here: it needs a full index of the private corpus (``deepsearch eval``).
 
-Run it from the repository root (the ONNX variants need ``uv sync --extra onnx``):
+Run it from the repository root:
 
     uv run python scripts/bench_engines.py
     uv run python scripts/bench_engines.py --rounds 5 --threads 6
@@ -45,7 +45,7 @@ from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, 
 ARCTIC_L = "Snowflake/snowflake-arctic-embed-l-v2.0"
 ARCTIC_M = "Snowflake/snowflake-arctic-embed-m-v2.0"
 DEFAULT_VARIANTS = [
-    f"{ARCTIC_L}:torch",  # today's default: the reference
+    f"{ARCTIC_L}:torch",  # the reference: PyTorch, the default until 2026-12-11
     f"{ARCTIC_L}:onnx/model_int8.onnx",
     f"{ARCTIC_M}:onnx/model.onnx",
     f"{ARCTIC_M}:onnx/model_int8.onnx",

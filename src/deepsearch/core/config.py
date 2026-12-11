@@ -20,6 +20,8 @@ from typing import Any, Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from deepsearch.models.registry import ModelError, get_model
+
 ENV_PREFIX = "DEEPSEARCH_"
 ENV_CONFIG_FILE = "DEEPSEARCH_CONFIG"
 DEFAULT_CONFIG_FILE = Path("config.yaml")
@@ -110,26 +112,41 @@ class ModelSettings(_Section):
     model's default (arctic: 512, ADR-011 amendment). Changing it embeds every file again."""
     device: Literal["auto", "cpu", "cuda"] = "auto"
     """PyTorch only (``backend: torch``); ONNX Runtime runs on the CPU."""
-    backend: Literal["torch", "onnx"] = "torch"
-    """What runs the model: PyTorch (through sentence-transformers) or ONNX Runtime, with a
-    ready-made ``.onnx`` file from the model's repository (``deepsearch[onnx]``). Both give the
+    backend: Literal["torch", "onnx"] = "onnx"
+    """What runs the model: ONNX Runtime (default, ADR-005 amendment), with a ready-made ``.onnx``
+    file from the model's repository, or PyTorch (through sentence-transformers). Both give the
     same kind of vectors, but not the exact same numbers, so changing it means indexing everything
     again."""
-    onnx_file: str = "onnx/model_int8.onnx"
+    onnx_file: str | None = None
     """For ``backend: onnx``: the file in the model's repository, e.g. ``onnx/model.onnx`` (32-bit
-    numbers) or ``onnx/model_int8.onnx`` (1-byte numbers: about 4x smaller, faster on most
-    CPUs)."""
+    numbers) or ``onnx/model_int8.onnx`` (1-byte numbers: about 4x smaller, faster on most CPUs).
+    Unset: the model's own choice in the registry (arctic: int8)."""
     threads: int | None = Field(default=None, ge=1)
     """CPU threads for the model. Unset: the library's own choice (about one per core)."""
 
     @property
+    def onnx_path(self) -> str:
+        """The ONNX file to run: ``onnx_file``, else the registry's choice for the model. Raises
+        ``ModelError`` for an unknown model or one without an ONNX file."""
+        if self.onnx_file is not None:
+            return self.onnx_file
+        spec = get_model(self.embedder)
+        if spec.onnx_file is None:
+            raise ModelError(
+                f"{spec.name} has no ONNX file: set models.backend to torch, or models.onnx_file"
+            )
+        return spec.onnx_file
+
+    @property
     def engine(self) -> str:
         """What runs the model, as recorded with the index: ``torch``, or ``onnx`` and the file."""
-        return "torch" if self.backend == "torch" else f"onnx {self.onnx_file}"
+        return "torch" if self.backend == "torch" else f"onnx {self.onnx_path}"
 
     @model_validator(mode="after")
     def _check_onnx_file(self) -> Self:
         path = self.onnx_file
+        if path is None:
+            return self
         if not path.endswith(".onnx") or path.startswith(("/", "\\")) or ".." in path.split("/"):
             raise ValueError("onnx_file must be a .onnx file inside the model's repository")
         return self

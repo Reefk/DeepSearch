@@ -48,6 +48,19 @@ def test_every_model_is_pinned_and_records_its_license(spec: ModelSpec) -> None:
     assert spec.dims > 0
     assert spec.max_tokens > 0
     assert all(0 < size < spec.dims for size in spec.matryoshka_dims)
+    # The default engine is ONNX Runtime (ADR-005 amendment): every model names its file.
+    assert spec.onnx_file is not None
+    assert re.fullmatch(r"onnx/[\w.-]+\.onnx", spec.onnx_file)
+
+
+def test_the_default_model_runs_its_int8_onnx_file() -> None:
+    # Same quality as PyTorch on the private corpus, indexing 1.8-3.7x faster (2026-12-11).
+    assert get_model(ARCTIC).onnx_file == "onnx/model_int8.onnx"
+
+
+def test_a_model_used_through_onnx_only_must_name_its_file() -> None:
+    with pytest.raises(ValueError, match="needs an onnx_file"):
+        dataclasses.replace(get_model(E5), onnx_file=None, onnx_only=True)
 
 
 def test_an_unknown_model_names_the_known_ones() -> None:

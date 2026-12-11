@@ -285,7 +285,10 @@ def test_stats_after_indexing(docs: Path, workdir: Path, loader: FakeLoader) -> 
     data = (workdir / "data").resolve()
     assert lines[0].startswith(f"Database      {data / 'deepsearch.db'}  (")
     assert lines[1].startswith(f"Vector index  {data / 'vectors.usearch'}  (")
-    assert lines[2] == "Model         fake-embedder (version 0000000, vectors of size 256)"
+    assert lines[2] == (
+        "Model         fake-embedder (version 0000000, vectors of size 256, "
+        "run by ONNX Runtime (onnx/model_int8.onnx))"
+    )
     assert lines[3] == "Files         2 indexed · 0 waiting · 0 with no text · 1 failed"
     assert lines[4] == "Chunks        2"
     assert re.fullmatch(r"Indexed files \d+ bytes on disk", lines[5]), lines[5]

@@ -49,6 +49,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   shorter vectors (Matryoshka) × float16 / int8 / binary numbers; only the queries are embedded.
 
 ### Changed
+- **The model runs on ONNX Runtime by default, from its int8 file** (ADR-005 amendment,
+  `models.backend: onnx`; `torch` keeps PyTorch): arctic indexes 1.8-3.7x faster on the CPUs
+  measured, with the same quality (private nDCG@10 0.888 against 0.891), and the download is
+  0.6 GB instead of 2.3 GB. Each registry model names its ONNX file (`models.onnx_file` overrides
+  it). Idle ONNX threads sleep instead of spinning, which made searches 3-6x slower on CPUs with
+  fast and slow cores. onnxruntime (MIT) is now a required dependency. The engine is recorded with
+  the index, so an index made with PyTorch is embedded again once. `deepsearch stats` names the
+  engine.
 - **Smaller vectors by default (ADR-011 amendment):** arctic's vectors are stored at 512 of their
   1024 numbers, each in 1 byte (int8, with one scale per vector): ~375 MB of vectors per GB of plain
   text instead of ~1,472, with no loss measured (nDCG@10 0.891 private, 0.981 test corpus). New

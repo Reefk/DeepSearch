@@ -487,7 +487,11 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   **Speed (2026-12-10, `scripts/bench_engines.py`):** arctic-l ONNX int8 vs PyTorch: 1.8x on the dev
   laptop, 3.1x on GitHub's Intel Xeon, 3.7x on its AMD EPYC. arctic-m ONNX int8 is 3.7-8.5x
   faster but fails the quality rule on the private corpus (nDCG@10 0.840 vs 0.891; cross-lingual
-  0.880 vs 0.995). arctic-l ONNX int8 quality: running.
+  0.880 vs 0.995). arctic-l ONNX int8 passes: nDCG@10 0.888 vs 0.891, cross-lingual 0.993 vs 0.995.
+  **Decided (owner, 2026-12-11): ONNX Runtime with int8 is the default engine** (ADR-005
+  amendment); PyTorch stays an option. Searches were 3-6x slower on laptops with fast and slow
+  cores until idle threads were set to sleep instead of spinning (a library setting, so no per-PC
+  thread measurement is needed). Still open here: batch-size tuning.
   **Plan (owner, 2026-12-10), under the "runs on ordinary PCs" rule:** measure first the two
   speedups that help every machine: (a) ONNX Runtime with int8 for arctic-l, and (b)
   snowflake-arctic-embed-m-v2.0 (same family, multilingual, Matryoshka, about a third of arctic-l's

@@ -220,7 +220,7 @@ def _load_embedder(settings: Settings) -> Embedder:
     spec = get_model(models.embedder)
     if models.backend == "onnx":
         return OnnxEmbedder.load(
-            spec, onnx_file=models.onnx_file, dims=models.dims, threads=models.threads
+            spec, onnx_file=models.onnx_path, dims=models.dims, threads=models.threads
         )
     return SentenceTransformerEmbedder.load(
         spec, dims=models.dims, device=models.device, threads=models.threads
@@ -525,7 +525,7 @@ def models_download(
             f"license {spec.license}{license_note})..."
         )
         if models.backend == "onnx":
-            download_onnx_model(spec, models.onnx_file)
+            download_onnx_model(spec, models.model_copy(update={"embedder": spec.name}).onnx_path)
         else:
             download_model(spec)
     except (ConfigError, ModelError) as exc:

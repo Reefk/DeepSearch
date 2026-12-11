@@ -70,3 +70,45 @@ owner's real needs, 20 by Claude in his style. Labeled by pooling the three mode
 - **Revisit in Phase 5** with Hebrew queries: if arctic is weak on Hebrew, bge-m3 or a round-1
   model comes back.
 - 2.3 GB download instead of 0.5 GB.
+
+## Amendment (2026-12-11): ONNX Runtime with int8 is the default engine (task 14)
+**Decision (owner, 2026-12-11):** the default model stays arctic-l, but it now runs on **ONNX
+Runtime** (`models.backend: onnx`, the new default) from the int8 file in its own repository
+(`onnx/model_int8.onnx`: its numbers stored in 1 byte instead of 4). Each registry entry names its
+ONNX file (`ModelSpec.onnx_file`): int8 where the repository has one that runs on any CPU, else
+the 32-bit file (e5-small's only int8 file is made for AVX-512 VNNI CPUs). PyTorch stays as
+`models.backend: torch`. onnxruntime (MIT) moves from an optional extra to a required dependency.
+
+**Why:** the "runs on ordinary PCs" rule (ROADMAP, owner 2026-12-10). The speedup helps every CPU
+(Windows, macOS, Linux; Intel, AMD, ARM) without a GPU or a special chip feature.
+
+| arctic-l | PyTorch | ONNX int8 |
+|---|---|---|
+| nDCG@10, private corpus (45 queries) | 0.891 | 0.888 (-0.003) |
+| Cross-lingual (4) | 0.995 | 0.993 |
+| Recall@10 / MRR@10 | 0.901 / 0.944 | 0.884 / 0.956 |
+| Keyword (type) | 0.948 | 0.915 |
+| Indexing speed (`scripts/bench_engines.py`) | 1x | 1.8x dev laptop (i7-13620H), 3.1x Intel Xeon, 3.7x AMD EPYC (GitHub runners) |
+| Download | 2.3 GB | 0.6 GB |
+
+It passes the pass rule set before measuring (at most ~0.02 lower nDCG@10, no real cross-lingual
+drop). The smaller arctic-embed-m-v2.0 was 3.7-8.5x faster but failed it (0.840; cross-lingual
+0.880), so it stays a registry candidate only. Vectors of the two engines differ slightly (cosine
+0.96-0.98), so the engine is recorded with the index (`embed_engine`): an index made with PyTorch
+is embedded again once, never mixed.
+
+**Searching on laptops with fast and slow cores:** by default ONNX Runtime's idle threads spin
+(busy-wait) for work. On the dev laptop (6 fast + 4 slow cores) that made one search 3-6x slower
+than with PyTorch (450-860 ms against 115-135 ms), with any thread count. Letting idle threads
+sleep (`session.intra_op.allow_spinning = 0`) fixed it on every thread count tried, with the same
+indexing speed. It is a library setting on every OS and CPU, so it replaced the planned per-PC
+thread measurement: nothing to measure or store on each machine.
+
+**Consequences:**
+- The CI model (e5-small) also runs on ONNX Runtime now (its 32-bit file); the quality gate's
+  numbers were unchanged (nDCG@10 0.946 against the 0.947 baseline), so `eval/baseline.json`
+  stays. CI also downloads e5-small's PyTorch files, for the tests that compare the engines.
+- torch and sentence-transformers are still installed for the PyTorch option. Making them optional
+  would cut the install by ~1 GB; that is a separate decision.
+- Indexing all of the owner's folders still needs shared duplicates (ADR-016) and a rule for very
+  long files to reach the 1-3 hour target (ROADMAP task 14).

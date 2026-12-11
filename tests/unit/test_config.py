@@ -1,10 +1,12 @@
 """Config loading: defaults < YAML file < environment variables."""
 
+import dataclasses
 from pathlib import Path
 
 import pytest
 
-from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.core.config import ConfigError, ModelSettings, Settings, load_settings
+from deepsearch.models.registry import MODELS, ModelError
 
 REPO_ROOT = Path(__file__).parents[2]
 NO_ENV: dict[str, str] = {}
@@ -151,7 +153,28 @@ def test_env_value_that_is_not_yaml_is_kept_as_string() -> None:
 
 
 def test_the_engine_names_what_runs_the_model() -> None:
-    assert Settings().models.backend == "torch"
-    assert Settings().models.engine == "torch"
-    onnx = load_settings(None, environ={"DEEPSEARCH_MODELS__BACKEND": "onnx"})
-    assert onnx.models.engine == "onnx onnx/model_int8.onnx"
+    # The default: ONNX Runtime with the model's own choice of file (ADR-005 amendment).
+    assert Settings().models.backend == "onnx"
+    assert Settings().models.engine == "onnx onnx/model_int8.onnx"
+    e5 = load_settings(
+        None, environ={"DEEPSEARCH_MODELS__EMBEDDER": "intfloat/multilingual-e5-small"}
+    )
+    assert e5.models.engine == "onnx onnx/model.onnx"
+    chosen = load_settings(None, environ={"DEEPSEARCH_MODELS__ONNX_FILE": "onnx/model_fp16.onnx"})
+    assert chosen.models.engine == "onnx onnx/model_fp16.onnx"
+    torch = load_settings(None, environ={"DEEPSEARCH_MODELS__BACKEND": "torch"})
+    assert torch.models.engine == "torch"
+
+
+def test_a_model_without_an_onnx_file_needs_the_torch_backend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    e5 = MODELS["intfloat/multilingual-e5-small"]
+    monkeypatch.setitem(
+        MODELS, "test/no-onnx", dataclasses.replace(e5, name="test/no-onnx", onnx_file=None)
+    )
+    models = ModelSettings(embedder="test/no-onnx")
+
+    with pytest.raises(ModelError, match=r"no ONNX file: set models\.backend to torch"):
+        _ = models.engine
+    assert ModelSettings(embedder="test/no-onnx", backend="torch").engine == "torch"

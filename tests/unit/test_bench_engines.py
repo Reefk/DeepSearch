@@ -29,7 +29,7 @@ def test_an_unknown_model_is_refused_before_any_work() -> None:
 
 def test_the_default_variants_are_all_known() -> None:
     variants = [Variant.parse(text) for text in DEFAULT_VARIANTS]
-    assert variants[0].engine == "torch"  # the reference: today's default
+    assert variants[0].engine == "torch"  # the reference: PyTorch
 
 
 def test_the_median_of_the_rounds_that_worked() -> None:

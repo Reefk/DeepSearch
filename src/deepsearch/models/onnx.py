@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 Pooling = Literal["cls", "mean"]
 
 DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
-INSTALL_HINT = "ONNX Runtime is an optional extra: install it with `uv sync --extra onnx`."
+INSTALL_HINT = "ONNX Runtime is missing: install the dependencies again with `uv sync`."
 
 POOLING_FILE = "1_Pooling/config.json"
 TOKENIZER_FILES = (
@@ -236,6 +236,11 @@ def _session(spec: ModelSpec, path: Path, threads: int | None) -> Session:
     options = ort.SessionOptions()
     if threads is not None:
         options.intra_op_num_threads = threads  # 0, the default, lets the library choose
+    # Threads with nothing to do sleep instead of spinning. By default they spin, waiting for
+    # work; on CPUs with fast and slow cores (most laptops since Intel's 12th generation) that made
+    # a search 3-6x slower: 450-860 ms against 115-135 ms per query on the dev laptop, with any
+    # thread count. Indexing speed was the same either way (2026-12-11).
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     try:
         # The CPU everywhere (ROADMAP: runs on ordinary PCs); a GPU can be added as an option.
         return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])

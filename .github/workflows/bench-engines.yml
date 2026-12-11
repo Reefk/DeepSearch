@@ -32,8 +32,8 @@ jobs:
           version: "0.13.13" # keep in step with the local uv
           enable-cache: true
 
-      - name: Install Python 3.12 and locked dependencies, with the ONNX engine
-        run: uv sync --locked --extra onnx
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
 
       - name: Hugging Face model cache
         uses: actions/cache@v6

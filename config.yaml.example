@@ -56,12 +56,14 @@ models:
   # dims: 512
   # auto | cpu | cuda (PyTorch only)
   device: auto
-  # What runs the model: torch (PyTorch) or onnx (ONNX Runtime, `uv sync --extra onnx`), with a
-  # ready-made file from the model's repository. Changing either means indexing everything again.
-  backend: torch
+  # What runs the model: onnx (ONNX Runtime, default; ADR-005 amendment), with a ready-made file
+  # from the model's repository, or torch (PyTorch). Changing either means indexing everything
+  # again.
+  backend: onnx
   # For backend onnx: onnx/model_int8.onnx (1-byte numbers, smaller and faster on most CPUs) or
-  # onnx/model.onnx (32-bit). `deepsearch models download` fetches the configured file.
-  onnx_file: onnx/model_int8.onnx
+  # onnx/model.onnx (32-bit). Unset: the model's own choice (arctic: int8).
+  # `deepsearch models download` fetches the file the engine needs.
+  # onnx_file: onnx/model_int8.onnx
   # CPU threads for the model. Unset: about one per core.
   # threads: 6
 

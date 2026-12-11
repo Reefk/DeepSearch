@@ -168,8 +168,18 @@ def stats(
 
 
 def _model(model: IndexModel) -> str:
-    engine = "" if model.engine == "torch" else f", run by {model.engine}"
-    return f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims}{engine})"
+    return (
+        f"{model.name} (version {model.revision[:7]}, vectors of size {model.dims}, "
+        f"run by {_engine(model.engine)})"
+    )
+
+
+def _engine(engine: str) -> str:
+    """``torch`` -> "PyTorch"; ``onnx <file>`` -> "ONNX Runtime (<file>)"."""
+    if engine == "torch":
+        return "PyTorch"
+    kind, _, file = engine.partition(" ")
+    return f"ONNX Runtime ({file})" if kind == "onnx" and file else engine
 
 
 def _when(timestamp: str | None) -> str:

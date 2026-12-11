@@ -647,10 +647,10 @@ def test_another_engine_means_embedding_everything_again(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
     # PyTorch and an int8 ONNX file give slightly different vectors: they must not mix.
-    run(root, conn, settings)
-    onnx = settings.model_copy(update={"models": ModelSettings(backend="onnx")})
+    torch = settings.model_copy(update={"models": ModelSettings(backend="torch")})
+    run(root, conn, torch)
 
-    report = run(root, conn, onnx)
+    report = run(root, conn, settings)  # the default: ONNX Runtime
 
     assert report.redo_all is not None
     assert "embed_engine" in report.redo_all
@@ -661,14 +661,30 @@ def test_another_engine_means_embedding_everything_again(
 def test_an_index_from_before_the_engine_was_recorded_is_kept(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
-    run(root, conn, settings)
+    torch = settings.model_copy(update={"models": ModelSettings(backend="torch")})
+    run(root, conn, torch)
     conn.execute("DELETE FROM meta WHERE key = 'embed_engine'")  # as an index made before
     conn.commit()
 
-    report = run(root, conn, settings)  # PyTorch, as every index before was
+    report = run(root, conn, torch)  # PyTorch, as every index before was
 
     assert report.redo_all is None
     assert report.embedded == 0
+
+
+def test_an_index_from_before_the_engine_was_recorded_is_redone_for_onnx(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    # Every index made before the engine was recorded ran on PyTorch; the new default is ONNX.
+    run(root, conn, settings.model_copy(update={"models": ModelSettings(backend="torch")}))
+    conn.execute("DELETE FROM meta WHERE key = 'embed_engine'")
+    conn.commit()
+
+    report = run(root, conn, settings)
+
+    assert report.redo_all is not None
+    assert "embed_engine" in report.redo_all
+    assert report.embedded == 4
 
 
 def test_new_chunk_sizes_mean_chunking_everything_again(

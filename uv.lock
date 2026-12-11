@@ -145,6 +145,7 @@ source = { editable = "." }
 dependencies = [
     { name = "charset-normalizer" },
     { name = "numpy" },
+    { name = "onnxruntime" },
     { name = "pydantic" },
     { name = "pypdfium2" },
     { name = "python-docx" },
@@ -155,11 +156,6 @@ dependencies = [
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
     { name = "typer" },
     { name = "usearch" },
-]
-
-[package.optional-dependencies]
-onnx = [
-    { name = "onnxruntime" },
 ]
 
 [package.dev-dependencies]
@@ -178,7 +174,7 @@ dev = [
 requires-dist = [
     { name = "charset-normalizer", specifier = ">=3.5.3" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "onnxruntime", marker = "extra == 'onnx'", specifier = ">=1.32.0" },
+    { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pypdfium2", specifier = ">=5.15.2" },
     { name = "python-docx", specifier = ">=1.2.0" },
@@ -189,7 +185,6 @@ requires-dist = [
     { name = "typer", specifier = ">=0.29.3" },
     { name = "usearch", specifier = ">=2.26.6" },
 ]
-provides-extras = ["onnx"]
 
 [package.metadata.requires-dev]
 dev = [

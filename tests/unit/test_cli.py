@@ -45,14 +45,20 @@ def test_help_mentions_version_option() -> None:
 
 
 @pytest.fixture
-def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[ModelSpec]:
-    """Record download requests instead of downloading; no config file, no DEEPSEARCH_ env."""
+def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str, str]]:
+    """Record download requests instead of downloading, as (model, ONNX file or ``torch``); no
+    config file, no DEEPSEARCH_ env."""
     monkeypatch.chdir(tmp_path)
     for name in list(os.environ):
         if name.upper().startswith("DEEPSEARCH_"):
             monkeypatch.delenv(name)
-    requested: list[ModelSpec] = []
-    monkeypatch.setattr(cli_app, "download_model", requested.append)
+    requested: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        cli_app, "download_model", lambda spec: requested.append((spec.name, "torch"))
+    )
+    monkeypatch.setattr(
+        cli_app, "download_onnx_model", lambda spec, file: requested.append((spec.name, file))
+    )
     return requested
 
 
@@ -64,8 +70,8 @@ def test_the_model_is_loaded_with_the_configured_vector_size(
         SentenceTransformerEmbedder, "load", lambda spec, **options: asked.append(options)
     )
 
-    cli_app._load_embedder(Settings(models=ModelSettings(dims=256)))  # pyright: ignore[reportPrivateUsage]
-    cli_app._load_embedder(Settings())  # pyright: ignore[reportPrivateUsage]
+    cli_app._load_embedder(Settings(models=ModelSettings(backend="torch", dims=256)))  # pyright: ignore[reportPrivateUsage]
+    cli_app._load_embedder(Settings(models=ModelSettings(backend="torch")))  # pyright: ignore[reportPrivateUsage]
 
     assert asked == [
         {"dims": 256, "device": "auto", "threads": None},
@@ -73,43 +79,53 @@ def test_the_model_is_loaded_with_the_configured_vector_size(
     ]
 
 
-def test_the_onnx_backend_loads_the_configured_onnx_file(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_default_engine_runs_the_models_own_onnx_file(monkeypatch: pytest.MonkeyPatch) -> None:
     asked: list[object] = []
     monkeypatch.setattr(OnnxEmbedder, "load", lambda spec, **options: asked.append(options))
-    models = ModelSettings(backend="onnx", onnx_file="onnx/model.onnx", threads=6)
+    configured = ModelSettings(onnx_file="onnx/model.onnx", threads=6)
 
-    cli_app._load_embedder(Settings(models=models))  # pyright: ignore[reportPrivateUsage]
+    cli_app._load_embedder(Settings())  # pyright: ignore[reportPrivateUsage]
+    cli_app._load_embedder(Settings(models=configured))  # pyright: ignore[reportPrivateUsage]
 
-    assert asked == [{"onnx_file": "onnx/model.onnx", "dims": None, "threads": 6}]
+    assert asked == [
+        {"onnx_file": "onnx/model_int8.onnx", "dims": None, "threads": None},  # arctic's choice
+        {"onnx_file": "onnx/model.onnx", "dims": None, "threads": 6},
+    ]
 
 
-def test_models_download_fetches_the_onnx_file_for_the_onnx_backend(
-    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+def test_models_download_fetches_the_configured_models_onnx_file(
+    downloads: list[tuple[str, str]],
 ) -> None:
-    onnx_downloads: list[tuple[str, str]] = []
-    monkeypatch.setattr(
-        cli_app, "download_onnx_model", lambda spec, file: onnx_downloads.append((spec.name, file))
-    )
-    monkeypatch.setenv("DEEPSEARCH_MODELS__BACKEND", "onnx")
-
     result = runner.invoke(app, ["models", "download"])
 
     assert result.exit_code == 0, result.output
-    assert downloads == []  # not the PyTorch files
-    assert onnx_downloads == [("Snowflake/snowflake-arctic-embed-l-v2.0", "onnx/model_int8.onnx")]
-
-
-def test_models_download_fetches_the_configured_model(downloads: list[ModelSpec]) -> None:
-    result = runner.invoke(app, ["models", "download"])
-
-    assert result.exit_code == 0, result.output
-    assert [spec.name for spec in downloads] == ["Snowflake/snowflake-arctic-embed-l-v2.0"]
+    assert downloads == [("Snowflake/snowflake-arctic-embed-l-v2.0", "onnx/model_int8.onnx")]
     assert "version ac6544c, license Apache-2.0)" in result.stdout
     assert "Ready: Snowflake/snowflake-arctic-embed-l-v2.0" in result.stdout
 
 
+def test_models_download_fetches_a_named_models_own_onnx_file(
+    downloads: list[tuple[str, str]],
+) -> None:
+    result = runner.invoke(app, ["models", "download", "intfloat/multilingual-e5-small"])
+
+    assert result.exit_code == 0, result.output
+    assert downloads == [("intfloat/multilingual-e5-small", "onnx/model.onnx")]  # not arctic's
+
+
+def test_models_download_fetches_the_pytorch_files_for_the_torch_backend(
+    downloads: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEEPSEARCH_MODELS__BACKEND", "torch")
+
+    result = runner.invoke(app, ["models", "download"])
+
+    assert result.exit_code == 0, result.output
+    assert downloads == [("Snowflake/snowflake-arctic-embed-l-v2.0", "torch")]
+
+
 def test_models_download_says_when_a_model_is_non_commercial(
-    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+    downloads: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     e5 = MODELS["intfloat/multilingual-e5-small"]
     nc = dataclasses.replace(e5, name="test/nc-model", license="CC-BY-NC-4.0", commercial_use=False)
@@ -122,12 +138,12 @@ def test_models_download_says_when_a_model_is_non_commercial(
 
 
 def test_models_download_reports_a_failed_download(
-    downloads: list[ModelSpec], monkeypatch: pytest.MonkeyPatch
+    downloads: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(spec: ModelSpec) -> None:
+    def fail(spec: ModelSpec, onnx_file: str) -> None:
         raise ModelError(f"Could not download {spec.name}: no internet")
 
-    monkeypatch.setattr(cli_app, "download_model", fail)
+    monkeypatch.setattr(cli_app, "download_onnx_model", fail)
 
     result = runner.invoke(app, ["models", "download"])
 

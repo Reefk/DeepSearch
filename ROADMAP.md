@@ -460,7 +460,12 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   vectors between files with the same content hash changes the database layout, and this phase's model
   switch forces a full re-index anyway, so it is the cheapest moment. Results would list every location.
   **Decided (owner, 2026-12-09): share them** — one copy of the chunks and vectors per content, every
-  location listed in the results (ADR-006). Built just before the re-index with the chosen model.
+  location listed in the results (**ADR-016**; first written as ADR-006, which ADR-002 already
+  reserves for Phase 3's fusion). Built just before the re-index with the chosen model.
+  Plan proposed 2026-12-11 (awaiting the owner's approval): a `contents` table (one row per unique
+  content hash) owns the chunks; each file points to its content; results show one entry per
+  content with its other locations; existing indexes are upgraded in place (no re-embedding).
+  The count-only scan found 546 duplicate files holding 45,516 of 80,824 chunks.
 - [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
   (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
   and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is
@@ -469,6 +474,20 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   without running the model, to learn how much text there really is (office files are mostly images
   and formatting); with the measured speed, it decides whether ONNX int8 is required or a bonus. The
   same count feeds Phase 11's size estimates.
+  **Count-only scan (2026-12-11, `scripts/scan_text.py`, numbers only):** two of the owner's folders
+  (downloads and a documents folder): 1,483 files with text (txt 497, md 447, pdf 388, docx 151), 110 MB of text,
+  **80,824 chunks** (~41 MB of vectors); 71 without text, 210 unreadable (to check). Indexing all of
+  it would take ~37 h with ONNX int8 on the dev laptop (24-66 h with PyTorch), far over the 1-3 h
+  target. But 4 files hold ~62,600 chunks (77%): one 26 MB course dataset copied 3 times (19,357
+  chunks each) and an Android build's `mapping.txt` (4,552). Duplicates: 546 files, 45,516 chunks.
+  A cap of 48 chunks per file would save 67,637 chunks in 64 files. With duplicates shared and long
+  files limited, ~10,000 chunks remain: ~3-5 h on the dev laptop with int8, ~1 h on a newer CPU.
+  So the target needs all three: ONNX int8, shared duplicates, and a long-file rule (and possibly
+  skipping build-output folders, like `node_modules`).
+  **Speed (2026-12-10, `scripts/bench_engines.py`):** arctic-l ONNX int8 vs PyTorch: 1.8x on the dev
+  laptop, 3.1x on GitHub's Intel Xeon, 3.7x on its AMD EPYC. arctic-m ONNX int8 is 3.7-8.5x
+  faster but fails the quality rule on the private corpus (nDCG@10 0.840 vs 0.891; cross-lingual
+  0.880 vs 0.995). arctic-l ONNX int8 quality: running.
   **Plan (owner, 2026-12-10), under the "runs on ordinary PCs" rule:** measure first the two
   speedups that help every machine: (a) ONNX Runtime with int8 for arctic-l, and (b)
   snowflake-arctic-embed-m-v2.0 (same family, multilingual, Matryoshka, about a third of arctic-l's

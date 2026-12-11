@@ -95,6 +95,11 @@ class ChunkingSettings(_Section):
     """Largest chunk, in the embedding model's tokens (ADR-004; Phase 2 measures 256/400/512)."""
     overlap_tokens: int = Field(default=50, ge=0)
     """How much of the end of a chunk is repeated at the start of the next one."""
+    max_chunks_per_file: int | None = Field(default=200, ge=1)
+    """Only a file's first chunks get a vector (are searched by meaning): about 100-150 pages. The
+    rest of a longer file is kept for keyword search (Phase 3). One huge file, such as a data dump
+    or a log, would otherwise take hours to embed (ADR-004 amendment). ``null``: no cap. Changing
+    it embeds again only the files it affects."""
 
     @model_validator(mode="after")
     def _overlap_smaller_than_chunk(self) -> Self:

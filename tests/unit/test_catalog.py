@@ -21,6 +21,7 @@ from deepsearch.store.catalog import (
     StoredContent,
     WrittenFile,
     chunk_ids,
+    contents_longer_than,
     delete_files,
     file_records,
     find_content,
@@ -495,3 +496,25 @@ def test_the_summary_counts_copies(db: sqlite3.Connection) -> None:
 def test_a_file_whose_text_was_read_needs_its_hash(db: sqlite3.Connection) -> None:
     with pytest.raises(ValueError, match="needs its content hash"):
         write_file(db, facts(content_hash=None), chunks("x"))
+
+
+# --- chunks kept without a vector: a long file past the cap (ADR-004 amendment) -----------------
+
+
+def test_chunks_past_the_cap_are_kept_but_need_no_vector(db: sqlite3.Connection) -> None:
+    rows = [
+        *chunks("first", "second"),
+        NewChunk("third, kept for keywords", "page", 3, 3, "en", False),
+    ]
+    long = write_file(db, facts("C:/long.txt"), rows)
+    short = write_file(db, facts("C:/short.txt"), chunks("only"))
+    mark_indexed(db, [long.file_id, short.file_id], MODEL)
+
+    ids, _ = indexed_chunks(db)
+
+    assert ids.tolist() == [*long.chunk_ids[:2], *short.chunk_ids]  # not the third
+    assert chunk_ids(db).tolist() == [*long.chunk_ids, *short.chunk_ids]
+    assert contents_longer_than(db, 1) == [content(long)]
+    assert contents_longer_than(db, 3) == []
+    result = summary(db)
+    assert (result.chunks, result.keyword_only) == (4, 1)

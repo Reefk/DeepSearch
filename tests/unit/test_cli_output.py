@@ -107,6 +107,45 @@ def test_the_index_report_shows_only_what_happened() -> None:
     ]
 
 
+def test_the_index_report_says_how_much_of_long_files_waits_for_keyword_search() -> None:
+    report = IndexReport(found=2, embedded=2, chunks=400, capped=1, keyword_only=19157, recapped=3)
+
+    lines = plain(output.index_report(report, 1))
+
+    assert lines[2:] == [
+        "1 long file: only the first chunks are searched by meaning; 19,157 more chunks are kept "
+        "for keyword search (`chunking.max_chunks_per_file`).",
+        "The cap on chunks per file changed: 3 long files were embedded again.",
+    ]
+
+
+def test_stats_split_the_chunks_of_long_files() -> None:
+    summary = IndexSummary(
+        files={**dict.fromkeys(FileStatus, 0), FileStatus.INDEXED: 2},
+        chunks=19557,
+        indexed_bytes=0,
+        last_indexed_at=None,
+        failed=[],
+        keyword_only=19157,
+    )
+
+    lines = plain(
+        output.stats(
+            summary,
+            None,
+            db_path=Path("C:/data/deepsearch.db"),
+            db_bytes=4096,
+            vectors_path=Path("C:/data/vectors.usearch"),
+            vectors_bytes=None,
+        )
+    )
+
+    assert lines[4] == (
+        "Chunks        19,557: 400 searched by meaning, 19,157 from long files kept for keyword "
+        "search"
+    )
+
+
 def test_the_index_report_warns_about_redone_repaired_and_unreachable() -> None:
     report = IndexReport(
         found=5,

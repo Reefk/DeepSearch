@@ -98,6 +98,23 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
             f"{count:,} {reason}" for reason, count in sorted(report.skipped.items())
         )
         lines.append(Text(f"Skipped: {skipped}.", style="dim"))
+    if report.capped:
+        lines.append(
+            Text(
+                f"{report.capped:,} long {'file' if report.capped == 1 else 'files'}: only the "
+                f"first chunks are searched by meaning; {report.keyword_only:,} more chunks are "
+                "kept for keyword search (`chunking.max_chunks_per_file`).",
+                style="dim",
+            )
+        )
+    if report.recapped:
+        lines.append(
+            Text(
+                f"The cap on chunks per file changed: {report.recapped:,} long files were "
+                "embedded again.",
+                style="yellow",
+            )
+        )
     if report.redo_all:
         lines.append(Text(f"Every file was embedded again: {report.redo_all}.", style="yellow"))
     if report.repaired or report.stale_vectors:
@@ -161,7 +178,7 @@ def stats(
             f"{files[FileStatus.INDEXED]:,} indexed · {files[FileStatus.PENDING]:,} waiting · "
             f"{files[FileStatus.EMPTY]:,} with no text · {files[FileStatus.FAILED]:,} failed",
         ),
-        ("Chunks", f"{summary.chunks:,}" + _shared(summary.copies)),
+        ("Chunks", _chunks(summary) + _shared(summary.copies)),
         ("Indexed files", f"{size(summary.indexed_bytes)} on disk"),
         ("Last indexed", _when(summary.last_indexed_at)),
     ]
@@ -176,6 +193,16 @@ def stats(
             line.append(f"  {failed.error}", style="dim")
             lines.append(line)
     return lines
+
+
+def _chunks(summary: IndexSummary) -> str:
+    if not summary.keyword_only:
+        return f"{summary.chunks:,}"
+    searched = summary.chunks - summary.keyword_only
+    return (
+        f"{summary.chunks:,}: {searched:,} searched by meaning, {summary.keyword_only:,} from "
+        "long files kept for keyword search"
+    )
 
 
 def _shared(copies: int) -> str:

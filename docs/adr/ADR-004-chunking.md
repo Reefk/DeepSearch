@@ -92,3 +92,43 @@ this (100 files make 144 chunks), so Phase 2:
 - sets a per-file text cap for the keyword index too (Kensaku reads at most 4 MB of text per file).
 
 The decision is recorded here as an amendment; if the caps differ per profile, in ADR-011 too.
+
+## Amendment (2026-12-11): at most 200 chunks with a vector per file
+**Decision (owner, 2026-12-11):** only a file's **first 200 chunks** get a vector
+(`chunking.max_chunks_per_file`, `null` for no cap): about 100-150 pages, so an ordinary document,
+even a whole book, is never cut. The rest of a longer file is still chunked and stored (a chunk
+row with `vector = 0`, schema version 3), for keyword search in Phase 3. Files are also handled
+**smallest first**, so most of them are searchable at the first save and the few huge ones come
+last.
+
+**Why:** the count-only scan of two of the owner's folders (ROADMAP task 14). After copies are
+shared (ADR-016), ~35,300 chunks are left, and ~24,000 of them come from two files: a 26 MB course
+dataset (19,357 chunks) and an Android build's `mapping.txt` (4,552). Meaning search inside such
+files is rarely useful, and they would take hours to embed. With the cap, an estimated ~11,000
+chunks remain: about 2-5 hours on the dev laptop with ONNX int8 (its speed varies by day) and
+about 1 hour on a newer CPU. The estimate comes from the scan's numbers; the real first indexing
+will measure it.
+
+**Not measured, and why it was decided anyway:** the plan above asked for queries aimed deep
+inside real long files, and a comparison with embedded chunks spread through the file. Neither
+was done: the private corpus has no such queries. The owner chose the simple rule; with keyword
+search (Phase 3) the cut text is still found by its words. To revisit if searches deep inside long
+documents turn out to matter: raise or remove the cap, or spread the embedded chunks.
+
+**Changing the cap** embeds again only the files it affects: those longer than the smaller of the
+old and new caps (an index made before the cap counts as having none). The cap is stored in
+`meta` (`chunk_max_per_file`).
+
+**Evidence:**
+- Private corpus (495 files; two have 203 and 213 chunks): the existing index took the cap in
+  place (only those 2 files were embedded again, 137 s for the whole run) and every number stayed
+  the same: nDCG@10 0.888, Recall@10 0.884, MRR@10 0.956, cross-lingual 0.993. This shows the cap
+  costs nothing on ordinary documents; it says nothing about searches deep inside huge files.
+- Tests: `tests/unit/test_pipeline.py` (only the first chunks get vectors, a new cap redoes only
+  the files it affects, an older index gets the cap, smallest first),
+  `tests/unit/test_catalog.py`, `tests/unit/test_store_db.py` (version 3).
+
+**Consequences:** `deepsearch index` says how many long files were cut and how many chunks wait for
+keyword search; `deepsearch stats` splits the chunks the same way. The cut text costs database
+space (about the size of that text) but no vectors. Phase 3 also needs a per-file text cap for the
+keyword index (Kensaku reads at most 4 MB of text per file).

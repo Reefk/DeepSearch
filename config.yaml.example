@@ -47,6 +47,9 @@ chunking:
   max_tokens: 400
   # How much of the end of a chunk is repeated at the start of the next one (at most half of max_tokens).
   overlap_tokens: 50
+  # Only a file's first chunks are searched by meaning (about 100-150 pages); the rest of a longer
+  # file is kept for keyword search. null: no cap (one huge log can take hours to embed).
+  max_chunks_per_file: 200
 
 models:
   # Embedding model (Hugging Face id). ADR-005; changing it means indexing everything again.

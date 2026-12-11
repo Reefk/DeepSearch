@@ -135,13 +135,13 @@ def test_migrations_run_step_by_step(tmp_path: Path) -> None:
     conn = raw_connection(tmp_path / "index.db")
     assert schema_version(conn) == 0
     assert migrate(conn, MIGRATIONS[:1]) == 1
-    assert migrate(conn, MIGRATIONS) == 2
+    assert migrate(conn, MIGRATIONS) == len(MIGRATIONS)
 
     with_one_more = (*MIGRATIONS, "ALTER TABLE files ADD COLUMN note TEXT;")
-    assert migrate(conn, with_one_more) == 3
+    assert migrate(conn, with_one_more) == len(MIGRATIONS) + 1
     columns = {row[1] for row in conn.execute("PRAGMA table_info(files)")}
     assert "note" in columns
-    assert migrate(conn, with_one_more) == 3  # running again changes nothing
+    assert migrate(conn, with_one_more) == len(MIGRATIONS) + 1  # running again changes nothing
     conn.close()
 
 
@@ -193,7 +193,7 @@ def test_version_1_is_upgraded_in_place_and_copies_share_one_set_of_chunks(
 ) -> None:
     conn = version_1_with_copies(tmp_path / "index.db")
 
-    assert migrate(conn, MIGRATIONS) == 2
+    assert migrate(conn, MIGRATIONS[:2]) == 2
 
     contents = dict(conn.execute("SELECT hash, id FROM contents").fetchall())
     assert sorted(contents) == ["1" * 64, "2" * 64, "4" * 64]  # not the failed file
@@ -230,6 +230,17 @@ def test_without_an_indexed_copy_the_first_files_chunks_are_kept(tmp_path: Path)
     assert [row[0] for row in kept] == ["file 1 chunk 0", "file 1 chunk 1"]
     statuses = conn.execute("SELECT status FROM files WHERE content_id = 1").fetchall()
     assert [row[0] for row in statuses] == ["pending", "pending"]
+    conn.close()
+
+
+def test_version_2_chunks_all_keep_their_vectors(tmp_path: Path) -> None:
+    conn = version_1_with_copies(tmp_path / "index.db")
+
+    assert migrate(conn, MIGRATIONS) == 3
+
+    assert conn.execute("SELECT DISTINCT vector FROM chunks").fetchall() == [(1,)]
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        conn.execute("UPDATE chunks SET vector = 2")
     conn.close()
 
 

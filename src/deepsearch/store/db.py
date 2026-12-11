@@ -1,7 +1,8 @@
 """The index database: opening it, keeping its schema up to date, and transactions.
 
 The schema is ``schema.sql`` (version 1) and the migrations after it (``migration_2.sql``: files
-with the same content share their chunks, ADR-016). A later change is added as a new migration,
+with the same content share their chunks, ADR-016; ``migration_3.sql``: chunks kept without a
+vector, ADR-004 amendment). A later change is added as a new migration,
 never by editing a released one; ``meta.schema_version`` records how far a database has been
 upgraded.
 
@@ -29,7 +30,11 @@ def _read_sql(name: str) -> str:
     return files("deepsearch.store").joinpath(name).read_text(encoding="utf-8")
 
 
-MIGRATIONS: tuple[str, ...] = (_read_sql("schema.sql"), _read_sql("migration_2.sql"))
+MIGRATIONS: tuple[str, ...] = (
+    _read_sql("schema.sql"),
+    _read_sql("migration_2.sql"),
+    _read_sql("migration_3.sql"),
+)
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 
 

@@ -87,6 +87,9 @@ class NewChunk:
     locator_start: int
     locator_end: int
     lang: str
+    vector: bool = True
+    """Whether the chunk gets a vector. A long file's chunks past ``chunking.max_chunks_per_file``
+    don't: they are kept for keyword search (ADR-004 amendment)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,11 +182,15 @@ class IndexSummary:
     """Failed files, by path, at most the number asked for."""
     copies: int = 0
     """Indexed files whose content another indexed file already holds: they share its chunks."""
+    keyword_only: int = 0
+    """Chunks kept without a vector, past a long file's cap (included in ``chunks``)."""
 
 
 def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary:
     """Counts and sizes of the index, and the first failed files with their errors."""
-    chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    chunks, keyword_only = conn.execute(
+        "SELECT COUNT(*), COUNT(*) - COALESCE(SUM(vector), 0) FROM chunks"
+    ).fetchone()
     indexed_bytes, last_indexed_at, copies = conn.execute(
         "SELECT COALESCE(SUM(size), 0), MAX(indexed_at), COUNT(*) - COUNT(DISTINCT content_id)"
         " FROM files WHERE status = 'indexed'"
@@ -202,6 +209,7 @@ def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary
         last_indexed_at=last_indexed_at,
         failed=failed,
         copies=int(copies),
+        keyword_only=int(keyword_only),
     )
 
 
@@ -394,15 +402,26 @@ def chunk_ids(conn: sqlite3.Connection) -> ChunkIds:
 
 
 def indexed_chunks(conn: sqlite3.Connection) -> tuple[ChunkIds, ChunkIds]:
-    """The chunks of ``indexed`` files, which must all have a vector: their ids, and each one's
-    content id (same order). Arrays, not lists: a gigabyte of text has ~700,000 chunks."""
+    """The chunks of ``indexed`` files that must have a vector: their ids, and each one's content
+    id (same order). Arrays, not lists: a gigabyte of text has ~700,000 chunks."""
     rows = conn.execute(
         "SELECT id, content_id FROM chunks"
-        " WHERE content_id IN (SELECT content_id FROM files WHERE status = 'indexed')"
+        " WHERE vector = 1"
+        " AND content_id IN (SELECT content_id FROM files WHERE status = 'indexed')"
         " ORDER BY id"
     )
     pairs = np.fromiter((value for row in rows for value in row), dtype=np.int64).reshape(-1, 2)
     return pairs[:, 0].copy(), pairs[:, 1].copy()
+
+
+def contents_longer_than(conn: sqlite3.Connection, chunks: int) -> list[int]:
+    """The contents with more than ``chunks`` chunks: a change of the per-file cap affects only
+    them."""
+    rows = conn.execute(
+        "SELECT content_id FROM chunks GROUP BY content_id HAVING COUNT(*) > ? ORDER BY content_id",
+        (chunks,),
+    )
+    return [int(row[0]) for row in rows]
 
 
 def _upsert(
@@ -484,7 +503,7 @@ def _delete_chunks(conn: sqlite3.Connection, content_id: int) -> list[int]:
 def _insert_chunk(conn: sqlite3.Connection, content_id: int, ordinal: int, chunk: NewChunk) -> int:
     cursor = conn.execute(
         "INSERT INTO chunks (content_id, ordinal, locator_kind, locator_start, locator_end, text,"
-        " lang) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        " lang, vector) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         (
             content_id,
             ordinal,
@@ -493,6 +512,7 @@ def _insert_chunk(conn: sqlite3.Connection, content_id: int, ordinal: int, chunk
             chunk.locator_end,
             chunk.text,
             chunk.lang,
+            int(chunk.vector),
         ),
     )
     return _returned_id(cursor)

@@ -441,7 +441,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   (2.0 vs 8.8 ms at 50k), HNSW took 3–5 s per 1,000 chunks to build, and its recall fell from 0.9995
   to 0.9935 by 500k. Owner's decision (ADR-003 amendment): **exact is the default at every size**,
   HNSW stays an option (`kind: hnsw`), no threshold and no conversion.
-- [ ] **Long files** (owner, 2026-12-07, from the Kensaku review): today every chunk of every file
+- [x] **Long files** (owner, 2026-12-07, from the Kensaku review): today every chunk of every file
   gets a vector, so one 40 MB text log is ~28,000 chunks (~70 minutes of embedding). Kensaku embeds
   at most 48 chunks per file and keeps all the text for keyword search. A hard cap would lose
   meaning search deep inside long documents (page 200 of a book), which is what locators are for.
@@ -454,6 +454,10 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - plus a per-file text cap for the keyword index (Kensaku reads at most 4 MB of text per file).
 
   Decided in an ADR-004 amendment, and per profile in ADR-011 if the caps differ.
+  **Decided (owner, 2026-12-11): the first 200 chunks of a file get vectors** (ADR-004 amendment,
+  `chunking.max_chunks_per_file`); the rest is stored for keyword search (Phase 3). Files are
+  handled smallest first. Not measured before deciding: queries deep inside long files, and
+  spreading the embedded chunks through the file (the private corpus has no such queries).
 - [x] **Repeatable order:** results with equal scores are ordered by path (today they keep the
   index's order), so two runs of the same evaluation give the same numbers.
 - [x] **Duplicate files** (owner's question, decided at the start of this phase): sharing chunks and

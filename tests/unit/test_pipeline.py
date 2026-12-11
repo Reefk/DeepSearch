@@ -506,9 +506,10 @@ def test_after_a_crash_the_next_run_finishes_the_work(
     soup = root / "home" / "tomato_soup.md"
     old_soup_ids = chunk_ids_of(conn, soup)
     write(soup, "# Lentil stew\n\nCook red lentils with cumin and onion.")
-    write(root / "work" / "invoice_INV-7.txt", "Invoice INV-7, corrected: seven office chairs.")
+    corrected = "Invoice INV-7, corrected: seven office chairs, delivered on Tuesday, 1,050 euros."
+    write(root / "work" / "invoice_INV-7.txt", corrected)
 
-    # The model breaks on the invoice, after the soup was redone but before any save.
+    # The model breaks on the invoice (larger, so handled after the soup), before any save.
     with pytest.raises(RuntimeError, match="the model broke"):
         run(root, conn, settings, RecordingEmbedder(fail_on="corrected"))
 
@@ -526,13 +527,19 @@ def test_after_a_crash_the_next_run_finishes_the_work(
 def test_ctrl_c_saves_the_work_done_first(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
+    # Ctrl+C while the largest file, handled last, is being embedded.
     with pytest.raises(KeyboardInterrupt):
-        run(root, conn, settings, RecordingEmbedder(fail_on="INV-7", error=KeyboardInterrupt()))
+        run(
+            root,
+            conn,
+            settings,
+            RecordingEmbedder(fail_on="study notes", error=KeyboardInterrupt()),
+        )
 
     assert statuses(conn, root) == {
         "notes.txt": "indexed",
         "home/tomato_soup.md": "indexed",
-        "study/long_notes.txt": "indexed",
+        "work/invoice_INV-7.txt": "indexed",
     }
     assert_in_step(conn, settings)
     embedder = RecordingEmbedder()
@@ -880,8 +887,9 @@ def test_unfinished_copies_from_a_crash_are_embedded_once(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
     write(root / "backup" / "tomato_soup.md", SOUP)
-    # The model breaks on the last file, before any save: the soup and its copy stay pending.
-    write(root / "zzz" / "last.txt", "the last file breaks the model")
+    # The model breaks on the largest file, handled last, before any save: the soup and its copy
+    # stay pending.
+    write(root / "zzz" / "last.txt", "the last file breaks the model. " * 60)
     with pytest.raises(RuntimeError, match="the model broke"):
         run(root, conn, settings, RecordingEmbedder(fail_on="breaks the model"))
     assert statuses(conn, root)["backup/tomato_soup.md"] == "pending"
@@ -893,3 +901,79 @@ def test_unfinished_copies_from_a_crash_are_embedded_once(
     assert sum("Simmer tomatoes" in call[0].text for call in embedder.calls) == 1
     assert report.copies == 1
     assert_in_step(conn, settings)
+
+
+# --- order and long files (ADR-004 amendment) -------------------------------------------------
+
+
+def test_files_are_handled_smallest_first(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    sizes: list[int] = []
+
+    run(root, conn, settings, on_file=lambda found, _: sizes.append(found.size))
+
+    assert sizes == sorted(sizes)
+    assert len(sizes) == 4
+
+
+def capped(settings: Settings, cap: int | None) -> Settings:
+    chunking = settings.chunking.model_copy(update={"max_chunks_per_file": cap})
+    return settings.model_copy(update={"chunking": chunking})
+
+
+def vectors_of(conn: sqlite3.Connection, path: Path) -> list[int]:
+    rows = conn.execute(
+        "SELECT chunks.vector FROM chunks JOIN files ON files.content_id = chunks.content_id"
+        " WHERE files.path = ? ORDER BY chunks.ordinal",
+        (str(path),),
+    )
+    return [row[0] for row in rows]
+
+
+def test_only_a_long_files_first_chunks_get_vectors(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    long_notes = root / "study" / "long_notes.txt"
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, capped(settings, 2), embedder)
+
+    stored = vectors_of(conn, long_notes)
+    assert len(stored) > 2  # every chunk is kept, for keyword search
+    assert stored == [1, 1] + [0] * (len(stored) - 2)
+    assert len(embedder.call_for("Paragraph 1")) == 2
+    assert (report.capped, report.keyword_only) == (1, len(stored) - 2)
+    assert report.chunks == 2 + 3  # the long file's 2, one each for the other three
+    in_index = set(saved_index(settings).chunk_ids())
+    assert [chunk_id in in_index for chunk_id in chunk_ids_of(conn, long_notes)] == [
+        bool(flag) for flag in stored
+    ]
+    assert run(root, conn, capped(settings, 2)).embedded == 0  # in step: nothing to repair
+
+
+def test_a_new_cap_embeds_again_only_the_files_it_affects(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, capped(settings, 2))
+    long_notes = root / "study" / "long_notes.txt"
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, capped(settings, None), embedder)
+
+    assert (report.recapped, report.embedded, report.redo_all) == (1, 1, None)
+    assert set(vectors_of(conn, long_notes)) == {1}
+    assert sorted(saved_index(settings).chunk_ids()) == catalog.chunk_ids(conn).tolist()
+    assert run(root, conn, capped(settings, 1)).recapped == 1  # only the long file
+    assert run(root, conn, capped(settings, 1)).recapped == 0  # recorded: nothing more to do
+
+
+def test_an_index_from_before_the_cap_is_capped_where_needed(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, capped(settings, None))
+    conn.execute("DELETE FROM meta WHERE key = 'chunk_max_per_file'")  # as an index made before
+
+    report = run(root, conn, capped(settings, 2))
+
+    assert (report.recapped, report.embedded, report.capped) == (1, 1, 1)

@@ -178,3 +178,11 @@ def test_a_model_without_an_onnx_file_needs_the_torch_backend(
     with pytest.raises(ModelError, match=r"no ONNX file: set models\.backend to torch"):
         _ = models.engine
     assert ModelSettings(embedder="test/no-onnx", backend="torch").engine == "torch"
+
+
+def test_long_files_get_vectors_for_their_first_200_chunks_by_default() -> None:
+    assert Settings().chunking.max_chunks_per_file == 200
+    unlimited = load_settings(None, environ={"DEEPSEARCH_CHUNKING__MAX_CHUNKS_PER_FILE": "null"})
+    assert unlimited.chunking.max_chunks_per_file is None
+    with pytest.raises(ConfigError, match="max_chunks_per_file"):
+        load_settings(None, environ={"DEEPSEARCH_CHUNKING__MAX_CHUNKS_PER_FILE": "0"})

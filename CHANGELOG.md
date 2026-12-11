@@ -7,6 +7,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
+- **Long files: only the first 200 chunks are searched by meaning** (ADR-004 amendment,
+  `chunking.max_chunks_per_file`, `null` for no cap). The rest of the file is stored for keyword
+  search (Phase 3). In the owner's folders, two files (a dataset and a build log) held ~24,000 of
+  ~35,000 chunks. Changing the cap embeds again only the files it affects. `deepsearch index` and
+  `deepsearch stats` say how many chunks wait for keyword search. Schema version 3 (upgraded in
+  place).
+- Indexing handles each folder's files smallest first, so most files are searchable at the first
+  save and huge ones come last.
 - **Copies share one set of chunks and vectors** (ADR-016): a file with the same bytes as a stored
   one is linked to its content instead of being read and embedded again, and is searchable at once.
   Search shows one result per content with every location (`also at ...`); `deepsearch index`

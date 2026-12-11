@@ -4,6 +4,7 @@ One run of :func:`index_folders`:
 
 1. **Settings check.** The model (name, version, vector size) and the chunk sizes are stored in
    ``meta``. If they changed, every file is embedded again: old and new vectors can't be compared.
+   A new cap on chunks per file sends back only the files longer than the smaller of the two caps.
 2. **Repair** (ADR-003). The saved vector index is compared with the database. Vectors whose chunk
    the database no longer knows (left over from a crash) are removed. Indexed files whose vectors
    are missing (the index file was lost or damaged) go back to ``pending``.
@@ -15,7 +16,11 @@ One run of :func:`index_folders`:
      content's chunks and vectors and takes its state, without being read or embedded (ADR-016);
    - new, changed or unfinished (``pending``): read, cut into chunks, embedded (the first chunk
      with the file's cleaned name and folder in front), stored as ``pending``, and its vectors
-     replace its old ones in memory.
+     replace its old ones in memory. Only the first ``chunking.max_chunks_per_file`` chunks get a
+     vector; the rest of a long file is kept for keyword search (ADR-004 amendment).
+
+   Each folder is listed first and its files are handled smallest first, so most files are
+   searchable soon (at the first save) and the few huge ones come last.
 
    A file that can't be read is recorded as ``failed`` and the run goes on; it is tried again when
    it changes. A file with no text is ``empty``.
@@ -75,6 +80,9 @@ log = logging.getLogger(__name__)
 
 LANG = "en"
 """Every chunk's language until Phase 5 adds language detection."""
+CAP_KEY = "chunk_max_per_file"
+"""``meta`` key of the cap on chunks with a vector per file; ``none`` when there is no cap."""
+CAP_NONE = "none"
 SPECIAL_TOKENS = 2
 """The start and end markers a tokenizer adds around every text (``<s>`` and ``</s>`` in e5); the
 model's limit counts them too."""
@@ -98,6 +106,13 @@ class IndexReport:
     copies: int = 0
     """New or changed files with the same bytes as a stored file: they share its chunks and
     vectors, and nothing was embedded for them (ADR-016)."""
+    capped: int = 0
+    """Embedded files longer than ``chunking.max_chunks_per_file``: only their first chunks got
+    a vector."""
+    keyword_only: int = 0
+    """Chunks of those files kept without a vector, for keyword search."""
+    recapped: int = 0
+    """Indexed files sent back to be embedded again because the cap on chunks per file changed."""
     chunks: int = 0
     """Chunks embedded."""
     empty: int = 0
@@ -166,6 +181,7 @@ class _Run:
         _check_chunk_size(self._embedder, self._settings)
         self._index = self._open_index()
         self._repair()
+        self._check_cap()
         records = catalog.file_records(self._conn)
         seen: set[str] = set()
         scanned: list[Path] = []
@@ -183,16 +199,20 @@ class _Run:
         try:
             for root in outermost_roots(roots):
                 try:
-                    for found in scan([root], self._rules, self.report.skipped, keep_online_only):
-                        seen.add(str(found.path))
-                        self._update(found, records.get(str(found.path)))
-                        if self._on_file is not None:
-                            self._on_file(found, self.report)
-                        if self._save_due():
-                            self._save()
+                    found_files = list(
+                        scan([root], self._rules, self.report.skipped, keep_online_only)
+                    )
                 except NotADirectoryError:
                     self._missing(root)
                     continue
+                # Smallest first: most files are searchable at the first save, huge ones come last.
+                for found in sorted(found_files, key=lambda found: (found.size, str(found.path))):
+                    seen.add(str(found.path))
+                    self._update(found, records.get(str(found.path)))
+                    if self._on_file is not None:
+                        self._on_file(found, self.report)
+                    if self._save_due():
+                        self._save()
                 # A drive unplugged during the scan looks like an empty folder: don't trust it.
                 if _is_folder(root):
                     scanned.append(root)
@@ -268,6 +288,24 @@ class _Run:
                 "%d indexed files have no vectors and will be embedded again", self.report.repaired
             )
 
+    def _check_cap(self) -> None:
+        """If the cap on chunks per file changed, send back the files it affects: those longer
+        than the smaller of the old and new caps (an index from before the cap had none)."""
+        cap = self._settings.chunking.max_chunks_per_file
+        wanted = CAP_NONE if cap is None else str(cap)
+        stored = get_meta(self._conn, CAP_KEY) or CAP_NONE
+        if stored != wanted:
+            caps = [int(value) for value in (stored, wanted) if value != CAP_NONE]
+            affected = catalog.contents_longer_than(self._conn, min(caps))
+            self.report.recapped = catalog.mark_pending(self._conn, affected)
+            if self.report.recapped:
+                log.warning(
+                    "%d long files will be embedded again: the cap on chunks per file changed",
+                    self.report.recapped,
+                )
+        if get_meta(self._conn, CAP_KEY) != wanted:
+            set_meta(self._conn, CAP_KEY, wanted)
+
     def _update(self, found: FoundFile, record: FileRecord | None) -> None:
         """Bring one file's rows and vectors up to date."""
         self.report.found += 1
@@ -314,25 +352,34 @@ class _Run:
         except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
             self._fail(facts, _describe(exc))
             return
+        cap = self._settings.chunking.max_chunks_per_file
+        embedded = chunks if cap is None else chunks[:cap]  # the rest: keyword search only
         vectors = None
         if chunks:
             title = _fit_title(name_and_folder(found.path, found.root), chunks[0], self._embedder)
             passages = [
                 Passage(chunk.text, title if ordinal == 0 else None)
-                for ordinal, chunk in enumerate(chunks)
+                for ordinal, chunk in enumerate(embedded)
             ]
             vectors = self._embedder.embed_documents(passages)
-        written = catalog.write_file(self._conn, facts, [_new_chunk(chunk) for chunk in chunks])
+        rows = [
+            _new_chunk(chunk, vector=ordinal < len(embedded))
+            for ordinal, chunk in enumerate(chunks)
+        ]
+        written = catalog.write_file(self._conn, facts, rows)
         self._written.add(content_hash)
         self._forget(written.removed_chunk_ids)
         if vectors is None:
             self.report.empty += 1
             return
-        self._index.add(written.chunk_ids, vectors)
+        self._index.add(written.chunk_ids[: len(embedded)], vectors)
         self._mark_dirty()
         self._unsaved.append(written.file_id)
         self.report.embedded += 1
-        self.report.chunks += len(chunks)
+        self.report.chunks += len(embedded)
+        if len(chunks) > len(embedded):
+            self.report.capped += 1
+            self.report.keyword_only += len(chunks) - len(embedded)
 
     def _fail(self, facts: FileFacts, error: str) -> None:
         log.warning("Can't index %s: %s", facts.path, error)
@@ -444,9 +491,9 @@ def _facts(found: FoundFile, content_hash: str | None) -> FileFacts:
     )
 
 
-def _new_chunk(chunk: Chunk) -> NewChunk:
+def _new_chunk(chunk: Chunk, *, vector: bool) -> NewChunk:
     locator = chunk.locator
-    return NewChunk(chunk.text, locator.kind, locator.start, locator.end, LANG)
+    return NewChunk(chunk.text, locator.kind, locator.start, locator.end, LANG, vector)
 
 
 def _sha256(path: Path) -> str:

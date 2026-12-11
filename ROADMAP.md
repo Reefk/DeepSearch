@@ -472,7 +472,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   indexes are upgraded in place (schema version 2, no re-embedding; the private index gave the
   same numbers after the upgrade). The count-only scan found 546 duplicate files holding 45,516 of
   80,824 chunks.
-- [ ] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
+- [x] **Indexing speed** (owner, 2026-12-06): measure ONNX Runtime with int8 quantization
   (sentence-transformers' `backend="onnx"`) and batch-size tuning: chunks per second against Recall@10
   and nDCG@10. Today: e5-small on PyTorch, ~7 chunks/s at 400 tokens on the dev CPU. ONNX Runtime is
   MIT; import-test it under Smart App Control first. **Target** (owner, 2026-12-06): the first indexing
@@ -509,9 +509,13 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   400 tokens, batches of 4-64 all gave 2.7-3.2 chunks/s, within the laptop's noise; at 100
   tokens, a batch of 1 gave 9.6 chunks/s against 11.5-13.3 for 4-64. **Kept at 32.** Files are
   embedded one at a time, so a small file is a small batch; grouping small files together would
-  save only a few percent (their short chunks are cheap), so it isn't built. Still open here: the
-  first real indexing of the owner's folders, against the 1-3 h target (~2.5 full chunks/s
-  suggests ~1-1.5 h for the ~11,000 chunks left).
+  save only a few percent (their short chunks are cheap), so it isn't built.
+  **First real indexing (2026-12-11, dev laptop, all defaults): 47 minutes, under the 1-3 h
+  target.** The same two folders: 1,390 files found, 879 embedded (8,407 chunks), 474 copies
+  shared, 37 without text, 0 failed; 9 long files capped (19,965 chunks kept for keyword search);
+  15 build folders skipped. Index on disk: 52.8 MB database + 4.4 MB vectors for 640 MB of files
+  (the database is mostly stored chunk text; Phase 3 measures compressing it). A search takes
+  ~6 s from the command line, mostly loading the model.
   **Plan (owner, 2026-12-10), under the "runs on ordinary PCs" rule:** measure first the two
   speedups that help every machine: (a) ONNX Runtime with int8 for arctic-l, and (b)
   snowflake-arctic-embed-m-v2.0 (same family, multilingual, Matryoshka, about a third of arctic-l's

@@ -177,7 +177,9 @@ def _search_all(
         start = clock()
         hits = search.search(query.query, TOP)
         latency_ms = (clock() - start) * 1000
-        found = [under_corpus(corpus, hit.path) for hit in hits]
+        # Copies count as separate files, next to each other, as before they were merged
+        # (ADR-016): the numbers stay comparable with earlier runs.
+        found = [under_corpus(corpus, path) for hit in hits for path in hit.paths]
         relevant = dict(query.relevant)
         results.append(
             QueryResult(

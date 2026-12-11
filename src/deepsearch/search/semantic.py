@@ -3,10 +3,11 @@
 1. The query becomes a vector, written with the model's query prompt (``query: ...`` for e5).
 2. The vector index returns the closest chunks (HNSW, ADR-003).
 3. Chunks are grouped by file. A file scores as its **best** chunk, and the result points at that
-   chunk: its page, paragraph or lines.
+   chunk: its page, paragraph or lines. Copies of a file (the same bytes) share their chunks
+   (ADR-016), so they are one result: the first path, with the others in ``also_at``.
 4. Equal scores are ordered by path (files) and by chunk id (chunks of one file), so the same
    query gives the same results every run, whatever order the index returns ties in. Evaluation
-   numbers depend on it (Phase 2), and copies of one file score exactly the same.
+   numbers depend on it (Phase 2).
 
 Why the best chunk and not the sum or the average: summing favours long files (more chunks, more
 points), and averaging punishes a long file whose answer is on one page. The best passage decides.
@@ -60,6 +61,13 @@ class FileHit:
     locator_end: int
     text: str
     """The best chunk's text, for a snippet."""
+    also_at: tuple[str, ...] = ()
+    """Other files with the same content (copies, ADR-016), by path."""
+
+    @property
+    def paths(self) -> tuple[str, ...]:
+        """Every location of the result: ``path`` first, then the copies."""
+        return (self.path, *self.also_at)
 
 
 class SemanticSearch:
@@ -120,19 +128,20 @@ class SemanticSearch:
         # Between equal scores, the first chunk of a file stands for it: the earliest passage.
         ranked = sorted(neighbours, key=lambda neighbour: (-neighbour.score, neighbour.chunk_id))
         rows = catalog.indexed_chunk_rows(self._conn, [n.chunk_id for n in ranked])
-        best: dict[int, FileHit] = {}  # by file id, in the order first seen: best first
+        best: dict[int, FileHit] = {}  # by content id, in the order first seen: best first
         for neighbour in ranked:
             row = rows.get(neighbour.chunk_id)
-            if row is None or row.file_id in best:
+            if row is None or row.content_id in best:
                 continue
-            best[row.file_id] = FileHit(
-                path=row.path,
+            best[row.content_id] = FileHit(
+                path=row.paths[0],
                 score=neighbour.score,
                 chunk_id=row.id,
                 locator_kind=row.locator_kind,
                 locator_start=row.locator_start,
                 locator_end=row.locator_end,
                 text=row.text,
+                also_at=row.paths[1:],
             )
         return sorted(best.values(), key=lambda hit: (-hit.score, hit.path))
 

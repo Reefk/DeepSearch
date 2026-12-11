@@ -1,7 +1,9 @@
 """The index database: opening it, keeping its schema up to date, and transactions.
 
-The schema is in ``schema.sql`` (version 1). A later change is added as a new migration, never by
-editing a released one; ``meta.schema_version`` records how far a database has been upgraded.
+The schema is ``schema.sql`` (version 1) and the migrations after it (``migration_2.sql``: files
+with the same content share their chunks, ADR-016). A later change is added as a new migration,
+never by editing a released one; ``meta.schema_version`` records how far a database has been
+upgraded.
 
 Connections are opened in autocommit mode, so nothing is grouped into a transaction by accident:
 every multi-statement change goes through :func:`transaction`.
@@ -27,7 +29,7 @@ def _read_sql(name: str) -> str:
     return files("deepsearch.store").joinpath(name).read_text(encoding="utf-8")
 
 
-MIGRATIONS: tuple[str, ...] = (_read_sql("schema.sql"),)
+MIGRATIONS: tuple[str, ...] = (_read_sql("schema.sql"), _read_sql("migration_2.sql"))
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 
 

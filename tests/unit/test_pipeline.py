@@ -178,7 +178,7 @@ def statuses(conn: sqlite3.Connection, root: Path) -> dict[str, str]:
 
 def chunk_ids_of(conn: sqlite3.Connection, path: Path) -> list[int]:
     rows = conn.execute(
-        "SELECT chunks.id FROM chunks JOIN files ON files.id = chunks.file_id"
+        "SELECT chunks.id FROM chunks JOIN files ON files.content_id = chunks.content_id"
         " WHERE files.path = ? ORDER BY chunks.ordinal",
         (str(path),),
     )
@@ -201,7 +201,8 @@ def best_file(conn: sqlite3.Connection, settings: Settings, query: str) -> str:
     vector = FakeEmbedder(DIMS).embed_queries([query])[0]
     best = saved_index(settings).search(vector, 1)[0]
     row = conn.execute(
-        "SELECT files.path FROM chunks JOIN files ON files.id = chunks.file_id WHERE chunks.id = ?",
+        "SELECT files.path FROM chunks JOIN files ON files.content_id = chunks.content_id"
+        " WHERE chunks.id = ? ORDER BY files.path",
         (best.chunk_id,),
     ).fetchone()
     return Path(row[0]).name
@@ -805,3 +806,90 @@ def test_vectors_for_every_chunk_match_the_model(
     expected = FakeEmbedder(DIMS).embed_documents(embedder.call_for("Paragraph 1"))
 
     np.testing.assert_allclose(stored, expected, atol=2e-3)  # float16 storage
+
+
+# --- copies: files with the same bytes share their chunks and vectors (ADR-016) ----------------
+
+SOUP = FILES["home/tomato_soup.md"]
+
+
+def test_copies_are_embedded_once_and_all_become_searchable(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    write(root / "backup" / "tomato_soup.md", SOUP)
+    write(root / "backup" / "soup (1).md", SOUP)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.found, report.embedded, report.copies) == (6, 4, 2)
+    assert sum("Simmer tomatoes" in call[0].text for call in embedder.calls) == 1
+    soup = chunk_ids_of(conn, root / "home" / "tomato_soup.md")
+    assert chunk_ids_of(conn, root / "backup" / "soup (1).md") == soup  # the same chunks
+    assert set(statuses(conn, root).values()) == {"indexed"}
+    assert_in_step(conn, settings)
+
+
+def test_a_copy_found_later_is_searchable_without_embedding(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    write(root / "backup" / "tomato_soup.md", SOUP)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.embedded, report.copies, embedder.calls) == (0, 1, [])
+    assert statuses(conn, root)["backup/tomato_soup.md"] == "indexed"
+    assert_in_step(conn, settings)
+
+
+def test_deleting_the_original_keeps_its_copy_searchable(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    copy = write(root / "backup" / "tomato_soup.md", SOUP)
+    run(root, conn, settings)
+    shared = chunk_ids_of(conn, copy)
+    (root / "home" / "tomato_soup.md").unlink()
+
+    report = run(root, conn, settings)
+
+    assert (report.deleted, report.embedded) == (1, 0)
+    assert chunk_ids_of(conn, copy) == shared
+    assert_in_step(conn, settings)
+    assert best_file(conn, settings, "simmer tomatoes with basil and garlic") == "tomato_soup.md"
+
+
+def test_changing_one_copy_leaves_the_others_as_they_are(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    copy = write(root / "backup" / "tomato_soup.md", SOUP)
+    run(root, conn, settings)
+    shared = chunk_ids_of(conn, root / "home" / "tomato_soup.md")
+    write(copy, "# Lentil stew\n\nCook red lentils with cumin and onion.")
+
+    report = run(root, conn, settings)
+
+    assert (report.embedded, report.copies) == (1, 0)
+    assert chunk_ids_of(conn, root / "home" / "tomato_soup.md") == shared
+    assert chunk_ids_of(conn, copy) != shared
+    assert_in_step(conn, settings)
+
+
+def test_unfinished_copies_from_a_crash_are_embedded_once(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    write(root / "backup" / "tomato_soup.md", SOUP)
+    # The model breaks on the last file, before any save: the soup and its copy stay pending.
+    write(root / "zzz" / "last.txt", "the last file breaks the model")
+    with pytest.raises(RuntimeError, match="the model broke"):
+        run(root, conn, settings, RecordingEmbedder(fail_on="breaks the model"))
+    assert statuses(conn, root)["backup/tomato_soup.md"] == "pending"
+    (root / "zzz" / "last.txt").unlink()
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert sum("Simmer tomatoes" in call[0].text for call in embedder.calls) == 1
+    assert report.copies == 1
+    assert_in_step(conn, settings)

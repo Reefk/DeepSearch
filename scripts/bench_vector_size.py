@@ -193,10 +193,14 @@ def read_index(index: Path, corpus: Path) -> tuple[str, Matrix, list[str]]:
         rows = catalog.indexed_chunk_rows(conn, ids)
     finally:
         conn.close()
-    kept = [chunk_id for chunk_id in ids if chunk_id in rows]
+    # Copies share a chunk (ADR-016): its vector is repeated for each, as search's results are
+    # expanded for the evaluation.
+    kept = [
+        (chunk_id, path) for chunk_id in ids if chunk_id in rows for path in rows[chunk_id].paths
+    ]
     root = corpus.resolve()
-    files = [under_corpus(root, rows[chunk_id].path) for chunk_id in kept]
-    return model.name, vectors.vectors(kept), files
+    files = [under_corpus(root, path) for _, path in kept]
+    return model.name, vectors.vectors([chunk_id for chunk_id, _ in kept]), files
 
 
 def main(argv: Sequence[str] | None = None) -> None:

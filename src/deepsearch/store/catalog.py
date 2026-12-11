@@ -4,6 +4,11 @@ SQLite is the source of truth (ADR-003). The vector index can be behind it (a fi
 ``pending`` until the index file holding its vectors is saved) or hold leftovers after a crash
 (vectors of chunks that were replaced or deleted); the pipeline compares the two and fixes both.
 
+Files with the same content share one copy of their chunks and vectors (ADR-016): the chunks belong
+to a **content** (the sha256 of a file's bytes), and each file points to its content. Copies of a
+content are always in the same state (``pending``, ``indexed`` or ``empty``): the functions below
+change them together. A content is removed with its chunks when no file holds it any more.
+
 Every change to one file is one transaction, so a file is never half-written: the database holds
 its old chunks or its new ones, never a mix. Functions that remove chunks return their ids, so the
 caller can remove the same vectors from the vector index.
@@ -17,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -88,18 +94,32 @@ class WrittenFile:
     file_id: int
     status: FileStatus
     removed_chunk_ids: list[int]
-    """The file's previous chunks: their vectors must be removed."""
+    """Chunks no file holds any more (the file's previous content, or the old chunks of the
+    content written again): their vectors must be removed."""
     chunk_ids: list[int]
     """The new chunks, in order: their vectors are added under these ids."""
+    content_id: int | None = None
+    """The content the file now holds; ``None`` for a failed file."""
+
+
+@dataclass(frozen=True, slots=True)
+class StoredContent:
+    """A content already in the database, which another file with the same bytes can share."""
+
+    id: int
+    status: FileStatus
+    """The state its files share: ``pending``, ``indexed`` or ``empty``."""
 
 
 @dataclass(frozen=True, slots=True)
 class ChunkRow:
-    """A stored chunk with its file's path: what a search result shows."""
+    """A stored chunk with the paths of the indexed files holding it: what a search result
+    shows."""
 
     id: int
-    file_id: int
-    path: str
+    content_id: int
+    paths: tuple[str, ...]
+    """Every indexed file with this content, by path (copies, ADR-016)."""
     locator_kind: str
     locator_start: int
     locator_end: int
@@ -157,13 +177,16 @@ class IndexSummary:
     """When a file was last marked indexed (ISO 8601, UTC), or ``None``."""
     failed: list[FailedFile]
     """Failed files, by path, at most the number asked for."""
+    copies: int = 0
+    """Indexed files whose content another indexed file already holds: they share its chunks."""
 
 
 def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary:
     """Counts and sizes of the index, and the first failed files with their errors."""
     chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-    indexed_bytes, last_indexed_at = conn.execute(
-        "SELECT COALESCE(SUM(size), 0), MAX(indexed_at) FROM files WHERE status = 'indexed'"
+    indexed_bytes, last_indexed_at, copies = conn.execute(
+        "SELECT COALESCE(SUM(size), 0), MAX(indexed_at), COUNT(*) - COUNT(DISTINCT content_id)"
+        " FROM files WHERE status = 'indexed'"
     ).fetchone()
     failed = [
         FailedFile(path, error or "")
@@ -178,25 +201,33 @@ def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary
         indexed_bytes=int(indexed_bytes),
         last_indexed_at=last_indexed_at,
         failed=failed,
+        copies=int(copies),
     )
 
 
 def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> dict[int, ChunkRow]:
-    """The chunks with these ids that belong to ``indexed`` files, by id. Other ids are left out:
-    leftovers of a crash, or files whose vectors aren't saved yet."""
-    rows: dict[int, ChunkRow] = {}
+    """The chunks with these ids that belong to ``indexed`` files, by id, each with the paths of
+    all its files. Other ids are left out: leftovers of a crash, or files whose vectors aren't
+    saved yet."""
+    found: dict[int, tuple[Any, ...]] = {}
+    paths: dict[int, list[str]] = {}
     for start in range(0, len(chunk_ids), _BATCH):
         batch = chunk_ids[start : start + _BATCH]
         cursor = conn.execute(
-            "SELECT chunks.id, chunks.file_id, files.path, chunks.locator_kind,"
+            "SELECT chunks.id, chunks.content_id, files.path, chunks.locator_kind,"
             " chunks.locator_start, chunks.locator_end, chunks.text"
-            " FROM chunks JOIN files ON files.id = chunks.file_id"
-            f" WHERE files.status = 'indexed' AND chunks.id IN ({', '.join('?' * len(batch))})",
+            " FROM chunks JOIN files ON files.content_id = chunks.content_id"
+            f" WHERE files.status = 'indexed' AND chunks.id IN ({', '.join('?' * len(batch))})"
+            " ORDER BY chunks.id, files.path",
             tuple(batch),
         )
-        for row in cursor:
-            rows[row[0]] = ChunkRow(*row)
-    return rows
+        for chunk_id, content_id, path, kind, first, last, text in cursor:
+            found.setdefault(chunk_id, (content_id, kind, first, last, text))
+            paths.setdefault(chunk_id, []).append(path)
+    return {
+        chunk_id: ChunkRow(chunk_id, content_id, tuple(paths[chunk_id]), kind, first, last, text)
+        for chunk_id, (content_id, kind, first, last, text) in found.items()
+    }
 
 
 def file_records(conn: sqlite3.Connection) -> dict[str, FileRecord]:
@@ -215,6 +246,20 @@ def file_records(conn: sqlite3.Connection) -> dict[str, FileRecord]:
     }
 
 
+def find_content(
+    conn: sqlite3.Connection, content_hash: str, *, other_than: str
+) -> StoredContent | None:
+    """The stored content with this hash, held by a file other than the path ``other_than``; or
+    ``None``. A file with the same bytes can share it instead of being read and embedded."""
+    row = conn.execute(
+        "SELECT contents.id, files.status FROM contents"
+        " JOIN files ON files.content_id = contents.id"
+        " WHERE contents.hash = ? AND files.path != ? LIMIT 1",
+        (content_hash, other_than),
+    ).fetchone()
+    return None if row is None else StoredContent(int(row[0]), FileStatus(row[1]))
+
+
 def write_file(
     conn: sqlite3.Connection,
     file: FileFacts,
@@ -222,26 +267,68 @@ def write_file(
     *,
     now: datetime | None = None,
 ) -> WrittenFile:
-    """Store a file and its chunks in place of what was stored for it before.
+    """Store a file and the chunks of its content, in place of what was stored for it before.
 
-    With chunks, the file is ``pending`` until :func:`mark_indexed`; without, it is ``empty``.
+    With chunks, the file is ``pending`` until :func:`mark_indexed`; without, it is ``empty``. If
+    other files hold the same content, its chunks are replaced for them too, and they take the
+    same state.
     """
+    if file.content_hash is None:
+        raise ValueError(f"a file whose text was read needs its content hash: {file.path}")
     status = FileStatus.PENDING if chunks else FileStatus.EMPTY
     done_at = None if chunks else _timestamp(now)
     with transaction(conn):
-        file_id = _upsert(conn, file, status, error=None, indexed_at=done_at)
-        removed = _delete_chunks(conn, file_id)
+        previous = _content_of(conn, file.path)
+        content_id = _content_id(conn, file.content_hash)
+        removed = _delete_chunks(conn, content_id)
         new_ids = [
-            _insert_chunk(conn, file_id, ordinal, chunk) for ordinal, chunk in enumerate(chunks)
+            _insert_chunk(conn, content_id, ordinal, chunk) for ordinal, chunk in enumerate(chunks)
         ]
-    return WrittenFile(file_id, status, removed, new_ids)
+        file_id = _upsert(conn, file, status, error=None, indexed_at=done_at, content_id=content_id)
+        conn.execute(  # the copies: same chunks, so the same state
+            "UPDATE files SET status = ?, indexed_at = ?, embed_model = NULL"
+            " WHERE content_id = ? AND id != ?",
+            (status.value, done_at, content_id, file_id),
+        )
+        removed += _release(conn, previous, keep=content_id)
+    return WrittenFile(file_id, status, removed, new_ids, content_id)
+
+
+def link_file(conn: sqlite3.Connection, file: FileFacts, content_id: int) -> WrittenFile:
+    """Store a file as one more copy of a stored content (:func:`find_content`): it shares its
+    chunks and vectors and takes its state, and nothing is read or embedded."""
+    with transaction(conn):
+        copy = conn.execute(
+            "SELECT status, indexed_at, embed_model FROM files"
+            " WHERE content_id = ? AND path != ? LIMIT 1",
+            (content_id, file.path),
+        ).fetchone()
+        if copy is None:
+            raise StoreError(f"no other file holds content {content_id}")
+        status = FileStatus(copy["status"])
+        previous = _content_of(conn, file.path)
+        file_id = _upsert(
+            conn,
+            file,
+            status,
+            error=None,
+            indexed_at=copy["indexed_at"],
+            content_id=content_id,
+            embed_model=copy["embed_model"],
+        )
+        removed = _release(conn, previous, keep=content_id)
+    return WrittenFile(file_id, status, removed, [], content_id)
 
 
 def write_failure(conn: sqlite3.Connection, file: FileFacts, error: str) -> WrittenFile:
-    """Record that a file couldn't be read, and drop what was stored for it before."""
+    """Record that a file couldn't be read, and drop what was stored for it before (its content's
+    chunks, unless a copy still holds them)."""
     with transaction(conn):
-        file_id = _upsert(conn, file, FileStatus.FAILED, error=error, indexed_at=None)
-        removed = _delete_chunks(conn, file_id)
+        previous = _content_of(conn, file.path)
+        file_id = _upsert(
+            conn, file, FileStatus.FAILED, error=error, indexed_at=None, content_id=None
+        )
+        removed = _release(conn, previous)
     return WrittenFile(file_id, FileStatus.FAILED, removed, [])
 
 
@@ -258,7 +345,8 @@ def mark_indexed(
     *,
     now: datetime | None = None,
 ) -> int:
-    """Mark files searchable: call it only after the vector index holding their vectors is saved.
+    """Mark files searchable, with every copy of their content: call it only after the vector
+    index holding their vectors is saved.
 
     Only ``pending`` files change. Returns how many did.
     """
@@ -266,31 +354,36 @@ def mark_indexed(
     with transaction(conn):
         cursor = conn.executemany(
             "UPDATE files SET status = 'indexed', indexed_at = ?, embed_model = ?"
-            " WHERE id = ? AND status = 'pending'",
+            " WHERE status = 'pending'"
+            " AND content_id = (SELECT content_id FROM files WHERE id = ?)",
             [(done_at, embed_model, file_id) for file_id in file_ids],
         )
     return cursor.rowcount
 
 
-def mark_pending(conn: sqlite3.Connection, file_ids: Sequence[int]) -> int:
-    """Send indexed files back to be embedded again: their vectors are missing from the vector
-    index (it was lost, or made by another model). Returns how many changed."""
+def mark_pending(conn: sqlite3.Connection, content_ids: Sequence[int]) -> int:
+    """Send the indexed files holding these contents back to be embedded again: their vectors
+    are missing from the vector index (it was lost, or made by another model). Returns how many
+    files changed."""
     with transaction(conn):
         cursor = conn.executemany(
             "UPDATE files SET status = 'pending', indexed_at = NULL, embed_model = NULL"
-            " WHERE id = ? AND status = 'indexed'",
-            [(file_id,) for file_id in file_ids],
+            " WHERE content_id = ? AND status = 'indexed'",
+            [(content_id,) for content_id in content_ids],
         )
     return cursor.rowcount
 
 
 def delete_files(conn: sqlite3.Connection, file_ids: Sequence[int]) -> list[int]:
-    """Forget files (deleted from disk, or now excluded) and their chunks. Returns the chunk ids."""
+    """Forget files (deleted from disk, or now excluded), and the chunks no other file holds.
+    Returns those chunk ids."""
     removed: list[int] = []
     with transaction(conn):
         for file_id in file_ids:
-            removed.extend(_delete_chunks(conn, file_id))
+            row = conn.execute("SELECT content_id FROM files WHERE id = ?", (file_id,)).fetchone()
             conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
+            if row is not None:
+                removed.extend(_release(conn, row[0]))
     return removed
 
 
@@ -302,10 +395,11 @@ def chunk_ids(conn: sqlite3.Connection) -> ChunkIds:
 
 def indexed_chunks(conn: sqlite3.Connection) -> tuple[ChunkIds, ChunkIds]:
     """The chunks of ``indexed`` files, which must all have a vector: their ids, and each one's
-    file id (same order). Arrays, not lists: a gigabyte of text has ~700,000 chunks."""
+    content id (same order). Arrays, not lists: a gigabyte of text has ~700,000 chunks."""
     rows = conn.execute(
-        "SELECT chunks.id, chunks.file_id FROM chunks JOIN files ON files.id = chunks.file_id"
-        " WHERE files.status = 'indexed' ORDER BY chunks.id"
+        "SELECT id, content_id FROM chunks"
+        " WHERE content_id IN (SELECT content_id FROM files WHERE status = 'indexed')"
+        " ORDER BY id"
     )
     pairs = np.fromiter((value for row in rows for value in row), dtype=np.int64).reshape(-1, 2)
     return pairs[:, 0].copy(), pairs[:, 1].copy()
@@ -318,15 +412,18 @@ def _upsert(
     *,
     error: str | None,
     indexed_at: str | None,
+    content_id: int | None,
+    embed_model: str | None = None,
 ) -> int:
     """Insert the file, or update it if its path is known. Returns its id, which never changes."""
     cursor = conn.execute(
         "INSERT INTO files (path, ext, category, size, mtime_ns, content_hash, lang, status,"
-        " error, indexed_at, embed_model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)"
+        " error, indexed_at, embed_model, content_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (path) DO UPDATE SET ext = excluded.ext, category = excluded.category,"
         " size = excluded.size, mtime_ns = excluded.mtime_ns,"
         " content_hash = excluded.content_hash, lang = excluded.lang, status = excluded.status,"
-        " error = excluded.error, indexed_at = excluded.indexed_at, embed_model = NULL"
+        " error = excluded.error, indexed_at = excluded.indexed_at,"
+        " embed_model = excluded.embed_model, content_id = excluded.content_id"
         " RETURNING id",
         (
             file.path,
@@ -339,24 +436,57 @@ def _upsert(
             status.value,
             error,
             indexed_at,
+            embed_model,
+            content_id,
         ),
     )
     return _returned_id(cursor)
 
 
-def _delete_chunks(conn: sqlite3.Connection, file_id: int) -> list[int]:
-    rows = conn.execute("SELECT id FROM chunks WHERE file_id = ? ORDER BY id", (file_id,))
-    removed = [int(row[0]) for row in rows]
-    conn.execute("DELETE FROM chunks WHERE file_id = ?", (file_id,))
+def _content_of(conn: sqlite3.Connection, path: str) -> int | None:
+    """The content the file at ``path`` holds now, if any."""
+    row = conn.execute("SELECT content_id FROM files WHERE path = ?", (path,)).fetchone()
+    return None if row is None or row[0] is None else int(row[0])
+
+
+def _content_id(conn: sqlite3.Connection, content_hash: str) -> int:
+    """The id of the content with this hash, added if new."""
+    cursor = conn.execute(
+        "INSERT INTO contents (hash) VALUES (?)"
+        " ON CONFLICT (hash) DO UPDATE SET hash = excluded.hash RETURNING id",
+        (content_hash,),
+    )
+    return _returned_id(cursor)
+
+
+def _release(
+    conn: sqlite3.Connection, content_id: int | None, *, keep: int | None = None
+) -> list[int]:
+    """Remove a content and its chunks if no file holds it any more (and it isn't ``keep``).
+    Returns the removed chunk ids."""
+    if content_id is None or content_id == keep:
+        return []
+    held = conn.execute("SELECT 1 FROM files WHERE content_id = ? LIMIT 1", (content_id,))
+    if held.fetchone() is not None:
+        return []
+    removed = _delete_chunks(conn, content_id)
+    conn.execute("DELETE FROM contents WHERE id = ?", (content_id,))
     return removed
 
 
-def _insert_chunk(conn: sqlite3.Connection, file_id: int, ordinal: int, chunk: NewChunk) -> int:
+def _delete_chunks(conn: sqlite3.Connection, content_id: int) -> list[int]:
+    rows = conn.execute("SELECT id FROM chunks WHERE content_id = ? ORDER BY id", (content_id,))
+    removed = [int(row[0]) for row in rows]
+    conn.execute("DELETE FROM chunks WHERE content_id = ?", (content_id,))
+    return removed
+
+
+def _insert_chunk(conn: sqlite3.Connection, content_id: int, ordinal: int, chunk: NewChunk) -> int:
     cursor = conn.execute(
-        "INSERT INTO chunks (file_id, ordinal, locator_kind, locator_start, locator_end, text,"
+        "INSERT INTO chunks (content_id, ordinal, locator_kind, locator_start, locator_end, text,"
         " lang) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
         (
-            file_id,
+            content_id,
             ordinal,
             chunk.locator_kind,
             chunk.locator_start,

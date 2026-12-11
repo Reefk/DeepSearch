@@ -95,9 +95,10 @@ def search_corpus(
         index_folders([corpus], conn=conn, embedder=embedder, settings=settings)
         search = SemanticSearch.open(conn, embedder, settings)
         return {
-            query.id: [
-                Hit(under_corpus(corpus, hit.path), hit.text)
+            query.id: [  # copies are graded as separate files (ADR-016)
+                Hit(under_corpus(corpus, path), hit.text)
                 for hit in search.search(query.query, top)
+                for path in hit.paths
             ]
             for query in queries
         }

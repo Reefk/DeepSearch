@@ -11,6 +11,8 @@ One run of :func:`index_folders`:
 
    - same size and modification time: nothing to do;
    - otherwise its content is hashed (sha256); same content: only the new size and time are stored;
+   - a copy of a content already stored (another file with the same bytes): it shares that
+     content's chunks and vectors and takes its state, without being read or embedded (ADR-016);
    - new, changed or unfinished (``pending``): read, cut into chunks, embedded (the first chunk
      with the file's cleaned name and folder in front), stored as ``pending``, and its vectors
      replace its old ones in memory.
@@ -93,6 +95,9 @@ class IndexReport:
     """Same content, new modification time: nothing was redone."""
     embedded: int = 0
     """New, changed or unfinished files that were read and embedded."""
+    copies: int = 0
+    """New or changed files with the same bytes as a stored file: they share its chunks and
+    vectors, and nothing was embedded for them (ADR-016)."""
     chunks: int = 0
     """Chunks embedded."""
     empty: int = 0
@@ -152,6 +157,9 @@ class _Run:
         """When the index in memory first differed from the saved file; ``None``: no difference."""
         self._fresh_reason: str | None = None
         """Why the run started from an empty index, if it did."""
+        self._written: set[str] = set()
+        """Content hashes read and stored in this run: another file with one of them is a copy,
+        even while its content is still ``pending``."""
         self.report = IndexReport()
 
     def run(self, roots: Sequence[Path]) -> IndexReport:
@@ -197,11 +205,12 @@ class _Run:
             raise
         self._save()
         log.info(
-            "Indexing done: %d files found, %d embedded (%d chunks), %d unchanged, %d touched, "
-            "%d empty, %d failed, %d deleted, %d saves",
+            "Indexing done: %d files found, %d embedded (%d chunks), %d copies, %d unchanged, "
+            "%d touched, %d empty, %d failed, %d deleted, %d saves",
             self.report.found,
             self.report.embedded,
             self.report.chunks,
+            self.report.copies,
             self.report.unchanged,
             self.report.touched,
             self.report.empty,
@@ -249,8 +258,8 @@ class _Run:
         if stale.size:
             log.info("Removing %d vectors left over from an earlier run", stale.size)
             self.report.stale_vectors = self._forget(stale.tolist())
-        chunk_ids, file_ids = catalog.indexed_chunks(self._conn)
-        without_vectors = np.unique(file_ids[~np.isin(chunk_ids, in_index)])
+        chunk_ids, content_ids = catalog.indexed_chunks(self._conn)
+        without_vectors = np.unique(content_ids[~np.isin(chunk_ids, in_index)])
         if without_vectors.size:
             self.report.repaired = catalog.mark_pending(self._conn, without_vectors.tolist())
             if self._fresh_reason is not None:
@@ -276,7 +285,22 @@ class _Run:
             catalog.update_stat(self._conn, done.id, found.size, found.mtime_ns)
             self.report.touched += 1
             return
+        stored = catalog.find_content(self._conn, content_hash, other_than=str(found.path))
+        # A pending content from an earlier run is unfinished: it is read and embedded again.
+        if stored is not None and (
+            stored.status is not FileStatus.PENDING or content_hash in self._written
+        ):
+            self._share(found, content_hash, stored.id)
+            return
         self._embed_file(found, content_hash)
+
+    def _share(self, found: FoundFile, content_hash: str, content_id: int) -> None:
+        """Store a copy of a stored content: no reading, no embedding (ADR-016)."""
+        written = catalog.link_file(self._conn, _facts(found, content_hash), content_id)
+        self._forget(written.removed_chunk_ids)
+        if written.status is FileStatus.PENDING:  # marked indexed with its content, at the save
+            self._unsaved.append(written.file_id)
+        self.report.copies += 1
 
     def _embed_file(self, found: FoundFile, content_hash: str) -> None:
         facts = _facts(found, content_hash)
@@ -299,6 +323,7 @@ class _Run:
             ]
             vectors = self._embedder.embed_documents(passages)
         written = catalog.write_file(self._conn, facts, [_new_chunk(chunk) for chunk in chunks])
+        self._written.add(content_hash)
         self._forget(written.removed_chunk_ids)
         if vectors is None:
             self.report.empty += 1

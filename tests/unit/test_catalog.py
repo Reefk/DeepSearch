@@ -1,5 +1,6 @@
 """The index database's rows: files, their chunks and their states (store/catalog.py)."""
 
+import hashlib
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
@@ -17,12 +18,16 @@ from deepsearch.store.catalog import (
     FileStatus,
     IndexModel,
     NewChunk,
+    StoredContent,
+    WrittenFile,
     chunk_ids,
     delete_files,
     file_records,
+    find_content,
     index_model,
     indexed_chunk_rows,
     indexed_chunks,
+    link_file,
     mark_indexed,
     mark_pending,
     status_counts,
@@ -35,7 +40,7 @@ from deepsearch.store.db import connect, set_meta
 
 NOW = datetime(2026, 12, 7, 10, 15, tzinfo=UTC)
 NOW_TEXT = "2026-12-07T10:15:00+00:00"
-HASH = "a" * 64
+HASH = hashlib.sha256(b"C:/docs/a.txt").hexdigest()  # the default file's own content
 MODEL = "intfloat/multilingual-e5-small"
 
 
@@ -51,11 +56,25 @@ def facts(
     *,
     size: int = 10,
     mtime_ns: int = 1,
-    content_hash: str | None = HASH,
+    content_hash: str | None = "",
 ) -> FileFacts:
+    """A file whose content is its own (a hash made from its path), unless ``content_hash`` is
+    given: files with the same hash are copies (ADR-016)."""
+    if content_hash == "":
+        content_hash = hash_of(path)
     return FileFacts(
         path=path, ext="txt", size=size, mtime_ns=mtime_ns, content_hash=content_hash, lang="en"
     )
+
+
+def hash_of(path: str) -> str:
+    """The content hash ``facts(path)`` gives by default."""
+    return hashlib.sha256(path.encode("utf-8")).hexdigest()
+
+
+def content(written: WrittenFile) -> int:
+    assert written.content_id is not None
+    return written.content_id
 
 
 def chunks(*texts: str) -> list[NewChunk]:
@@ -70,7 +89,7 @@ def file_row(conn: sqlite3.Connection, path: str = "C:/docs/a.txt") -> Any:
 def chunk_rows(conn: sqlite3.Connection, file_id: int) -> list[tuple[Any, ...]]:
     rows = conn.execute(
         "SELECT ordinal, locator_kind, locator_start, locator_end, text, lang FROM chunks"
-        " WHERE file_id = ? ORDER BY ordinal",
+        " WHERE content_id = (SELECT content_id FROM files WHERE id = ?) ORDER BY ordinal",
         (file_id,),
     )
     return [tuple(row) for row in rows]
@@ -207,7 +226,7 @@ def test_mark_pending_sends_only_indexed_files_back(db: sqlite3.Connection) -> N
     mark_indexed(db, [indexed.file_id], MODEL)
     empty = write_file(db, facts("C:/b.txt"), [])
 
-    assert mark_pending(db, [indexed.file_id, empty.file_id]) == 1
+    assert mark_pending(db, [content(indexed), content(empty)]) == 1
 
     stored = file_row(db, "C:/a.txt")
     assert (stored["status"], stored["indexed_at"], stored["embed_model"]) == (
@@ -240,17 +259,18 @@ def test_chunk_ids_is_an_int64_array_even_when_empty(db: sqlite3.Connection) -> 
 
 
 def test_indexed_chunks_lists_only_files_marked_indexed(db: sqlite3.Connection) -> None:
-    ids, file_ids = indexed_chunks(db)
-    assert (ids.shape, file_ids.shape, ids.dtype) == ((0,), (0,), np.int64)
+    ids, content_ids = indexed_chunks(db)
+    assert (ids.shape, content_ids.shape, ids.dtype) == ((0,), (0,), np.int64)
 
     a = write_file(db, facts("C:/a.txt"), chunks("1", "2"))
     write_file(db, facts("C:/b.txt"), chunks("3"))  # still pending
     mark_indexed(db, [a.file_id], MODEL)
+    link_file(db, facts("C:/copy of a.txt", content_hash=hash_of("C:/a.txt")), content(a))
 
-    ids, file_ids = indexed_chunks(db)
+    ids, content_ids = indexed_chunks(db)
 
-    assert ids.tolist() == a.chunk_ids
-    assert file_ids.tolist() == [a.file_id, a.file_id]
+    assert ids.tolist() == a.chunk_ids  # once, though two files hold them
+    assert content_ids.tolist() == [content(a), content(a)]
 
 
 def test_a_failed_write_keeps_everything_as_it_was(db: sqlite3.Connection) -> None:
@@ -352,10 +372,12 @@ def test_indexed_chunk_rows_skip_unknown_ids_and_unfinished_files(db: sqlite3.Co
     b = write_file(db, facts("C:/b.txt"), chunks("still pending"))
 
     rows = indexed_chunk_rows(db, [*a.chunk_ids, *b.chunk_ids, 999])
+    content = a.content_id
+    assert content is not None
 
     assert rows == {
-        a.chunk_ids[0]: ChunkRow(a.chunk_ids[0], a.file_id, "C:/a.txt", "page", 1, 1, "first"),
-        a.chunk_ids[1]: ChunkRow(a.chunk_ids[1], a.file_id, "C:/a.txt", "page", 2, 2, "second"),
+        a.chunk_ids[0]: ChunkRow(a.chunk_ids[0], content, ("C:/a.txt",), "page", 1, 1, "first"),
+        a.chunk_ids[1]: ChunkRow(a.chunk_ids[1], content, ("C:/a.txt",), "page", 2, 2, "second"),
     }
 
 
@@ -375,3 +397,101 @@ def test_times_are_stored_in_utc(db: sqlite3.Connection) -> None:
     write_file(db, facts(), [], now=datetime(2026, 12, 7, 12, 15, tzinfo=israel_winter))
 
     assert file_row(db)["indexed_at"] == NOW_TEXT
+
+
+# --- copies: files with the same content share its chunks (ADR-016) ---------------------------
+
+A = "C:/docs/a.txt"
+COPY = "C:/backup/a.txt"
+
+
+def indexed_with_copy(db: sqlite3.Connection) -> tuple[WrittenFile, WrittenFile]:
+    """``A`` indexed with two chunks, and ``COPY`` (same bytes) stored as its copy."""
+    original = write_file(db, facts(A), chunks("first", "second"))
+    mark_indexed(db, [original.file_id], MODEL, now=NOW)
+    stored = find_content(db, HASH, other_than=COPY)
+    assert stored is not None
+    assert stored == StoredContent(content(original), FileStatus.INDEXED)
+    return original, link_file(db, facts(COPY, content_hash=HASH), stored.id)
+
+
+def test_a_copy_shares_the_chunks_and_state_of_its_content(db: sqlite3.Connection) -> None:
+    original, copy = indexed_with_copy(db)
+
+    assert copy.status is FileStatus.INDEXED  # searchable at once: nothing to embed
+    assert (copy.chunk_ids, copy.removed_chunk_ids) == ([], [])
+    assert copy.content_id == original.content_id
+    stored = file_row(db, COPY)
+    assert (stored["indexed_at"], stored["embed_model"]) == (NOW_TEXT, MODEL)
+    assert chunk_rows(db, copy.file_id) == chunk_rows(db, original.file_id)
+    assert db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 2  # stored once
+
+
+def test_a_content_is_found_only_through_another_file(db: sqlite3.Connection) -> None:
+    write_file(db, facts(A), chunks("x"))
+
+    assert find_content(db, HASH, other_than=A) is None  # its own file: nothing to share
+    assert find_content(db, hash_of("C:/other.txt"), other_than=A) is None
+    assert find_content(db, HASH, other_than=COPY) is not None
+
+
+def test_search_rows_list_every_copy_by_path(db: sqlite3.Connection) -> None:
+    original, _ = indexed_with_copy(db)
+
+    rows = indexed_chunk_rows(db, original.chunk_ids)
+
+    assert [row.paths for row in rows.values()] == [(COPY, A), (COPY, A)]  # by path
+
+
+def test_deleting_one_copy_keeps_the_chunks_and_the_last_one_removes_them(
+    db: sqlite3.Connection,
+) -> None:
+    original, copy = indexed_with_copy(db)
+
+    assert delete_files(db, [original.file_id]) == []
+    assert chunk_rows(db, copy.file_id) != []
+    assert delete_files(db, [copy.file_id]) == original.chunk_ids
+    assert db.execute("SELECT COUNT(*) FROM contents").fetchone()[0] == 0
+
+
+def test_a_copy_that_changes_leaves_the_shared_chunks_alone(db: sqlite3.Connection) -> None:
+    original, _ = indexed_with_copy(db)
+
+    changed = write_file(db, facts(COPY, content_hash=hash_of("new")), chunks("new text"))
+
+    assert changed.removed_chunk_ids == []  # the original still holds them
+    assert changed.content_id != original.content_id
+    assert file_row(db, A)["status"] == "indexed"
+    assert write_failure(db, facts(A), "broken").removed_chunk_ids == original.chunk_ids
+
+
+def test_writing_a_shared_content_again_sends_every_copy_back_to_pending(
+    db: sqlite3.Connection,
+) -> None:
+    original, copy = indexed_with_copy(db)
+
+    again = write_file(db, facts(A), chunks("first", "second"))
+
+    assert again.removed_chunk_ids == original.chunk_ids
+    assert file_row(db, COPY)["status"] == "pending"
+    assert chunk_rows(db, copy.file_id) == chunk_rows(db, again.file_id)
+    assert mark_indexed(db, [again.file_id], MODEL) == 2  # every copy with it
+
+
+def test_repair_sends_every_copy_of_a_content_back(db: sqlite3.Connection) -> None:
+    original, _ = indexed_with_copy(db)
+
+    assert mark_pending(db, [content(original)]) == 2
+
+
+def test_the_summary_counts_copies(db: sqlite3.Connection) -> None:
+    indexed_with_copy(db)
+
+    result = summary(db)
+
+    assert (result.files[FileStatus.INDEXED], result.chunks, result.copies) == (2, 2, 1)
+
+
+def test_a_file_whose_text_was_read_needs_its_hash(db: sqlite3.Connection) -> None:
+    with pytest.raises(ValueError, match="needs its content hash"):
+        write_file(db, facts(content_hash=None), chunks("x"))

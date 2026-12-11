@@ -109,12 +109,24 @@ def add_file(
     chunks = [
         NewChunk(f"chunk {n} of {name}", "page", n + 1, n + 1, "en") for n in range(len(scores))
     ]
-    written = catalog.write_file(conn, FileFacts(f"C:/docs/{name}", "txt", 1, 1, "hash"), chunks)
+    written = catalog.write_file(conn, facts(name), chunks)
     vectors = np.stack([at(score, 1 + n % (DIMS - 1)) for n, score in enumerate(scores)])
     index.add(written.chunk_ids, vectors)
     if indexed:
         catalog.mark_indexed(conn, [written.file_id], "fake-embedder")
     return written.chunk_ids
+
+
+def facts(name: str, *, content: str | None = None) -> FileFacts:
+    """The file ``C:/docs/<name>``; its content is its own unless it is a copy of ``content``."""
+    return FileFacts(f"C:/docs/{name}", "txt", 1, 1, f"hash of {content or name}")
+
+
+def add_copy(conn: sqlite3.Connection, name: str, *, of: str) -> None:
+    """``name``: a file with the same bytes as the file ``of`` (ADR-016)."""
+    stored = catalog.find_content(conn, f"hash of {of}", other_than=f"C:/docs/{name}")
+    assert stored is not None
+    catalog.link_file(conn, facts(name, content=of), stored.id)
 
 
 def names(hits: Sequence[FileHit]) -> list[str]:
@@ -296,3 +308,28 @@ def test_open_with_the_index_file_missing_says_to_index_again(
 
     with pytest.raises(SearchError, match=r"no vector index.*deepsearch index"):
         SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+
+
+def test_copies_are_one_result_that_lists_every_location(
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
+) -> None:
+    add_file(conn, index, "report.txt", [0.9])
+    add_copy(conn, "backup of report.txt", of="report.txt")
+    add_copy(conn, "a copy of report.txt", of="report.txt")
+    add_file(conn, index, "other.txt", [0.5])
+
+    hits = search.search(QUERY)
+
+    assert names(hits) == ["a copy of report.txt", "other.txt"]  # the first path stands for all
+    assert hits[0].also_at == ("C:/docs/backup of report.txt", "C:/docs/report.txt")
+    assert hits[0].paths == (hits[0].path, *hits[0].also_at)
+    assert hits[1].also_at == ()
+
+
+def test_a_copy_waiting_for_its_vectors_is_not_listed_yet(
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
+) -> None:
+    add_file(conn, index, "report.txt", [0.9], indexed=False)
+    add_copy(conn, "backup.txt", of="report.txt")  # pending, like its content
+
+    assert search.search(QUERY) == []

@@ -753,8 +753,9 @@ under it as you type, and Enter opens the file at the right page. Everything els
 - The index and config move to a **per-user folder**.
 - Targets: a warm search through the service at p50 ≤ 100 ms; shortcut to visible window under
   300 ms.
-- Window technology: pywebview passed the Smart App Control test (first start 7.4 s, then
-  1.2 s). The owner asked which option looks best and works on every PC; still open.
+- Window technology: **pywebview** (owner: "ok do pywebview", ADR-015). It passed the Smart App
+  Control test (first start 7.4 s, then 1.2 s), so the app runs in the tray with the window
+  created once and hidden.
 
 **Tasks**
 - [ ] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First

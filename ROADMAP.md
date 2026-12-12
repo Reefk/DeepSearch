@@ -1053,6 +1053,16 @@ recorded, `v0.7.0`.
 - [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
   including ADR-009.
 - [ ] Cache rerank results for repeated queries.
+- [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12): the
+  default hybrid gets 0.763 nDCG@10 on identifier questions, against 0.977 for keyword search alone.
+  On the private set (100 queries, nDCG@10):
+  - the default: 0.857;
+  - a rule "a query with a code (letters and digits) leans on keywords": 0.872 (11 queries
+    flagged; it misses `rfc 4180`);
+  - the best search per question type, if the type were known: 0.909;
+  - the best search per question: 0.933.
+  The rule was left out (owner): check whether the reranker closes the gap; if it doesn't,
+  measure per-query weights on new questions (Phase 9's query understanding knows the type).
 - [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
   ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
   explanation, and kept only if measured worth it. The evaluation set has no usage history, so

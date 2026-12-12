@@ -45,13 +45,13 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 
 from deepsearch.core.config import Settings
-from deepsearch.ingest.extract import ExtractionError, extract
+from deepsearch.ingest.extract import ExtractionError, Segment, extract
 from deepsearch.ingest.fs import fs_path
 from deepsearch.ingest.scanner import (
     FoundFile,
@@ -87,6 +87,9 @@ CAP_NONE = "none"
 TEXT_CAP_KEY = "text_max_mb_per_file"
 """``meta`` key of the cap on stored text per file; ``none`` when there is no cap."""
 MB = 1024 * 1024
+HEAD_FACTOR = 2
+"""A file bigger than the text cap is cut into chunks only up to this many times the cap: the
+tokenizer is the slow part, and the rest would be thrown away (a 28 MB file took 142 s)."""
 SPECIAL_TOKENS = 2
 """The start and end markers a tokenizer adds around every text (``<s>`` and ``</s>`` in e5); the
 model's limit counts them too."""
@@ -405,27 +408,34 @@ class _Run:
             self._unsaved.append(written.file_id)
         self.report.copies += 1
 
+    def _chunk(self, segments: Sequence[Segment]) -> tuple[Sequence[Chunk], bool]:
+        """The file's chunks within the text cap, and whether the cap cut the file."""
+        chunking = self._settings.chunking
+
+        def chunk(part: Sequence[Segment]) -> list[Chunk]:
+            return chunk_segments(
+                part,
+                self._embedder.count_tokens,
+                max_tokens=chunking.max_tokens,
+                overlap_tokens=chunking.overlap_tokens,
+            )
+
+        if chunking.max_text_mb_per_file is None:
+            return chunk(segments), False
+        return chunk_within_cap(segments, chunk, int(chunking.max_text_mb_per_file * MB))
+
     def _embed_file(self, found: FoundFile, content_hash: str) -> None:
         facts = _facts(found, content_hash)
         try:
             with self._timed("extract"):
                 segments = extract(found.path)  # a list: the file is fully read here
             with self._timed("chunk"):
-                chunks = chunk_segments(
-                    segments,
-                    self._embedder.count_tokens,
-                    max_tokens=self._settings.chunking.max_tokens,
-                    overlap_tokens=self._settings.chunking.overlap_tokens,
-                )
+                chunks, cut = self._chunk(segments)
         except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
             self._fail(facts, _describe(exc))
             return
-        text_cap = self._settings.chunking.max_text_mb_per_file
-        if text_cap is not None:
-            kept = _within_text_cap(chunks, int(text_cap * MB))
-            if len(kept) < len(chunks):
-                self.report.text_cut += 1
-                chunks = kept
+        if cut:
+            self.report.text_cut += 1
         cap = self._settings.chunking.max_chunks_per_file
         embedded = chunks if cap is None else chunks[:cap]  # the rest: keyword search only
         vectors = None
@@ -575,6 +585,45 @@ def _facts(found: FoundFile, content_hash: str | None) -> FileFacts:
         content_hash=content_hash,
         lang=LANG,
     )
+
+
+def chunk_within_cap(
+    segments: Sequence[Segment],
+    chunk: Callable[[Sequence[Segment]], list[Chunk]],
+    cap: int,
+) -> tuple[Sequence[Chunk], bool]:
+    """``chunk(segments)`` cut at the text cap (:func:`_within_text_cap`), and whether it cut.
+
+    Only the file's first :data:`HEAD_FACTOR` x ``cap`` characters are chunked, when that is
+    enough: the result is the same as chunking everything, because a chunk depends only on the
+    text before and at it. To be sure the shortened text didn't shape a kept chunk, at least two
+    chunks must come after the kept ones; otherwise (say, a file that is mostly blank space, so
+    little of it is stored) everything is chunked.
+    """
+    head, shortened = _head(segments, HEAD_FACTOR * cap)
+    chunks = chunk(head)
+    kept = _within_text_cap(chunks, cap)
+    if shortened and len(chunks) - len(kept) < 2:
+        chunks = chunk(segments)
+        kept = _within_text_cap(chunks, cap)
+    return kept, len(kept) < len(chunks)
+
+
+def _head(segments: Sequence[Segment], size: int) -> tuple[list[Segment], bool]:
+    """The segments holding the first ``size`` characters (the last one cut there), and whether
+    anything was left out."""
+    head: list[Segment] = []
+    total = 0
+    for segment in segments:
+        room = size - total
+        if room <= 0:
+            return head, True
+        if len(segment.text) > room:
+            head.append(replace(segment, text=segment.text[:room]))
+            return head, True
+        head.append(segment)
+        total += len(segment.text)
+    return head, False
 
 
 def _within_text_cap(chunks: Sequence[Chunk], cap: int) -> Sequence[Chunk]:

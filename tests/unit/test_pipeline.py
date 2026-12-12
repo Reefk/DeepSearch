@@ -5,6 +5,7 @@ home/tomato_soup.md, study/long_notes.txt, work/invoice_INV-7.txt.
 """
 
 import dataclasses
+import itertools
 import os
 import shutil
 import sqlite3
@@ -16,6 +17,9 @@ from typing import Any, Literal
 
 import numpy as np
 import pytest
+from hypothesis import given
+from hypothesis import settings as hypothesis_settings
+from hypothesis import strategies as st
 from usearch_check import require_usearch
 
 from deepsearch.core.config import (
@@ -27,7 +31,7 @@ from deepsearch.core.config import (
     VectorIndexSettings,
 )
 from deepsearch.ingest import pipeline, scanner
-from deepsearch.ingest.extract import Locator
+from deepsearch.ingest.extract import Locator, Segment
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.models.embedder import Passage, Vectors
@@ -37,7 +41,7 @@ from deepsearch.store import catalog, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
 from deepsearch.store.vectors import VectorIndex, load_index
-from deepsearch.text.chunker import Chunk
+from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.names import name_and_folder
 
 DIMS = 256
@@ -1098,3 +1102,62 @@ def test_a_run_with_nothing_changed_spends_no_time_embedding(
     assert report.stage_seconds["embed"] == 0.0
     assert report.stage_seconds["extract"] == report.stage_seconds["chunk"] == 0.0
     assert report.stage_seconds["scan"] == 1.0
+
+
+# --- chunking only the head of a file bigger than the cap -----------------------------------------
+
+
+@st.composite
+def long_files(draw: st.DrawFn) -> list[Segment]:
+    """Paragraphs of numbered words, some huge, some blank or mostly spaces."""
+    number = itertools.count()
+    segments: list[Segment] = []
+    for index in range(draw(st.integers(1, 12))):
+        kind = draw(st.sampled_from(["words", "huge", "blank", "spaces"]))
+        if kind == "blank":
+            text = ""
+        elif kind == "spaces":
+            text = " " * draw(st.integers(1, 400)) + f"w{next(number)}"
+        else:
+            count = draw(st.integers(1, 30 if kind == "words" else 400))
+            text = " ".join(f"w{next(number)}" for _ in range(count))
+        segments.append(Segment(text, Locator("paragraph", index + 1, index + 1)))
+    return segments
+
+
+@hypothesis_settings(deadline=None, max_examples=300)
+@given(long_files(), st.integers(1, 2000), st.integers(4, 40), st.data())
+def test_chunking_the_head_gives_the_same_chunks_as_chunking_everything(
+    segments: list[Segment], cap: int, max_tokens: int, data: st.DataObject
+) -> None:
+    overlap = data.draw(st.integers(0, max_tokens // 2))
+
+    def chunk(part: Sequence[Segment]) -> list[Chunk]:
+        return chunk_segments(
+            part, lambda text: len(text.split()), max_tokens=max_tokens, overlap_tokens=overlap
+        )
+
+    everything = chunk(segments)
+    expected = pipeline._within_text_cap(everything, cap)
+
+    kept, cut = pipeline.chunk_within_cap(segments, chunk, cap)
+
+    assert list(kept) == list(expected)
+    assert cut == (len(expected) < len(everything))
+
+
+def test_a_file_far_bigger_than_the_cap_is_chunked_only_at_its_head() -> None:
+    seen: list[int] = []
+
+    def chunk(part: Sequence[Segment]) -> list[Chunk]:
+        seen.append(sum(len(segment.text) for segment in part))
+        return chunk_segments(part, lambda text: len(text.split()), max_tokens=8, overlap_tokens=0)
+
+    text = " ".join(f"w{n}" for n in range(100_000))  # ~590 KB in one paragraph
+    kept, cut = pipeline.chunk_within_cap(
+        [Segment(text, Locator("paragraph", 1, 1))], chunk, cap=1000
+    )
+
+    assert cut
+    assert sum(len(c.text.encode()) for c in kept) >= 1000
+    assert seen == [pipeline.HEAD_FACTOR * 1000]  # one pass over the head, not the whole file

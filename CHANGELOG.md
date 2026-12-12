@@ -15,6 +15,10 @@ Phase 3: hybrid search (in progress).
   it is upgraded (no re-embedding; the owner's 25,504 chunks took 33 s), and rebuilt by itself
   if the word analyzer changes. Measured on the owner's index: 18.9 MB of keyword index for
   35.7 MB of text; a keyword query takes ~2.5 ms. Search doesn't use it yet.
+- **Keyword search** (`search/lexical.py`): BM25 over the 200 best-matching chunks, ranked per
+  file by its best chunk. The ranking rule (best chunk per file, copies as one result, only
+  indexed files, repeatable order) moved to `search/results.py` and is now shared with meaning
+  search, so the two lists can be combined. Not yet in the CLI.
 
 ## [0.2.0] - 2026-12-12
 Phase 2: evaluation harness. Every change is now measured, and the measurements chose the model,

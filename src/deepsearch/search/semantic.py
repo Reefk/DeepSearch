@@ -1,34 +1,25 @@
 """Semantic search: the files whose meaning is closest to a query.
 
 1. The query becomes a vector, written with the model's query prompt (``query: ...`` for e5).
-2. The vector index returns the closest chunks (HNSW, ADR-003).
-3. Chunks are grouped by file. A file scores as its **best** chunk, and the result points at that
-   chunk: its page, paragraph or lines. Copies of a file (the same bytes) share their chunks
-   (ADR-016), so they are one result: the first path, with the others in ``also_at``.
-4. Equal scores are ordered by path (files) and by chunk id (chunks of one file), so the same
-   query gives the same results every run, whatever order the index returns ties in. Evaluation
-   numbers depend on it (Phase 2).
+2. The vector index returns the closest chunks (exact search by default, ADR-003).
+3. Chunks become files with the shared rule of :mod:`deepsearch.search.results`: a file scores as
+   its best chunk, copies are one result, only ``indexed`` files count, and ties are ordered so the
+   same query always gives the same results.
 
-Why the best chunk and not the sum or the average: summing favours long files (more chunks, more
-points), and averaging punishes a long file whose answer is on one page. The best passage decides.
-
-Only files marked ``indexed`` are returned. Chunks of a file whose vectors aren't saved yet, or left
-over from a crash, are skipped. Search never mixes models: if the index was made with another model
-than the configured one, it refuses to run (the files must be embedded again).
+Search never mixes models: if the index was made with another model than the configured one, it
+refuses to run (the files must be embedded again).
 """
 
 import logging
 import sqlite3
-from collections.abc import Sequence
-from dataclasses import dataclass
 
 from deepsearch.core.config import Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.search.results import FileHit, best_chunk_per_file
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileStatus, IndexModel
 from deepsearch.store.exact import ExactIndex
 from deepsearch.store.vectors import (
-    Neighbour,
     VectorIndex,
     VectorIndexError,
     load_index,
@@ -45,29 +36,6 @@ depend on it, only the speed."""
 
 class SearchError(Exception):
     """Search can't run: the index was made with another model, or its file is missing."""
-
-
-@dataclass(frozen=True, slots=True)
-class FileHit:
-    """One file in the results, with its best chunk."""
-
-    path: str
-    score: float
-    """Cosine similarity between the query and the best chunk (higher is closer)."""
-    chunk_id: int
-    locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"."""
-    locator_start: int
-    locator_end: int
-    text: str
-    """The best chunk's text, for a snippet."""
-    also_at: tuple[str, ...] = ()
-    """Other files with the same content (copies, ADR-016), by path."""
-
-    @property
-    def paths(self) -> tuple[str, ...]:
-        """Every location of the result: ``path`` first, then the copies."""
-        return (self.path, *self.also_at)
 
 
 class SemanticSearch:
@@ -116,34 +84,14 @@ class SemanticSearch:
         vector = self._embedder.embed_queries([query])[0]
         wanted = min(total, top * _CHUNKS_PER_FILE)
         while True:
-            files = self._best_chunk_per_file(self._index.search(vector, wanted))
+            neighbours = self._index.search(vector, wanted)
+            files = best_chunk_per_file(self._conn, ((n.chunk_id, n.score) for n in neighbours))
             # The closest chunks, grouped by file, already rank the files exactly: a file not among
             # them has no chunk closer than the last one fetched.
             if len(files) >= top or wanted >= total:
                 log.debug("Search: %d files from the %d closest chunks", len(files), wanted)
                 return files[:top]
             wanted = min(total, wanted * 4)
-
-    def _best_chunk_per_file(self, neighbours: Sequence[Neighbour]) -> list[FileHit]:
-        # Between equal scores, the first chunk of a file stands for it: the earliest passage.
-        ranked = sorted(neighbours, key=lambda neighbour: (-neighbour.score, neighbour.chunk_id))
-        rows = catalog.indexed_chunk_rows(self._conn, [n.chunk_id for n in ranked])
-        best: dict[int, FileHit] = {}  # by content id, in the order first seen: best first
-        for neighbour in ranked:
-            row = rows.get(neighbour.chunk_id)
-            if row is None or row.content_id in best:
-                continue
-            best[row.content_id] = FileHit(
-                path=row.paths[0],
-                score=neighbour.score,
-                chunk_id=row.id,
-                locator_kind=row.locator_kind,
-                locator_start=row.locator_start,
-                locator_end=row.locator_end,
-                text=row.text,
-                also_at=row.paths[1:],
-            )
-        return sorted(best.values(), key=lambda hit: (-hit.score, hit.path))
 
 
 def _describe(model: IndexModel) -> str:

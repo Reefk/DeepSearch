@@ -15,7 +15,7 @@ from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
-from deepsearch.search.semantic import FileHit
+from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 
 SNIPPET_CHARS = 200

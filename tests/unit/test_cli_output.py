@@ -10,7 +10,7 @@ from rich.text import Text
 from deepsearch.cli import output
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile, SkipReason
-from deepsearch.search.semantic import FileHit
+from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FailedFile, FileStatus, IndexSummary
 
 

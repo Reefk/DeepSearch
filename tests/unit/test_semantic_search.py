@@ -20,7 +20,8 @@ from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
-from deepsearch.search.semantic import FileHit, SearchError, SemanticSearch
+from deepsearch.search.results import FileHit
+from deepsearch.search.semantic import SearchError, SemanticSearch
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileFacts, NewChunk
 from deepsearch.store.db import connect

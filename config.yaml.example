@@ -79,9 +79,12 @@ models:
   # threads: 6
 
 storage:
-  db_path: data/deepsearch.db
+  # Where the index lives. Default: the per-user folder, %LOCALAPPDATA%\DeepSearch on Windows,
+  # ~/.local/share/deepsearch elsewhere ($DEEPSEARCH_HOME overrides it). A relative path counts
+  # from this file's folder.
+  # db_path: index/deepsearch.db
   # The vector index: the search graph and the only copy of the vectors.
-  vectors_path: data/vectors.usearch
+  # vectors_path: index/vectors.usearch
   # Chunk text, shown in snippets: zlib (default) stores it compressed, about half the size;
   # plain stores it as is. A change applies at the next `deepsearch index`.
   chunk_text: zlib

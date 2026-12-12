@@ -1,4 +1,5 @@
-"""Database upkeep: give freed space back to the disk (``deepsearch compact``).
+"""Database upkeep: give freed space back to the disk (``deepsearch compact``), and move an index
+to another folder (``deepsearch move-index``, ADR-020).
 
 SQLite never shrinks its file on its own. Deleted rows (a removed file, a re-read file, the text
 cut by the per-file cap) leave free pages behind; later writes reuse them, but the file keeps its
@@ -13,6 +14,7 @@ size. Compacting:
 It takes the write lock: it waits for, or fails against, a running ``index``.
 """
 
+import shutil
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +22,7 @@ from pathlib import Path
 from deepsearch.store import keywords
 
 WAL_SUFFIX = "-wal"
+SHM_SUFFIX = "-shm"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +40,29 @@ def size_on_disk(db_path: Path) -> int:
     """The database file plus its WAL file, in bytes (0 for a missing file)."""
     paths = (db_path, db_path.with_name(db_path.name + WAL_SUFFIX))
     return sum(path.stat().st_size for path in paths if path.exists())
+
+
+def move_index(old_db: Path, old_vectors: Path, new_db: Path, new_vectors: Path) -> None:
+    """Move an index (the database and the vector index) to new paths. Nothing is deleted: the
+    write-ahead log is folded into the database first, and its files move along. Refuses if an
+    index is already at the new place, so one index never overwrites another."""
+    taken = [path for path in (new_db, new_vectors) if path.exists()]
+    if taken:
+        raise FileExistsError(f"There is already an index at {taken[0]}; nothing was moved.")
+    conn = sqlite3.connect(old_db)
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # fails if an index run is writing
+    finally:
+        conn.close()
+    new_db.parent.mkdir(parents=True, exist_ok=True)
+    new_vectors.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(old_db, new_db)
+    for suffix in (WAL_SUFFIX, SHM_SUFFIX):
+        side = old_db.with_name(old_db.name + suffix)
+        if side.exists():
+            shutil.move(side, new_db.with_name(new_db.name + suffix))
+    if old_vectors.exists():
+        shutil.move(old_vectors, new_vectors)
 
 
 def free_bytes(conn: sqlite3.Connection) -> int:

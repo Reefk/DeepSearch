@@ -23,6 +23,7 @@ from rich.text import Text
 
 from deepsearch import __version__
 from deepsearch.cli import output
+from deepsearch.core import paths
 from deepsearch.core.config import ConfigError, Settings, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
@@ -223,6 +224,25 @@ def stats() -> None:
     _print(out, lines)
 
 
+@app.command(name="move-index")
+def move_index() -> None:
+    """Move an index from before v0.4.0 (data/ under this folder) to where DeepSearch now keeps
+    it: the per-user folder, or `storage:` in config.yaml. Refuses if an index is already there."""
+    out, err = _consoles()
+    settings = _settings(err, old_index_hint=False)
+    old = paths.old_index(Path.cwd(), settings.storage.db_path)
+    if old is None:
+        _fail(err, f"No index from before v0.4.0 here (looked for {Path.cwd() / 'data'}).")
+    new_db = settings.storage.db_path.resolve()
+    try:
+        maintenance.move_index(
+            old, old.with_name(paths.VECTORS_NAME), new_db, settings.storage.vectors_path.resolve()
+        )
+    except (OSError, sqlite3.Error) as exc:
+        _fail(err, f"Can't move the index: {exc}")
+    _print(out, output.moved_index(old.parent, new_db.parent))
+
+
 @app.command()
 def compact() -> None:
     """Give the database's free space back to the disk: merge the keyword index and rewrite the
@@ -259,11 +279,15 @@ def _fail(err: Console, message: str) -> NoReturn:
     raise typer.Exit(1)
 
 
-def _settings(err: Console) -> Settings:
+def _settings(err: Console, *, old_index_hint: bool = True) -> Settings:
     try:
-        return load_settings()
+        settings = load_settings()
     except ConfigError as exc:
         _fail(err, str(exc))
+    old = paths.old_index(Path.cwd(), settings.storage.db_path)
+    if old_index_hint and old is not None:
+        _print(err, output.old_index_hint(old.parent, settings.storage.db_path.resolve().parent))
+    return settings
 
 
 def _load_embedder(settings: Settings) -> Embedder:

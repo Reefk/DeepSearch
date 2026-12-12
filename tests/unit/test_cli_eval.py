@@ -39,8 +39,8 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An empty folder with a corpus and a queries file, and the fake model."""
     monkeypatch.chdir(tmp_path)
     for name in list(os.environ):
-        if name.upper().startswith("DEEPSEARCH_"):
-            monkeypatch.delenv(name)
+        if name.upper().startswith("DEEPSEARCH_") and name.upper() != "DEEPSEARCH_HOME":
+            monkeypatch.delenv(name)  # DEEPSEARCH_HOME stays: the per-test folder (conftest)
 
     def fake(settings: Settings) -> Embedder:
         return FakeEmbedder(128)

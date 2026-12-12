@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
+Phase 4: desktop app and local service (in progress).
+
+### Changed
+- **The index lives in a per-user folder** (ADR-020): `%LOCALAPPDATA%\DeepSearch` on Windows,
+  `$XDG_DATA_HOME/deepsearch` or `~/.local/share/deepsearch` elsewhere (`$DEEPSEARCH_HOME`
+  overrides it), instead of `data/` under the folder a command ran from. `config.yaml` is also
+  looked for there, after the current folder. A relative `storage:` path in a config file now
+  counts from that file's folder.
+- An index from before v0.4.0 in `data/` is reported, and moved only by the new
+  `deepsearch move-index` (it never overwrites an index).
 
 ## [0.3.0] - 2026-12-12
 Phase 3: hybrid search. Meaning, keyword and file-name search, combined. On the private test

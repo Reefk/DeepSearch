@@ -801,13 +801,21 @@ under it as you type, and Enter opens the file at the right page. Everything els
   default engine, a cold search from the command line takes ~6 s (mostly loading the model) and a
   warm query ~26 ms. **Acceptance criterion:** the model is loaded once per service start, and a warm search over
   localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
-- [ ] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
+- [x] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
   the commands run from, so running `deepsearch` from another folder finds no index, or starts a
   second one. The default moves to a per-user folder (`%LOCALAPPDATA%\DeepSearch` on Windows,
   `$XDG_DATA_HOME/deepsearch` or `~/.local/share/deepsearch` elsewhere); `storage:` in
   `config.yaml` still overrides it. An index found in the old `data/` place is reported, never
   deleted, and moved only if the user agrees. Where `config.yaml` is looked for is decided in the
   same task, because the service and the desktop window don't start from the project folder.
+  **Done 2026-12-12 (ADR-020):**
+  - `core/paths.py` holds the per-user folder; `$DEEPSEARCH_HOME` overrides it.
+  - `config.yaml` is looked for: `--config`, `$DEEPSEARCH_CONFIG`, `./config.yaml`, then the
+    per-user folder. A relative `storage:` path counts from its config file's folder.
+  - An old `data/` index gets a hint; `deepsearch move-index` moves it (WAL folded in first, never
+    over another index).
+  - Every test runs with its own per-user folder (`tests/conftest.py`), so no test can touch a
+    real index.
 
 **Tests**
 - Unit: schema validation, path traversal protection, the token and `Host` checks.

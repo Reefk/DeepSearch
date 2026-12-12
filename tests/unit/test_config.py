@@ -62,7 +62,7 @@ def test_config_file_from_env_var(tmp_path: Path) -> None:
 
     settings = load_settings(environ={"DEEPSEARCH_CONFIG": str(path)})
 
-    assert settings.storage.db_path == Path("elsewhere.db")
+    assert settings.storage.db_path == tmp_path / "elsewhere.db"  # from the file's folder
 
 
 def test_hebrew_and_windows_paths_survive(tmp_path: Path) -> None:

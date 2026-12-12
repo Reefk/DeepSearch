@@ -1,7 +1,7 @@
 """The index, search and stats commands, run in-process with the fake model (no torch, no download).
 
 Each test runs in an empty temporary folder: no config.yaml, no DEEPSEARCH_ overrides, and the
-default data/ folder is created there.
+per-user folder (DEEPSEARCH_HOME) is its data/ subfolder.
 """
 
 import io
@@ -43,6 +43,7 @@ def workdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in list(os.environ):
         if name.upper().startswith("DEEPSEARCH_"):
             monkeypatch.delenv(name)
+    monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path / "data"))  # the index goes to data/ here
     return tmp_path
 
 
@@ -427,3 +428,56 @@ def test_the_search_mode_comes_from_the_config(
     assert result.exit_code == 0, result.output
     assert "tomato_soup.md" in result.stdout
     assert loader.loaded == []
+
+
+# --- an index from before v0.4.0 (ADR-020) ------------------------------------------------------
+
+
+@pytest.fixture
+def old_index(
+    docs: Path, workdir: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """An index built in data/ here (where it was before v0.4.0); the per-user folder is new/."""
+    run("index", str(docs))  # DEEPSEARCH_HOME is data/ here, as before v0.4.0
+    monkeypatch.setenv("DEEPSEARCH_HOME", str(workdir / "new"))
+    return workdir / "new"
+
+
+def test_an_old_index_is_reported_and_never_moved_by_itself(old_index: Path, workdir: Path) -> None:
+    result = run("stats")
+
+    assert "an index from before v0.4.0 is in" in " ".join(visible(result.stderr).split())
+    assert "deepsearch move-index" in result.stderr
+    assert (workdir / "data" / "deepsearch.db").exists()
+    assert not old_index.exists()
+
+
+def test_move_index_moves_it_and_search_finds_it_there(old_index: Path, workdir: Path) -> None:
+    result = run("move-index")
+
+    assert result.exit_code == 0, result.output
+    assert "Moved the index" in result.stdout
+    assert (old_index / "deepsearch.db").exists() and (old_index / "vectors.usearch").exists()
+    assert not (workdir / "data" / "deepsearch.db").exists()
+    found = run("search", "tomato soup", "--mode", "lexical")
+    assert "tomato_soup.md" in found.stdout
+    assert "before v0.4.0" not in found.stderr  # nothing left to report
+
+
+def test_move_index_never_overwrites_an_index(old_index: Path, workdir: Path) -> None:
+    old_index.mkdir()
+    (old_index / "deepsearch.db").write_bytes(b"another index")
+
+    result = run("move-index")
+
+    assert result.exit_code == 1
+    assert "already an index" in result.stderr
+    assert (workdir / "data" / "deepsearch.db").exists()
+    assert (old_index / "deepsearch.db").read_bytes() == b"another index"
+
+
+def test_move_index_says_when_there_is_nothing_to_move(workdir: Path) -> None:
+    result = run("move-index")
+
+    assert result.exit_code == 1
+    assert "No index from before v0.4.0" in result.stderr

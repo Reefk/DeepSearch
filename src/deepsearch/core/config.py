@@ -4,7 +4,9 @@ Precedence, lowest to highest:
 
 1. Defaults defined on the models below.
 2. A YAML file: the ``path`` argument, else ``$DEEPSEARCH_CONFIG``, else ``./config.yaml``
-   if present.
+   if present, else ``config.yaml`` in the per-user folder if present (``core/paths.py``,
+   ADR-020). A relative ``storage:`` path in a file counts from that file's folder, so the
+   index is found wherever a command, the service or the window starts.
 3. Environment variables named ``DEEPSEARCH_<SECTION>__<KEY>``, for example
    ``DEEPSEARCH_MODELS__DEVICE=cpu``. Values are parsed as YAML, so ``[a, b]`` becomes a list
    and ``true`` becomes a boolean.
@@ -20,11 +22,14 @@ from typing import Any, Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from deepsearch.core import paths
 from deepsearch.models.registry import ModelError, get_model
 
 ENV_PREFIX = "DEEPSEARCH_"
 ENV_CONFIG_FILE = "DEEPSEARCH_CONFIG"
 DEFAULT_CONFIG_FILE = Path("config.yaml")
+_NOT_OVERRIDES = {ENV_CONFIG_FILE, paths.ENV_HOME}
+"""``DEEPSEARCH_`` variables that name a place, not a setting."""
 
 
 class ConfigError(Exception):
@@ -193,8 +198,10 @@ class ModelSettings(_Section):
 
 
 class StorageSettings(_Section):
-    db_path: Path = Path("data/deepsearch.db")
-    vectors_path: Path = Path("data/vectors.usearch")
+    """By default the index lives in the per-user folder (``core/paths.py``, ADR-020)."""
+
+    db_path: Path = Field(default_factory=lambda: paths.app_dir() / paths.DB_NAME)
+    vectors_path: Path = Field(default_factory=lambda: paths.app_dir() / paths.VECTORS_NAME)
     """The vector index (HNSW graph + the only copy of the vectors, ADR-003)."""
     chunk_text: Literal["plain", "zlib"] = "zlib"
     """How chunk text (for snippets) is stored: ``zlib`` (default) about halves it; ``plain``
@@ -265,7 +272,10 @@ def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = 
     ``environ`` defaults to ``os.environ``; tests pass their own mapping.
     """
     env = os.environ if environ is None else environ
-    data = _read_yaml(_find_config_file(path, env))
+    config_file = _find_config_file(path, env)
+    data = _read_yaml(config_file)
+    if config_file is not None:
+        _anchor_storage_paths(data, config_file.parent)
     _apply_env_overrides(data, env)
     try:
         return Settings.model_validate(data)
@@ -278,7 +288,21 @@ def _find_config_file(path: Path | None, env: Mapping[str, str]) -> Path | None:
         return path
     if ENV_CONFIG_FILE in env:
         return Path(env[ENV_CONFIG_FILE])
-    return DEFAULT_CONFIG_FILE if DEFAULT_CONFIG_FILE.is_file() else None
+    for candidate in (DEFAULT_CONFIG_FILE, paths.app_dir() / paths.CONFIG_NAME):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _anchor_storage_paths(data: dict[str, Any], base: Path) -> None:
+    """Make a relative ``storage:`` path in a config file count from the file's folder."""
+    storage = data.get("storage")
+    if not isinstance(storage, dict):
+        return  # absent, or invalid: validation reports it
+    for key in ("db_path", "vectors_path"):
+        value = storage.get(key)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        if isinstance(value, str) and not Path(value).is_absolute():
+            storage[key] = str(base / value)
 
 
 def _read_yaml(path: Path | None) -> dict[str, Any]:
@@ -299,7 +323,7 @@ def _read_yaml(path: Path | None) -> dict[str, Any]:
 
 def _apply_env_overrides(data: dict[str, Any], env: Mapping[str, str]) -> None:
     for name, raw_value in env.items():
-        if not name.upper().startswith(ENV_PREFIX) or name.upper() == ENV_CONFIG_FILE:
+        if not name.upper().startswith(ENV_PREFIX) or name.upper() in _NOT_OVERRIDES:
             continue
         keys = name[len(ENV_PREFIX) :].lower().split("__")
         if len(keys) < 2 or not all(keys):

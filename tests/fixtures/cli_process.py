@@ -35,13 +35,15 @@ def run_cli(
     env: Mapping[str, str] | None = None,
     python_flags: Sequence[str] = (),
 ) -> Finished:
-    """Run ``deepsearch *args`` in ``cwd`` (the default data/ folder goes there). ``env`` is added
-    to this process's environment, from which DEEPSEARCH_ overrides are removed."""
+    """Run ``deepsearch *args`` in ``cwd``, with ``cwd/data`` as the per-user folder (where the
+    index goes). ``env`` is added to this process's environment, from which DEEPSEARCH_ overrides
+    are removed."""
     environment = {
         name: value
         for name, value in os.environ.items()
         if not name.upper().startswith("DEEPSEARCH_")
     }
+    environment["DEEPSEARCH_HOME"] = str(cwd / "data")
     environment.update(env or {})
     result = subprocess.run(
         [sys.executable, *python_flags, "-m", "deepsearch", *args],

@@ -33,9 +33,11 @@ so exact codes like `INV-2024-11` are found) and by file name (typos included, s
 the page or lines of its best passage, a snippet with your words marked, and which searches found
 it. `--mode semantic` or `--mode lexical` runs one kind alone.
 `index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
-searchable, and nothing is downloaded. The index lives in `data/` under the
-folder you run the commands from; set `storage:` in `config.yaml` to keep it elsewhere
-(see `config.yaml.example`). Files that usually hold secrets (keys, certificates, password
+searchable, and nothing is downloaded. The index and your `config.yaml` live in a per-user
+folder (`%LOCALAPPDATA%\DeepSearch` on Windows, `~/.local/share/deepsearch` elsewhere), so every
+command finds the same index wherever it runs. A `config.yaml` in the current folder comes first,
+and `storage:` in it moves the index (see `config.yaml.example`). An index from before v0.4.0
+(in `data/`) is moved with `deepsearch move-index`. Files that usually hold secrets (keys, certificates, password
 databases, `.env` and credential files) are never indexed; the list is `index.sensitive`.
 Copies of the same file are embedded once and listed together in the results. Build output of
 code projects is skipped. A long file gets vectors for its first 200 chunks; the rest is kept for

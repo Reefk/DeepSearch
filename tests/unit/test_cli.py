@@ -50,8 +50,8 @@ def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str
     config file, no DEEPSEARCH_ env."""
     monkeypatch.chdir(tmp_path)
     for name in list(os.environ):
-        if name.upper().startswith("DEEPSEARCH_"):
-            monkeypatch.delenv(name)
+        if name.upper().startswith("DEEPSEARCH_") and name.upper() != "DEEPSEARCH_HOME":
+            monkeypatch.delenv(name)  # DEEPSEARCH_HOME stays: the per-test folder (conftest)
     requested: list[tuple[str, str]] = []
     monkeypatch.setattr(
         cli_app, "download_model", lambda spec: requested.append((spec.name, "torch"))

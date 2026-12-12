@@ -21,3 +21,10 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
                 f"{item.nodeid}: tests must live under one of tests/{{{','.join(_LEVEL_FOLDERS)}}}/"
             )
         item.add_marker(folder)
+
+
+@pytest.fixture(autouse=True)
+def _own_app_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test gets its own per-user folder (ADR-020), so no test can read or write the
+    developer's real index or config in %LOCALAPPDATA%\\DeepSearch."""
+    monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path_factory.mktemp("app_dir")))

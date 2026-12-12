@@ -176,6 +176,23 @@ def compact_hint(free: int, db_bytes: int) -> list[Text]:
     ]
 
 
+def old_index_hint(old: Path, new: Path) -> list[Text]:
+    """An index from before v0.4.0 is in ``data/`` here, and the settings point elsewhere."""
+    return [
+        Text(
+            f"Note: an index from before v0.4.0 is in {old}. DeepSearch now keeps its index in "
+            f"{new}. Run `deepsearch move-index` to move it there, or set `storage:` in "
+            "config.yaml to keep using it where it is.",
+            style="yellow",
+        )
+    ]
+
+
+def moved_index(old: Path, new: Path) -> list[Text]:
+    """After ``move-index``."""
+    return [Text(f"Moved the index from {old} to {new}.", style="bold")]
+
+
 def compacted(result: Compacted) -> list[Text]:
     """After ``compact``: the size before and after."""
     return [

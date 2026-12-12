@@ -226,12 +226,28 @@ class VectorIndexSettings(_Section):
     much work, which is redone (ADR-003 amendment)."""
 
 
+class SearchSettings(_Section):
+    mode: Literal["semantic", "lexical", "hybrid"] = "semantic"
+    """semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
+    combined by ``fusion``. The default is chosen by the Phase 3 ablation (ADR-006); until then
+    search works as in Phase 2."""
+    fusion: Literal["rrf", "zscore", "linear"] = "rrf"
+    """How hybrid search combines the two lists: reciprocal rank fusion (ranks only), z-scores or
+    min-max scaled scores (weighted by ``lexical_weight``)."""
+    lexical_weight: float = Field(default=0.15, ge=0, le=1)
+    """For z-score and linear fusion: the keyword list's share of the score, meaning gets the
+    rest. 0.15 is the starting value (ROADMAP Phase 3); RRF weighs both lists equally."""
+    depth: int = Field(default=50, ge=1)
+    """Hybrid search: files taken from each list before fusion."""
+
+
 class Settings(_Section):
     index: IndexSettings = Field(default_factory=IndexSettings)
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
     models: ModelSettings = Field(default_factory=ModelSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
+    search: SearchSettings = Field(default_factory=SearchSettings)
 
 
 def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:

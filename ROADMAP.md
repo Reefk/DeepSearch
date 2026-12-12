@@ -577,7 +577,7 @@ Python) and adopted only if it helps.
   2.15, saved optimized graph 2.12 (and 4 s slower to load): inside the noise, so **not adopted**;
   the bench variants (`#all`, `#saved`, `--ort`) stay for re-checks. Still to run: the owner's two
   real folders (into a throwaway storage).
-- [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
+- [x] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
   The analyzer is **swappable per language** (owner, 2026-12-06): it is picked by each chunk's `lang`
@@ -588,7 +588,9 @@ Python) and adopted only if it helps.
   `- . / _ : '` give the whole form without separators plus the parts (`INV-2024-11` →
   `inv202411 inv 2024 11`), so they survive FTS5's tokenizer. No stemming or stopwords yet.
   Property tests: idempotence, symmetry, no crash, letters and digits only.
-- [ ] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
+- [x] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
+  **Done 2026-12-12:** tested end to end through the keyword index and keyword search (the
+  invoice is first; a file with only `2024` and `11` comes after it).
 - [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
   FTS5 together with the folder path. (In the vector index they are already prepended to the first
   chunk since Phase 1; with EmbeddingGemma 2 they go in its `title:` field.) Files with no extractable
@@ -599,16 +601,32 @@ Python) and adopted only if it helps.
   - names also get a **trigram index** (FTS5's `trigram` tokenizer) for typo-tolerant matching of
     parts of names, answered in milliseconds;
   - an exact or prefix name match gets a bonus in the fusion, measured on the `file_name` queries.
-- [ ] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
+- [x] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants). Each file's text is cut at the per-file
   text cap decided in Phase 2.
-- [ ] **Lexical search:** BM25 over the top 200 chunks, aggregated per file.
-- [ ] **Fusion** (`search/fusion.py`) behind one interface, with three implementations:
+  **Done 2026-12-12:** `store/keywords.py`, schema version 4: a contentless table of the
+  normalized words (`terms`), written in each file's transaction; the analyzer version is
+  stored, so a new normalizer rebuilds it. Real index (copy): upgrade 33 s, ~2.5 ms per
+  query. The text cap is 4 MB per file (owner, 2026-12-12). With the cap and `deepsearch
+  compact`, the real index went from 69.4 MB to **21.0 MB**, keyword index included (52.8 MB
+  before it existed).
+- [x] **Lexical search:** BM25 over the top 200 chunks, aggregated per file.
+  **Done 2026-12-12:** `search/lexical.py`; the best-chunk-per-file rule moved to
+  `search/results.py`, shared with meaning search. `deepsearch search --mode lexical` needs
+  no model (the ~6 s model load is skipped).
+- [x] **Fusion** (`search/fusion.py`) behind one interface, with three implementations:
   - RRF (k=60).
   - Per-category z-score, with the max of the semantic score and a lexical bonus (idea inspired by Mesa).
   - Linear weighted combination, as a baseline.
   - Starting weights: BM25 at ~15% of the hybrid score (what the MAFAT Hebrew retrieval winner used,
     with z-score normalization). The final weights are tuned on the eval set.
+  **Done 2026-12-12:** `RRF`, `ZScore` and `Linear` behind a `Fusion` protocol, plus
+  `search/hybrid.py` and the `search:` config section (`mode`, `fusion`, `lexical_weight`
+  0.15, `depth` 50; `deepsearch search --mode`). The z-score method is a weighted sum of
+  per-list z-scores; Mesa's per-*category* version (max of the semantic score plus a lexical
+  bonus) only matters once there are file categories (images, Phase 9) and is not built.
+  Default mode stays `semantic` until the ablation. Eval reports record the search, and the
+  pool now includes keyword search (`words`), so files only it finds get graded.
 - [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
 - [ ] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
   is the biggest part of the index (~1.1 GB per GB of plain text). Build three implementations behind

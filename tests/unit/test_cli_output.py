@@ -12,6 +12,7 @@ from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FailedFile, FileStatus, IndexSummary
+from deepsearch.store.maintenance import Compacted
 
 
 def plain(lines: Sequence[Text]) -> list[str]:
@@ -274,3 +275,21 @@ def test_the_profile_of_a_run_that_embedded_nothing_has_no_speed() -> None:
 
     assert any("0.0 %" in line for line in lines)  # no division by zero
     assert lines[-1] == "0 chunks embedded, - chunks/s while embedding."
+
+
+def test_compact_is_suggested_only_when_much_of_the_database_is_free() -> None:
+    assert output.compact_hint(9_000_000, 20_000_000) == []  # under 10 MB
+    assert output.compact_hint(12_000_000, 60_000_000) == []  # under a quarter of the file
+
+    (line,) = plain(output.compact_hint(38_000_000, 68_000_000))
+
+    assert line == (
+        "38.0 MB of the database (68.0 MB) is free space: run `deepsearch compact` to give it "
+        "back to the disk."
+    )
+
+
+def test_compacted_shows_the_size_before_and_after() -> None:
+    (line,) = plain(output.compacted(Compacted(68_100_000, 30_200_000)))
+
+    assert line == "Compacted: 68.1 MB -> 30.2 MB (37.9 MB given back)."

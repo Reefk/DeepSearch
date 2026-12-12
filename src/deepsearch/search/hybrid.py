@@ -36,6 +36,11 @@ class HybridSearch:
         self._fusion = fusion
         self._depth = depth
 
+    @property
+    def meaning(self) -> Searcher:
+        """The meaning search inside (reports name its vector index)."""
+        return self._meaning
+
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
         if top < 1:

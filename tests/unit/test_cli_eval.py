@@ -223,11 +223,13 @@ def test_pool_writes_one_sheet_for_all_methods_and_keeps_each_index(workdir: Pat
     result = pool()
 
     assert result.exit_code == 0, visible(result.output)
-    assert "Pooled 2 queries from 2 methods: 4 files to grade." in visible(result.output)
+    # two models, and keyword search once (its results don't depend on the model)
+    assert "Pooled 2 queries from 3 methods: 4 files to grade." in visible(result.output)
     text = (workdir / "eval" / "queries" / "q-grading.md").read_text(encoding="utf-8")
-    assert "(a, b; top 10 each)" in text
+    assert "(a, b, words; top 10 each)" in text
     assert "## Question en-001: tomato basil\n" in text
     assert "`home/tomato_soup.md`\n  Found by: a #" in text and ", b #" in text
+    assert ", words #1" in text  # "tomato basil" names the soup recipe's words
     for name in ("a", "b"):
         assert (workdir / "eval" / "cache" / name / "index.db").is_file()
 

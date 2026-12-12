@@ -100,3 +100,14 @@ vector_index:
   # While indexing, save the index this often (and at the end), only if something changed. Each
   # save rewrites the whole file; after a crash, at most this much work is redone.
   save_every_minutes: 10
+
+search:
+  # semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both.
+  # The default is chosen by the Phase 3 evaluation; `deepsearch search --mode` overrides it.
+  mode: semantic
+  # How hybrid search combines the two lists: rrf (by rank), zscore or linear (by score).
+  fusion: rrf
+  # zscore and linear: the keyword list's share of the score (meaning gets the rest).
+  lexical_weight: 0.15
+  # Hybrid search: files taken from each list before they are combined.
+  depth: 50

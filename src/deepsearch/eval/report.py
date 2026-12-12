@@ -45,6 +45,7 @@ def to_markdown(result: EvalResult) -> str:
         "",
         f"- **When:** {result.created}",
         f"- **Model:** {result.model} (version {result.model_revision[:7]})",
+        f"- **Search:** {result.search}",
         f"- **Vector index:** {result.vector_index}; chunks of {result.chunking}",
         f"- **Corpus:** `{result.corpus}`, {result.index.files} files, "
         f"{result.index.chunks} chunks ({result.index.embedded} embedded by this run, "

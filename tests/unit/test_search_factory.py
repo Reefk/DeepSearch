@@ -1,0 +1,101 @@
+"""The configured search (search/factory.py): the ``search:`` settings pick the searcher."""
+
+import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from deepsearch.core.config import SearchSettings, Settings, StorageSettings
+from deepsearch.ingest.pipeline import index_folders
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.search import factory
+from deepsearch.search.fusion import RRF, Linear, ZScore
+from deepsearch.search.hybrid import HybridSearch
+from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.semantic import SemanticSearch
+from deepsearch.store.db import connect
+
+
+def with_search(settings: Settings, **search: object) -> Settings:
+    return settings.model_copy(update={"search": SearchSettings.model_validate(search)})
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    storage = StorageSettings(
+        db_path=tmp_path / "index.db", vectors_path=tmp_path / "vectors.usearch"
+    )
+    return Settings(storage=storage)
+
+
+@pytest.fixture
+def conn(settings: Settings, tmp_path: Path) -> Iterator[sqlite3.Connection]:
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "soup.txt").write_text("Tomato soup with basil.", encoding="utf-8")
+    (docs / "budget.txt").write_text("The budget review moved to Thursday.", encoding="utf-8")
+    db = connect(settings.storage.db_path)
+    index_folders([docs], conn=db, embedder=FakeEmbedder(256), settings=settings)
+    yield db
+    db.close()
+
+
+def test_only_keyword_search_works_without_the_model() -> None:
+    assert not factory.needs_model(SearchSettings(mode="lexical"))
+    assert factory.needs_model(SearchSettings(mode="semantic"))
+    assert factory.needs_model(SearchSettings(mode="hybrid"))
+
+
+@pytest.mark.parametrize(("fusion", "kind"), [("rrf", RRF), ("zscore", ZScore), ("linear", Linear)])
+def test_the_fusion_comes_from_the_settings(fusion: str, kind: type) -> None:
+    made = factory.make_fusion(SearchSettings.model_validate({"fusion": fusion}))
+
+    assert isinstance(made, kind)
+
+
+def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
+    made = factory.make_fusion(SearchSettings(fusion="zscore", lexical_weight=0.25))
+
+    assert isinstance(made, ZScore)
+    assert dict(made.weights) == {"meaning": 0.75, "words": 0.25}
+
+
+@pytest.mark.parametrize(
+    ("search", "text"),
+    [
+        ({"mode": "semantic"}, "semantic"),
+        ({"mode": "lexical"}, "lexical"),
+        ({"mode": "hybrid"}, "hybrid (rrf)"),
+        ({"mode": "hybrid", "fusion": "zscore"}, "hybrid (zscore, words 0.15)"),
+    ],
+)
+def test_reports_describe_the_search(search: dict[str, object], text: str) -> None:
+    assert factory.describe(SearchSettings.model_validate(search)) == text
+
+
+def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settings) -> None:
+    embedder = FakeEmbedder(256)
+
+    semantic = factory.open_search(conn, with_search(settings, mode="semantic"), embedder)
+    lexical = factory.open_search(conn, with_search(settings, mode="lexical"), None)
+    hybrid = factory.open_search(conn, with_search(settings, mode="hybrid"), embedder)
+
+    assert isinstance(semantic, SemanticSearch)
+    assert isinstance(lexical, LexicalSearch)
+    assert isinstance(hybrid, HybridSearch)
+    assert [factory.vector_index_kind(s) for s in (semantic, lexical, hybrid)] == [
+        "exact",
+        "none",
+        "exact",
+    ]
+    (hit,) = lexical.search("basil")
+    assert hit.path.endswith("soup.txt")
+    assert hybrid.search("basil")[0].matched_by == ("meaning", "words")
+
+
+def test_meaning_search_without_the_model_is_refused(
+    conn: sqlite3.Connection, settings: Settings
+) -> None:
+    with pytest.raises(ValueError, match="needs the embedding model"):
+        factory.open_search(conn, with_search(settings, mode="hybrid"), None)

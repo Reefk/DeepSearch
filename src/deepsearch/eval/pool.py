@@ -2,7 +2,9 @@
 
 Nobody can check 400 files for each of 30 questions. Pooling grades only what some method finds:
 
-1. Each method (here: each embedding model) searches every query; its top results are kept.
+1. Each method (each embedding model, and keyword search: ``words``) searches every query; its
+   top results are kept. Keyword search is pooled too (Phase 3), so a file only it finds is
+   graded and not counted as wrong by default.
 2. The results of all methods are merged into one list per query: the **pool**.
 3. The owner grades the pool in a Markdown **grading sheet** (2 = the answer, 1 = partly
    relevant, empty = not relevant), and the grades are written back into the queries file.
@@ -38,6 +40,7 @@ from deepsearch.eval.queries import EvalQuery
 from deepsearch.eval.runner import under_corpus
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
+from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.store.db import connect
 
@@ -106,6 +109,30 @@ def search_corpus(
         conn.close()
 
 
+KEYWORDS = "words"
+"""The pool's name for keyword search (BM25). Its results don't depend on the model."""
+
+
+def keyword_hits(
+    queries: Sequence[EvalQuery], *, corpus: Path, settings: Settings, top: int
+) -> dict[str, list[Hit]]:
+    """Each query's top files by keyword search, from an index ``search_corpus`` already made."""
+    corpus = corpus.expanduser().resolve()
+    conn = connect(settings.storage.db_path)
+    try:
+        search = LexicalSearch(conn)
+        return {
+            query.id: [
+                Hit(under_corpus(corpus, path), hit.text)
+                for hit in search.search(query.query, top)
+                for path in hit.paths
+            ]
+            for query in queries
+        }
+    finally:
+        conn.close()
+
+
 def merge(
     queries: Sequence[EvalQuery], runs: Mapping[str, Mapping[str, Sequence[Hit]]]
 ) -> dict[str, list[Candidate]]:
@@ -144,9 +171,9 @@ def write_sheet(
     lines = [
         f"# Grading sheet: {queries_file}",
         "",
-        "**How to read it.** Each *Question* is one search. Under it are the files the models"
+        "**How to read it.** Each *Question* is one search. Under it are the files the methods"
         f" ({', '.join(methods)}; top {top} each) found for it, best first. Each file shows which"
-        " model found it at which rank (#1 = top), and a piece of its text.",
+        " method found it at which rank (#1 = top), and a piece of its text.",
         "",
         "**How to grade.** Between the brackets before each file: **2** = this file is the"
         " answer, **1** = partly relevant, empty = not relevant. If no file answers the question,"

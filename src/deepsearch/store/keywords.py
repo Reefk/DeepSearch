@@ -64,6 +64,14 @@ def remove(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> None:
     conn.executemany("DELETE FROM chunks_fts WHERE rowid = ?", ((i,) for i in chunk_ids))
 
 
+def optimize(conn: sqlite3.Connection) -> None:
+    """Merge the index's segments into one: FTS5 adds a segment per write and merges only now
+    and then. Smaller and a bit faster to search; slow on a big index, so only on request
+    (``deepsearch compact``)."""
+    with transaction(conn):
+        conn.execute("INSERT INTO chunks_fts(chunks_fts) VALUES ('optimize')")
+
+
 def build_query(words: Sequence[str]) -> str:
     """An FTS5 query matching chunks with **any** of ``words``; BM25 ranks chunks with more (and
     rarer) words first. Each word is quoted, so nothing in it is read as FTS5 syntax."""

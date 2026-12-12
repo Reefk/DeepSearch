@@ -12,6 +12,7 @@ import io
 import sqlite3
 import sys
 import time
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -25,10 +26,12 @@ from deepsearch.cli import output
 from deepsearch.core.config import ConfigError, Settings, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
+    KEYWORDS,
     Hit,
     SheetError,
     apply_marks,
     dump_queries,
+    keyword_hits,
     marks_from_queries,
     merge,
     read_sheet,
@@ -44,8 +47,9 @@ from deepsearch.models.embedder import Embedder
 from deepsearch.models.onnx import OnnxEmbedder, download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, download_model
-from deepsearch.search.semantic import SearchError, SemanticSearch
-from deepsearch.store import catalog
+from deepsearch.search import factory
+from deepsearch.search.semantic import SearchError
+from deepsearch.store import catalog, maintenance
 from deepsearch.store.db import StoreError, connect
 
 EXIT_INTERRUPTED = 130
@@ -128,6 +132,7 @@ def index(
     conn = _open_database(err, settings)
     try:
         report = _index_with_progress(roots, conn, embedder, settings, err)
+        free = maintenance.free_bytes(conn)
     except KeyboardInterrupt:
         message = (
             "Stopped. The files done so far are saved; run `deepsearch index` again to continue."
@@ -141,8 +146,16 @@ def index(
     _print(out, output.index_report(report, time.monotonic() - started))
     if profile:
         _print(out, output.profile(report))
+    db_bytes = maintenance.size_on_disk(settings.storage.db_path.resolve())
+    _print(out, output.compact_hint(free, db_bytes))
     if len(report.missing_roots) == len(roots):
         raise typer.Exit(1)  # nothing could be indexed
+
+
+class SearchMode(StrEnum):
+    SEMANTIC = "semantic"
+    LEXICAL = "lexical"
+    HYBRID = "hybrid"
 
 
 @app.command()
@@ -151,15 +164,27 @@ def search(
     top: Annotated[
         int, typer.Option("--top", "-n", min=1, max=100, help="How many files to show.")
     ] = 10,
+    mode: Annotated[
+        SearchMode | None,
+        typer.Option(
+            "--mode",
+            help="semantic: by meaning; lexical: by words (no model); hybrid: both. "
+            "Default: search.mode in config.yaml.",
+            show_default=False,
+        ),
+    ] = None,
 ) -> None:
-    """Find the files whose content is closest in meaning to QUERY, best first."""
+    """Find the files that best match QUERY, best first: by meaning, by words, or both."""
     out, err = _consoles()
     settings = _settings(err)
+    if mode is not None:
+        chosen = settings.search.model_copy(update={"mode": mode.value})
+        settings = settings.model_copy(update={"search": chosen})
     _require_database(err, settings)  # before loading the model, which takes seconds
-    embedder = _load_model(err, settings)
+    embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     conn = _open_database(err, settings)
     try:
-        hits = SemanticSearch.open(conn, embedder, settings).search(query, top)
+        hits = factory.open_search(conn, settings, embedder).search(query, top)
     except (SearchError, StoreError, sqlite3.Error) as exc:
         _fail(err, str(exc))
     finally:
@@ -194,6 +219,26 @@ def stats() -> None:
         vectors_bytes=_size(vectors_path) if vectors_path.exists() else None,
     )
     _print(out, lines)
+
+
+@app.command()
+def compact() -> None:
+    """Give the database's free space back to the disk: merge the keyword index and rewrite the
+    file without its free pages. Needs free disk space of up to the database's size while it
+    runs, and waits for a running `index` to finish."""
+    out, err = _consoles()
+    settings = _settings(err)
+    _require_database(err, settings)
+    db_path = settings.storage.db_path.resolve()
+    conn = _open_database(err, settings)
+    try:
+        with err.status("Compacting the database..."):
+            result = maintenance.compact(conn, db_path)
+    except (StoreError, sqlite3.Error, OSError) as exc:
+        _fail(err, f"Can't compact the database at {db_path}: {exc}")
+    finally:
+        conn.close()
+    _print(out, output.compacted(result))
 
 
 def _consoles() -> tuple[Console, Console]:
@@ -446,8 +491,10 @@ def eval_pool(
         _fail(err, f"{queries.name} has no queries")
     base = queries.resolve().parent.parent
     runs: dict[str, dict[str, list[Hit]]] = {}
+    keyword_settings: Settings | None = None  # keyword results don't depend on the model: once
     for method, method_settings in settings:
         method_settings = _in_eval_cache(method_settings, base, method)
+        keyword_settings = keyword_settings or method_settings
         embedder = _load_model(err, method_settings)
         try:
             with err.status(f"{method}: indexing the corpus and searching..."):
@@ -457,6 +504,11 @@ def eval_pool(
         except (SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:
             _fail(err, f"{method}: {exc}")
         del embedder  # one model in memory at a time
+    if keyword_settings is not None:
+        try:
+            runs[KEYWORDS] = keyword_hits(loaded, corpus=corpus, settings=keyword_settings, top=top)
+        except (StoreError, sqlite3.Error, OSError) as exc:
+            _fail(err, f"{KEYWORDS}: {exc}")
     pools = merge(loaded, runs)
     try:
         text = write_sheet(

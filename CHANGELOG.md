@@ -8,6 +8,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 Phase 3: hybrid search (in progress).
 
 ### Added
+- **`deepsearch compact`:** merges the keyword index and rewrites the database without its free
+  space (VACUUM); `index` suggests it when over 10 MB and a quarter of the file is free. On the
+  owner's index (a copy), after the text cap: 69.4 MB -> 21.0 MB.
+- **Search modes:** `search.mode` in config.yaml or `deepsearch search --mode` picks semantic,
+  lexical (no model needed) or hybrid search (`search.fusion`: rrf, zscore or linear). The
+  default stays semantic until the Phase 3 evaluation. Eval reports record the search, and
+  `deepsearch eval pool` also pools keyword search, so files only it finds are graded.
 - **Text cap per file** (`chunking.max_text_mb_per_file`, default 4 MB): only a file's first
   4 MB of text (about 1,000 pages) is stored for keyword search. On the owner's index one data
   dump held 80% of all stored text; the cap drops about 24.6 MB. Changing the cap re-reads only

@@ -25,7 +25,8 @@ from deepsearch.eval.metrics import ndcg_at, percentile, recall_at, reciprocal_r
 from deepsearch.eval.queries import EvalQuery
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
-from deepsearch.search.semantic import SemanticSearch
+from deepsearch.search import factory
+from deepsearch.search.hybrid import Searcher
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
 
@@ -86,6 +87,9 @@ class EvalResult:
     model: str
     model_revision: str
     vector_index: str
+    """``exact``, ``hnsw``, or ``none`` for keyword search alone."""
+    search: str
+    """Which search ran: ``semantic``, ``lexical`` or ``hybrid (...)``."""
     chunking: str
     queries_file: str
     corpus: str
@@ -125,7 +129,7 @@ def run_eval(
             embedded=report.embedded,
             seconds=round(seconds, 2),
         )
-        search = SemanticSearch.open(conn, embedder, settings)
+        search = factory.open_search(conn, settings, embedder)
         results = _search_all(search, queries, corpus, clock)
     finally:
         conn.close()
@@ -135,7 +139,8 @@ def run_eval(
         created=datetime.now(UTC).isoformat(timespec="seconds"),
         model=embedder.spec.name,
         model_revision=embedder.spec.revision,
-        vector_index=search.vector_index_kind,
+        vector_index=factory.vector_index_kind(search),
+        search=factory.describe(settings.search),
         chunking=(
             f"{settings.chunking.max_tokens} tokens, {settings.chunking.overlap_tokens} overlap"
         ),
@@ -166,7 +171,7 @@ def summarize(results: Sequence[QueryResult]) -> Summary:
 
 
 def _search_all(
-    search: SemanticSearch,
+    search: Searcher,
     queries: Sequence[EvalQuery],
     corpus: Path,
     clock: Callable[[], float],

@@ -363,3 +363,67 @@ def test_output_is_switched_to_utf8_when_the_code_page_cannot_encode_a_name(
         stream.flush()
         assert stream.encoding == "utf-8"
         assert stream.buffer.getvalue() == "café.docx".encode()  # type: ignore[attr-defined]
+
+
+def test_compact_before_indexing_says_to_index_first(workdir: Path) -> None:
+    result = run("compact")
+
+    assert result.exit_code == 1
+    assert "Nothing is indexed yet" in result.stderr
+    assert not (workdir / "data").exists()
+
+
+def test_compact_after_indexing_reports_the_sizes_and_search_still_works(
+    docs: Path, loader: FakeLoader
+) -> None:
+    run("index", str(docs))
+
+    result = run("compact")
+
+    assert result.exit_code == 0, result.output
+    assert re.fullmatch(
+        r"Compacted: .+ -> .+ \(.+ given back\)\.", visible(result.stdout).strip()
+    ), result.stdout
+    assert run("search", "invoice").exit_code == 0
+
+
+# --- search modes (Phase 3) ----------------------------------------------------------------------
+
+
+def test_lexical_search_finds_by_words_without_loading_the_model(
+    docs: Path, loader: FakeLoader
+) -> None:
+    run("index", str(docs))
+    loader.loaded.clear()
+
+    result = run("search", "budget Thursday", "--mode", "lexical")
+
+    assert result.exit_code == 0, result.output
+    assert visible(result.stdout).splitlines()[0].startswith(" 1. notes.txt  line 1")
+    assert "tomato_soup" not in result.stdout  # no shared word: keyword search can't find it
+    assert loader.loaded == []
+
+
+def test_hybrid_search_combines_both_lists(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+
+    result = run("search", "budget Thursday", "--mode", "hybrid")
+
+    assert result.exit_code == 0, result.output
+    shown = visible(result.stdout)
+    assert "notes.txt" in shown and "tomato_soup.md" in shown  # meaning search finds every file
+    assert shown.index("notes.txt") < shown.index("tomato_soup.md")  # found by both: first
+
+
+def test_the_search_mode_comes_from_the_config(
+    docs: Path, workdir: Path, loader: FakeLoader
+) -> None:
+    run("index", str(docs))
+    (workdir / "config.yaml").write_text("search:\n  mode: lexical\n", encoding="utf-8")
+    loader.loaded.clear()
+
+    result = run("search", "basil")
+
+    assert result.exit_code == 0, result.output
+    assert "tomato_soup.md" in result.stdout
+    assert loader.loaded == []

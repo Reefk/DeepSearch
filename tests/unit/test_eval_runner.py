@@ -106,7 +106,11 @@ def test_the_summary_averages_the_scored_queries(corpus: Path, settings: Setting
 def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -> None:
     result = evaluate(corpus, settings)
 
-    assert (result.model, result.vector_index) == ("fake-embedder", "exact")
+    assert (result.model, result.vector_index, result.search) == (
+        "fake-embedder",
+        "exact",
+        "semantic",
+    )
     assert result.chunking == "400 tokens, 50 overlap"
     assert (result.index.files, result.index.embedded) == (4, 4)
     assert result.corpus == "קורפוס"

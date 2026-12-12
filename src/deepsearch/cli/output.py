@@ -17,6 +17,7 @@ from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
 from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
+from deepsearch.store.maintenance import Compacted
 
 SNIPPET_CHARS = 200
 """Longest snippet shown under a search result."""
@@ -149,6 +150,34 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     return lines
 
 
+COMPACT_HINT_BYTES = 10_000_000
+"""Free space inside the database worth giving back (also at least a quarter of the file)."""
+
+
+def compact_hint(free: int, db_bytes: int) -> list[Text]:
+    """After ``index``: suggest ``deepsearch compact`` when much of the database is free space."""
+    if free < COMPACT_HINT_BYTES or free * 4 < db_bytes:
+        return []
+    return [
+        Text(
+            f"{size(free)} of the database ({size(db_bytes)}) is free space: run "
+            "`deepsearch compact` to give it back to the disk.",
+            style="dim",
+        )
+    ]
+
+
+def compacted(result: Compacted) -> list[Text]:
+    """After ``compact``: the size before and after."""
+    return [
+        Text(
+            f"Compacted: {size(result.before)} -> {size(result.after)} "
+            f"({size(result.freed)} given back).",
+            style="bold",
+        )
+    ]
+
+
 def profile(report: IndexReport) -> list[Text]:
     """``deepsearch index --profile``: seconds per stage and its share of the total, then speed."""
     total = sum(report.stage_seconds.values())
@@ -276,7 +305,8 @@ def eval_summary(result: EvalResult, report_path: Path) -> list[Text]:
     return [
         Text(
             f"{result.name}: {overall.queries} queries ({overall.scored} scored) on "
-            f"{result.index.files:,} files, {result.model}, {result.vector_index} index",
+            f"{result.index.files:,} files, {result.model}, {result.vector_index} index, "
+            f"{result.search} search",
             style="bold",
         ),
         Text(

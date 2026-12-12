@@ -64,7 +64,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ |
-| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ⬜ |
+| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | 🚧 |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
 | 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
 | 7 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
@@ -745,6 +745,17 @@ Python) and adopted only if it helps.
 app's quick-entry box: a global keyboard shortcut opens a small floating search box, results appear
 under it as you type, and Enter opens the file at the right page. Everything else stays minimal.
 
+**Owner's decisions at the start (2026-12-12):**
+- Plan and order approved. New dependencies: fastapi, uvicorn, jinja2, pywebview (with its MIT
+  parts), and htmx 2.x vendored. For tests only: playwright, pytest-playwright and httpx.
+- The global shortcut is **Ctrl+Shift+Space**, configurable. Ctrl+Alt+Space is already taken on
+  the owner's PC.
+- The index and config move to a **per-user folder**.
+- Targets: a warm search through the service at p50 ≤ 100 ms; shortcut to visible window under
+  300 ms.
+- Window technology: pywebview passed the Smart App Control test (first start 7.4 s, then
+  1.2 s). The owner asked which option looks best and works on every PC; still open.
+
 **Tasks**
 - [ ] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
   candidate: pywebview (BSD-3-Clause), which shows our own HTML UI in Windows' built-in WebView2, so
@@ -786,9 +797,9 @@ under it as you type, and Enter opens the file at the right page. Everything els
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
   isn't, the CLI loads the model itself.
-  Update (proposed 2026-12-12, pending owner approval): with ONNX Runtime as the default engine, a
-  cold search from the command line takes ~6 s (mostly loading the model) and a warm query ~26 ms.
-  **Acceptance criterion:** the model is loaded once per service start, and a warm search over
+  Update (approved by the owner at the Phase 4 start, 2026-12-12): with ONNX Runtime as the
+  default engine, a cold search from the command line takes ~6 s (mostly loading the model) and a
+  warm query ~26 ms. **Acceptance criterion:** the model is loaded once per service start, and a warm search over
   localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
 - [ ] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
   the commands run from, so running `deepsearch` from another folder finds no index, or starts a

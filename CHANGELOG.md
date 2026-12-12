@@ -16,6 +16,22 @@ Phase 4: desktop app and local service (in progress).
 - An index from before v0.4.0 in `data/` is reported, and moved only by the new
   `deepsearch move-index` (it never overwrites an index).
 
+### Added
+- **Local service** (`deepsearch serve`, ADR-019): loads the model once and answers on
+  127.0.0.1 only (`service.port`, default 47615). Endpoints: `/api/search` (with a file-type
+  filter), `/api/files/{id}`, `/api/files/{id}/preview` (the whole passage from the stored text,
+  words marked; the file is never opened), `/api/files/{id}/open`, `/api/status` and `/healthz`.
+  Typed requests and answers (Pydantic), with an OpenAPI description at `/api/openapi.json`.
+- **Local security:** a new secret token at every start on every `/api` request (header or
+  cookie), `Host` and `Origin` checks against DNS rebinding and other websites, and files opened
+  only inside the indexed folders. Request lines aren't logged (they can hold query text).
+- A new index run is picked up by a running service at its next search.
+
+### Fixed
+- **Fusion:** a file missing from a list where every value is equal (one result, say a name that
+  matches one file) no longer gets the same credit as the files the list found. Private set
+  nDCG@10 0.857 -> 0.874 (file names 0.781 -> 0.828, codes 0.763 -> 0.803); CI set unchanged.
+
 ## [0.3.0] - 2026-12-12
 Phase 3: hybrid search. Meaning, keyword and file-name search, combined. On the private test
 set (100 questions) nDCG@10 went from 0.733 (v0.2.0, meaning only) to 0.857.

@@ -81,3 +81,15 @@ Limits of the evidence:
   - when Hebrew queries arrive (Phase 5): the keyword list is still per-language;
   - after the owner adds more of his own questions;
   - after a model change.
+
+## Amendment (2026-12-12, Phase 4): a fusion fix raised the default to 0.874
+Building the local service exposed a fusion bug. A file missing from a list counts as that list's
+lowest value, but when every value in a list is equal (one result, say a name that matches one
+file), that lowest value is the top value. So every missing file got the same full credit as the
+match, and the list changed nothing. Now a missing file counts one unit below in that case (min-max
+0 below 1; z-score -1 below 0).
+
+Same index, same settings (private set, 100 questions, nDCG@10): **0.857 -> 0.874**. File names
+0.781 -> 0.828, codes 0.763 -> 0.803, keywords 0.912 -> 0.917; paraphrase and cross-lingual
+unchanged. CI set (e5-small): 0.961 -> 0.960 (noise), MRR 0.967 -> 0.977. The default stays the
+same; the ablation's other variants weren't re-run.

@@ -17,6 +17,8 @@ Rules shared by all three:
 
 * A file is identified by its path (copies are already one result, ADR-016).
 * A file missing from a list counts as that list's lowest value: it wasn't good enough to be in it.
+  When every file in a list scored the same (one result, say: a name that matches one file), a
+  missing file counts one unit lower, or it would tie with the files the list found.
   Except where the list *can't* hold it: a file without text (kept by name only, say) is never in
   meaning or keyword search, so its score comes from the lists that found it, scaled up to the
   full weight, as if it did as well everywhere. Otherwise an exact name match on a photo could
@@ -103,21 +105,31 @@ def _weighted_sum(
     normalize: "_Normalize",
 ) -> list[FileHit]:
     normalized: dict[str, dict[str, float]] = {}
+    missing: dict[str, float] = {}
     for source, hits in lists.items():
         if hits:
             values = normalize([hit.score for hit in hits])
             normalized[source] = {hit.path: value for hit, value in zip(hits, values, strict=True)}
+            missing[source] = _missing_value(values)
     paths = {path for per_path in normalized.values() for path in per_path}
     textless = _textless(lists)
     scores = {
         path: sum(
-            _weight(weights, source) * per_path.get(path, min(per_path.values()))
+            _weight(weights, source) * per_path.get(path, missing[source])
             for source, per_path in normalized.items()
             if path not in textless or path in per_path  # only the lists that can hold it
         )
         for path in paths
     }
     return _combine(lists, _scale_textless(lists, weights, scores))
+
+
+def _missing_value(values: Sequence[float]) -> float:
+    """What a file missing from a list counts as: the list's lowest value, or one unit lower when
+    all its values are equal (min-max: 0 below 1; z-score: -1 below 0), so a list with one result
+    still lifts that result above the files it didn't find."""
+    low = min(values)
+    return low - 1.0 if low == max(values) else low
 
 
 def _textless(lists: Mapping[str, Sequence[FileHit]]) -> set[str]:

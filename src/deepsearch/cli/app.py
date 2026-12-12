@@ -224,6 +224,42 @@ def stats() -> None:
     _print(out, lines)
 
 
+@app.command()
+def serve(
+    port: Annotated[
+        int | None,
+        typer.Option("--port", help="Port on 127.0.0.1. Default: service.port in config.yaml."),
+    ] = None,
+) -> None:
+    """Run the local service that the search window uses: loads the model once and keeps it in
+    memory, so searches take milliseconds. Answers only on this computer (127.0.0.1), with a new
+    secret token at every start. Stop it with Ctrl+C."""
+    # Imported here, not at the top: the other commands (and --help) don't need the web stack.
+    import uvicorn
+
+    from deepsearch.api import service_file
+    from deepsearch.api.app import create_app
+    from deepsearch.api.security import new_token
+    from deepsearch.api.service import SearchService
+
+    out, err = _consoles()
+    settings = _settings(err)
+    chosen = port or settings.service.port
+    _require_database(err, settings)
+    embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
+    token = new_token()
+    service = SearchService(settings, embedder)
+    api = create_app(service, token=token, port=chosen)
+    service_file.write(chosen, token)
+    _print(out, [Text(f"DeepSearch is running at http://127.0.0.1:{chosen} (Ctrl+C to stop).")])
+    try:
+        # access_log=False: request lines can hold query text, which is never logged.
+        uvicorn.run(api, host="127.0.0.1", port=chosen, access_log=False, log_level="warning")
+    finally:
+        service_file.remove()
+        service.close()
+
+
 @app.command(name="move-index")
 def move_index() -> None:
     """Move an index from before v0.4.0 (data/ under this folder) to where DeepSearch now keeps

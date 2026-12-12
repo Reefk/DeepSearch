@@ -9,6 +9,8 @@ authors = [{ name = "Reefk" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "charset-normalizer>=3.5.3",
+    "fastapi>=0.168.0",
+    "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "pydantic>=2.14.4",
@@ -20,6 +22,7 @@ dependencies = [
     "torch>=2.15.0",
     "typer>=0.29.3",
     "usearch>=2.26.6",
+    "uvicorn>=0.56.0",
 ]
 
 [project.scripts]
@@ -106,6 +109,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     # Pinned: newer releases ship only a compiled extension, which Windows Smart App Control
     # blocks on the dev machine. 6.155.7 is the last pure-Python release.
     "hypothesis==6.155.7",

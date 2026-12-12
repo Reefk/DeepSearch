@@ -64,6 +64,14 @@ def make_snippet(
     return Snippet(prefix + flat[start:end] + suffix, marks)
 
 
+def mark_words(text: str, query: str, *, lang: str | None = None) -> Snippet:
+    """All of ``text``, as is (line breaks kept), with every word that matches ``query`` marked:
+    for a preview. Words match through the same normalizer as the keyword index."""
+    normalizer = get_normalizer(lang)
+    matches = _matches(text, normalizer.terms, set(normalizer.terms(query)))
+    return Snippet(text, tuple((word.start, word.end) for word in matches))
+
+
 def _matches(flat: str, terms: Callable[[str], list[str]], wanted: set[str]) -> list[_Word]:
     """The words of ``flat`` that match one of the ``wanted`` terms, in order."""
     found: list[_Word] = []

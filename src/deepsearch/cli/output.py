@@ -15,7 +15,7 @@ from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
-from deepsearch.search.results import NAME_LOCATOR, FileHit
+from deepsearch.search.results import FileHit, place
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 from deepsearch.store.maintenance import Compacted
 from deepsearch.text.snippets import make_snippet
@@ -23,19 +23,13 @@ from deepsearch.text.snippets import make_snippet
 SNIPPET_CHARS = 200
 """Longest snippet shown under a search result."""
 
-_PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
 _NAME_CHARS = 50
 """Longest file name shown on the progress line (it's redrawn several times a second)."""
 
 
 def locator(kind: str, start: int, end: int) -> str:
-    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"; "name only" for a file found by
-    its name that has no text to show."""
-    if kind == NAME_LOCATOR:
-        return "name only"
-    if start == end:
-        return f"{kind} {start}"
-    return f"{_PLURALS.get(kind, kind)} {start}-{end}"
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24", or "name only"."""
+    return place(kind, start, end)
 
 
 def snippet(text: str, limit: int = SNIPPET_CHARS) -> str:

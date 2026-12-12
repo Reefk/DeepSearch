@@ -1,0 +1,56 @@
+# ADR-019 — Security of the local service
+
+- **Status:** accepted
+- **Date:** 2026-12-12
+- **Phase:** 4
+- **Decided by:** the owner approved the Phase 4 plan, which set out these checks
+
+## Context
+`deepsearch serve` runs a web service on the user's computer: the search window talks to it, and
+so does `deepsearch search` while it runs. It can read the index (file names, snippets of the
+user's private files) and open files. Listening on 127.0.0.1 keeps other computers out, but not
+everything on this one:
+- **Any website** open in the browser can send requests to `http://127.0.0.1:<port>`. With **DNS
+  rebinding**, a site points its own domain at 127.0.0.1, so the browser treats the answers as the
+  site's own and lets its scripts read them.
+- **Other programs and users** on the computer can connect too.
+- **Paths:** a request that names a file could try to reach outside the indexed folders.
+
+## Decision
+Checks run in a middleware, before any endpoint (`api/security.py`, `api/app.py`):
+1. **Bind to 127.0.0.1 only.** Not `0.0.0.0`, never configurable.
+2. **Host header** must be `127.0.0.1:<port>` or `localhost:<port>`, otherwise 403. This stops DNS
+   rebinding: the browser sends the attacker's domain as the Host.
+3. **Origin header**, when a browser sends one, must be the service's own address, otherwise 403. A
+   page on another site can't make the service act, for example open a file.
+4. **A secret token,** new at every start (32 random bytes), required on every `/api` request, in
+   the `X-DeepSearch-Token` header (CLI, window) or the `deepsearch_token` cookie (the search page).
+   It's compared in constant time. `/healthz` needs no token and tells nothing about the index.
+   Local clients find the token in `service.json` in the per-user folder (ADR-020), which only
+   this user can read.
+5. **No paths from requests:**
+   - files are named by their database id, never by a path;
+   - a file is opened only if it is inside `index.roots` after resolving `..` and links, and
+     still exists;
+   - a preview's passage must belong to the file asked for;
+   - previews come from the stored text, never by opening the file.
+6. **Privacy:** uvicorn's request log is off (a URL can hold query text), and the OpenAPI page
+   (`/docs`), which loads scripts from the internet, is off; the description stays at
+   `/api/openapi.json`, behind the token.
+7. **Opening a file is a POST**, not the roadmap's GET, because it does something: the Origin check
+   covers it, and a link or image on another site can't trigger it.
+
+## Options not taken
+- **CORS rules alone:** CORS only limits what a script may read from an answer. The request still
+  reaches the service, and DNS rebinding gets around CORS entirely.
+- **A fixed token in config.yaml:** it would be one more secret on disk that never changes. A
+  per-start token dies with the service.
+- **HTTPS on localhost:** it needs a local certificate authority and adds nothing against these
+  attacks once the Host, Origin and token checks are in place.
+
+## Consequences
+- Tests: unit tests for each check (`tests/unit/test_api_security.py`), and every endpoint without
+  the token, with the wrong Host and from another Origin (`tests/integration/test_api.py`).
+- The search page (task 4) gets the token as a cookie set when the desktop window first loads it.
+- Adding folders (task 6) will check the folder exists and is a folder; it adds to `index.roots`,
+  which then limits what can be opened.

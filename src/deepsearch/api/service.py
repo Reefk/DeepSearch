@@ -1,0 +1,199 @@
+"""What the local service does, apart from HTTP: search, file facts, previews and opening files.
+
+It keeps the model loaded and the search open between requests, which is the point of the
+service: a warm search takes milliseconds instead of the seconds a fresh ``deepsearch search``
+spends loading the model. When ``deepsearch index`` (another process) changes the vector index,
+the next search opens the new one.
+
+All calls come from one thread (the service's event loop), which SQLite connections require.
+"""
+
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from deepsearch import __version__
+from deepsearch.api import schemas
+from deepsearch.api.security import inside_roots
+from deepsearch.core.config import Settings
+from deepsearch.models.embedder import Embedder
+from deepsearch.search import factory
+from deepsearch.search.hybrid import Searcher
+from deepsearch.search.results import FileHit, place
+from deepsearch.store import catalog
+from deepsearch.store.db import connect
+from deepsearch.text.snippets import make_snippet, mark_words
+
+TYPE_FILTER_DEPTH = 5
+"""With a type filter, search ``top * 5`` files (at least 50) and keep the matching ones."""
+
+
+class ServiceError(Exception):
+    """A request the service can't do: the message says why, in plain words."""
+
+
+def open_with_default_app(path: Path) -> None:
+    """Open ``path`` the way a double-click would."""
+    if sys.platform == "win32":
+        os.startfile(path)  # the caller checked the path; Windows-only function
+    else:
+        command = "open" if sys.platform == "darwin" else "xdg-open"
+        subprocess.Popen([command, str(path)])  # no shell; the caller checked the path
+
+
+class SearchService:
+    def __init__(
+        self,
+        settings: Settings,
+        embedder: Embedder | None,
+        *,
+        opener: Callable[[Path], None] = open_with_default_app,
+    ) -> None:
+        self._settings = settings
+        self._embedder = embedder
+        self._opener = opener
+        self._conn: sqlite3.Connection | None = None
+        self._searchers: dict[str, tuple[Searcher, float]] = {}
+
+    @property
+    def settings(self) -> Settings:
+        return self._settings
+
+    def close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+        self._searchers.clear()
+
+    # --- search ---------------------------------------------------------------------------------
+
+    def search(self, request: schemas.SearchRequest) -> schemas.SearchResponse:
+        started = time.perf_counter()
+        mode = request.mode or self._settings.search.mode
+        wanted = {t.lower().lstrip(".") for t in request.types}
+        depth = max(request.top * TYPE_FILTER_DEPTH, 50) if wanted else request.top
+        hits = self._searcher(mode).search(request.query, depth)
+        if wanted:
+            hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
+        hits = hits[: request.top]
+        ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
+        results = [self._result(hit, ids[hit.path], request.query) for hit in hits]
+        took = (time.perf_counter() - started) * 1000
+        return schemas.SearchResponse(results=results, took_ms=round(took, 2))
+
+    def _searcher(self, mode: str) -> Searcher:
+        """The open search for ``mode``, opened again if the vector index changed on disk."""
+        stamp = self._vectors_stamp()
+        cached = self._searchers.get(mode)
+        if cached is not None and cached[1] == stamp:
+            return cached[0]
+        settings = self._settings.model_copy(
+            update={"search": self._settings.search.model_copy(update={"mode": mode})}
+        )
+        if factory.needs_model(settings.search) and self._embedder is None:
+            raise ServiceError(f"{mode} search needs the model, and this service runs without it.")
+        searcher = factory.open_search(self._db(), settings, self._embedder)
+        self._searchers[mode] = (searcher, stamp)
+        return searcher
+
+    def _vectors_stamp(self) -> float:
+        path = self._settings.storage.vectors_path
+        return path.stat().st_mtime if path.exists() else 0.0
+
+    def _result(self, hit: FileHit, file_id: int, query: str) -> schemas.Result:
+        path = Path(hit.path)
+        if hit.has_text:
+            found = make_snippet(hit.text, query)
+            snippet = found.text
+            marks = [schemas.Mark(start=a, end=b) for a, b in found.marks]
+        else:
+            snippet, marks = "", []
+        return schemas.Result(
+            file_id=file_id,
+            path=hit.path,
+            name=path.name,
+            folder=str(path.parent),
+            extension=path.suffix.lower().lstrip("."),
+            place=place(hit.locator_kind, hit.locator_start, hit.locator_end),
+            chunk_id=hit.chunk_id if hit.has_text else None,
+            snippet=snippet,
+            marks=marks,
+            matched_by=list(hit.matched_by),
+            also_at=list(hit.also_at),
+            score=round(hit.score, 4),
+        )
+
+    # --- files ----------------------------------------------------------------------------------
+
+    def file_info(self, file_id: int) -> schemas.FileInfo:
+        record = self._record(file_id)
+        path = Path(record.path)
+        return schemas.FileInfo(
+            file_id=record.id,
+            path=record.path,
+            name=path.name,
+            extension=path.suffix.lower().lstrip("."),
+            size=record.size,
+            modified_ns=record.mtime_ns,
+            status=record.status.value,
+        )
+
+    def preview(self, file_id: int, chunk_id: int, query: str) -> schemas.Preview:
+        """A whole passage of the file, from the stored text, with ``query``'s words marked. The
+        file itself is never opened, so an online-only OneDrive file is never downloaded."""
+        record = self._record(file_id)
+        row = catalog.indexed_chunk_rows(self._db(), [chunk_id]).get(chunk_id)
+        if row is None or record.path not in row.paths:
+            raise LookupError(f"No passage {chunk_id} in file {file_id}.")
+        marked = mark_words(row.text, query)
+        return schemas.Preview(
+            file_id=file_id,
+            chunk_id=chunk_id,
+            place=place(row.locator_kind, row.locator_start, row.locator_end),
+            text=marked.text,
+            marks=[schemas.Mark(start=a, end=b) for a, b in marked.marks],
+        )
+
+    def open_file(self, file_id: int) -> None:
+        """Open the file with its default app, only if it is inside an indexed folder and still
+        there."""
+        path = Path(self._record(file_id).path)
+        if not inside_roots(path, self._settings.index.roots):
+            raise ServiceError("This file isn't inside an indexed folder (index.roots).")
+        if not path.is_file():
+            raise ServiceError("This file isn't there anymore: it was moved or deleted.")
+        self._opener(path)
+
+    def _record(self, file_id: int) -> catalog.FileRecord:
+        record = catalog.file_record(self._db(), file_id)
+        if record is None:
+            raise LookupError(f"No file with id {file_id}.")
+        return record
+
+    # --- status ---------------------------------------------------------------------------------
+
+    def status(self) -> schemas.Status:
+        conn = self._db()
+        summary = catalog.summary(conn, failed_limit=0)
+        model = catalog.index_model(conn)
+        return schemas.Status(
+            version=__version__,
+            files={status.value: count for status, count in summary.files.items()},
+            chunks=summary.chunks,
+            last_indexed_at=summary.last_indexed_at,
+            model=model.name if model is not None else None,
+            search_mode=self._settings.search.mode,
+        )
+
+    def _db(self) -> sqlite3.Connection:
+        """The database, opened on first use (in the thread that serves requests)."""
+        if self._conn is None:
+            path = self._settings.storage.db_path
+            if not path.exists():
+                raise ServiceError("Nothing is indexed yet. Run `deepsearch index <folder>` first.")
+            self._conn = connect(path)
+        return self._conn

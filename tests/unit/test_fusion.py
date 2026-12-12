@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from deepsearch.search.fusion import RRF, Linear, ZScore
+from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.results import NAME_LOCATOR, FileHit
 
@@ -216,5 +216,18 @@ def test_a_text_file_missing_from_a_list_still_gets_its_lowest_value() -> None:
 
     fused = {h.path: h.score for h in Linear().fuse(lists)}
 
-    assert fused["a"] == pytest.approx(1.0 + 1.0)  # words: b alone, so 1 is also the lowest
+    assert fused["a"] == pytest.approx(1.0 + 0.0)  # words found only b: a counts below it
     assert fused["b"] == pytest.approx(0.0 + 1.0)
+
+
+@pytest.mark.parametrize("fusion", [Linear(), ZScore()], ids=["linear", "zscore"])
+def test_a_list_with_one_result_lifts_it_above_the_files_it_missed(fusion: Fusion) -> None:
+    """A photo found by its exact name, the name list's only result. Before the fix, every file
+    missing from a one-item (or flat) list got the same full credit as the match, so the photo
+    only tied with the top of meaning search, and the path order decided."""
+    photo = FileHit("zz-holiday.jpg", 2.0, 0, NAME_LOCATOR, 0, 0, "")  # sorts last on a tie
+    lists = {"meaning": [hit("notes", 0.5, 1), hit("soup", 0.5, 2)], "name": [photo]}
+
+    fused = paths(fusion.fuse(lists))
+
+    assert fused[0] == "zz-holiday.jpg"

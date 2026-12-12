@@ -773,11 +773,15 @@ under it as you type, and Enter opens the file at the right page. Everything els
   GET  /api/status        → progress, errors, file count
   GET  /healthz
   ```
-- [ ] Pydantic models for every request and response, automatic OpenAPI.
-- [ ] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every
+- [x] Pydantic models for every request and response, automatic OpenAPI (`api/schemas.py`;
+  served at `/api/openapi.json`, behind the token).
+- [x] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every
   start that each request must carry, and a check of the `Host` header: any website you visit can send
   requests to a server on your own computer. Every file path is checked to be inside the indexed
   folders (path traversal protection).
+  **Done 2026-12-12 (ADR-019):** Host and Origin checks, and a per-start token in a header or
+  cookie. Files are named by id, never by path, and opened only inside `index.roots`. Opening a
+  file is a POST. Request lines aren't logged.
 - [ ] **UI** (Jinja2 + HTMX, shown in the window): search box, results with snippet, match reason,
   location and filters; keyboard-first (arrows, Enter, Esc). `dir="auto"` on all user text from the
   start (free now, and ready for Hebrew in Phase 5). Name matches (Phase 3's trigram index) appear

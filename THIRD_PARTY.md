@@ -68,6 +68,12 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | onnxruntime | 1.32.0 | MIT | The default engine (ADR-005 amendment, 2026-12-11): runs a model's ready-made `.onnx` file on the CPU (Windows, macOS, Linux; x86 and ARM), including int8 versions. Added as an optional extra in task 14 (2026-12-10), required since 2026-12-11. `optimum-onnx` (sentence-transformers' own ONNX route) was not added: every version needs transformers < 4.58, and we use 5.x; the model repositories ship the ONNX files. Compiled; import-tested under Smart App Control (2026-12-10). |
 | flatbuffers | 25.12.19 | Apache-2.0 | (via onnxruntime) |
 | protobuf | 7.37.0 | BSD-3-Clause | (via onnxruntime) reads the `.onnx` file format |
+| fastapi | 0.168.0 | MIT | The local service (`deepsearch serve`, Phase 4): typed endpoints from Pydantic models, automatic OpenAPI. Pure Python; import-tested under Smart App Control (2026-12-12). |
+| starlette | 1.10.0 | BSD-3-Clause | (via fastapi) the web framework underneath |
+| annotated-doc | 0.0.7 | MIT | (via fastapi) |
+| uvicorn | 0.56.0 | BSD-3-Clause | Runs the local service. Plain `uvicorn`, without the `[standard]` extras (httptools, uvloop, watchfiles are compiled, a Smart App Control risk, and not needed for one local user). |
+| Jinja2 | 3.1.6 | BSD-3-Clause | HTML templates for the search page (Phase 4) |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) HTML escaping. Its optional compiled part loads under Smart App Control (2026-12-12); it falls back to pure Python if not. |
 
 ### Development only
 | Name | Version | License | Why |
@@ -78,6 +84,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | pytest | 9.2.0 | MIT | Test runner |
 | pytest-cov | 7.1.0 | MIT | Coverage |
 | pre-commit | 4.7.0 | MIT | Git hook runner |
+| httpx | 0.29.0 | BSD-3-Clause | FastAPI's `TestClient` (tests of the local service, Phase 4) |
 | pre-commit-hooks | 6.0.0 | MIT | Whitespace, EOF, large-file, private-key, YAML/TOML checks |
 | pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |

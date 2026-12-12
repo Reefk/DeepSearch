@@ -254,6 +254,36 @@ def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> di
     }
 
 
+def file_record(conn: sqlite3.Connection, file_id: int) -> FileRecord | None:
+    """The file with this id, or ``None``."""
+    row = conn.execute(
+        "SELECT id, path, size, mtime_ns, content_hash, status FROM files WHERE id = ?", (file_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return FileRecord(
+        id=row["id"],
+        path=row["path"],
+        size=row["size"],
+        mtime_ns=row["mtime_ns"],
+        content_hash=row["content_hash"],
+        status=FileStatus(row["status"]),
+    )
+
+
+def file_ids(conn: sqlite3.Connection, paths: Sequence[str]) -> dict[str, int]:
+    """The ids of the files with these paths; unknown paths are left out."""
+    found: dict[str, int] = {}
+    for start in range(0, len(paths), _BATCH):
+        batch = paths[start : start + _BATCH]
+        cursor = conn.execute(
+            f"SELECT path, id FROM files WHERE path IN ({', '.join('?' * len(batch))})",
+            tuple(batch),
+        )
+        found.update({str(path): int(file_id) for path, file_id in cursor})
+    return found
+
+
 def file_records(conn: sqlite3.Connection) -> dict[str, FileRecord]:
     """Every file in the database, by path."""
     rows = conn.execute("SELECT id, path, size, mtime_ns, content_hash, status FROM files")

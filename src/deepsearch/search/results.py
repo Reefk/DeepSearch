@@ -25,6 +25,19 @@ NAME_LOCATOR = "name"
 """``FileHit.locator_kind`` of a file found by its name that has no chunk (no text to show)."""
 
 
+_PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
+
+
+def place(kind: str, start: int, end: int) -> str:
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"; "name only" for a file found by
+    its name that has no text to show."""
+    if kind == NAME_LOCATOR:
+        return "name only"
+    if start == end:
+        return f"{kind} {start}"
+    return f"{_PLURALS.get(kind, kind)} {start}-{end}"
+
+
 @dataclass(frozen=True, slots=True)
 class FileHit:
     """One file in the results, with its best chunk."""

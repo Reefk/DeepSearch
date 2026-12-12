@@ -236,6 +236,12 @@ class VectorIndexSettings(_Section):
     much work, which is redone (ADR-003 amendment)."""
 
 
+class ServiceSettings(_Section):
+    """The local service (``deepsearch serve``, Phase 4). It always listens on 127.0.0.1 only."""
+
+    port: int = Field(default=47615, ge=1024, le=65535)
+
+
 class SearchSettings(_Section):
     mode: Literal["semantic", "lexical", "hybrid"] = "hybrid"
     """semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
@@ -264,6 +270,7 @@ class Settings(_Section):
     storage: StorageSettings = Field(default_factory=StorageSettings)
     vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
+    service: ServiceSettings = Field(default_factory=ServiceSettings)
 
 
 def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:

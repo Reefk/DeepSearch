@@ -122,3 +122,8 @@ search:
   names: true
   # zscore and linear: the name list's weight.
   name_weight: 0.3
+
+service:
+  # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.
+  # It answers only on this computer (127.0.0.1), with a new secret token at every start.
+  port: 47615

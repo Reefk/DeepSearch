@@ -17,16 +17,22 @@ Local, bilingual (Hebrew + English) file search by **content and meaning**.
 - **Measured** — every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation table.
 - **Private by design** — everything runs locally; no paid APIs; your files never leave your machine.
 
-## Usage (semantic search)
+## Usage
 ```bash
 uv sync
 uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB)
 uv run python -m deepsearch index "C:\Users\me\Documents"
 uv run python -m deepsearch search "the lease for the apartment on Elm Avenue"
+uv run python -m deepsearch search "INV-2024-11" --mode lexical   # words and names only, no model
 uv run python -m deepsearch stats                    # files, chunks, sizes on disk, model
+uv run python -m deepsearch compact                  # give freed space back to the disk
 ```
 
-`search` lists files best first, each with the page or lines of its best passage and a snippet.
+`search` combines three searches by default: by meaning (the embedding model), by words (BM25,
+so exact codes like `INV-2024-11` are found) and by file name (typos included, so `budgt` finds
+`budget_2024.xlsx`, and photos or zips are found by name). It lists files best first, each with
+the page or lines of its best passage, a snippet with your words marked, and which searches found
+it. `--mode semantic` or `--mode lexical` runs one kind alone.
 `index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
 searchable, and nothing is downloaded. The index lives in `data/` under the
 folder you run the commands from; set `storage:` in `config.yaml` to keep it elsewhere
@@ -34,7 +40,7 @@ folder you run the commands from; set `storage:` in `config.yaml` to keep it els
 databases, `.env` and credential files) are never indexed; the list is `index.sensitive`.
 Copies of the same file are embedded once and listed together in the results. Build output of
 code projects is skipped. A long file gets vectors for its first 200 chunks; the rest is kept for
-keyword search (Phase 3).
+keyword search. Chunk text is stored compressed.
 
 ## Measured (v0.2.0)
 `deepsearch eval` scores search quality on a set of questions with graded answers (nDCG@10,
@@ -53,6 +59,21 @@ Indexing the owner's real folders (1,390 files, dev laptop): estimated ~37 hours
 changes, **47 minutes** after them (ONNX Runtime with int8, copies shared, long files capped),
 with an index of 57 MB for 640 MB of files. Details: [ROADMAP.md](ROADMAP.md) Phase 2 and
 [docs/adr/](docs/adr/).
+
+## Measured (Phase 3: hybrid search)
+The private set grew to 100 questions (exact words, codes, file names, paraphrases, questions
+with no answer), and ten ways of searching were compared on one index
+([ADR-006](docs/adr/ADR-006-search-mode.md)). nDCG@10:
+
+| Private set (93 scored) | All | Paraphrase | Codes | File names | Cross-lingual | Query p95 |
+|---|---|---|---|---|---|---|
+| Meaning only (v0.2.0) | 0.733 | **0.902** | 0.643 | 0.274 | **0.993** | 26 ms |
+| Words only (BM25) | 0.684 | 0.739 | **0.977** | 0.215 | 0.332 | 5 ms |
+| Hybrid, reciprocal rank fusion | 0.850 | 0.853 | 0.859 | **0.835** | 0.582 | 61 ms |
+| **Hybrid, min-max fusion (default)** | **0.857** | 0.886 | 0.763 | 0.781 | 0.963 | 59 ms |
+
+Storing chunk text compressed shrank the owner's index from 22.8 to 14.9 MB with no change in
+snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 
 ## Evaluate
 ```bash

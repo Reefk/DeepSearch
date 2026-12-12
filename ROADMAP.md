@@ -558,7 +558,7 @@ ablation, reported per query type. Stemming is tested with `snowballstemmer` (BS
 Python) and adopted only if it helps.
 
 **Tasks**
-- [ ] **Indexing profile** (approved by the owner 2026-12-12; from an outside review of
+- [x] **Indexing profile** (approved by the owner 2026-12-12; from an outside review of
   v0.2.0): a script or flag that measures where indexing time goes, per stage: hash, extract, chunk
   (tokenizer calls), embed, SQLite write, vector index save. Numbers only, run on the owner's two
   real folders and on the CI corpus. Done first, so it is the "before" for this phase; re-run after
@@ -575,8 +575,14 @@ Python) and adopted only if it helps.
   together are under 6%, so the double tokenizing is ~1-2% and not worth fixing on its own.
   ORT check (3 rounds, 32 chunks of 400 tokens): today's options 2.10 chunks/s, `ORT_ENABLE_ALL`
   2.15, saved optimized graph 2.12 (and 4 s slower to load): inside the noise, so **not adopted**;
-  the bench variants (`#all`, `#saved`, `--ort`) stay for re-checks. Still to run: the owner's two
-  real folders (into a throwaway storage).
+  the bench variants (`#all`, `#saved`, `--ort`) stay for re-checks.
+  **Real folders, 2026-12-12** (from scratch into a throwaway storage, Arctic ONNX int8, keyword
+  and name indexes on): **33 min 23 s**.
+  - 600 files embedded (6,331 chunks), 69 copies, 3,913 kept by name only.
+  - Embed is 97.7% (3.24 chunks/s). Chunk 1.2%, extract 0.5%, db_write (keyword and name
+    indexes included) 0.3%, hash 0.2%, scan 0.1%.
+  - The model is the whole cost. Phase 7's overlapped pipeline could save at most ~2%, and
+    removing the double tokenizing ~1%. Neither is worth it for speed alone.
 - [x] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
@@ -642,7 +648,7 @@ Python) and adopted only if it helps.
   each word compared through the index's normalizer (`Café` for `cafe`, `INV-2024-11` for
   `inv 2024`); the CLI shows the matches in bold yellow. A property test checks that marks
   land only on matching words and snippets stay within the limit.
-- [ ] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
+- [x] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
   is the biggest part of the index (~1.1 GB per GB of plain text). Build three implementations behind
   one chunk-text storage interface, which Phase 11's storage profiles choose from (ADR-011):
   - stored as is;
@@ -653,6 +659,17 @@ Python) and adopted only if it helps.
     reader's version and checks size + mtime before using the stored offsets.
 
   Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
+  **Done 2026-12-12 (ADR-018):**
+  - `store/chunk_text.py` has two implementations, as is and zlib. zlib is the default
+    (`storage.chunk_text`, schema version 6). Each row says how it is stored (`text` or
+    `text_zlib`), so changing the setting needs no migration: the next index run repacks.
+  - Size breakdown on a copy of the real index (22.8 MB): chunk text 14.3 MB, keyword index
+    5.8 MB, name index 0.6 MB, other 2.1 MB; vectors 3.3 MB in their own file.
+  - zlib: **22.8 -> 14.9 MB**. Chunk text went from ~1.3 to ~0.6 GB per GB of plain text.
+    Repacking 9k chunks took 1.3 s; reading 10 snippets, 0.39 ms with either.
+  - **Owner, 2026-12-12: "not stored, read from the source" moves to Phase 11** (Economy
+    profile). It would save only the other ~6 MB here, and it breaks snippets of moved or edited
+    files and downloads OneDrive online-only files.
   Additions (approved by the owner 2026-12-12; from an outside review of v0.2.0):
   - **Size breakdown** reported per part: chunk text, vectors, keyword index, other SQLite
     overhead. First reading (2026-12-12, owner's real index, read-only): 52.8 MB database, of
@@ -1250,8 +1267,10 @@ index, not the vectors.
   The UI says which one applies at the moment of choosing.
 - [ ] **UI:** the three profiles in plain words, Balanced marked as recommended; the raw numbers
   (vector size, precision, chunk size) under "Advanced".
-- [ ] **Economy reads text from the source file** for previews and for reranking (Phase 3's
-  read-from-source implementation):
+- [ ] **Economy reads text from the source file** for previews and for reranking. Built here
+  (moved from Phase 3, owner, 2026-12-12) as a third `ChunkTextStore` in `store/chunk_text.py`.
+  Handle files that moved or changed, and OneDrive online-only files (show no snippet rather than
+  download them):
   - it reranks fewer results (e.g. the top 20; the number is set by measured latency), because each
     one may mean opening a PDF or Word file;
   - the reader's version is stored per file, and a file is re-extracted when it changes (an updated

@@ -559,6 +559,9 @@ In the Vault: `Metrics.md` with the first table.
   pipeline and removing the double tokenizing (the chunker counts tokens, the embedder tokenizes
   again) are worth building. Expected from the first real indexing (8,407 chunks at ~3 chunks/s ≈
   the whole 47 minutes): the model is over 90% of the time; the profile confirms or refutes it.
+  Plus one cheap check with `scripts/bench_engines.py` (proposed 2026-12-12, pending owner
+  approval; research 2026-12-12): ONNX Runtime's graph optimization level and a saved optimized
+  model, against today's int8 file. No quality risk; kept only if measurably faster.
 - [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
@@ -744,6 +747,16 @@ language finds documents in the other.
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
   ADR-005 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B
   model; Hebrew is not among the 1B model's evaluated languages, so measure, don't assume.)
+  Small, fast candidates (proposed 2026-12-12, pending owner approval; research 2026-12-12):
+  granite-embedding-97m-multilingual-r2 (Apache 2.0), bekko-embedding-v1-a25m (MIT) and
+  harrier-oss-v1-270m (MIT, only if it has an ONNX file). Hebrew and Matryoshka support are not
+  confirmed for any of them. Before any download, the Hugging Face file list is checked for an
+  ONNX file, an int8 file that runs on any CPU, an offline tokenizer, no `trust_remote_code`, a
+  revision to pin and the license. Round 1 (speed, `bench_models.py` + `bench_engines.py`, dev
+  laptop + CI runners): a model goes on only if it is at least 2x faster than arctic-l ONNX int8.
+  Round 2 (private corpus + Hebrew queries): Phase 2's pass rule (at most ~0.02 lower nDCG@10, no
+  real drop on cross-lingual). arctic-m already failed that rule, so a smaller model may only
+  qualify as a "fast indexing" or Economy option, not the default (no Matryoshka).
 - [ ] **Public Hebrew benchmark (Kol-Zchut, owner's decision 2026-12-05):** the NNLP-IL / Webiks
   Hebrew retrieval set — about 2,950 human-written questions over about 24k Kol-Zchut paragraphs —
   so the Hebrew numbers can be compared with published results (NDCG@20; the published
@@ -899,6 +912,8 @@ to the matching documents.
     vector" is a state of its own, distinct from "keyword search only" past the per-file cap
     (`vector = 0` since schema version 3). The static-model measurement this relies on was
     planned for Phase 2 but not run; it is done here, before the static model joins the pass.
+    Candidates: potion-multilingual-128M and bekko-static-embedding-v1 (2026; claims the best
+    retrieval among static models; license and Hebrew to check).
   - **Overlapped pipeline** (proposed 2026-12-12, pending owner approval; from an outside review of
     v0.2.0): hashing, extraction and chunking run in the background while the model embeds, with
     a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
@@ -948,6 +963,11 @@ recorded, `v0.7.0`.
   Qwen3-Reranker-0.6B (Apache 2.0; higher multilingual scores in Qwen's own runs, but an LLM-style
   model that may be slower on CPU — measure), and jina-reranker-v3 (CC BY-NC 4.0, allowed by ADR-014),
   compared on our own queries rather than published scores.
+  **CPU cost first** (proposed 2026-12-12, pending owner approval; research 2026-12-12):
+  bge-reranker-v2-m3 is the same size class as arctic-l, which embeds ~3 chunks/s on the dev
+  laptop, so reranking 50 chunks could take ~15 s per query. Measure the time per query + chunk
+  pair on CPU before choosing the number of chunks; also measure reranking a shorter passage
+  around the match instead of the whole chunk. jina-reranker-v3.5 (0.6B) joins the comparison.
 - [ ] Final file score by max over chunks after reranking, and a minimum score threshold: below it,
   show "No results found" instead of the least-bad match. Calibrated on the `no_answer` queries,
   and re-calibrated after every model change (the threshold is model-specific).
@@ -1182,7 +1202,11 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
     library (import-tested under Smart App Control first; plain numpy int8 was slower than float32
     in Phase 2); binary vectors for a first pass with int8 rescoring (binary alone cost 3-4
     points). Each library's license recorded in `THIRD_PARTY.md`. The default doesn't change
-    without a measurement.
+    without a measurement;
+  - research 2026-12-12 (proposed, pending owner approval): OpenVINO as an automatic optional
+    extra, later (sentence-transformers reports up to 4.5x with static int8 on Intel CPUs;
+    import-tested under Smart App Control first). DirectML is dropped: Microsoft moved new work
+    to Windows ML.
 - [ ] **Installation:** `uv tool install` or `pipx`, and model download on first run with progress.
   Optional: bundle the model files for machines without internet.
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.

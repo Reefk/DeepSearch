@@ -107,6 +107,23 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
                 style="dim",
             )
         )
+    if report.text_cut:
+        lines.append(
+            Text(
+                f"{report.text_cut:,} very big {'file' if report.text_cut == 1 else 'files'}: "
+                "only the first part of the text is stored for keyword search "
+                "(`chunking.max_text_mb_per_file`).",
+                style="dim",
+            )
+        )
+    if report.text_recapped:
+        lines.append(
+            Text(
+                f"The cap on stored text per file changed: {report.text_recapped:,} big files "
+                "were read again.",
+                style="yellow",
+            )
+        )
     if report.recapped:
         lines.append(
             Text(

@@ -130,6 +130,11 @@ class ChunkingSettings(_Section):
     rest of a longer file is kept for keyword search (Phase 3). One huge file, such as a data dump
     or a log, would otherwise take hours to embed (ADR-004 amendment). ``null``: no cap. Changing
     it embeds again only the files it affects."""
+    max_text_mb_per_file: float | None = Field(default=4, gt=0)
+    """How much of a file's text is stored for keyword search, in MB (owner, 2026-12-12): the
+    chunks that start before this mark are kept, the rest of the file is not stored and can't be
+    found. One data dump held 80% of all stored text; 4 MB is about 1,000 pages. ``null``: no
+    cap. Changing it reads again only the files it affects."""
 
     @model_validator(mode="after")
     def _overlap_smaller_than_chunk(self) -> Self:

@@ -84,6 +84,9 @@ LANG = "en"
 CAP_KEY = "chunk_max_per_file"
 """``meta`` key of the cap on chunks with a vector per file; ``none`` when there is no cap."""
 CAP_NONE = "none"
+TEXT_CAP_KEY = "text_max_mb_per_file"
+"""``meta`` key of the cap on stored text per file; ``none`` when there is no cap."""
+MB = 1024 * 1024
 SPECIAL_TOKENS = 2
 """The start and end markers a tokenizer adds around every text (``<s>`` and ``</s>`` in e5); the
 model's limit counts them too."""
@@ -120,6 +123,11 @@ class IndexReport:
     """Chunks of those files kept without a vector, for keyword search."""
     recapped: int = 0
     """Indexed files sent back to be embedded again because the cap on chunks per file changed."""
+    text_cut: int = 0
+    """Files bigger than ``chunking.max_text_mb_per_file``: the rest of their text wasn't
+    stored."""
+    text_recapped: int = 0
+    """Indexed files sent back to be read again because the cap on stored text changed."""
     chunks: int = 0
     """Chunks embedded."""
     empty: int = 0
@@ -204,6 +212,7 @@ class _Run:
         self._index = self._open_index()
         self._repair()
         self._check_cap()
+        self._check_text_cap()
         with self._timed("db_write"):
             records = catalog.file_records(self._conn)
         seen: set[str] = set()
@@ -338,6 +347,26 @@ class _Run:
         if get_meta(self._conn, CAP_KEY) != wanted:
             set_meta(self._conn, CAP_KEY, wanted)
 
+    def _check_text_cap(self) -> None:
+        """If the cap on stored text per file changed, send back the files it affects: those
+        holding at least the smaller of the old and new caps. A cut file always holds at least its
+        cap, because the chunk that crosses the mark is kept (an index from before the cap had
+        none)."""
+        cap = self._settings.chunking.max_text_mb_per_file
+        wanted = CAP_NONE if cap is None else str(float(cap))  # 4 and 4.0 are the same cap
+        stored = get_meta(self._conn, TEXT_CAP_KEY) or CAP_NONE
+        if stored != wanted:
+            caps = [float(value) for value in (stored, wanted) if value != CAP_NONE]
+            with self._timed("db_write"):
+                affected = catalog.contents_with_text_of_at_least(self._conn, int(min(caps) * MB))
+                self.report.text_recapped = catalog.mark_pending(self._conn, affected)
+            if self.report.text_recapped:
+                log.warning(
+                    "%d big files will be read again: the cap on stored text per file changed",
+                    self.report.text_recapped,
+                )
+            set_meta(self._conn, TEXT_CAP_KEY, wanted)
+
     def _update(self, found: FoundFile, record: FileRecord | None) -> None:
         """Bring one file's rows and vectors up to date."""
         self.report.found += 1
@@ -391,6 +420,12 @@ class _Run:
         except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
             self._fail(facts, _describe(exc))
             return
+        text_cap = self._settings.chunking.max_text_mb_per_file
+        if text_cap is not None:
+            kept = _within_text_cap(chunks, int(text_cap * MB))
+            if len(kept) < len(chunks):
+                self.report.text_cut += 1
+                chunks = kept
         cap = self._settings.chunking.max_chunks_per_file
         embedded = chunks if cap is None else chunks[:cap]  # the rest: keyword search only
         vectors = None
@@ -540,6 +575,17 @@ def _facts(found: FoundFile, content_hash: str | None) -> FileFacts:
         content_hash=content_hash,
         lang=LANG,
     )
+
+
+def _within_text_cap(chunks: Sequence[Chunk], cap: int) -> Sequence[Chunk]:
+    """The chunks that start before ``cap`` bytes of stored text (UTF-8). The one that crosses the
+    mark is kept, so a cut file holds at least ``cap``: a later change of the cap can find it."""
+    stored = 0
+    for count, chunk in enumerate(chunks):
+        if stored >= cap:
+            return chunks[:count]
+        stored += len(chunk.text.encode("utf-8"))
+    return chunks
 
 
 def _new_chunk(chunk: Chunk, *, vector: bool) -> NewChunk:

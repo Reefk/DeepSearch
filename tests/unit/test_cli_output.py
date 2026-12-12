@@ -119,6 +119,18 @@ def test_the_index_report_says_how_much_of_long_files_waits_for_keyword_search()
     ]
 
 
+def test_the_index_report_says_when_big_files_text_was_cut() -> None:
+    report = IndexReport(found=1, embedded=1, chunks=200, text_cut=1, text_recapped=2)
+
+    lines = plain(output.index_report(report, 1))
+
+    assert lines[2:] == [
+        "1 very big file: only the first part of the text is stored for keyword search "
+        "(`chunking.max_text_mb_per_file`).",
+        "The cap on stored text per file changed: 2 big files were read again.",
+    ]
+
+
 def test_stats_split_the_chunks_of_long_files() -> None:
     summary = IndexSummary(
         files={**dict.fromkeys(FileStatus, 0), FileStatus.INDEXED: 2},

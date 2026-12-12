@@ -627,6 +627,13 @@ Python) and adopted only if it helps.
     which 35.7 MB (68%) is chunk text, and 28.3 MB of that (79%) is the keyword-only text of
     long files past the 200-chunk cap; vectors 3.3 MB. So the per-file keyword text cap is the
     biggest size lever.
+  - **Per-file text cap: 4 MB (owner, 2026-12-12; built).** One content (a course dataset, 3
+    copies) held 28.6 MB, 80% of all stored text; every other file is under 0.3 MB. Measured
+    options: a 1/2/4/8 MB cap cuts that one file and drops 27.6/26.6/24.6/20.6 MB.
+    `chunking.max_text_mb_per_file` (default 4, `null` = no cap) keeps the chunks that start
+    before the mark, so a cut file holds at least its cap and a later change of the cap re-reads
+    only the files it affects (`meta.text_max_mb_per_file`). Expected on the real index: about
+    68 MB → 30 MB after the next `index` and a VACUUM.
   - **Text without overlap:** overlap is 7.2% of the stored text on the real index (0-1% on the
     fixture). Chunks store no character offsets today (locators are page / paragraph / line), so
     rebuilding the overlap needs new columns; measured, low priority.

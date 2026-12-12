@@ -982,6 +982,74 @@ def test_an_index_from_before_the_cap_is_capped_where_needed(
     assert (report.recapped, report.embedded, report.capped) == (1, 1, 1)
 
 
+# --- cap on stored text per file (owner, 2026-12-12) ------------------------------------------
+
+
+def text_capped(settings: Settings, mb: float | None) -> Settings:
+    chunking = settings.chunking.model_copy(update={"max_text_mb_per_file": mb})
+    return settings.model_copy(update={"chunking": chunking})
+
+
+def chunk_sizes(conn: sqlite3.Connection, path: Path) -> list[int]:
+    """The stored text of a file's chunks, in UTF-8 bytes, in order."""
+    rows = conn.execute(
+        "SELECT LENGTH(CAST(chunks.text AS BLOB)) FROM chunks"
+        " JOIN files ON files.content_id = chunks.content_id"
+        " WHERE files.path = ? ORDER BY chunks.ordinal",
+        (str(path),),
+    )
+    return [int(row[0]) for row in rows]
+
+
+def test_only_the_chunks_that_start_before_the_text_cap_are_stored(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    long_notes = root / "study" / "long_notes.txt"
+    run(root, conn, text_capped(settings, None))
+    full = chunk_sizes(conn, long_notes)
+    assert len(full) >= 3
+    cap = full[0] + full[1] // 2  # the mark falls inside the second chunk: it is kept
+
+    report = run(root, conn, text_capped(settings, cap / pipeline.MB))
+
+    assert chunk_sizes(conn, long_notes) == full[:2]
+    assert (report.text_recapped, report.text_cut) == (1, 1)  # only the long file
+    assert sum(full[:2]) >= cap  # a cut file holds at least its cap: a new cap can find it
+    assert_in_step(conn, settings)
+
+
+def test_a_new_text_cap_reads_again_only_the_files_it_affects(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    long_notes = root / "study" / "long_notes.txt"
+    run(root, conn, text_capped(settings, None))
+    full = chunk_sizes(conn, long_notes)
+    small = full[0] / pipeline.MB  # keeps only the first chunk
+
+    lowered = run(root, conn, text_capped(settings, small))
+
+    assert (lowered.text_recapped, lowered.embedded, lowered.text_cut) == (1, 1, 1)
+    assert chunk_sizes(conn, long_notes) == full[:1]
+    assert run(root, conn, text_capped(settings, small)).text_recapped == 0  # recorded
+
+    raised = run(root, conn, text_capped(settings, None))
+
+    assert (raised.text_recapped, raised.text_cut) == (1, 0)
+    assert chunk_sizes(conn, long_notes) == full
+    assert_in_step(conn, settings)
+
+
+def test_the_default_text_cap_leaves_ordinary_files_alone(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    assert settings.chunking.max_text_mb_per_file == 4
+
+    report = run(root, conn, settings)
+
+    assert (report.text_cut, report.text_recapped) == (0, 0)
+    assert get_meta(conn, pipeline.TEXT_CAP_KEY) == "4.0"  # 4 and 4.0 are stored alike
+
+
 # --- time per stage ---------------------------------------------------------------------------
 
 

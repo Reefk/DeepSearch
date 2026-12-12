@@ -426,6 +426,17 @@ def contents_longer_than(conn: sqlite3.Connection, chunks: int) -> list[int]:
     return [int(row[0]) for row in rows]
 
 
+def contents_with_text_of_at_least(conn: sqlite3.Connection, size: int) -> list[int]:
+    """The contents whose chunks hold at least ``size`` bytes of text (UTF-8): a change of the
+    per-file text cap affects only them."""
+    rows = conn.execute(
+        "SELECT content_id FROM chunks GROUP BY content_id"
+        " HAVING SUM(LENGTH(CAST(text AS BLOB))) >= ? ORDER BY content_id",
+        (size,),
+    )
+    return [int(row[0]) for row in rows]
+
+
 def _upsert(
     conn: sqlite3.Connection,
     file: FileFacts,

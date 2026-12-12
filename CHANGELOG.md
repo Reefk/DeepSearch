@@ -8,6 +8,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 Phase 3: hybrid search (in progress).
 
 ### Added
+- **Text cap per file** (`chunking.max_text_mb_per_file`, default 4 MB): only a file's first
+  4 MB of text (about 1,000 pages) is stored for keyword search. On the owner's index one data
+  dump held 80% of all stored text; the cap drops about 24.6 MB. Changing the cap re-reads only
+  the files it affects.
 - **Indexing profile:** `deepsearch index --profile` shows seconds per stage. On the test corpus,
   embedding is 94-98% of indexing time. `scripts/bench_engines.py --ort` compares ONNX Runtime
   graph optimization settings; none was measurably faster, so nothing changed.

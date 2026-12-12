@@ -55,6 +55,9 @@ chunking:
   # Only a file's first chunks are searched by meaning (about 100-150 pages); the rest of a longer
   # file is kept for keyword search. null: no cap (one huge log can take hours to embed).
   max_chunks_per_file: 200
+  # Only a file's first 4 MB of text (about 1,000 pages) is stored for keyword search; the rest of
+  # a bigger file can't be found. null: no cap (one data dump can fill most of the database).
+  max_text_mb_per_file: 4
 
 models:
   # Embedding model (Hugging Face id). ADR-005; changing it means indexing everything again.

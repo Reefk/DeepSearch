@@ -27,6 +27,7 @@ from deepsearch.core.config import ConfigError, Settings, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
     KEYWORDS,
+    NAMES,
     Hit,
     SheetError,
     apply_marks,
@@ -34,6 +35,7 @@ from deepsearch.eval.pool import (
     keyword_hits,
     marks_from_queries,
     merge,
+    name_hits,
     read_sheet,
     search_corpus,
     write_sheet,
@@ -507,8 +509,9 @@ def eval_pool(
     if keyword_settings is not None:
         try:
             runs[KEYWORDS] = keyword_hits(loaded, corpus=corpus, settings=keyword_settings, top=top)
+            runs[NAMES] = name_hits(loaded, corpus=corpus, settings=keyword_settings, top=top)
         except (StoreError, sqlite3.Error, OSError) as exc:
-            _fail(err, f"{KEYWORDS}: {exc}")
+            _fail(err, f"keyword or name search: {exc}")
     pools = merge(loaded, runs)
     try:
         text = write_sheet(

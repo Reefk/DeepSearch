@@ -31,7 +31,8 @@ The paths are between backticks, so a path can't contain one (``SheetError``).
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+import sqlite3
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -40,6 +41,8 @@ from deepsearch.eval.queries import EvalQuery
 from deepsearch.eval.runner import under_corpus
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
+from deepsearch.search.by_name import NameSearch
+from deepsearch.search.hybrid import Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.store.db import connect
@@ -110,6 +113,7 @@ def search_corpus(
 
 
 KEYWORDS = "words"
+NAMES = "name"
 """The pool's name for keyword search (BM25). Its results don't depend on the model."""
 
 
@@ -117,10 +121,28 @@ def keyword_hits(
     queries: Sequence[EvalQuery], *, corpus: Path, settings: Settings, top: int
 ) -> dict[str, list[Hit]]:
     """Each query's top files by keyword search, from an index ``search_corpus`` already made."""
+    return _index_hits(queries, corpus, settings, top, LexicalSearch)
+
+
+def name_hits(
+    queries: Sequence[EvalQuery], *, corpus: Path, settings: Settings, top: int
+) -> dict[str, list[Hit]]:
+    """Each query's top files by name search (files kept by name only included), from an index
+    ``search_corpus`` already made."""
+    return _index_hits(queries, corpus, settings, top, NameSearch)
+
+
+def _index_hits(
+    queries: Sequence[EvalQuery],
+    corpus: Path,
+    settings: Settings,
+    top: int,
+    searcher: Callable[[sqlite3.Connection], Searcher],
+) -> dict[str, list[Hit]]:
     corpus = corpus.expanduser().resolve()
     conn = connect(settings.storage.db_path)
     try:
-        search = LexicalSearch(conn)
+        search = searcher(conn)
         return {
             query.id: [
                 Hit(under_corpus(corpus, path), hit.text)

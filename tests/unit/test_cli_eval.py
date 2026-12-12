@@ -223,15 +223,27 @@ def test_pool_writes_one_sheet_for_all_methods_and_keeps_each_index(workdir: Pat
     result = pool()
 
     assert result.exit_code == 0, visible(result.output)
-    # two models, and keyword search once (its results don't depend on the model)
-    assert "Pooled 2 queries from 3 methods: 4 files to grade." in visible(result.output)
+    # two models, then keyword and name search once (their results don't depend on the model)
+    assert "Pooled 2 queries from 4 methods: 4 files to grade." in visible(result.output)
     text = (workdir / "eval" / "queries" / "q-grading.md").read_text(encoding="utf-8")
-    assert "(a, b, words; top 10 each)" in text
+    assert "(a, b, words, name; top 10 each)" in text
     assert "## Question en-001: tomato basil\n" in text
     assert "`home/tomato_soup.md`\n  Found by: a #" in text and ", b #" in text
     assert ", words #1" in text  # "tomato basil" names the soup recipe's words
     for name in ("a", "b"):
         assert (workdir / "eval" / "cache" / name / "index.db").is_file()
+
+
+def test_pool_offers_files_found_by_name_only(workdir: Path) -> None:
+    (workdir / "מסמכים" / "photos").mkdir(parents=True)
+    (workdir / "מסמכים" / "photos" / "beach_trip.jpg").write_bytes(b"not read")
+    write_queries(workdir / "eval" / "queries" / "q.jsonl", {**DRAFT, "query": "beach trip photos"})
+
+    result = pool()
+
+    assert result.exit_code == 0, visible(result.output)
+    text = (workdir / "eval" / "queries" / "q-grading.md").read_text(encoding="utf-8")
+    assert "`photos/beach_trip.jpg`\n  Found by: name #1" in text
 
 
 def test_grade_writes_the_marks_into_the_queries_file(workdir: Path) -> None:

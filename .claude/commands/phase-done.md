@@ -17,7 +17,9 @@ Close **Phase $ARGUMENTS**. Follow CLAUDE.md.
    - ADRs for every decision made in this phase (repo `docs/adr/` + vault `Decisions/`).
    - `CHANGELOG.md`: move "Unreleased" to `v0.$ARGUMENTS.0` with date.
    - `THIRD_PARTY.md` current.
-4. **Release**: checkpoint commit → push → CI green → `git tag v0.$ARGUMENTS.0` → push tag →
+4. **Release**: set `version = "0.$ARGUMENTS.0"` in `pyproject.toml` and run `uv lock`; check that
+   `uv run python -m deepsearch --version` prints `0.$ARGUMENTS.0` →
+   checkpoint commit → push → CI green → `git tag v0.$ARGUMENTS.0` → push tag →
    `gh release create v0.$ARGUMENTS.0 --title "Phase $ARGUMENTS — <name>" --notes <changelog section>`.
 5. **Vault**
    - Phase note: fill every section, status done, finished date, version.

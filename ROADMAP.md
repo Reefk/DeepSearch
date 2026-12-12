@@ -551,6 +551,14 @@ In the Vault: `Metrics.md` with the first table.
 **Goal:** add lexical (word-based) search, and combine it with semantic search.
 
 **Tasks**
+- [ ] **Indexing profile** (proposed 2026-12-12, pending owner approval; from an outside review of
+  v0.2.0): a script or flag that measures where indexing time goes, per stage: hash, extract, chunk
+  (tokenizer calls), embed, SQLite write, vector index save. Numbers only, run on the owner's two
+  real folders and on the CI corpus. Done first, so it is the "before" for this phase; re-run after
+  FTS5 lands to measure the keyword index's write cost. It decides whether Phase 7's overlapped
+  pipeline and removing the double tokenizing (the chunker counts tokens, the embedder tokenizes
+  again) are worth building. Expected from the first real indexing (8,407 chunks at ~3 chunks/s ≈
+  the whole 47 minutes): the model is over 90% of the time; the profile confirms or refutes it.
 - [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).
@@ -595,6 +603,20 @@ In the Vault: `Metrics.md` with the first table.
     reader's version and checks size + mtime before using the stored offsets.
 
   Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
+  Additions (proposed 2026-12-12, pending owner approval; from an outside review of v0.2.0):
+  - **Size breakdown** reported per part: chunk text, vectors, keyword index, other SQLite
+    overhead. First reading (2026-12-12, owner's real index, read-only): 52.8 MB database, of
+    which 35.7 MB (68%) is chunk text, and 28.3 MB of that (79%) is the keyword-only text of
+    long files past the 200-chunk cap; vectors 3.3 MB. So the per-file keyword text cap is the
+    biggest size lever.
+  - **Text without overlap:** overlap is 7.2% of the stored text on the real index (0-1% on the
+    fixture). Chunks store no character offsets today (locators are page / paragraph / line), so
+    rebuilding the overlap needs new columns; measured, low priority.
+  - **The keyword index never holds a second copy:** it indexes the *normalized* text, which
+    differs from the stored text, and it can't read compressed text, so external-content tables
+    don't fit. A contentless FTS5 table (`content=''`, `contentless_delete=1`, SQLite ≥ 3.43;
+    Python's is 3.45.3) is used with every storage option. FTS5's built-in `snippet()` then
+    can't work, so snippets come from the stored (or source) text with the same normalizer.
 - [ ] **Private test set toward 100 queries** (moved from Phase 2, owner, 2026-12-12): more of the
   owner's real questions, especially exact words, identifiers and file names, which keyword
   search should win; graded by pooling as before.
@@ -667,6 +689,10 @@ under it as you type, and Enter opens the file at the right page. Everything els
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
   isn't, the CLI loads the model itself.
+  Update (proposed 2026-12-12, pending owner approval): with ONNX Runtime as the default engine, a
+  cold search from the command line takes ~6 s (mostly loading the model) and a warm query ~26 ms.
+  **Acceptance criterion:** the model is loaded once per service start, and a warm search over
+  localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
 - [ ] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
   the commands run from, so running `deepsearch` from another folder finds no index, or starts a
   second one. The default moves to a per-user folder (`%LOCALAPPDATA%\DeepSearch` on Windows,
@@ -819,6 +845,15 @@ to the matching documents.
   The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
   moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
   stays the fallback.
+- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, pending owner approval; from an outside
+  review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
+  boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
+  model + revision + vector size + the title prefix (the first chunk carries the file name).
+  Identical files are already shared whole (ADR-016) and renames re-embed only the first chunk, so
+  this only helps partly edited files and text repeated across different files. **No second copy of
+  the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
+  stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
+  alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
 - [ ] **Reconciliation scan** at startup and once a day: compare every file's size and modification
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.
@@ -859,7 +894,17 @@ to the matching documents.
     static model (Phase 2) joins this pass only if it clearly beats keyword search on `paraphrase`
     queries. Its vectors then live in their own index and are merged by rank (never by score, never
     mixed with the main model's vectors), and a file's static vectors are dropped once its full
-    embedding is done.
+    embedding is done. Additions (proposed 2026-12-12, pending owner approval): the embedding
+    pass reads the chunks the keyword pass stored and never extracts a file again; "waiting for a
+    vector" is a state of its own, distinct from "keyword search only" past the per-file cap
+    (`vector = 0` since schema version 3). The static-model measurement this relies on was
+    planned for Phase 2 but not run; it is done here, before the static model joins the pass.
+  - **Overlapped pipeline** (proposed 2026-12-12, pending owner approval; from an outside review of
+    v0.2.0): hashing, extraction and chunking run in the background while the model embeds, with
+    a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
+    transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
+    shows those stages are a meaningful share of the time. No parallel embedding sessions on the
+    CPU: ONNX Runtime already uses every core.
   - **Out of the user's way:** Windows background mode for the indexer process (lower CPU, disk and
     memory priority, no new library; if the call fails, indexing goes on at normal priority) and
     fewer torch threads. Pausing the embedding during searches is added only if the measurement
@@ -1129,6 +1174,15 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa and Kensaku.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.
+  Additions (proposed 2026-12-12, pending owner approval; from an outside review of v0.2.0):
+  - re-run Phase 3's indexing profile on the release build;
+  - **exact-index memory and speed, later and only if needed** (ADR-003's "revisit near 1M
+    chunks"): the vectors are float32 in memory (~2 KB per chunk at 512 numbers, ~2 GB at 1M
+    chunks). Measured at 500k and 1M chunks: memory-mapped int8 converted in pieces; a SIMD int8
+    library (import-tested under Smart App Control first; plain numpy int8 was slower than float32
+    in Phase 2); binary vectors for a first pass with int8 rescoring (binary alone cost 3-4
+    points). Each library's license recorded in `THIRD_PARTY.md`. The default doesn't change
+    without a measurement.
 - [ ] **Installation:** `uv tool install` or `pipx`, and model download on first run with progress.
   Optional: bundle the model files for machines without internet.
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
@@ -1136,8 +1190,8 @@ per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
   - more file types: PowerPoint and Excel (MIT-licensed readers); old `.doc` files get a name-only
     entry (reading them needs LibreOffice);
-  - `build` and `dist` folders are skipped only inside code projects (recognised by a project file
-    such as `pyproject.toml` or `package.json` next to them), so a user's own "Build" folder stays;
+  - ~~`build` and `dist` folders are skipped only inside code projects~~ done in Phase 2
+    (2026-12-11, `index.build_folders` / `index.project_files`);
   - privacy: decide on encrypting the index (SQLCipher, with the key protected by Windows); even
     without stored text, vectors can be partly turned back into text. Also decide whether to skip
     text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on top of the

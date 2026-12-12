@@ -804,8 +804,12 @@ under it as you type, and Enter opens the file at the right page. Everything els
   isn't, the CLI loads the model itself.
   Update (approved by the owner at the Phase 4 start, 2026-12-12): with ONNX Runtime as the
   default engine, a cold search from the command line takes ~6 s (mostly loading the model) and a
-  warm query ~26 ms. **Acceptance criterion:** the model is loaded once per service start, and a warm search over
-  localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
+  warm query ~26 ms. **Acceptance criterion:** the model is loaded once per service start, and a
+  warm search over localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
+  **Measured 2026-12-12** (`deepsearch serve`, Arctic ONNX int8, a copy of the private test index,
+  the 100 private questions over localhost): first search 97 ms, then **p50 60.5 ms, p95 94.6 ms**
+  end to end; inside the service p50 58.5 ms, so HTTP adds ~2 ms. Target met. Still to do: the CLI
+  using the running service (task 3).
 - [x] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
   the commands run from, so running `deepsearch` from another folder finds no index, or starts a
   second one. The default moves to a per-user folder (`%LOCALAPPDATA%\DeepSearch` on Windows,

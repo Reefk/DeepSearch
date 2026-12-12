@@ -189,7 +189,7 @@ def search(
         _fail(err, str(exc))
     finally:
         conn.close()
-    _print(out, output.hits(hits))
+    _print(out, output.hits(hits, query))
 
 
 @app.command()

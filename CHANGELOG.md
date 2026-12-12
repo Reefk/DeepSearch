@@ -8,6 +8,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 Phase 3: hybrid search (in progress).
 
 ### Added
+- **Snippets with marked words:** each result shows the ~250 characters of its best chunk with
+  the most query words, marked through the same normalizer as the keyword index. Hybrid results
+  say which searches found them (`meaning`, `words` or `meaning + words`).
 - **`deepsearch compact`:** merges the keyword index and rewrites the database without its free
   space (VACUUM); `index` suggests it when over 10 MB and a quarter of the file is free. On the
   owner's index (a copy), after the text cap: 69.4 MB -> 21.0 MB.

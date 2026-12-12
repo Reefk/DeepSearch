@@ -293,3 +293,20 @@ def test_compacted_shows_the_size_before_and_after() -> None:
     (line,) = plain(output.compacted(Compacted(68_100_000, 30_200_000)))
 
     assert line == "Compacted: 68.1 MB -> 30.2 MB (37.9 MB given back)."
+
+
+def test_a_hit_marks_the_query_words_in_its_snippet() -> None:
+    hit = FileHit("C:/docs/invoice.txt", 0.5, 7, "line", 1, 1, "Invoice INV-2024-11 for the order")
+
+    (_, _, line) = output.hits([hit], "inv 2024")
+
+    assert line.plain == "    Invoice INV-2024-11 for the order"
+    marked = [line.plain[span.start : span.end] for span in line.spans]
+    assert marked == ["INV-2024-11"]
+    assert all(span.style == output.MARK_STYLE for span in line.spans)
+
+
+def test_a_hybrid_hit_says_which_searches_found_it() -> None:
+    hit = FileHit("C:/a.txt", 0.03, 1, "line", 1, 1, "text", matched_by=("meaning", "words"))
+
+    assert plain(output.hits([hit]))[0] == " 1. a.txt  line 1  0.03  meaning + words"

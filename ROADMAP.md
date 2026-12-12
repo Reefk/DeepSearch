@@ -627,7 +627,11 @@ Python) and adopted only if it helps.
   bonus) only matters once there are file categories (images, Phase 9) and is not built.
   Default mode stays `semantic` until the ablation. Eval reports record the search, and the
   pool now includes keyword search (`words`), so files only it finds get graded.
-- [ ] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
+- [x] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
+  **Done 2026-12-12:** `text/snippets.py`: the window with the most different query words,
+  each word compared through the index's normalizer (`Café` for `cafe`, `INV-2024-11` for
+  `inv 2024`); the CLI shows the matches in bold yellow. A property test checks that marks
+  land only on matching words and snippets stay within the limit.
 - [ ] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
   is the biggest part of the index (~1.1 GB per GB of plain text). Build three implementations behind
   one chunk-text storage interface, which Phase 11's storage profiles choose from (ADR-011):
@@ -663,7 +667,9 @@ Python) and adopted only if it helps.
 - [ ] **Private test set toward 100 queries** (moved from Phase 2, owner, 2026-12-12): more of the
   owner's real questions, especially exact words, identifiers and file names, which keyword
   search should win; graded by pooling as before.
-- [ ] **Match explanation** per result: `words`, `meaning` or `both`.
+- [x] **Match explanation** per result: `words`, `meaning` or `both`.
+  **Done 2026-12-12:** `FileHit.matched_by`, filled by the fusion; hybrid results show
+  `meaning`, `words` or `meaning + words`.
 - [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, BM25 with and without stopwords
   (owner, 2026-12-06: measured on nDCG@10 **and** the keyword index's size; the list is per language,
   and semantic search always keeps every word), hybrid with RRF, hybrid with z-score, and file names

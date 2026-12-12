@@ -18,6 +18,7 @@ from deepsearch.ingest.scanner import FoundFile
 from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 from deepsearch.store.maintenance import Compacted
+from deepsearch.text.snippets import make_snippet
 
 SNIPPET_CHARS = 200
 """Longest snippet shown under a search result."""
@@ -196,9 +197,13 @@ COPIES_SHOWN = 3
 """Other locations of a result (copies, ADR-016) listed in full; the rest are counted."""
 
 
-def hits(results: Sequence[FileHit]) -> list[Text]:
-    """Search results: name, place and score, then the full path, the copies' paths and a snippet
-    of the best chunk."""
+MARK_STYLE = "bold yellow"
+"""How the query's words are marked in a snippet."""
+
+
+def hits(results: Sequence[FileHit], query: str = "") -> list[Text]:
+    """Search results: name, place, score and which searches found it, then the full path, the
+    copies' paths and a snippet of the best chunk with ``query``'s words marked."""
     if not results:
         return [Text("No results.")]
     lines: list[Text] = []
@@ -208,13 +213,25 @@ def hits(results: Sequence[FileHit]) -> list[Text]:
         head.append(Path(hit.path).name, style="bold cyan")
         head.append(f"  {locator(hit.locator_kind, hit.locator_start, hit.locator_end)}", "green")
         head.append(f"  {hit.score:.2f}", style="dim")
+        if hit.matched_by:  # hybrid search: "words", "meaning" or both
+            head.append(f"  {' + '.join(hit.matched_by)}", style="magenta")
         lines += [head, Text(f"    {hit.path}", style="dim")]
         lines += [Text(f"    also at {path}", style="dim") for path in hit.also_at[:COPIES_SHOWN]]
         if len(hit.also_at) > COPIES_SHOWN:
             more = len(hit.also_at) - COPIES_SHOWN
             lines.append(Text(f"    and {more:,} more {'copy' if more == 1 else 'copies'}", "dim"))
-        lines.append(Text(f"    {snippet(hit.text)}"))
+        lines.append(_snippet_line(hit.text, query))
     return lines
+
+
+def _snippet_line(text: str, query: str) -> Text:
+    if not query.strip():
+        return Text(f"    {snippet(text)}")
+    found = make_snippet(text, query)
+    line = Text(f"    {found.text}")
+    for start, end in found.marks:
+        line.stylize(MARK_STYLE, start + 4, end + 4)  # 4: the indent
+    return line
 
 
 def stats(

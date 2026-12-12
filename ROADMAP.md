@@ -63,7 +63,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
-| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ⬜ |
+| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | 🚧 |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ⬜ |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
 | 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
@@ -550,8 +550,15 @@ In the Vault: `Metrics.md` with the first table.
 ## Phase 3 — Hybrid search
 **Goal:** add lexical (word-based) search, and combine it with semantic search.
 
+**Started 2026-12-12** (owner approved the plan): tasks run in this order: indexing profile,
+keyword index, identifiers, names, keyword text cap, lexical search, **private test set growth
+before fusion tuning** (a tuned weight needs ~40 graded queries, Bruch et al. 2023), fusion,
+snippets and match explanation, chunk text storage (read-from-source built here, last), and the
+ablation, reported per query type. Stemming is tested with `snowballstemmer` (BSD-3, pure
+Python) and adopted only if it helps.
+
 **Tasks**
-- [ ] **Indexing profile** (proposed 2026-12-12, pending owner approval; from an outside review of
+- [ ] **Indexing profile** (approved by the owner 2026-12-12; from an outside review of
   v0.2.0): a script or flag that measures where indexing time goes, per stage: hash, extract, chunk
   (tokenizer calls), embed, SQLite write, vector index save. Numbers only, run on the owner's two
   real folders and on the CI corpus. Done first, so it is the "before" for this phase; re-run after
@@ -559,8 +566,8 @@ In the Vault: `Metrics.md` with the first table.
   pipeline and removing the double tokenizing (the chunker counts tokens, the embedder tokenizes
   again) are worth building. Expected from the first real indexing (8,407 chunks at ~3 chunks/s ≈
   the whole 47 minutes): the model is over 90% of the time; the profile confirms or refutes it.
-  Plus one cheap check with `scripts/bench_engines.py` (proposed 2026-12-12, pending owner
-  approval; research 2026-12-12): ONNX Runtime's graph optimization level and a saved optimized
+  Plus one cheap check with `scripts/bench_engines.py` (approved by the owner 2026-12-12;
+  research 2026-12-12): ONNX Runtime's graph optimization level and a saved optimized
   model, against today's int8 file. No quality risk; kept only if measurably faster.
 - [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
@@ -606,7 +613,7 @@ In the Vault: `Metrics.md` with the first table.
     reader's version and checks size + mtime before using the stored offsets.
 
   Measure size against speed for each, **and the keyword index's own size**. Recorded in an ADR.
-  Additions (proposed 2026-12-12, pending owner approval; from an outside review of v0.2.0):
+  Additions (approved by the owner 2026-12-12; from an outside review of v0.2.0):
   - **Size breakdown** reported per part: chunk text, vectors, keyword index, other SQLite
     overhead. First reading (2026-12-12, owner's real index, read-only): 52.8 MB database, of
     which 35.7 MB (68%) is chunk text, and 28.3 MB of that (79%) is the keyword-only text of

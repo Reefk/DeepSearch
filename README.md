@@ -4,11 +4,10 @@
 
 Local, bilingual (Hebrew + English) file search by **content and meaning**.
 
-> 🚧 Early development. [v0.2.0](CHANGELOG.md) (Phase 2) searches documents (TXT, Markdown, Word,
-> PDF) by meaning from the command line, entirely offline, and measures its own quality. Next:
-> Phase 3, keyword search combined with meaning search. English first; Hebrew and cross-lingual
-> search arrive in Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See
-> [ROADMAP.md](ROADMAP.md).
+> 🚧 Early development. [v0.3.0](CHANGELOG.md) (Phase 3) searches documents (TXT, Markdown, Word,
+> PDF) from the command line, entirely offline, by meaning, by exact words and by file name, and
+> measures its own quality. Next: Phase 4, a desktop app. English first; Hebrew search arrives in
+> Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
 
 ## Goals
 - **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and
@@ -60,7 +59,7 @@ changes, **47 minutes** after them (ONNX Runtime with int8, copies shared, long 
 with an index of 57 MB for 640 MB of files. Details: [ROADMAP.md](ROADMAP.md) Phase 2 and
 [docs/adr/](docs/adr/).
 
-## Measured (Phase 3: hybrid search)
+## Measured (v0.3.0: hybrid search)
 The private set grew to 100 questions (exact words, codes, file names, paraphrases, questions
 with no answer), and ten ways of searching were compared on one index
 ([ADR-006](docs/adr/ADR-006-search-mode.md)). nDCG@10:

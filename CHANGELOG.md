@@ -5,7 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
-Phase 3: hybrid search (in progress).
+
+## [0.3.0] - 2026-12-12
+Phase 3: hybrid search. Meaning, keyword and file-name search, combined. On the private test
+set (100 questions) nDCG@10 went from 0.733 (v0.2.0, meaning only) to 0.857.
 
 ### Added
 - **Name search** (schema version 5): every file's name, extension and closest folders are
@@ -23,8 +26,8 @@ Phase 3: hybrid search (in progress).
   space (VACUUM); `index` suggests it when over 10 MB and a quarter of the file is free. On the
   owner's index (a copy), after the text cap: 69.4 MB -> 21.0 MB.
 - **Search modes:** `search.mode` in config.yaml or `deepsearch search --mode` picks semantic,
-  lexical (no model needed) or hybrid search (`search.fusion`: rrf, zscore or linear). The
-  default stays semantic until the Phase 3 evaluation. Eval reports record the search, and
+  lexical (no model needed) or hybrid search (`search.fusion`: rrf, zscore or linear). Eval
+  reports record the search, and
   `deepsearch eval pool` also pools keyword search, so files only it finds are graded.
 - **Text cap per file** (`chunking.max_text_mb_per_file`, default 4 MB): only a file's first
   4 MB of text (about 1,000 pages) is stored for keyword search. On the owner's index one data
@@ -33,24 +36,25 @@ Phase 3: hybrid search (in progress).
   tokenizer was 142 s of an 8-minute run for one 28 MB file); a property test checks the
   chunks are the same as chunking everything.
 - **Indexing profile:** `deepsearch index --profile` shows seconds per stage. On the test corpus,
-  embedding is 94-98% of indexing time. `scripts/bench_engines.py --ort` compares ONNX Runtime
-  graph optimization settings; none was measurably faster, so nothing changed.
+  embedding is 94-98% of indexing time. On the owner's real folders, from scratch: 33 min 23 s,
+  with embedding 97.7% of it. `scripts/bench_engines.py --ort` compares ONNX Runtime graph
+  optimization settings; none was measurably faster, so nothing changed.
 - **Keyword index** (`store/keywords.py`, schema version 4): an SQLite FTS5 table with the
   normalized words of every chunk, including the long-file chunks kept without a vector. It is
   contentless (no second copy of the text), written and deleted in the same transaction as the
   chunks, and shared by copies of a file. An existing index is filled from its stored text when
   it is upgraded (no re-embedding; the owner's 25,504 chunks took 33 s), and rebuilt by itself
   if the word analyzer changes. Measured on the owner's index: 18.9 MB of keyword index for
-  35.7 MB of text; a keyword query takes ~2.5 ms. Search doesn't use it yet.
+  35.7 MB of text; a keyword query takes ~2.5 ms.
 - **Keyword search** (`search/lexical.py`): BM25 over the 200 best-matching chunks, ranked per
   file by its best chunk. The ranking rule (best chunk per file, copies as one result, only
   indexed files, repeatable order) moved to `search/results.py` and is now shared with meaning
-  search, so the two lists can be combined. Not yet in the CLI.
+  search, so the two lists can be combined.
 - **Fusion and hybrid search** (`search/fusion.py`, `search/hybrid.py`): three ways to combine
   meaning and keyword results behind one interface: reciprocal rank fusion (k = 60), weighted
   z-scores (per-list normalization, an idea from Mesa) and a weighted min-max sum. Each result
   keeps the chunk from the list where it ranked best and says which searches found it
-  (`matched_by`). The default method and weights are chosen by the Phase 3 ablation.
+  (`matched_by`). An ablation of ten variants chose the default (ADR-006).
 
 ### Changed
 - **Chunk text is stored compressed** (zlib, schema version 6, ADR-018): the owner's index went
@@ -250,7 +254,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0
 [0.0.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1

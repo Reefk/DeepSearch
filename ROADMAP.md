@@ -720,8 +720,8 @@ Python) and adopted only if it helps.
     hold them (0.744 -> 0.852).
   - CI baseline (e5-small): 0.946 -> 0.961.
   - Details in ADR-006.
-  - [ ] Still to measure: BM25 with stemming or stopwords (the analyzer has neither yet), and file
-    names in every chunk vs. the first.
+  - Moved to Phase 5 (owner, 2026-12-12): BM25 with stemming or stopwords (the analyzer has
+    neither yet), and file names in every chunk vs. the first.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for normalization: idempotence (`norm(norm(x)) == norm(x)`),
@@ -866,6 +866,11 @@ language finds documents in the other.
 - [ ] **Ablation:** Hebrew BM25 with and without prefix splitting; character 3-grams (FTS5's `trigram`
   tokenizer: no language analysis, tolerates typos, bigger index) vs. language-aware analysis; and each
   fusion method on Hebrew queries. The decisions are recorded in ADR-007.
+- [ ] **English analyzer choices** (moved from Phase 3, owner, 2026-12-12), measured with the Hebrew
+  ones so that one analyzer decision covers both languages:
+  - English BM25 with Snowball stemming (`snowballstemmer`, BSD-3) and with stopwords, against
+    today's analyzer (neither);
+  - the file name and folder in every chunk vs. only in the first (needs a re-embedding).
 
 **Tests**
 - Unit + **property-based (hypothesis)** for Hebrew normalization: idempotence, niqqud robustness

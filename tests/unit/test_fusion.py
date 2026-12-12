@@ -8,7 +8,7 @@ import pytest
 
 from deepsearch.search.fusion import RRF, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
-from deepsearch.search.results import FileHit
+from deepsearch.search.results import NAME_LOCATOR, FileHit
 
 
 def hit(path: str, score: float, chunk_id: int = 0) -> FileHit:
@@ -168,3 +168,53 @@ def test_hybrid_search_refuses_bad_arguments() -> None:
         HybridSearch({}, RRF())
     with pytest.raises(ValueError, match="top"):
         HybridSearch({"words": Fixed([])}, RRF()).search("q", top=0)
+
+
+# ---------------------------------------------------------------- files without text
+
+
+def name_only(path: str, score: float) -> FileHit:
+    return FileHit(path, score, 0, NAME_LOCATOR, 0, 0, "")
+
+
+# "photo" is a picture kept by name only: meaning and keyword search can never return it.
+TEXT_AND_NAMES = {
+    "meaning": [hit("notes", 0.9, 1), hit("other", 0.5, 2)],
+    "words": [hit("notes", 8.0, 1), hit("other", 2.0, 2)],
+    "name": [name_only("photo", 2.0), hit("notes", 1.0, 1)],
+}
+
+
+def test_rrf_scores_a_file_without_text_over_every_list() -> None:
+    fused = {h.path: h.score for h in RRF(k=60).fuse(TEXT_AND_NAMES)}
+
+    assert fused["photo"] == pytest.approx(3 / 61)  # 1st by name, as if 1st everywhere
+    assert fused["notes"] == pytest.approx(2 / 61 + 1 / 62)
+    assert fused["other"] == pytest.approx(2 / 62)  # a text file missing from a list: no help
+
+
+@pytest.mark.parametrize("fusion", [ZScore(), Linear()], ids=["zscore", "linear"])
+def test_score_fusions_rank_an_exact_name_match_without_text_first(
+    fusion: ZScore | Linear,
+) -> None:
+    fused = fusion.fuse(TEXT_AND_NAMES)
+
+    assert paths(fused)[0] == "photo"
+    assert next(h for h in fused if h.path == "photo").matched_by == ("name",)
+
+
+def test_a_weak_name_match_without_text_stays_low() -> None:
+    lists = {**TEXT_AND_NAMES, "name": [hit("notes", 2.0, 1), name_only("photo", 0.6)]}
+
+    assert paths(Linear().fuse(lists))[-1] == "photo"
+
+
+def test_a_text_file_missing_from_a_list_still_gets_its_lowest_value() -> None:
+    """Only files without text are spared: a text file not in the keyword list wasn't good
+    enough to be in it."""
+    lists = {"meaning": [hit("a", 0.9, 1), hit("b", 0.1, 2)], "words": [hit("b", 5.0, 2)]}
+
+    fused = {h.path: h.score for h in Linear().fuse(lists)}
+
+    assert fused["a"] == pytest.approx(1.0 + 1.0)  # words: b alone, so 1 is also the lowest
+    assert fused["b"] == pytest.approx(0.0 + 1.0)

@@ -15,8 +15,7 @@ from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
-from deepsearch.search.by_name import NAME_LOCATOR
-from deepsearch.search.results import FileHit
+from deepsearch.search.results import NAME_LOCATOR, FileHit
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 from deepsearch.store.maintenance import Compacted
 from deepsearch.text.snippets import make_snippet

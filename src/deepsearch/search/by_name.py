@@ -19,7 +19,7 @@ Examples: ``budgt`` is ``budget`` with a letter missing, so it finds ``budget_20
 
 import sqlite3
 
-from deepsearch.search.results import FileHit, best_chunk_per_file
+from deepsearch.search.results import NAME_LOCATOR, FileHit, best_chunk_per_file
 from deepsearch.store import name_index
 from deepsearch.store.catalog import FileStatus
 from deepsearch.text.names import clean_name
@@ -34,8 +34,6 @@ MIN_TYPO_WORD = 4
 """Shorter query words must match exactly or as a start: ``cv`` with one typo is anything."""
 LONG_WORD = 8
 """Query words this long may have 2 typos; shorter ones 1."""
-NAME_LOCATOR = "name"
-"""``FileHit.locator_kind`` of a result found by name that has no chunk to show."""
 
 
 class NameSearch:

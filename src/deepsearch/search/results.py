@@ -21,6 +21,9 @@ from dataclasses import dataclass
 
 from deepsearch.store import catalog
 
+NAME_LOCATOR = "name"
+"""``FileHit.locator_kind`` of a file found by its name that has no chunk (no text to show)."""
+
 
 @dataclass(frozen=True, slots=True)
 class FileHit:
@@ -32,7 +35,8 @@ class FileHit:
     similarity for meaning search, BM25 for keyword search."""
     chunk_id: int
     locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"."""
+    """What the locator counts: "page", "paragraph" or "line"; :data:`NAME_LOCATOR` for a file
+    found by name that has no chunk."""
     locator_start: int
     locator_end: int
     text: str
@@ -42,6 +46,12 @@ class FileHit:
     matched_by: tuple[str, ...] = ()
     """Which searches found it, after fusion: ``("meaning",)``, ``("words",)`` or both. Empty for
     a single search."""
+
+    @property
+    def has_text(self) -> bool:
+        """Whether the file has indexed text: false for a file found only by its name (kept by
+        name only, no text, or failed). Meaning and keyword search can never return it."""
+        return self.locator_kind != NAME_LOCATOR
 
     @property
     def paths(self) -> tuple[str, ...]:

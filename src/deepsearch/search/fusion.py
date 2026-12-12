@@ -17,6 +17,10 @@ Rules shared by all three:
 
 * A file is identified by its path (copies are already one result, ADR-016).
 * A file missing from a list counts as that list's lowest value: it wasn't good enough to be in it.
+  Except where the list *can't* hold it: a file without text (kept by name only, say) is never in
+  meaning or keyword search, so its score comes from the lists that found it, scaled up to the
+  full weight, as if it did as well everywhere. Otherwise an exact name match on a photo could
+  never beat a text file that merely mentions the photo (found in the Phase 3 ablation).
 * The result keeps the chunk from the list where the file ranked best (the first list on a tie),
   and says which lists found it in ``FileHit.matched_by`` (the match explanation: "words",
   "meaning" or both).
@@ -58,7 +62,7 @@ class RRF:
             weight = _weight(self.weights, source)
             for rank, hit in enumerate(hits, 1):
                 scores[hit.path] = scores.get(hit.path, 0.0) + weight / (self.k + rank)
-        return _combine(lists, scores)
+        return _combine(lists, _scale_textless(lists, self.weights, scores))
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,14 +108,41 @@ def _weighted_sum(
             values = normalize([hit.score for hit in hits])
             normalized[source] = {hit.path: value for hit, value in zip(hits, values, strict=True)}
     paths = {path for per_path in normalized.values() for path in per_path}
+    textless = _textless(lists)
     scores = {
         path: sum(
             _weight(weights, source) * per_path.get(path, min(per_path.values()))
             for source, per_path in normalized.items()
+            if path not in textless or path in per_path  # only the lists that can hold it
         )
         for path in paths
     }
-    return _combine(lists, scores)
+    return _combine(lists, _scale_textless(lists, weights, scores))
+
+
+def _textless(lists: Mapping[str, Sequence[FileHit]]) -> set[str]:
+    """The files without text: only name search can find them."""
+    return {hit.path for hits in lists.values() for hit in hits if not hit.has_text}
+
+
+def _scale_textless(
+    lists: Mapping[str, Sequence[FileHit]], weights: Mapping[str, float], scores: dict[str, float]
+) -> dict[str, float]:
+    """Each file without text scored over all the lists' weight, not only the lists that could
+    hold it (see the module docstring)."""
+    textless = _textless(lists)
+    if not textless:
+        return scores
+    total = sum(_weight(weights, source) for source, hits in lists.items() if hits)
+    for path in textless:
+        held = sum(
+            _weight(weights, source)
+            for source, hits in lists.items()
+            if any(hit.path == path for hit in hits)
+        )
+        if held > 0:
+            scores[path] *= total / held
+    return scores
 
 
 class _Normalize(Protocol):

@@ -8,12 +8,11 @@ import pytest
 
 from deepsearch.search.by_name import (
     EXACT_BONUS,
-    NAME_LOCATOR,
     NameSearch,
     typo_distance,
     word_matches,
 )
-from deepsearch.search.results import FileHit
+from deepsearch.search.results import NAME_LOCATOR, FileHit
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileFacts, NewChunk
 from deepsearch.store.db import connect

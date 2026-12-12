@@ -103,6 +103,10 @@ def index(
             show_default=False,
         ),
     ] = None,
+    profile: Annotated[
+        bool,
+        typer.Option("--profile", help="Show where the time went: seconds per stage."),
+    ] = False,
 ) -> None:
     """Index folders: new and changed files are read and embedded, unchanged ones are skipped.
 
@@ -135,6 +139,8 @@ def index(
     finally:
         conn.close()
     _print(out, output.index_report(report, time.monotonic() - started))
+    if profile:
+        _print(out, output.profile(report))
     if len(report.missing_roots) == len(roots):
         raise typer.Exit(1)  # nothing could be indexed
 

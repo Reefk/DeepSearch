@@ -2,7 +2,14 @@
 bench-engines workflow)."""
 
 import pytest
-from bench_engines import DEFAULT_VARIANTS, Variant, cpu_name, markdown, summarize
+from bench_engines import (
+    DEFAULT_VARIANTS,
+    ORT_VARIANTS,
+    Variant,
+    cpu_name,
+    markdown,
+    summarize,
+)
 
 from deepsearch.models.registry import ModelError
 
@@ -64,3 +71,23 @@ def test_the_table_compares_with_the_first_variant_that_worked() -> None:
 
 def test_the_cpu_has_a_name() -> None:
     assert cpu_name().strip()
+
+
+def test_an_onnx_variant_can_name_its_graph_optimization() -> None:
+    plain, every, saved = (Variant.parse(text) for text in ORT_VARIANTS)
+
+    assert (plain.optimization, every.optimization, saved.optimization) == (
+        "default",
+        "all",
+        "saved",
+    )
+    assert every.engine == saved.engine == "onnx/model_int8.onnx"
+    assert every.label.endswith("ONNX onnx/model_int8.onnx (all optimized)")
+    assert [Variant.parse(v.text) for v in (plain, every, saved)] == [plain, every, saved]
+    assert plain.text == f"{ARCTIC_L}:onnx/model_int8.onnx"  # nothing added for the default
+
+
+@pytest.mark.parametrize("text", [f"{ARCTIC_L}:torch#all", f"{ARCTIC_L}:onnx/model.onnx#fast"])
+def test_a_graph_optimization_is_for_onnx_and_must_be_known(text: str) -> None:
+    with pytest.raises(ValueError, match="#"):
+        Variant.parse(text)

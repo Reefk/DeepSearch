@@ -109,6 +109,17 @@ def test_a_second_run_says_the_files_are_unchanged(docs: Path, loader: FakeLoade
     assert "embedded" not in again.stdout  # zero counts aren't shown
 
 
+def test_index_profile_shows_the_time_per_stage(docs: Path, loader: FakeLoader) -> None:
+    plain_run = run("index", str(docs))
+    profiled = run("index", str(docs), "--profile")
+
+    assert "Time per stage" not in plain_run.stdout
+    assert profiled.exit_code == 0
+    for stage in ("scan", "hash", "extract", "chunk", "embed", "db_write", "vector_save"):
+        assert stage in profiled.stdout
+    assert "chunks/s" in profiled.stdout
+
+
 def test_index_without_folders_uses_the_folders_in_the_config(
     docs: Path, workdir: Path, loader: FakeLoader
 ) -> None:

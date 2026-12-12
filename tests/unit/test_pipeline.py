@@ -8,6 +8,7 @@ import dataclasses
 import os
 import shutil
 import sqlite3
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing
 from pathlib import Path
@@ -155,6 +156,7 @@ def run(
     *,
     clock: Callable[[], float] | None = None,
     on_file: Callable[[FoundFile, IndexReport], None] | None = None,
+    timer: Callable[[], float] | None = None,
 ) -> IndexReport:
     return index_folders(
         roots if isinstance(roots, list) else [roots],
@@ -163,6 +165,7 @@ def run(
         settings=settings,
         clock=clock if clock is not None else FakeClock(),
         on_file=on_file,
+        timer=timer if timer is not None else time.perf_counter,
     )
 
 
@@ -977,3 +980,53 @@ def test_an_index_from_before_the_cap_is_capped_where_needed(
     report = run(root, conn, capped(settings, 2))
 
     assert (report.recapped, report.embedded, report.capped) == (1, 1, 1)
+
+
+# --- time per stage ---------------------------------------------------------------------------
+
+
+class StepTimer:
+    """Every reading of the timer is 1 second later than the one before."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        self.now += 1.0
+        return self.now
+
+
+def test_every_stage_is_timed_and_never_negative(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = run(root, conn, settings)
+
+    assert tuple(report.stage_seconds) == pipeline.STAGES
+    assert all(seconds >= 0 for seconds in report.stage_seconds.values())
+
+
+def test_stage_seconds_add_up_the_time_between_the_timer_readings(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = run(root, conn, settings, timer=StepTimer())
+
+    # With a timer that moves 1 s per reading, a stage's seconds are the number of times it ran:
+    # once per file for these, one scan for the folder.
+    assert report.stage_seconds["scan"] == 1.0
+    for stage in ("hash", "extract", "embed"):
+        assert report.stage_seconds[stage] == report.embedded == 4
+    assert report.stage_seconds["chunk"] == 2 * report.embedded  # chunking and the title fit
+    assert report.stage_seconds["db_write"] > 0
+    assert report.stage_seconds["vector_save"] > 0
+
+
+def test_a_run_with_nothing_changed_spends_no_time_embedding(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+
+    report = run(root, conn, settings, timer=StepTimer())
+
+    assert report.stage_seconds["embed"] == 0.0
+    assert report.stage_seconds["extract"] == report.stage_seconds["chunk"] == 0.0
+    assert report.stage_seconds["scan"] == 1.0

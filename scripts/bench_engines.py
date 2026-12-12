@@ -16,7 +16,10 @@ Run it from the repository root:
     uv run python scripts/bench_engines.py
     uv run python scripts/bench_engines.py --rounds 5 --threads 6
 
-A variant is ``<model>:torch`` or ``<model>:<onnx file in the model's repository>``. Missing
+A variant is ``<model>:torch`` or ``<model>:<onnx file in the model's repository>``. After an ONNX
+file, ``#all`` runs it with ``ORT_ENABLE_ALL`` graph optimization written out, and ``#saved`` with
+the optimized graph saved once to bench/ort-optimized/ and loaded from there with the optimizer off
+(``--ort`` adds these two for arctic-l int8 to the default variants). Missing
 models are downloaded (several GB for the defaults). Writes bench/engines.json and
 bench/engines.md (bench/ is ignored by git); the GitHub workflow bench-engines.yml runs it on
 GitHub's machines, another kind of CPU.
@@ -37,9 +40,10 @@ from typing import Any
 
 from bench_models import CORPUS, OUT, corpus_words, full_chunks
 
+from deepsearch.models import onnx
 from deepsearch.models.embedder import Embedder, Passage
-from deepsearch.models.onnx import OnnxEmbedder, download_onnx_model
-from deepsearch.models.registry import ModelError, get_model
+from deepsearch.models.onnx import OnnxEmbedder, SessionOptionsHook, download_onnx_model
+from deepsearch.models.registry import ModelError, ModelSpec, get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, download_model
 
 ARCTIC_L = "Snowflake/snowflake-arctic-embed-l-v2.0"
@@ -50,6 +54,12 @@ DEFAULT_VARIANTS = [
     f"{ARCTIC_M}:onnx/model.onnx",
     f"{ARCTIC_M}:onnx/model_int8.onnx",
 ]
+ARCTIC_L_INT8 = f"{ARCTIC_L}:onnx/model_int8.onnx"
+ORT_VARIANTS = [ARCTIC_L_INT8, f"{ARCTIC_L_INT8}#all", f"{ARCTIC_L_INT8}#saved"]
+"""arctic-l int8 with today's session options, with ``ORT_ENABLE_ALL``, and from a saved optimized
+graph."""
+OPTIMIZATIONS = ("default", "all", "saved")
+SAVED = OUT / "ort-optimized"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,21 +67,40 @@ class Variant:
     model: str
     engine: str
     """``torch``, or the ONNX file in the model's repository."""
+    optimization: str = "default"
+    """ONNX only: ``default`` (the library's settings), ``all`` (``ORT_ENABLE_ALL`` explicitly) or
+    ``saved`` (the optimized graph saved once, then loaded with the optimizer off)."""
 
     @classmethod
     def parse(cls, text: str) -> "Variant":
         model, colon, engine = text.rpartition(":")
+        engine, hash_sign, optimization = engine.partition("#")
+        if not hash_sign:
+            optimization = "default"
+        if optimization not in OPTIMIZATIONS:
+            raise ValueError(f"{text!r}: after # write one of {', '.join(OPTIMIZATIONS)}")
         if not colon or not model or not engine:
             raise ValueError(f"{text!r}: write <model>:torch or <model>:<onnx file>")
         if engine != "torch" and not engine.endswith(".onnx"):
             raise ValueError(f"{text!r}: the engine is torch or a .onnx file")
+        if engine == "torch" and optimization != "default":
+            raise ValueError(f"{text!r}: # settings are for ONNX files only")
         get_model(model)  # an unknown model fails here, before any work
-        return cls(model, engine)
+        return cls(model, engine, optimization)
+
+    @property
+    def text(self) -> str:
+        """The variant as ``parse`` reads it."""
+        suffix = "" if self.optimization == "default" else f"#{self.optimization}"
+        return f"{self.model}:{self.engine}{suffix}"
 
     @property
     def label(self) -> str:
         short = self.model.split("/")[-1]
-        return f"{short}, PyTorch" if self.engine == "torch" else f"{short}, ONNX {self.engine}"
+        if self.engine == "torch":
+            return f"{short}, PyTorch"
+        extra = "" if self.optimization == "default" else f" ({self.optimization} optimized)"
+        return f"{short}, ONNX {self.engine}{extra}"
 
 
 def load(variant: Variant, threads: int | None) -> Embedder:
@@ -85,10 +114,67 @@ def load(variant: Variant, threads: int | None) -> Embedder:
             download_model(spec)
             return SentenceTransformerEmbedder.load(spec, dims=dims, device="cpu", threads=threads)
     try:
-        return OnnxEmbedder.load(spec, onnx_file=variant.engine, dims=dims, threads=threads)
+        return load_onnx(variant, dims, threads)
     except ModelError:
         download_onnx_model(spec, variant.engine)
+        return load_onnx(variant, dims, threads)
+
+
+def enable_all(options: Any) -> None:
+    """Graph optimization at its highest level, set explicitly."""
+    import onnxruntime as ort
+
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+
+
+def load_onnx(variant: Variant, dims: int, threads: int | None) -> Embedder:
+    spec = get_model(variant.model)
+    if variant.optimization == "default":
         return OnnxEmbedder.load(spec, onnx_file=variant.engine, dims=dims, threads=threads)
+    if variant.optimization == "all":
+        return OnnxEmbedder.load(
+            spec, onnx_file=variant.engine, dims=dims, threads=threads, session_options=enable_all
+        )
+    # saved: the session writes the optimized graph when it is made, once; then it is loaded from
+    # that file with the optimizer off, as a program that ships the optimized file would.
+    saved = SAVED / f"{variant.model.split('/')[-1]}-{Path(variant.engine).name}"
+    if not saved.is_file():
+        SAVED.mkdir(parents=True, exist_ok=True)
+
+        def write_optimized(options: Any) -> None:
+            enable_all(options)
+            options.optimized_model_filepath = str(saved)
+
+        OnnxEmbedder.load(
+            spec,
+            onnx_file=variant.engine,
+            dims=dims,
+            threads=threads,
+            session_options=write_optimized,
+        )
+
+    def load_saved(options: Any) -> None:
+        import onnxruntime as ort
+
+        options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+
+    return load_from_file(spec, variant, saved, dims, threads, load_saved)
+
+
+def load_from_file(
+    spec: ModelSpec,
+    variant: Variant,
+    path: Path,
+    dims: int,
+    threads: int | None,
+    hook: SessionOptionsHook,
+) -> Embedder:
+    """The model's tokenizer and pooling from the cache, its network from ``path``."""
+    folder = onnx._local_folder(spec, variant.engine)
+    session = onnx._session(spec, path, threads, hook)
+    tokenizer = onnx._tokenizer(spec, folder)
+    pooling = onnx._pooling(spec, folder / onnx.POOLING_FILE)
+    return OnnxEmbedder(spec, session, tokenizer, pooling=pooling, dims=dims)
 
 
 def measure(variant: Variant, *, chunks: int, tokens: int, threads: int | None) -> dict[str, Any]:
@@ -108,7 +194,7 @@ def run_one_process(variant: Variant, args: argparse.Namespace) -> dict[str, Any
         sys.executable,
         str(Path(__file__).resolve()),
         "--one",
-        f"{variant.model}:{variant.engine}",
+        variant.text,
         "--chunks",
         str(args.chunks),
         "--tokens",
@@ -198,7 +284,12 @@ def cpu_name() -> str:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--variants", nargs="*", default=DEFAULT_VARIANTS)
+    parser.add_argument("--variants", nargs="*", default=None)
+    parser.add_argument(
+        "--ort",
+        action="store_true",
+        help="only arctic-l int8 with today's, ORT_ENABLE_ALL and saved-graph session options",
+    )
     parser.add_argument("--rounds", type=int, default=3, help="turns per variant")
     parser.add_argument("--chunks", type=int, default=32, help="chunks per round")
     parser.add_argument("--tokens", type=int, default=400, help="tokens per chunk")
@@ -212,7 +303,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.write(json.dumps(result) + "\n")
         return
 
-    variants = [Variant.parse(text) for text in args.variants]
+    chosen = args.variants or (ORT_VARIANTS if args.ort else DEFAULT_VARIANTS)
+    variants = [Variant.parse(text) for text in chosen]
     threads = "library default" if args.threads is None else str(args.threads)
     machine = f"{cpu_name()}, {os.cpu_count()} logical CPUs, {platform.system()}, threads {threads}"
     rounds: dict[Variant, list[dict[str, Any]]] = {variant: [] for variant in variants}

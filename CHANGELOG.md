@@ -8,6 +8,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 Phase 3: hybrid search (in progress).
 
 ### Added
+- **Indexing profile:** `deepsearch index --profile` shows seconds per stage. On the test corpus,
+  embedding is 94-98% of indexing time. `scripts/bench_engines.py --ort` compares ONNX Runtime
+  graph optimization settings; none was measurably faster, so nothing changed.
 - **Keyword index** (`store/keywords.py`, schema version 4): an SQLite FTS5 table with the
   normalized words of every chunk, including the long-file chunks kept without a vector. It is
   contentless (no second copy of the text), written and deleted in the same transaction as the

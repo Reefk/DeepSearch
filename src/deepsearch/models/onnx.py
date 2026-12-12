@@ -23,7 +23,7 @@ onnxruntime and transformers are imported only when a model is loaded.
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -36,6 +36,9 @@ from deepsearch.models.registry import ModelError, ModelSpec
 log = logging.getLogger(__name__)
 
 Pooling = Literal["cls", "mean"]
+SessionOptionsHook = Callable[[Any], None]
+"""Changes an ``onnxruntime.SessionOptions`` before the session is made (the benchmark script
+tries other graph optimization settings); ``None`` keeps our settings."""
 
 DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
 INSTALL_HINT = "ONNX Runtime is missing: install the dependencies again with `uv sync`."
@@ -119,10 +122,11 @@ class OnnxEmbedder:
         dims: int | None = None,
         threads: int | None = None,
         batch_size: int = 32,
+        session_options: SessionOptionsHook | None = None,
     ) -> "OnnxEmbedder":
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
         folder = _local_folder(spec, onnx_file)
-        session = _session(spec, folder / onnx_file, threads)
+        session = _session(spec, folder / onnx_file, threads, session_options)
         tokenizer = _tokenizer(spec, folder)
         pooling = _pooling(spec, folder / POOLING_FILE)
         log.info("Loaded %s at %s with ONNX Runtime (%s)", spec.name, spec.revision[:7], onnx_file)
@@ -228,7 +232,9 @@ def _local_folder(spec: ModelSpec, onnx_file: str) -> Path:
     return folder
 
 
-def _session(spec: ModelSpec, path: Path, threads: int | None) -> Session:
+def _session(
+    spec: ModelSpec, path: Path, threads: int | None, hook: SessionOptionsHook | None = None
+) -> Session:
     try:
         import onnxruntime as ort
     except ImportError as exc:
@@ -241,6 +247,8 @@ def _session(spec: ModelSpec, path: Path, threads: int | None) -> Session:
     # a search 3-6x slower: 450-860 ms against 115-135 ms per query on the dev laptop, with any
     # thread count. Indexing speed was the same either way (2026-12-11).
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    if hook is not None:
+        hook(options)
     try:
         # The CPU everywhere (ROADMAP: runs on ordinary PCs); a GPU can be added as an option.
         return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])

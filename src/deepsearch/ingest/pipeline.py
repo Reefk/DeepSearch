@@ -43,7 +43,8 @@ import logging
 import sqlite3
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -88,6 +89,12 @@ SPECIAL_TOKENS = 2
 model's limit counts them too."""
 
 
+STAGES = ("scan", "hash", "extract", "chunk", "embed", "db_write", "vector_save")
+"""The parts of a run that are timed (``IndexReport.stage_seconds``): listing the folders, hashing,
+reading the files, cutting them into chunks (the tokenizer), embedding, writing the database, and
+adding to / saving the vector index."""
+
+
 class IndexingError(Exception):
     """The run can't start: the settings don't fit the model."""
 
@@ -130,6 +137,8 @@ class IndexReport:
     """Folders that couldn't be reached: their files were left as they were."""
     skipped: Counter[SkipReason] = field(default_factory=Counter[SkipReason])
     """What the scanner left out, by reason."""
+    stage_seconds: dict[str, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
+    """Wall-clock seconds spent in each of :data:`STAGES`, added up over the run."""
 
 
 def index_folders(
@@ -140,13 +149,15 @@ def index_folders(
     settings: Settings,
     clock: Callable[[], float] = time.monotonic,
     on_file: Callable[[FoundFile, IndexReport], None] | None = None,
+    timer: Callable[[], float] = time.perf_counter,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
     ``conn`` is an open index database (:func:`deepsearch.store.db.connect`). ``clock`` (seconds)
-    times the saves; ``on_file`` is called after each file, e.g. to show progress.
+    times the saves; ``on_file`` is called after each file, e.g. to show progress; ``timer``
+    (seconds) times the stages in ``IndexReport.stage_seconds``.
     """
-    return _Run(conn, embedder, settings, clock, on_file).run(roots)
+    return _Run(conn, embedder, settings, clock, on_file, timer).run(roots)
 
 
 class _Run:
@@ -157,7 +168,9 @@ class _Run:
         settings: Settings,
         clock: Callable[[], float],
         on_file: Callable[[FoundFile, IndexReport], None] | None,
+        timer: Callable[[], float] = time.perf_counter,
     ) -> None:
+        self._timer = timer
         self._conn = conn
         self._embedder = embedder
         self._settings = settings
@@ -177,12 +190,22 @@ class _Run:
         even while its content is still ``pending``."""
         self.report = IndexReport()
 
+    @contextmanager
+    def _timed(self, stage: str) -> Iterator[None]:
+        """Add the time spent inside the block to ``stage`` (also when it raises)."""
+        start = self._timer()
+        try:
+            yield
+        finally:
+            self.report.stage_seconds[stage] += self._timer() - start
+
     def run(self, roots: Sequence[Path]) -> IndexReport:
         _check_chunk_size(self._embedder, self._settings)
         self._index = self._open_index()
         self._repair()
         self._check_cap()
-        records = catalog.file_records(self._conn)
+        with self._timed("db_write"):
+            records = catalog.file_records(self._conn)
         seen: set[str] = set()
         scanned: list[Path] = []
         online_only_folders: list[Path] = []
@@ -199,9 +222,10 @@ class _Run:
         try:
             for root in outermost_roots(roots):
                 try:
-                    found_files = list(
-                        scan([root], self._rules, self.report.skipped, keep_online_only)
-                    )
+                    with self._timed("scan"):
+                        found_files = list(
+                            scan([root], self._rules, self.report.skipped, keep_online_only)
+                        )
                 except NotADirectoryError:
                     self._missing(root)
                     continue
@@ -237,6 +261,12 @@ class _Run:
             self.report.failed,
             self.report.deleted,
             self.report.saves,
+        )
+        log.debug(
+            "Seconds per stage: %s",
+            ", ".join(
+                f"{stage} {seconds:.2f}" for stage, seconds in self.report.stage_seconds.items()
+            ),
         )
         return self.report
 
@@ -281,7 +311,8 @@ class _Run:
         chunk_ids, content_ids = catalog.indexed_chunks(self._conn)
         without_vectors = np.unique(content_ids[~np.isin(chunk_ids, in_index)])
         if without_vectors.size:
-            self.report.repaired = catalog.mark_pending(self._conn, without_vectors.tolist())
+            with self._timed("db_write"):
+                self.report.repaired = catalog.mark_pending(self._conn, without_vectors.tolist())
             if self._fresh_reason is not None:
                 self.report.redo_all = self._fresh_reason
             log.warning(
@@ -296,8 +327,9 @@ class _Run:
         stored = get_meta(self._conn, CAP_KEY) or CAP_NONE
         if stored != wanted:
             caps = [int(value) for value in (stored, wanted) if value != CAP_NONE]
-            affected = catalog.contents_longer_than(self._conn, min(caps))
-            self.report.recapped = catalog.mark_pending(self._conn, affected)
+            with self._timed("db_write"):
+                affected = catalog.contents_longer_than(self._conn, min(caps))
+                self.report.recapped = catalog.mark_pending(self._conn, affected)
             if self.report.recapped:
                 log.warning(
                     "%d long files will be embedded again: the cap on chunks per file changed",
@@ -315,15 +347,18 @@ class _Run:
             self.report.unchanged += 1
             return
         try:
-            content_hash = _sha256(found.path)
+            with self._timed("hash"):
+                content_hash = _sha256(found.path)
         except OSError as exc:
             self._fail(_facts(found, None), f"Can't read the file: {exc.strerror or exc}")
             return
         if done is not None and done.content_hash == content_hash:
-            catalog.update_stat(self._conn, done.id, found.size, found.mtime_ns)
+            with self._timed("db_write"):
+                catalog.update_stat(self._conn, done.id, found.size, found.mtime_ns)
             self.report.touched += 1
             return
-        stored = catalog.find_content(self._conn, content_hash, other_than=str(found.path))
+        with self._timed("db_write"):
+            stored = catalog.find_content(self._conn, content_hash, other_than=str(found.path))
         # A pending content from an earlier run is unfinished: it is read and embedded again.
         if stored is not None and (
             stored.status is not FileStatus.PENDING or content_hash in self._written
@@ -334,7 +369,8 @@ class _Run:
 
     def _share(self, found: FoundFile, content_hash: str, content_id: int) -> None:
         """Store a copy of a stored content: no reading, no embedding (ADR-016)."""
-        written = catalog.link_file(self._conn, _facts(found, content_hash), content_id)
+        with self._timed("db_write"):
+            written = catalog.link_file(self._conn, _facts(found, content_hash), content_id)
         self._forget(written.removed_chunk_ids)
         if written.status is FileStatus.PENDING:  # marked indexed with its content, at the save
             self._unsaved.append(written.file_id)
@@ -343,12 +379,15 @@ class _Run:
     def _embed_file(self, found: FoundFile, content_hash: str) -> None:
         facts = _facts(found, content_hash)
         try:
-            chunks = chunk_segments(
-                extract(found.path),
-                self._embedder.count_tokens,
-                max_tokens=self._settings.chunking.max_tokens,
-                overlap_tokens=self._settings.chunking.overlap_tokens,
-            )
+            with self._timed("extract"):
+                segments = extract(found.path)  # a list: the file is fully read here
+            with self._timed("chunk"):
+                chunks = chunk_segments(
+                    segments,
+                    self._embedder.count_tokens,
+                    max_tokens=self._settings.chunking.max_tokens,
+                    overlap_tokens=self._settings.chunking.overlap_tokens,
+                )
         except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
             self._fail(facts, _describe(exc))
             return
@@ -356,23 +395,29 @@ class _Run:
         embedded = chunks if cap is None else chunks[:cap]  # the rest: keyword search only
         vectors = None
         if chunks:
-            title = _fit_title(name_and_folder(found.path, found.root), chunks[0], self._embedder)
+            with self._timed("chunk"):  # the tokenizer again
+                title = _fit_title(
+                    name_and_folder(found.path, found.root), chunks[0], self._embedder
+                )
             passages = [
                 Passage(chunk.text, title if ordinal == 0 else None)
                 for ordinal, chunk in enumerate(embedded)
             ]
-            vectors = self._embedder.embed_documents(passages)
+            with self._timed("embed"):
+                vectors = self._embedder.embed_documents(passages)
         rows = [
             _new_chunk(chunk, vector=ordinal < len(embedded))
             for ordinal, chunk in enumerate(chunks)
         ]
-        written = catalog.write_file(self._conn, facts, rows)
+        with self._timed("db_write"):
+            written = catalog.write_file(self._conn, facts, rows)
         self._written.add(content_hash)
         self._forget(written.removed_chunk_ids)
         if vectors is None:
             self.report.empty += 1
             return
-        self._index.add(written.chunk_ids[: len(embedded)], vectors)
+        with self._timed("vector_save"):
+            self._index.add(written.chunk_ids[: len(embedded)], vectors)
         self._mark_dirty()
         self._unsaved.append(written.file_id)
         self.report.embedded += 1
@@ -383,7 +428,8 @@ class _Run:
 
     def _fail(self, facts: FileFacts, error: str) -> None:
         log.warning("Can't index %s: %s", facts.path, error)
-        written = catalog.write_failure(self._conn, facts, error)
+        with self._timed("db_write"):
+            written = catalog.write_failure(self._conn, facts, error)
         self._forget(written.removed_chunk_ids)
         self.report.failed += 1
 
@@ -404,7 +450,9 @@ class _Run:
             and not any(is_within(Path(path), folder) for folder in online_only_folders)
         ]
         if gone:
-            self._forget(catalog.delete_files(self._conn, gone))
+            with self._timed("db_write"):
+                removed = catalog.delete_files(self._conn, gone)
+            self._forget(removed)
             self.report.deleted = len(gone)
 
     def _missing(self, root: Path) -> None:
@@ -413,7 +461,8 @@ class _Run:
 
     def _forget(self, chunk_ids: Sequence[int]) -> int:
         """Remove these chunks' vectors from the index in memory. Returns how many were there."""
-        removed = self._index.remove(chunk_ids) if chunk_ids else 0
+        with self._timed("vector_save"):
+            removed = self._index.remove(chunk_ids) if chunk_ids else 0
         if removed:
             self._mark_dirty()
         return removed
@@ -430,11 +479,13 @@ class _Run:
     def _save(self) -> None:
         """Write the index file if it changed, then mark the files it now holds ``indexed``."""
         if self._dirty_since is not None:
-            self._index.save(self._path)
+            with self._timed("vector_save"):
+                self._index.save(self._path)
             self._dirty_since = None
             self.report.saves += 1
         if self._unsaved:
-            catalog.mark_indexed(self._conn, self._unsaved, self._embedder.spec.name)
+            with self._timed("db_write"):
+                catalog.mark_indexed(self._conn, self._unsaved, self._embedder.spec.name)
             self._unsaved = []
 
 

@@ -132,6 +132,20 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     return lines
 
 
+def profile(report: IndexReport) -> list[Text]:
+    """``deepsearch index --profile``: seconds per stage and its share of the total, then speed."""
+    total = sum(report.stage_seconds.values())
+    lines = [Text("Time per stage:", style="bold")]
+    for stage, seconds in report.stage_seconds.items():
+        share = seconds / total * 100 if total > 0 else 0.0
+        lines.append(Text(f"  {stage:<12} {seconds:>9.2f} s  {share:>5.1f} %"))
+    lines.append(Text(f"  {'total':<12} {total:>9.2f} s"))
+    embed = report.stage_seconds.get("embed", 0.0)
+    speed = f"{report.chunks / embed:.2f}" if embed > 0 else "-"
+    lines.append(Text(f"{report.chunks:,} chunks embedded, {speed} chunks/s while embedding."))
+    return lines
+
+
 COPIES_SHOWN = 3
 """Other locations of a result (copies, ADR-016) listed in full; the rest are counted."""
 

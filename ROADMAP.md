@@ -569,6 +569,14 @@ Python) and adopted only if it helps.
   Plus one cheap check with `scripts/bench_engines.py` (approved by the owner 2026-12-12;
   research 2026-12-12): ONNX Runtime's graph optimization level and a saved optimized
   model, against today's int8 file. No quality risk; kept only if measurably faster.
+  **Built 2026-12-12:** `deepsearch index --profile` prints seconds per stage (scan, hash, extract,
+  chunk, embed, db_write, vector_save). CI corpus (100 files, 144 chunks, i7-13620H): embedding is
+  **94% (e5-small, 33 s) and 98% (arctic-l ONNX int8, 55 s)** of the time; the other six stages
+  together are under 6%, so the double tokenizing is ~1-2% and not worth fixing on its own.
+  ORT check (3 rounds, 32 chunks of 400 tokens): today's options 2.10 chunks/s, `ORT_ENABLE_ALL`
+  2.15, saved optimized graph 2.12 (and 4 s slower to load): inside the noise, so **not adopted**;
+  the bench variants (`#all`, `#saved`, `--ort`) stay for re-checks. Still to run: the owner's two
+  real folders (into a throwaway storage).
 - [ ] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
   lowercasing, accent folding, and optionally Snowball stemming and stopwords (decided by measurement).

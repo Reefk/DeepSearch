@@ -243,3 +243,22 @@ def test_stats_say_how_many_failed_files_are_listed() -> None:
     assert lines[2] == "Model         none yet"
     assert lines[6] == "Last indexed  never"
     assert lines[7:] == ["Failed files (first 1 of 25):", "  C:/a.docx  broken"]
+
+
+def test_the_profile_shows_each_stage_with_its_share_and_the_speed() -> None:
+    report = IndexReport(chunks=30, stage_seconds={"scan": 1.0, "embed": 6.0, "db_write": 3.0})
+
+    lines = plain(output.profile(report))
+
+    assert lines[0] == "Time per stage:"
+    assert any(line.startswith("  embed") and "60.0 %" in line for line in lines)
+    assert any(line.startswith("  scan") and "10.0 %" in line for line in lines)
+    assert any(line.startswith("  total") and "10.00 s" in line for line in lines)
+    assert lines[-1] == "30 chunks embedded, 5.00 chunks/s while embedding."
+
+
+def test_the_profile_of_a_run_that_embedded_nothing_has_no_speed() -> None:
+    lines = plain(output.profile(IndexReport()))
+
+    assert any("0.0 %" in line for line in lines)  # no division by zero
+    assert lines[-1] == "0 chunks embedded, - chunks/s while embedding."

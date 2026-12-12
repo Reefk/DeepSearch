@@ -5,8 +5,9 @@ import sqlite3
 
 from deepsearch.core.config import SearchSettings, Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
-from deepsearch.search.hybrid import MEANING, WORDS, HybridSearch, Searcher
+from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
 
@@ -17,7 +18,11 @@ def needs_model(search: SearchSettings) -> bool:
 
 
 def make_fusion(search: SearchSettings) -> Fusion:
-    weights = {MEANING: 1 - search.lexical_weight, WORDS: search.lexical_weight}
+    weights = {
+        MEANING: 1 - search.lexical_weight,
+        WORDS: search.lexical_weight,
+        NAME: search.name_weight,
+    }
     if search.fusion == "zscore":
         return ZScore(weights=weights)
     if search.fusion == "linear":
@@ -27,18 +32,24 @@ def make_fusion(search: SearchSettings) -> Fusion:
 
 def describe(search: SearchSettings) -> str:
     """For reports: ``semantic``, ``lexical``, ``hybrid (rrf)`` or ``hybrid (zscore, words
-    0.15)``."""
-    if search.mode != "hybrid":
-        return search.mode
-    if search.fusion == "rrf":
-        return "hybrid (rrf)"
-    return f"hybrid ({search.fusion}, words {search.lexical_weight:g})"
+    0.15, name 0.15)``; ``, no names`` when name search is off."""
+    if search.mode == "semantic":
+        return "semantic"
+    if search.mode == "lexical":
+        text = "lexical"
+    elif search.fusion == "rrf":
+        text = "hybrid (rrf)"
+    else:
+        names = f", name {search.name_weight:g}" if search.names else ""
+        text = f"hybrid ({search.fusion}, words {search.lexical_weight:g}{names})"
+    return text if search.names else f"{text}, no names"
 
 
 def vector_index_kind(searcher: Searcher) -> str:
     """Which vector index the search opened: ``exact``, ``hnsw``, or ``none`` for keyword search."""
     if isinstance(searcher, HybridSearch):
-        searcher = searcher.meaning
+        meaning = searcher.meaning
+        return meaning.vector_index_kind if isinstance(meaning, SemanticSearch) else "none"
     return searcher.vector_index_kind if isinstance(searcher, SemanticSearch) else "none"
 
 
@@ -51,11 +62,16 @@ def open_search(
     meaning.
     """
     search = settings.search
-    if search.mode == "lexical":
-        return LexicalSearch(conn)
-    if embedder is None:
-        raise ValueError(f"{search.mode} search needs the embedding model")
-    meaning = SemanticSearch.open(conn, embedder, settings)
-    if search.mode == "semantic":
-        return meaning
-    return HybridSearch(meaning, LexicalSearch(conn), make_fusion(search), depth=search.depth)
+    searchers: dict[str, Searcher] = {}
+    if search.mode != "lexical":
+        if embedder is None:
+            raise ValueError(f"{search.mode} search needs the embedding model")
+        searchers[MEANING] = SemanticSearch.open(conn, embedder, settings)
+        if search.mode == "semantic":
+            return searchers[MEANING]
+    searchers[WORDS] = LexicalSearch(conn)
+    if search.names:
+        searchers[NAME] = NameSearch(conn)
+    if len(searchers) == 1:
+        return searchers[WORDS]
+    return HybridSearch(searchers, make_fusion(search), depth=search.depth)

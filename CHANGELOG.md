@@ -8,6 +8,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 Phase 3: hybrid search (in progress).
 
 ### Added
+- **Name search** (schema version 5): every file's name, extension and closest folders are
+  searchable by words, and its name by 3-letter pieces (FTS5 `trigram`), so `budgt` finds
+  `budget_2024.xlsx`. An exact or starts-with name match gets a bonus. Lexical and hybrid search
+  include a `name` list (`search.names`, `search.name_weight`). Files gain a `name_only` status
+  for files whose text isn't read.
 - **Snippets with marked words:** each result shows the ~250 characters of its best chunk with
   the most query words, marked through the same normalizer as the keyword index. Hybrid results
   say which searches found them (`meaning`, `words` or `meaning + words`).

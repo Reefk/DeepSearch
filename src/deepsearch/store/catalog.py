@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from deepsearch.store import keywords
+from deepsearch.store import keywords, name_index
 from deepsearch.store.db import StoreError, get_meta, transaction
 
 ChunkIds = npt.NDArray[np.int64]
@@ -50,6 +50,9 @@ class FileStatus(StrEnum):
     """No text found, e.g. a scanned PDF (Phase 10 adds OCR)."""
     FAILED = "failed"
     """Couldn't be read; ``error`` says why. Tried again only when the file changes."""
+    NAME_ONLY = "name_only"
+    """Its text isn't read (unsupported type, too large, online-only): found by its name only
+    (Phase 3)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -342,6 +345,18 @@ def write_failure(conn: sqlite3.Connection, file: FileFacts, error: str) -> Writ
     return WrittenFile(file_id, FileStatus.FAILED, removed, [])
 
 
+def write_name_only(conn: sqlite3.Connection, file: FileFacts) -> WrittenFile:
+    """Keep a file by its name only: its text isn't read (unsupported type, too large,
+    online-only). Drops what was stored for it before, as for a failure."""
+    with transaction(conn):
+        previous = _content_of(conn, file.path)
+        file_id = _upsert(
+            conn, file, FileStatus.NAME_ONLY, error=None, indexed_at=None, content_id=None
+        )
+        removed = _release(conn, previous)
+    return WrittenFile(file_id, FileStatus.NAME_ONLY, removed, [])
+
+
 def update_stat(conn: sqlite3.Connection, file_id: int, size: int, mtime_ns: int) -> None:
     """A file was touched (new modification time) but its content is the same: remember the new
     values, so it isn't read again next time, and redo nothing."""
@@ -394,6 +409,7 @@ def delete_files(conn: sqlite3.Connection, file_ids: Sequence[int]) -> list[int]
             conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
             if row is not None:
                 removed.extend(_release(conn, row[0]))
+        name_index.remove(conn, file_ids)
     return removed
 
 
@@ -447,7 +463,9 @@ def _upsert(
     content_id: int | None,
     embed_model: str | None = None,
 ) -> int:
-    """Insert the file, or update it if its path is known. Returns its id, which never changes."""
+    """Insert the file, or update it if its path is known. Returns its id, which never changes.
+    A new file is added to the name index (its path, so its name, never changes)."""
+    known = conn.execute("SELECT 1 FROM files WHERE path = ?", (file.path,)).fetchone()
     cursor = conn.execute(
         "INSERT INTO files (path, ext, category, size, mtime_ns, content_hash, lang, status,"
         " error, indexed_at, embed_model, content_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -472,7 +490,10 @@ def _upsert(
             content_id,
         ),
     )
-    return _returned_id(cursor)
+    file_id = _returned_id(cursor)
+    if known is None:
+        name_index.add(conn, [(file_id, file.path)])
+    return file_id
 
 
 def _content_of(conn: sqlite3.Connection, path: str) -> int | None:

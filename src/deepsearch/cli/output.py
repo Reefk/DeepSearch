@@ -15,6 +15,7 @@ from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.scanner import FoundFile
+from deepsearch.search.by_name import NAME_LOCATOR
 from deepsearch.search.results import FileHit
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 from deepsearch.store.maintenance import Compacted
@@ -29,7 +30,10 @@ _NAME_CHARS = 50
 
 
 def locator(kind: str, start: int, end: int) -> str:
-    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"."""
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"; "name only" for a file found by
+    its name that has no text to show."""
+    if kind == NAME_LOCATOR:
+        return "name only"
     if start == end:
         return f"{kind} {start}"
     return f"{_PLURALS.get(kind, kind)} {start}-{end}"
@@ -220,8 +224,14 @@ def hits(results: Sequence[FileHit], query: str = "") -> list[Text]:
         if len(hit.also_at) > COPIES_SHOWN:
             more = len(hit.also_at) - COPIES_SHOWN
             lines.append(Text(f"    and {more:,} more {'copy' if more == 1 else 'copies'}", "dim"))
-        lines.append(_snippet_line(hit.text, query))
+        if hit.text:  # a file found only by its name has no text to show
+            lines.append(_snippet_line(hit.text, query))
     return lines
+
+
+def _name_only(count: int) -> str:
+    """The stats' note on files kept by name only (their text isn't read), when there are any."""
+    return f" · {count:,} by name only" if count else ""
 
 
 def _snippet_line(text: str, query: str) -> Text:
@@ -253,7 +263,8 @@ def stats(
         (
             "Files",
             f"{files[FileStatus.INDEXED]:,} indexed · {files[FileStatus.PENDING]:,} waiting · "
-            f"{files[FileStatus.EMPTY]:,} with no text · {files[FileStatus.FAILED]:,} failed",
+            f"{files[FileStatus.EMPTY]:,} with no text · {files[FileStatus.FAILED]:,} failed"
+            + _name_only(files[FileStatus.NAME_ONLY]),
         ),
         ("Chunks", _chunks(summary) + _shared(summary.copies)),
         ("Indexed files", f"{size(summary.indexed_bytes)} on disk"),

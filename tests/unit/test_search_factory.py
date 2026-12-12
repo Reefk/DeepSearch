@@ -58,7 +58,7 @@ def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
     made = factory.make_fusion(SearchSettings(fusion="zscore", lexical_weight=0.25))
 
     assert isinstance(made, ZScore)
-    assert dict(made.weights) == {"meaning": 0.75, "words": 0.25}
+    assert dict(made.weights) == {"meaning": 0.75, "words": 0.25, "name": 0.15}
 
 
 @pytest.mark.parametrize(
@@ -67,7 +67,12 @@ def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
         ({"mode": "semantic"}, "semantic"),
         ({"mode": "lexical"}, "lexical"),
         ({"mode": "hybrid"}, "hybrid (rrf)"),
-        ({"mode": "hybrid", "fusion": "zscore"}, "hybrid (zscore, words 0.15)"),
+        ({"mode": "hybrid", "fusion": "zscore"}, "hybrid (zscore, words 0.15, name 0.15)"),
+        ({"mode": "lexical", "names": False}, "lexical, no names"),
+        (
+            {"mode": "hybrid", "fusion": "linear", "names": False},
+            "hybrid (linear, words 0.15), no names",
+        ),
     ],
 )
 def test_reports_describe_the_search(search: dict[str, object], text: str) -> None:
@@ -82,7 +87,7 @@ def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settin
     hybrid = factory.open_search(conn, with_search(settings, mode="hybrid"), embedder)
 
     assert isinstance(semantic, SemanticSearch)
-    assert isinstance(lexical, LexicalSearch)
+    assert isinstance(lexical, HybridSearch)  # words and names, fused
     assert isinstance(hybrid, HybridSearch)
     assert [factory.vector_index_kind(s) for s in (semantic, lexical, hybrid)] == [
         "exact",
@@ -91,7 +96,16 @@ def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settin
     ]
     (hit,) = lexical.search("basil")
     assert hit.path.endswith("soup.txt")
+    assert lexical.search("soup")[0].matched_by == ("words", "name")
     assert hybrid.search("basil")[0].matched_by == ("meaning", "words")
+
+
+def test_without_names_lexical_search_is_keyword_search_alone(
+    conn: sqlite3.Connection, settings: Settings
+) -> None:
+    lexical = factory.open_search(conn, with_search(settings, mode="lexical", names=False), None)
+
+    assert isinstance(lexical, LexicalSearch)
 
 
 def test_meaning_search_without_the_model_is_refused(

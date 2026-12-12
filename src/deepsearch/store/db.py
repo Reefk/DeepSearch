@@ -2,7 +2,9 @@
 
 The schema is ``schema.sql`` (version 1) and the migrations after it (``migration_2.sql``: files
 with the same content share their chunks, ADR-016; ``migration_3.sql``: chunks kept without a
-vector, ADR-004 amendment; migration 4: the keyword index, :mod:`deepsearch.store.keywords`). A
+vector, ADR-004 amendment; migration 4: the keyword index, :mod:`deepsearch.store.keywords`;
+migration 5: files kept by name only, ``migration_5.sql``, and the name index,
+:mod:`deepsearch.store.name_index`). A
 later change is added as a new migration, never by editing a released one;
 ``meta.schema_version`` records how far a database has been upgraded. A migration is SQL, or a
 Python function when it needs more than SQL (migration 4 normalizes the stored text).
@@ -37,6 +39,13 @@ def _migration_4(conn: sqlite3.Connection) -> None:
     keywords.create_and_fill(conn)
 
 
+def _migration_5(conn: sqlite3.Connection) -> None:
+    from deepsearch.store import name_index  # imported here: it uses this module too
+
+    conn.executescript(_read_sql("migration_5.sql"))
+    name_index.create_and_fill(conn)
+
+
 Migration = str | Callable[[sqlite3.Connection], None]
 """One upgrade step: an SQL script, or a function given the connection (inside the step's
 transaction)."""
@@ -46,6 +55,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     _read_sql("migration_2.sql"),
     _read_sql("migration_3.sql"),
     _migration_4,
+    _migration_5,
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 
@@ -71,6 +81,9 @@ def connect(path: Path) -> sqlite3.Connection:
         from deepsearch.store import keywords  # imported here: keywords itself uses this module
 
         keywords.ensure_current(conn)
+        from deepsearch.store import name_index
+
+        name_index.ensure_current(conn)
     except sqlite3.DatabaseError as exc:
         conn.close()
         raise StoreError(f"Can't open the index database {path}: {exc}") from exc

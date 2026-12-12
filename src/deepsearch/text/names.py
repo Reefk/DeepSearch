@@ -42,6 +42,26 @@ def name_and_folder(path: PurePath, root: PurePath) -> str:
     return f"{name} ({folder})" if name else folder
 
 
+NAME_INDEX_FOLDERS = 2
+"""Folders kept in the name index: the closest ones name the topic (``Finance/2024``); the ones
+near the drive (``Users``, ``Desktop``) would match almost every file."""
+
+
+def name_words(path: PurePath) -> str:
+    """What the name index searches by words (Phase 3): the cleaned name, the extension and the
+    closest folders. ``C:/Docs/Finance/Q3_budget.xlsx`` → ``Q3 budget xlsx Docs Finance``."""
+    inside = path.parent.parts[1:] if path.anchor else path.parent.parts  # not the drive (C:\)
+    folders = [clean_name(part) for part in inside[-NAME_INDEX_FOLDERS:]]
+    parts = [clean_name(path.stem), path.suffix.lstrip("."), *folders]
+    return " ".join(part for part in parts if part)
+
+
+def bare_name(path: PurePath) -> str:
+    """The cleaned name without its extension: what typos and exact matches are checked
+    against. ``Q3_budget-final.pdf`` → ``Q3 budget final``."""
+    return clean_name(path.stem)
+
+
 def _split_camel_case(text: str) -> str:
     """Put a space where a lower-case letter meets an upper-case one (``myFile``), and before the
     last capital of an acronym followed by a word (``HTTPServer`` → ``HTTP Server``, but

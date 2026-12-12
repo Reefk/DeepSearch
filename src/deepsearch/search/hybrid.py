@@ -1,11 +1,13 @@
-"""Hybrid search: meaning search and keyword search, combined by a :class:`Fusion` (Phase 3).
+"""Hybrid search: several searches, combined by a :class:`Fusion` (Phase 3).
 
 Each search returns its best :data:`DEPTH` files (or ``top``, if more are asked for), and the
 fusion ranks them together. Meaning search finds "the bill from November" when the file says
-"invoice"; keyword search finds ``INV-2024-11`` exactly. Together each covers the other's misses.
+"invoice"; keyword search finds ``INV-2024-11`` exactly; name search finds
+``Invoice_November.pdf`` from "invoice nov", even a zip whose text can't be read. Together each
+covers the others' misses.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from deepsearch.search.fusion import Fusion
@@ -17,29 +19,34 @@ deeper list costs time and rarely changes the top 10)."""
 
 MEANING = "meaning"
 WORDS = "words"
+NAME = "name"
 
 
 class Searcher(Protocol):
-    """Anything that ranks files for a query: meaning, keyword or hybrid search."""
+    """Anything that ranks files for a query: meaning, keyword, name or hybrid search."""
 
     def search(self, query: str, top: int = 10) -> list[FileHit]: ...
 
 
 class HybridSearch:
+    """Searches given by name (:data:`MEANING`, :data:`WORDS`, :data:`NAME`), fused into one
+    list; each result says which of them found it."""
+
     def __init__(
-        self, meaning: Searcher, words: Searcher, fusion: Fusion, *, depth: int = DEPTH
+        self, searchers: Mapping[str, Searcher], fusion: Fusion, *, depth: int = DEPTH
     ) -> None:
+        if not searchers:
+            raise ValueError("hybrid search needs at least one search")
         if depth < 1:
             raise ValueError(f"depth must be at least 1, got {depth}")
-        self._meaning = meaning
-        self._words = words
+        self._searchers = dict(searchers)
         self._fusion = fusion
         self._depth = depth
 
     @property
-    def meaning(self) -> Searcher:
-        """The meaning search inside (reports name its vector index)."""
-        return self._meaning
+    def meaning(self) -> Searcher | None:
+        """The meaning search inside, if any (reports name its vector index)."""
+        return self._searchers.get(MEANING)
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
@@ -47,7 +54,6 @@ class HybridSearch:
             raise ValueError(f"top must be at least 1, got {top}")
         depth = max(self._depth, top)
         lists: dict[str, Sequence[FileHit]] = {
-            MEANING: self._meaning.search(query, depth),
-            WORDS: self._words.search(query, depth),
+            name: searcher.search(query, depth) for name, searcher in self._searchers.items()
         }
         return self._fusion.fuse(lists)[:top]

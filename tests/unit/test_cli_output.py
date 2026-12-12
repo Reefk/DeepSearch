@@ -310,3 +310,37 @@ def test_a_hybrid_hit_says_which_searches_found_it() -> None:
     hit = FileHit("C:/a.txt", 0.03, 1, "line", 1, 1, "text", matched_by=("meaning", "words"))
 
     assert plain(output.hits([hit]))[0] == " 1. a.txt  line 1  0.03  meaning + words"
+
+
+def test_a_file_found_by_name_only_has_no_snippet() -> None:
+    hit = FileHit("C:/photos/beach_2024.jpg", 1.5, 0, "name", 0, 0, "", matched_by=("name",))
+
+    assert plain(output.hits([hit], "beach")) == [
+        " 1. beach_2024.jpg  name only  1.50  name",
+        "    C:/photos/beach_2024.jpg",
+    ]
+
+
+def test_stats_count_the_files_kept_by_name_only() -> None:
+    summary = IndexSummary(
+        files={**dict.fromkeys(FileStatus, 0), FileStatus.INDEXED: 3, FileStatus.NAME_ONLY: 3911},
+        chunks=40,
+        indexed_bytes=0,
+        last_indexed_at=None,
+        failed=[],
+    )
+
+    lines = plain(
+        output.stats(
+            summary,
+            None,
+            db_path=Path("C:/data/deepsearch.db"),
+            db_bytes=4096,
+            vectors_path=Path("C:/data/vectors.usearch"),
+            vectors_bytes=None,
+        )
+    )
+
+    assert lines[3] == (
+        "Files         3 indexed · 0 waiting · 0 with no text · 0 failed · 3,911 by name only"
+    )

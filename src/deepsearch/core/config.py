@@ -239,6 +239,12 @@ class SearchSettings(_Section):
     rest. 0.15 is the starting value (ROADMAP Phase 3); RRF weighs both lists equally."""
     depth: int = Field(default=50, ge=1)
     """Hybrid search: files taken from each list before fusion."""
+    names: bool = True
+    """Lexical and hybrid search also search file names (typos included), and find files whose
+    text isn't read. Off: words (and meaning) only, for the ablation."""
+    name_weight: float = Field(default=0.15, ge=0, le=1)
+    """For z-score and linear fusion: the name list's weight (the starting value; the ablation
+    tunes it on the file_name queries)."""
 
 
 class Settings(_Section):

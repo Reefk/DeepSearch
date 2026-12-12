@@ -111,3 +111,8 @@ search:
   lexical_weight: 0.15
   # Hybrid search: files taken from each list before they are combined.
   depth: 50
+  # Lexical and hybrid search also search file names (typos included) and find files whose
+  # text isn't read (images, zips...). false: words (and meaning) only.
+  names: true
+  # zscore and linear: the name list's weight.
+  name_weight: 0.15

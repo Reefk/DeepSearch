@@ -36,6 +36,7 @@ from deepsearch.store.catalog import (
     update_stat,
     write_failure,
     write_file,
+    write_name_only,
 )
 from deepsearch.store.db import connect, set_meta
 
@@ -333,12 +334,14 @@ def test_status_counts_list_every_state(db: sqlite3.Connection) -> None:
     mark_indexed(db, [indexed.file_id], MODEL)
     write_file(db, facts("C:/b.txt"), chunks("b"))
     write_failure(db, facts("C:/c.txt"), "broken")
+    write_name_only(db, facts("C:/d.zip"))
 
     assert status_counts(db) == {
         FileStatus.PENDING: 1,
         FileStatus.INDEXED: 1,
         FileStatus.EMPTY: 0,
         FileStatus.FAILED: 1,
+        FileStatus.NAME_ONLY: 1,
     }
 
 

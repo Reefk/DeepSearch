@@ -145,7 +145,9 @@ class Fixed:
 def test_hybrid_search_fuses_both_lists_and_keeps_top() -> None:
     meaning, words = Fixed(MEANING), Fixed(WORDS)
 
-    hits = HybridSearch(meaning, words, RRF(), depth=50).search("query", top=2)
+    hits = HybridSearch({"meaning": meaning, "words": words}, RRF(), depth=50).search(
+        "query", top=2
+    )
 
     assert paths(hits) == ["c", "a"]
     assert meaning.asked == words.asked == [50]
@@ -154,13 +156,15 @@ def test_hybrid_search_fuses_both_lists_and_keeps_top() -> None:
 def test_hybrid_search_asks_for_at_least_top_files() -> None:
     meaning, words = Fixed(MEANING), Fixed(WORDS)
 
-    HybridSearch(meaning, words, RRF(), depth=5).search("query", top=20)
+    HybridSearch({"meaning": meaning, "words": words}, RRF(), depth=5).search("query", top=20)
 
     assert meaning.asked == words.asked == [20]
 
 
 def test_hybrid_search_refuses_bad_arguments() -> None:
     with pytest.raises(ValueError, match="depth"):
-        HybridSearch(Fixed([]), Fixed([]), RRF(), depth=0)
+        HybridSearch({"words": Fixed([])}, RRF(), depth=0)
+    with pytest.raises(ValueError, match="at least one"):
+        HybridSearch({}, RRF())
     with pytest.raises(ValueError, match="top"):
-        HybridSearch(Fixed([]), Fixed([]), RRF()).search("q", top=0)
+        HybridSearch({"words": Fixed([])}, RRF()).search("q", top=0)

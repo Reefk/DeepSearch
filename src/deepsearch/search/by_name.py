@@ -3,14 +3,17 @@
 
 1. The name index (:mod:`deepsearch.store.name_index`) gives the files that share a word or a
    3-letter piece with the query.
-2. Each is scored: the share of the query's pieces found in the name (or of its words found in the
-   name, extension and closest folders, whichever is higher), plus a bonus when the cleaned name
-   *is* the query (:data:`EXACT_BONUS`) or starts with it (:data:`PREFIX_BONUS`). Below
-   :data:`MIN_SCORE` a file is left out: one shared piece is not a match.
+2. Each is scored by the share of the query's words that match a word of the name, extension or
+   closest folders: the same word, its start (3 letters or more), or the same word with a typo
+   (:func:`typo_distance` at most 1, or 2 for words of :data:`LONG_WORD` letters or more). Shared
+   pieces alone are not enough: ``resume`` and ``result`` share ``res`` and ``esu``, but are
+   different words. A bonus is added when the cleaned name *is* the query (:data:`EXACT_BONUS`)
+   or starts with it (:data:`PREFIX_BONUS`). Below :data:`MIN_SCORE` (half the words) a file is
+   left out.
 3. A file whose text is indexed points at its first chunk, so copies become one result as in the
    other searches; any other file (name only, no text, failed) is a result without a chunk.
 
-Examples: ``budgt`` shares 2 of its 3 pieces (``bud``, ``udg``) with ``budget_2024``: 0.67, found.
+Examples: ``budgt`` is ``budget`` with a letter missing, so it finds ``budget_2024.xlsx`` (1.0);
 ``budget 2024`` typed exactly scores 1 + 1.
 """
 
@@ -25,6 +28,12 @@ from deepsearch.text.normalize import get_normalizer
 MIN_SCORE = 0.5
 EXACT_BONUS = 1.0
 PREFIX_BONUS = 0.5
+MIN_PREFIX = 3
+"""A query word this long or longer matches the words it starts (``budg`` finds ``budget``)."""
+MIN_TYPO_WORD = 4
+"""Shorter query words must match exactly or as a start: ``cv`` with one typo is anything."""
+LONG_WORD = 8
+"""Query words this long may have 2 typos; shorter ones 1."""
 NAME_LOCATOR = "name"
 """``FileHit.locator_kind`` of a result found by name that has no chunk to show."""
 
@@ -44,14 +53,13 @@ class NameSearch:
             return []
         normalizer = get_normalizer(None)
         wanted = normalizer.normalize(clean_name(query))
-        wanted_pieces = name_index.pieces(wanted)
         wanted_terms = set(normalizer.terms(query))
         by_chunk: list[tuple[int, float]] = []
         by_name: list[FileHit] = []
         for path, status, content_id in self._files(ids):
             if status == FileStatus.PENDING:  # unfinished: shown once it is indexed
                 continue
-            score = name_score(path, wanted, wanted_pieces, wanted_terms)
+            score = name_score(path, wanted, wanted_terms)
             if score < MIN_SCORE:
                 continue
             first = self._first_chunk(content_id) if status == FileStatus.INDEXED else None
@@ -78,17 +86,42 @@ class NameSearch:
         return None if row is None else int(row[0])
 
 
-def name_score(path: str, wanted: str, wanted_pieces: set[str], wanted_terms: set[str]) -> float:
+def name_score(path: str, wanted: str, wanted_terms: set[str]) -> float:
     """How well a file's name matches the query (see the module docstring): 0 to 2."""
     name = name_index.name_text(path)
-    pieces = name_index.pieces(name)
-    piece_share = len(wanted_pieces & pieces) / len(wanted_pieces) if wanted_pieces else 0.0
     words = set(name_index.words_text(path).split())
-    word_share = len(wanted_terms & words) / len(wanted_terms) if wanted_terms else 0.0
+    found = sum(any(word_matches(term, word) for word in words) for term in wanted_terms)
+    word_share = found / len(wanted_terms) if wanted_terms else 0.0
     if wanted and name == wanted:
         bonus = EXACT_BONUS
     elif wanted and name.startswith(wanted):
         bonus = PREFIX_BONUS
     else:
         bonus = 0.0
-    return max(piece_share, word_share) + bonus
+    return word_share + bonus
+
+
+def word_matches(term: str, word: str) -> bool:
+    """Whether a query word matches a name word: the same, its start, or the same with a typo."""
+    if term == word or (len(term) >= MIN_PREFIX and word.startswith(term)):
+        return True
+    if len(term) < MIN_TYPO_WORD:
+        return False
+    allowed = 2 if len(term) >= LONG_WORD else 1
+    return abs(len(term) - len(word)) <= allowed and typo_distance(term, word) <= allowed
+
+
+def typo_distance(a: str, b: str) -> int:
+    """The fewest typos that turn ``a`` into ``b``: a letter added, missing, changed, or two
+    neighbours swapped (each counts as one). The optimal string alignment distance, a version of
+    Damerau-Levenshtein distance."""
+    rows = [list(range(len(b) + 1))]
+    for i in range(1, len(a) + 1):
+        row = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            row[j] = min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + cost)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                row[j] = min(row[j], rows[i - 2][j - 2] + 1)
+        rows.append(row)
+    return rows[-1][-1]

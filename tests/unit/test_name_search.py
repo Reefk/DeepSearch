@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from deepsearch.search.by_name import EXACT_BONUS, NAME_LOCATOR, NameSearch
+from deepsearch.search.by_name import (
+    EXACT_BONUS,
+    NAME_LOCATOR,
+    NameSearch,
+    typo_distance,
+    word_matches,
+)
 from deepsearch.search.results import FileHit
 from deepsearch.store import catalog
 from deepsearch.store.catalog import FileFacts, NewChunk
@@ -105,3 +111,37 @@ def test_top_is_kept_and_checked(db: sqlite3.Connection) -> None:
     assert len(NameSearch(db).search("report", top=2)) == 2
     with pytest.raises(ValueError, match="top"):
         NameSearch(db).search("report", top=0)
+
+
+def test_words_that_only_share_pieces_are_not_a_match(db: sqlite3.Connection) -> None:
+    """Found on the owner's real files: "resume" matched backtest_result_example.png."""
+    catalog.write_name_only(db, facts("C:/a/backtest_result_example.png"))
+
+    assert NameSearch(db).search("resume") == []
+
+
+@pytest.mark.parametrize(
+    ("term", "word", "matches"),
+    [
+        ("budget", "budget", True),
+        ("budg", "budget", True),  # the start of a word
+        ("bu", "budget", False),  # too short to be a start
+        ("budgt", "budget", True),  # a letter missing
+        ("invoce", "invoice", True),
+        ("invocie", "invoice", True),  # two letters swapped count as one typo
+        ("resume", "result", False),  # two letters apart
+        ("cv", "cd", False),  # too short for a typo
+        ("presentatoin", "presentation", True),  # long: two typos allowed
+        ("תקציב", "תקציב", True),
+        ("תקצב", "תקציב", True),
+    ],
+)
+def test_a_query_word_matches_a_name_word(term: str, word: str, matches: bool) -> None:
+    assert word_matches(term, word) is matches
+
+
+def test_typo_distance() -> None:
+    assert typo_distance("kitten", "sitting") == 3
+    assert typo_distance("abcd", "abdc") == 1
+    assert typo_distance("", "abc") == 3
+    assert typo_distance("same", "same") == 0

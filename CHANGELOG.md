@@ -19,6 +19,11 @@ Phase 3: hybrid search (in progress).
   file by its best chunk. The ranking rule (best chunk per file, copies as one result, only
   indexed files, repeatable order) moved to `search/results.py` and is now shared with meaning
   search, so the two lists can be combined. Not yet in the CLI.
+- **Fusion and hybrid search** (`search/fusion.py`, `search/hybrid.py`): three ways to combine
+  meaning and keyword results behind one interface: reciprocal rank fusion (k = 60), weighted
+  z-scores (per-list normalization, an idea from Mesa) and a weighted min-max sum. Each result
+  keeps the chunk from the list where it ranked best and says which searches found it
+  (`matched_by`). The default method and weights are chosen by the Phase 3 ablation.
 
 ## [0.2.0] - 2026-12-12
 Phase 2: evaluation harness. Every change is now measured, and the measurements chose the model,

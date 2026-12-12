@@ -39,6 +39,9 @@ class FileHit:
     """The best chunk's text, for a snippet."""
     also_at: tuple[str, ...] = ()
     """Other files with the same content (copies, ADR-016), by path."""
+    matched_by: tuple[str, ...] = ()
+    """Which searches found it, after fusion: ``("meaning",)``, ``("words",)`` or both. Empty for
+    a single search."""
 
     @property
     def paths(self) -> tuple[str, ...]:

@@ -674,9 +674,20 @@ Python) and adopted only if it helps.
     don't fit. A contentless FTS5 table (`content=''`, `contentless_delete=1`, SQLite ≥ 3.43;
     Python's is 3.45.3) is used with every storage option. FTS5's built-in `snippet()` then
     can't work, so snippets come from the stored (or source) text with the same normalizer.
-- [ ] **Private test set toward 100 queries** (moved from Phase 2, owner, 2026-12-12): more of the
+- [x] **Private test set toward 100 queries** (moved from Phase 2, owner, 2026-12-12): more of the
   owner's real questions, especially exact words, identifiers and file names, which keyword
   search should win; graded by pooling as before.
+  **Done 2026-12-12: 100 queries.**
+  - The corpus gained 24 files that are found by name only (pictures, zips, slides, sheets,
+    notebooks, an installer), with 8 name questions (owner, 2026-12-12).
+  - 44 more questions were drafted by Claude from the files (14 keyword, 10 identifier,
+    8 file name, 8 paraphrase, 4 with no answer) and approved by the owner as written.
+  - `eval pool` now also pools name search. 4 methods (e5-small, Arctic ONNX, words, name)
+    gave 1,103 files to grade; Claude graded them and checked a sample.
+  - The set: 31 paraphrase, 25 keyword, 20 file name, 13 identifier, 7 no answer, 4
+    cross-lingual.
+  - Scores on the 100 can't be compared directly with the 48-query baseline: the ablation
+    re-runs every method.
 - [x] **Match explanation** per result: `words`, `meaning` or `both`.
   **Done 2026-12-12:** `FileHit.matched_by`, filled by the fusion; hybrid results show
   `meaning`, `words` or `meaning + words`.

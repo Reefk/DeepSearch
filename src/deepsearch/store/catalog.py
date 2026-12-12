@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from deepsearch.store import keywords
 from deepsearch.store.db import StoreError, get_meta, transaction
 
 ChunkIds = npt.NDArray[np.int64]
@@ -292,6 +293,7 @@ def write_file(
         new_ids = [
             _insert_chunk(conn, content_id, ordinal, chunk) for ordinal, chunk in enumerate(chunks)
         ]
+        keywords.add(conn, ((i, c.text, c.lang) for i, c in zip(new_ids, chunks, strict=True)))
         file_id = _upsert(conn, file, status, error=None, indexed_at=done_at, content_id=content_id)
         conn.execute(  # the copies: same chunks, so the same state
             "UPDATE files SET status = ?, indexed_at = ?, embed_model = NULL"
@@ -497,6 +499,7 @@ def _delete_chunks(conn: sqlite3.Connection, content_id: int) -> list[int]:
     rows = conn.execute("SELECT id FROM chunks WHERE content_id = ? ORDER BY id", (content_id,))
     removed = [int(row[0]) for row in rows]
     conn.execute("DELETE FROM chunks WHERE content_id = ?", (content_id,))
+    keywords.remove(conn, removed)
     return removed
 
 

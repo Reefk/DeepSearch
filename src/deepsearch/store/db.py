@@ -2,9 +2,10 @@
 
 The schema is ``schema.sql`` (version 1) and the migrations after it (``migration_2.sql``: files
 with the same content share their chunks, ADR-016; ``migration_3.sql``: chunks kept without a
-vector, ADR-004 amendment). A later change is added as a new migration,
-never by editing a released one; ``meta.schema_version`` records how far a database has been
-upgraded.
+vector, ADR-004 amendment; migration 4: the keyword index, :mod:`deepsearch.store.keywords`). A
+later change is added as a new migration, never by editing a released one;
+``meta.schema_version`` records how far a database has been upgraded. A migration is SQL, or a
+Python function when it needs more than SQL (migration 4 normalizes the stored text).
 
 Connections are opened in autocommit mode, so nothing is grouped into a transaction by accident:
 every multi-statement change goes through :func:`transaction`.
@@ -12,7 +13,7 @@ every multi-statement change goes through :func:`transaction`.
 
 import logging
 import sqlite3
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
@@ -30,10 +31,21 @@ def _read_sql(name: str) -> str:
     return files("deepsearch.store").joinpath(name).read_text(encoding="utf-8")
 
 
-MIGRATIONS: tuple[str, ...] = (
+def _migration_4(conn: sqlite3.Connection) -> None:
+    from deepsearch.store import keywords  # imported here: keywords itself uses this module
+
+    keywords.create_and_fill(conn)
+
+
+Migration = str | Callable[[sqlite3.Connection], None]
+"""One upgrade step: an SQL script, or a function given the connection (inside the step's
+transaction)."""
+
+MIGRATIONS: tuple[Migration, ...] = (
     _read_sql("schema.sql"),
     _read_sql("migration_2.sql"),
     _read_sql("migration_3.sql"),
+    _migration_4,
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 
@@ -41,7 +53,8 @@ MIGRATIONS: tuple[str, ...] = (
 def connect(path: Path) -> sqlite3.Connection:
     """Open the index database at ``path``, creating it (and its folder) if needed.
 
-    The schema is upgraded to the latest version before the connection is returned.
+    The schema is upgraded to the latest version before the connection is returned, and the
+    keyword index is rebuilt if it was made with an older analyzer.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, autocommit=True)
@@ -55,6 +68,9 @@ def connect(path: Path) -> sqlite3.Connection:
         conn.execute("PRAGMA synchronous = NORMAL")
         conn.execute("PRAGMA busy_timeout = 5000")  # wait up to 5 s for another writer
         migrate(conn)
+        from deepsearch.store import keywords  # imported here: keywords itself uses this module
+
+        keywords.ensure_current(conn)
     except sqlite3.DatabaseError as exc:
         conn.close()
         raise StoreError(f"Can't open the index database {path}: {exc}") from exc
@@ -92,7 +108,7 @@ def schema_version(conn: sqlite3.Connection) -> int:
     return 0 if value is None else int(value)
 
 
-def migrate(conn: sqlite3.Connection, migrations: Sequence[str] = MIGRATIONS) -> int:
+def migrate(conn: sqlite3.Connection, migrations: Sequence[Migration] = MIGRATIONS) -> int:
     """Upgrade the schema to the latest version and return it.
 
     Each step runs in its own transaction together with the version update, so a failed step
@@ -114,7 +130,11 @@ def migrate(conn: sqlite3.Connection, migrations: Sequence[str] = MIGRATIONS) ->
                 )
             if version == latest:
                 return latest
-            conn.executescript(migrations[version])
+            step = migrations[version]
+            if isinstance(step, str):
+                conn.executescript(step)
+            else:
+                step(conn)
             set_meta(conn, SCHEMA_VERSION_KEY, str(version + 1))
         logger.info("Index database upgraded to schema version %d", version + 1)
 

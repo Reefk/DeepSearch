@@ -1,0 +1,127 @@
+"""The keyword index: SQLite FTS5 over the normalized words of every chunk (Phase 3).
+
+In simple words: meaning search finds "the invoice from November" even when the file says "bill";
+keyword search finds ``INV-2024-11`` exactly, which a meaning model can blur. This module keeps the
+words of each chunk in an FTS5 table and answers "which chunks contain these words", ranked by
+BM25 (rare words count more than common ones; a word repeated in a short chunk counts more than
+in a long one).
+
+* **Symmetric:** indexed text and queries go through the same normalizer
+  (:func:`deepsearch.text.normalize.get_normalizer`), so "Café" in a query finds "cafe" in a file.
+* **One row per chunk, keyed by the chunk id:** copies of a file share their chunks (ADR-016), so
+  they share their keyword rows too. Rows are written and deleted by :mod:`deepsearch.store.catalog`
+  in the same transaction as the chunks, so the two never disagree.
+* **Contentless table** (``migration_4.sql``): the index holds no copy of the text.
+* **Rebuilt when the words change:** :data:`ANALYZER` names the current normalizer output. An index
+  made with another one is rebuilt from the stored chunk text (seconds; no model involved), so old
+  and new words are never mixed.
+"""
+
+import logging
+import sqlite3
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from importlib.resources import files
+
+from deepsearch.store.db import get_meta, set_meta, transaction
+from deepsearch.text.normalize import get_normalizer
+
+log = logging.getLogger(__name__)
+
+ANALYZER = "en-1"
+"""Version of the words written to the index. Change it whenever ``Normalizer.terms`` gives
+different words for the same text (e.g. stemming), so existing indexes are rebuilt."""
+ANALYZER_KEY = "keyword_analyzer"
+"""Where the index's analyzer version is kept in ``meta``."""
+
+_TABLE_SQL = files("deepsearch.store").joinpath("migration_4.sql").read_text(encoding="utf-8")
+_FILL_BATCH = 1000
+
+
+@dataclass(frozen=True, slots=True)
+class KeywordHit:
+    chunk_id: int
+    score: float
+    """BM25 relevance: higher is better (FTS5 reports it negated; turned around here)."""
+
+
+def terms_text(text: str, lang: str | None) -> str:
+    """A chunk's (or a query's) words, as the keyword index stores them: separated by spaces."""
+    return " ".join(get_normalizer(lang).terms(text))
+
+
+def add(conn: sqlite3.Connection, chunks: Iterable[tuple[int, str, str | None]]) -> None:
+    """Index chunks given as ``(chunk_id, text, lang)``. Call inside the transaction that writes
+    the chunks."""
+    conn.executemany(
+        "INSERT INTO chunks_fts (rowid, terms) VALUES (?, ?)",
+        ((chunk_id, terms_text(text, lang)) for chunk_id, text, lang in chunks),
+    )
+
+
+def remove(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> None:
+    """Forget chunks. Call inside the transaction that deletes them."""
+    conn.executemany("DELETE FROM chunks_fts WHERE rowid = ?", ((i,) for i in chunk_ids))
+
+
+def build_query(words: Sequence[str]) -> str:
+    """An FTS5 query matching chunks with **any** of ``words``; BM25 ranks chunks with more (and
+    rarer) words first. Each word is quoted, so nothing in it is read as FTS5 syntax."""
+    unique = dict.fromkeys(words)  # same order, no repeats
+    return " OR ".join('"' + word.replace('"', '""') + '"' for word in unique)
+
+
+def match(
+    conn: sqlite3.Connection, query: str, *, lang: str | None = None, limit: int = 200
+) -> list[KeywordHit]:
+    """The ``limit`` chunks that best match ``query``'s words, best first. Ties are ordered by
+    chunk id, so the same query always gives the same order. A query without words finds
+    nothing."""
+    words = get_normalizer(lang).terms(query)
+    if not words or limit < 1:
+        return []
+    rows = conn.execute(
+        "SELECT rowid, bm25(chunks_fts) AS rank FROM chunks_fts WHERE chunks_fts MATCH ?"
+        " ORDER BY rank, rowid LIMIT ?",
+        (build_query(words), limit),
+    )
+    return [KeywordHit(int(chunk_id), -float(rank)) for chunk_id, rank in rows]
+
+
+def create_and_fill(conn: sqlite3.Connection) -> int:
+    """Migration 4: create the keyword table and index every stored chunk. Runs inside the
+    migration's transaction. Returns the number of chunks indexed."""
+    conn.executescript(_TABLE_SQL)
+    count = _fill(conn)
+    set_meta(conn, ANALYZER_KEY, ANALYZER)
+    return count
+
+
+def is_current(conn: sqlite3.Connection) -> bool:
+    """Whether the keyword index was built with today's :data:`ANALYZER`."""
+    return get_meta(conn, ANALYZER_KEY) == ANALYZER
+
+
+def ensure_current(conn: sqlite3.Connection) -> bool:
+    """Rebuild the keyword index from the stored chunk text if it was made with another analyzer.
+    Returns whether it was rebuilt. One transaction: a crash leaves the old index in place."""
+    if is_current(conn):
+        return False
+    with transaction(conn):
+        if is_current(conn):  # another process rebuilt it while this one waited for the lock
+            return False
+        conn.execute("DROP TABLE IF EXISTS chunks_fts")
+        conn.executescript(_TABLE_SQL)
+        count = _fill(conn)
+        set_meta(conn, ANALYZER_KEY, ANALYZER)
+    log.info("Keyword index rebuilt for analyzer %s: %d chunks", ANALYZER, count)
+    return True
+
+
+def _fill(conn: sqlite3.Connection) -> int:
+    cursor = conn.execute("SELECT id, text, lang FROM chunks ORDER BY id")
+    count = 0
+    while batch := cursor.fetchmany(_FILL_BATCH):
+        add(conn, ((int(row[0]), str(row[1]), row[2]) for row in batch))
+        count += len(batch)
+    return count

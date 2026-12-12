@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
+Phase 3: hybrid search (in progress).
+
+### Added
+- **Keyword index** (`store/keywords.py`, schema version 4): an SQLite FTS5 table with the
+  normalized words of every chunk, including the long-file chunks kept without a vector. It is
+  contentless (no second copy of the text), written and deleted in the same transaction as the
+  chunks, and shared by copies of a file. An existing index is filled from its stored text when
+  it is upgraded (no re-embedding; the owner's 25,504 chunks took 33 s), and rebuilt by itself
+  if the word analyzer changes. Measured on the owner's index: 18.9 MB of keyword index for
+  35.7 MB of text; a keyword query takes ~2.5 ms. Search doesn't use it yet.
 
 ## [0.2.0] - 2026-12-12
 Phase 2: evaluation harness. Every change is now measured, and the measurements chose the model,

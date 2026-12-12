@@ -131,7 +131,15 @@ class ChunkRow:
     locator_kind: str
     locator_start: int
     locator_end: int
-    text: str
+    stored_text: str
+    """The text as stored: the text itself, or empty when ``packed`` holds it (ADR-018)."""
+    packed: bytes | None = None
+
+    @property
+    def text(self) -> str:
+        """The chunk's text, unpacked only when read: a search loads hundreds of rows to find
+        each file's best chunk, but shows the text of about ten."""
+        return chunk_text.unpack(self.stored_text, self.packed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,11 +244,13 @@ def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> di
         )
         for chunk_id, content_id, path, kind, first, last, text, packed in cursor:
             if chunk_id not in found:
-                found[chunk_id] = (content_id, kind, first, last, chunk_text.unpack(text, packed))
+                found[chunk_id] = (content_id, kind, first, last, text, packed)
             paths.setdefault(chunk_id, []).append(path)
     return {
-        chunk_id: ChunkRow(chunk_id, content_id, tuple(paths[chunk_id]), kind, first, last, text)
-        for chunk_id, (content_id, kind, first, last, text) in found.items()
+        chunk_id: ChunkRow(
+            chunk_id, content_id, tuple(paths[chunk_id]), kind, first, last, text, packed
+        )
+        for chunk_id, (content_id, kind, first, last, text, packed) in found.items()
     }
 
 

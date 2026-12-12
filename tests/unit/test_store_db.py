@@ -236,7 +236,7 @@ def test_without_an_indexed_copy_the_first_files_chunks_are_kept(tmp_path: Path)
 def test_version_2_chunks_all_keep_their_vectors(tmp_path: Path) -> None:
     conn = version_1_with_copies(tmp_path / "index.db")
 
-    assert migrate(conn, MIGRATIONS) == 3
+    assert migrate(conn, MIGRATIONS[:3]) == 3  # the step under test, not "the latest version"
 
     assert conn.execute("SELECT DISTINCT vector FROM chunks").fetchall() == [(1,)]
     with pytest.raises(sqlite3.IntegrityError, match="CHECK"):

@@ -38,10 +38,14 @@ def test_index_embeds_the_whole_corpus(indexed: Finished) -> None:
     ("query", "answer"),
     [
         ("home insurance", "home-insurance-policy.pdf"),
+        # Found thanks to meaning: a paraphrase that shares few words with the file.
         (
             "is the high-speed rail ticket for tourists valid on the fastest trains",
             "japan-rail-pass-notes.md",
         ),
+        # Found thanks to keyword search (Phase 3): the code is only in the file's text, and
+        # meaning search alone leaves the file out of the top 3 (measured on e5-small, 2026-12-12).
+        ("OPS-2291", "meeting-notes-q3-planning.txt"),
     ],
 )
 def test_search_finds_the_file_in_the_top_3(

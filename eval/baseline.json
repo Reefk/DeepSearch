@@ -1,38 +1,39 @@
 {
-  "name": "baseline-e5-small",
-  "created": "2026-12-09T08:58:27+00:00",
+  "name": "baseline-e5-small-hybrid",
+  "created": "2026-12-12T13:52:18+00:00",
   "model": "intfloat/multilingual-e5-small",
   "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
   "vector_index": "exact",
+  "search": "hybrid (linear, words 0.3, name 0.3)",
   "chunking": "400 tokens, 50 overlap",
   "queries_file": "fixture-en.jsonl",
   "corpus": "en",
   "index": {
     "files": 100,
     "chunks": 144,
-    "embedded": 100,
-    "seconds": 9.29
+    "embedded": 0,
+    "seconds": 0.02
   },
   "overall": {
     "queries": 56,
     "scored": 50,
-    "recall_5": 0.9533,
+    "recall_5": 0.9833,
     "recall_10": 0.99,
-    "mrr_10": 0.9622,
-    "ndcg_10": 0.9465,
-    "latency_p50_ms": 10.57,
-    "latency_p95_ms": 12.15
+    "mrr_10": 0.9667,
+    "ndcg_10": 0.9605,
+    "latency_p50_ms": 11.75,
+    "latency_p95_ms": 21.96
   },
   "by_lang": {
     "en": {
       "queries": 56,
       "scored": 50,
-      "recall_5": 0.9533,
+      "recall_5": 0.9833,
       "recall_10": 0.99,
-      "mrr_10": 0.9622,
-      "ndcg_10": 0.9465,
-      "latency_p50_ms": 10.57,
-      "latency_p95_ms": 12.15
+      "mrr_10": 0.9667,
+      "ndcg_10": 0.9605,
+      "latency_p50_ms": 11.75,
+      "latency_p95_ms": 21.96
     }
   },
   "by_type": {
@@ -42,29 +43,29 @@
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.958,
-      "latency_p50_ms": 10.3,
-      "latency_p95_ms": 10.78
+      "ndcg_10": 1.0,
+      "latency_p50_ms": 9.79,
+      "latency_p95_ms": 11.96
     },
     "identifier": {
       "queries": 7,
       "scored": 7,
-      "recall_5": 0.8571,
+      "recall_5": 1.0,
       "recall_10": 1.0,
-      "mrr_10": 0.873,
-      "ndcg_10": 0.9001,
-      "latency_p50_ms": 10.03,
-      "latency_p95_ms": 11.45
+      "mrr_10": 1.0,
+      "ndcg_10": 1.0,
+      "latency_p50_ms": 8.26,
+      "latency_p95_ms": 10.66
     },
     "keyword": {
       "queries": 12,
       "scored": 12,
-      "recall_5": 0.9583,
+      "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.9775,
-      "latency_p50_ms": 9.73,
-      "latency_p95_ms": 11.67
+      "ndcg_10": 0.9956,
+      "latency_p50_ms": 9.52,
+      "latency_p95_ms": 15.64
     },
     "no_answer": {
       "queries": 6,
@@ -73,40 +74,40 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_p50_ms": 11.23,
-      "latency_p95_ms": 11.78
+      "latency_p50_ms": 11.15,
+      "latency_p95_ms": 15.04
     },
     "paraphrase": {
       "queries": 25,
       "scored": 25,
       "recall_5": 0.9667,
       "recall_10": 0.98,
-      "mrr_10": 0.96,
-      "ndcg_10": 0.9418,
-      "latency_p50_ms": 10.79,
-      "latency_p95_ms": 12.6
+      "mrr_10": 0.9333,
+      "ndcg_10": 0.9232,
+      "latency_p50_ms": 14.38,
+      "latency_p95_ms": 23.57
     }
   },
   "by_author": {
     "claude": {
       "queries": 48,
       "scored": 42,
-      "recall_5": 0.9643,
+      "recall_5": 0.9881,
       "recall_10": 0.9881,
-      "mrr_10": 0.9669,
-      "ndcg_10": 0.9587,
-      "latency_p50_ms": 10.66,
-      "latency_p95_ms": 12.24
+      "mrr_10": 0.9722,
+      "ndcg_10": 0.9703,
+      "latency_p50_ms": 12.43,
+      "latency_p95_ms": 22.16
     },
     "owner": {
       "queries": 8,
       "scored": 8,
-      "recall_5": 0.8958,
+      "recall_5": 0.9583,
       "recall_10": 1.0,
       "mrr_10": 0.9375,
-      "ndcg_10": 0.8821,
-      "latency_p50_ms": 9.93,
-      "latency_p95_ms": 11.4
+      "ndcg_10": 0.9092,
+      "latency_p50_ms": 8.45,
+      "latency_p95_ms": 10.94
     }
   },
   "queries": [
@@ -126,17 +127,17 @@
         "study/math/linear-algebra-exam-2024.pdf",
         "work/incidents/server-incident-report.txt",
         "work/reports/customer-survey-results-2025.pdf",
-        "personal/health/blood-test-results-2025.pdf",
         "study/thesis/thesis-proposal-data-pipelines.docx",
+        "personal/health/blood-test-results-2025.pdf",
         "work/meetings/board-meeting-minutes-2025-03.docx",
         "home/insurance/travel-insurance-certificate.docx"
       ],
-      "top_score": 0.8596,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.36
+      "latency_ms": 8.34
     },
     {
       "id": "en-002",
@@ -148,6 +149,7 @@
         "work/meetings/meeting-notes-q3-planning.txt": 2
       },
       "found": [
+        "work/meetings/meeting-notes-q3-planning.txt",
         "work/meetings/meeting-notes-q4-planning.txt",
         "tech/api-design-guidelines.docx",
         "community/school-newsletter-october.docx",
@@ -156,15 +158,14 @@
         "work/incidents/server-incident-report.txt",
         "tech/data-pipeline-runbook.pdf",
         "work/incidents/postmortem-dns-outage.md",
-        "work/meetings/meeting-notes-q3-planning.txt",
         "tech/regex-cheatsheet.md"
       ],
-      "top_score": 0.8013,
-      "recall_5": 0.0,
+      "top_score": 0.8381,
+      "recall_5": 1.0,
       "recall_10": 1.0,
-      "mrr_10": 0.1111,
-      "ndcg_10": 0.301,
-      "latency_ms": 10.02
+      "mrr_10": 1.0,
+      "ndcg_10": 1.0,
+      "latency_ms": 7.29
     },
     {
       "id": "en-003",
@@ -187,12 +188,12 @@
         "tech/sql-window-functions.md",
         "work/contracts/mutual-nda.pdf"
       ],
-      "top_score": 0.8465,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.22
+      "latency_ms": 7.91
     },
     {
       "id": "en-004",
@@ -215,12 +216,12 @@
         "tech/regex-cheatsheet.md",
         "personal/health/running-training-plan-10k.md"
       ],
-      "top_score": 0.8129,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.82
+      "latency_ms": 8.33
     },
     {
       "id": "en-005",
@@ -233,22 +234,22 @@
       },
       "found": [
         "home/insurance/home-insurance-policy.pdf",
-        "work/reports/customer-survey-results-2025.pdf",
         "home/insurance/car-insurance-policy.pdf",
         "personal/new-year-goals-2025.md",
         "home/apartment/utility-bill-electricity-2025-01.txt",
-        "community/annual-budget-report-2025.pdf",
         "home/insurance/travel-insurance-certificate.docx",
+        "work/reports/customer-survey-results-2025.pdf",
+        "community/annual-budget-report-2025.pdf",
         "work/incidents/server-incident-report.txt",
         "work/reports/quarterly-sales-report-q2-2025.pdf",
         "work/incidents/incident-report-INC-4502.txt"
       ],
-      "top_score": 0.8675,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.29
+      "latency_ms": 11.65
     },
     {
       "id": "en-006",
@@ -261,22 +262,22 @@
       },
       "found": [
         "home/manuals/washing-machine-error-codes.txt",
-        "work/incidents/server-incident-report.txt",
         "tech/bash-scripting-notes.md",
-        "home/manuals/robot-vacuum-quick-start.pdf",
-        "work/incidents/incident-report-INC-4502.txt",
-        "tech/data-pipeline-runbook.pdf",
+        "work/incidents/server-incident-report.txt",
         "tech/api-design-guidelines.docx",
-        "tech/regex-cheatsheet.md",
+        "home/manuals/robot-vacuum-quick-start.pdf",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "work/incidents/postmortem-dns-outage.md"
+        "tech/data-pipeline-runbook.pdf",
+        "work/incidents/incident-report-INC-4502.txt",
+        "work/meetings/retrospective-checkout-launch.md",
+        "tech/regex-cheatsheet.md"
       ],
-      "top_score": 0.8576,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.6
+      "latency_ms": 8.26
     },
     {
       "id": "en-007",
@@ -292,19 +293,19 @@
         "personal/health/running-training-plan-10k.md",
         "work/incidents/incident-report-INC-4502.txt",
         "tech/api-design-guidelines.docx",
-        "work/reports/customer-survey-results-2025.pdf",
         "work/incidents/server-incident-report.txt",
-        "work/hr/remote-work-request.txt",
+        "work/reports/customer-survey-results-2025.pdf",
         "travel/flight-booking-confirmation.pdf",
+        "work/hr/remote-work-request.txt",
         "work/contracts/freelance-contract-web-design.docx",
         "personal/health/blood-test-results-2025.pdf"
       ],
-      "top_score": 0.8125,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.03
+      "latency_ms": 7.83
     },
     {
       "id": "en-008",
@@ -320,19 +321,19 @@
         "home/garden/houseplant-watering-schedule.txt",
         "home/garden/growing-tomatoes.md",
         "home/garden/composting-guide.md",
-        "study/biology/lab-report-enzyme-activity.docx",
         "home/manuals/espresso-machine-manual.pdf",
+        "study/biology/lab-report-enzyme-activity.docx",
         "study/ml/exam-notes-gradient-descent.md",
         "home/apartment/kitchen-renovation-log.md",
         "community/solar-grant-application.pdf",
         "home/recipes/recipe-tomato-soup.md"
       ],
-      "top_score": 0.8848,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.6
+      "latency_ms": 11.9
     },
     {
       "id": "en-009",
@@ -347,20 +348,20 @@
         "home/manuals/espresso-machine-manual.pdf",
         "home/manuals/coffee-grinder-manual.pdf",
         "home/manuals/washing-machine-error-codes.txt",
-        "home/apartment/kitchen-renovation-log.md",
         "tech/data-pipeline-runbook.pdf",
+        "home/apartment/kitchen-renovation-log.md",
         "home/manuals/robot-vacuum-quick-start.pdf",
         "study/thesis/thesis-proposal-data-pipelines.docx",
         "work/incidents/postmortem-dns-outage.md",
         "study/papers/caffeine-and-attention-review.pdf",
         "study/ml/exam-notes-gradient-descent.md"
       ],
-      "top_score": 0.9073,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.15
+      "latency_ms": 17.93
     },
     {
       "id": "en-010",
@@ -381,14 +382,14 @@
         "tech/bash-scripting-notes.md",
         "tech/api-design-guidelines.docx",
         "work/incidents/postmortem-dns-outage.md",
-        "tech/sql-window-functions.md"
+        "travel/travel-journal-portugal.txt"
       ],
-      "top_score": 0.8573,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.78
+      "latency_ms": 13.77
     },
     {
       "id": "en-011",
@@ -403,20 +404,20 @@
         "tech/ssh-keys-setup.md",
         "tech/bash-scripting-notes.md",
         "tech/git-cheatsheet.md",
-        "tech/docker-compose-notes.md",
         "work/hr/employee-handbook.pdf",
-        "work/incidents/incident-report-INC-4502.txt",
+        "tech/docker-compose-notes.md",
         "tech/data-pipeline-runbook.pdf",
+        "work/incidents/incident-report-INC-4502.txt",
         "tech/api-design-guidelines.docx",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/incidents/server-incident-report.txt"
+        "work/incidents/server-incident-report.txt",
+        "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.9123,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.98
+      "latency_ms": 9.21
     },
     {
       "id": "en-012",
@@ -432,20 +433,20 @@
         "community/city-council-minutes-parking.pdf",
         "community/city-council-minutes-bike-lanes.pdf",
         "travel/iceland-road-trip-itinerary.md",
+        "community/library-events-spring-2026.md",
         "work/contracts/mutual-nda.pdf",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "work/contracts/freelance-contract-web-design.docx",
         "home/insurance/car-insurance-policy.pdf",
-        "community/library-events-spring-2026.md",
-        "work/meetings/meeting-notes-q3-planning.txt",
+        "work/contracts/freelance-contract-web-design.docx",
+        "travel/travel-journal-portugal.txt",
         "personal/health/running-training-plan-10k.md"
       ],
-      "top_score": 0.8599,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.87
+      "latency_ms": 10.22
     },
     {
       "id": "en-013",
@@ -459,21 +460,21 @@
       "found": [
         "work/hr/employee-handbook.pdf",
         "home/apartment/kitchen-renovation-log.md",
+        "work/hr/remote-work-request.txt",
         "personal/health/running-training-plan-10k.md",
+        "home/apartment/apartment-lease-summary.docx",
         "community/school-newsletter-october.docx",
         "personal/reviews/book-review-the-quiet-hours.txt",
+        "home/apartment/moving-checklist.md",
         "home/recipes/meal-plan-week-12.md",
-        "work/hr/remote-work-request.txt",
-        "work/incidents/postmortem-dns-outage.md",
-        "home/insurance/travel-insurance-certificate.docx",
-        "work/meetings/retrospective-checkout-launch.md"
+        "work/incidents/postmortem-dns-outage.md"
       ],
-      "top_score": 0.8934,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.88
+      "latency_ms": 10.1
     },
     {
       "id": "en-014",
@@ -486,22 +487,22 @@
       },
       "found": [
         "travel/travel-journal-portugal.txt",
-        "travel/visa-application-checklist.docx",
         "community/solar-grant-application.pdf",
+        "travel/visa-application-checklist.docx",
         "work/hr/employee-handbook.pdf",
-        "travel/lisbon-weekend-itinerary.md",
-        "travel/packing-list-iceland.txt",
         "work/finance/expense-report-berlin-trip.docx",
+        "travel/packing-list-iceland.txt",
         "home/insurance/travel-insurance-certificate.docx",
+        "travel/lisbon-weekend-itinerary.md",
         "community/solar-panel-project-proposal.docx",
-        "home/bike/e-bike-comparison.docx"
+        "travel/flight-booking-confirmation.pdf"
       ],
-      "top_score": 0.8566,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.77
+      "latency_ms": 9.08
     },
     {
       "id": "en-015",
@@ -515,21 +516,21 @@
       "found": [
         "tech/data-pipeline-runbook.pdf",
         "work/hr/performance-review-2025.docx",
+        "personal/health/blood-test-results-2025.pdf",
+        "home/bike/e-bike-comparison.docx",
         "work/meetings/meeting-notes-q4-planning.txt",
         "work/meetings/retrospective-checkout-launch.md",
         "study/thesis/thesis-proposal-data-pipelines.docx",
-        "personal/health/blood-test-results-2025.pdf",
+        "work/hr/employee-handbook.pdf",
         "personal/letters/complaint-letter-lost-luggage.docx",
-        "work/incidents/postmortem-dns-outage.md",
-        "work/incidents/incident-report-INC-4502.txt",
-        "home/bike/e-bike-comparison.docx"
+        "work/incidents/postmortem-dns-outage.md"
       ],
-      "top_score": 0.9146,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.58
+      "latency_ms": 9.08
     },
     {
       "id": "en-016",
@@ -548,17 +549,17 @@
         "work/invoices/invoice-INV-2024-12.docx",
         "home/apartment/kitchen-renovation-log.md",
         "work/finance/expense-report-berlin-trip.docx",
+        "home/apartment/utility-bill-electricity-2025-01.txt",
         "community/solar-grant-application.pdf",
         "community/annual-budget-report-2025.pdf",
-        "community/solar-panel-project-proposal.docx",
         "work/hr/employee-handbook.pdf"
       ],
-      "top_score": 0.8554,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.7967,
-      "latency_ms": 10.21
+      "latency_ms": 15.84
     },
     {
       "id": "en-017",
@@ -570,23 +571,23 @@
         "home/manuals/espresso-machine-manual.pdf": 2
       },
       "found": [
-        "home/manuals/espresso-machine-manual.pdf",
         "home/manuals/coffee-grinder-manual.pdf",
-        "home/bike/bike-maintenance-checklist.txt",
+        "home/manuals/espresso-machine-manual.pdf",
         "home/manuals/robot-vacuum-quick-start.pdf",
         "home/apartment/kitchen-renovation-log.md",
+        "personal/habit-tracking.md",
         "tech/data-pipeline-runbook.pdf",
-        "home/manuals/washing-machine-error-codes.txt",
-        "study/biology/lab-report-enzyme-activity.docx",
         "study/papers/caffeine-and-attention-review.pdf",
-        "home/garden/composting-guide.md"
+        "home/garden/composting-guide.md",
+        "home/bike/bike-maintenance-checklist.txt",
+        "home/manuals/washing-machine-error-codes.txt"
       ],
-      "top_score": 0.8529,
+      "top_score": 0.9819,
       "recall_5": 1.0,
       "recall_10": 1.0,
-      "mrr_10": 1.0,
-      "ndcg_10": 1.0,
-      "latency_ms": 9.7
+      "mrr_10": 0.5,
+      "ndcg_10": 0.6309,
+      "latency_ms": 12.25
     },
     {
       "id": "en-018",
@@ -599,22 +600,22 @@
       },
       "found": [
         "work/incidents/server-incident-report.txt",
-        "tech/data-pipeline-runbook.pdf",
         "tech/api-design-guidelines.docx",
+        "tech/data-pipeline-runbook.pdf",
+        "study/thesis/thesis-proposal-data-pipelines.docx",
         "work/incidents/incident-report-INC-4502.txt",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/meetings/retrospective-checkout-launch.md",
         "work/incidents/postmortem-dns-outage.md",
-        "tech/sql-window-functions.md",
-        "work/meetings/meeting-notes-q3-planning.txt"
+        "work/hr/employee-handbook.pdf",
+        "work/meetings/retrospective-checkout-launch.md",
+        "personal/letters/complaint-letter-lost-luggage.docx"
       ],
-      "top_score": 0.8529,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.72
+      "latency_ms": 14.05
     },
     {
       "id": "en-019",
@@ -628,21 +629,21 @@
       "found": [
         "work/incidents/incident-report-INC-4502.txt",
         "tech/data-pipeline-runbook.pdf",
-        "work/incidents/server-incident-report.txt",
         "work/incidents/postmortem-dns-outage.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
-        "work/hr/employee-handbook.pdf",
         "tech/docker-compose-notes.md",
-        "tech/sql-window-functions.md",
+        "work/incidents/server-incident-report.txt",
+        "work/hr/employee-handbook.pdf",
         "study/thesis/thesis-proposal-data-pipelines.docx",
-        "travel/travel-journal-portugal.txt"
+        "work/meetings/meeting-notes-q4-planning.txt",
+        "travel/travel-journal-portugal.txt",
+        "work/meetings/retrospective-checkout-launch.md"
       ],
-      "top_score": 0.8616,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.65
+      "latency_ms": 22.34
     },
     {
       "id": "en-020",
@@ -655,22 +656,22 @@
       },
       "found": [
         "work/incidents/postmortem-dns-outage.md",
+        "work/meetings/retrospective-checkout-launch.md",
         "work/incidents/incident-report-INC-4502.txt",
         "tech/data-pipeline-runbook.pdf",
-        "work/meetings/retrospective-checkout-launch.md",
         "study/thesis/thesis-proposal-data-pipelines.docx",
         "home/apartment/moving-checklist.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
-        "work/incidents/server-incident-report.txt",
         "work/hr/employee-handbook.pdf",
-        "tech/api-design-guidelines.docx"
+        "work/meetings/meeting-notes-q4-planning.txt",
+        "home/apartment/kitchen-renovation-log.md",
+        "work/incidents/server-incident-report.txt"
       ],
-      "top_score": 0.8753,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.32
+      "latency_ms": 26.46
     },
     {
       "id": "en-021",
@@ -685,20 +686,20 @@
         "study/papers/sleep-and-memory-review.pdf",
         "study/papers/exercise-and-memory-study.pdf",
         "study/papers/caffeine-and-attention-review.pdf",
+        "work/hr/employee-handbook.pdf",
+        "personal/habit-tracking.md",
         "travel/travel-journal-portugal.txt",
         "personal/reviews/book-review-the-quiet-hours.txt",
-        "study/ml/lecture-neural-networks.pdf",
-        "personal/habit-tracking.md",
-        "study/ml/exam-notes-gradient-descent.md",
+        "personal/health/running-training-plan-10k.md",
         "study/math/probability-cheat-sheet.md",
-        "home/apartment/kitchen-renovation-log.md"
+        "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.8762,
+      "top_score": 0.7651,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.1
+      "latency_ms": 15.52
     },
     {
       "id": "en-022",
@@ -712,21 +713,21 @@
       "found": [
         "study/papers/exercise-and-memory-study.pdf",
         "study/papers/sleep-and-memory-review.pdf",
-        "study/ml/lecture-neural-networks.pdf",
         "study/papers/caffeine-and-attention-review.pdf",
-        "personal/health/blood-test-results-2025.pdf",
-        "work/invoices/receipt-office-chairs.txt",
         "tech/data-pipeline-runbook.pdf",
-        "study/ml/exam-notes-gradient-descent.md",
-        "personal/health/running-training-plan-10k.md",
-        "work/hr/employee-handbook.pdf"
+        "personal/health/blood-test-results-2025.pdf",
+        "study/ml/lecture-neural-networks.pdf",
+        "work/invoices/receipt-office-chairs.txt",
+        "work/hr/employee-handbook.pdf",
+        "home/apartment/kitchen-renovation-log.md",
+        "study/ml/exam-notes-gradient-descent.md"
       ],
-      "top_score": 0.8894,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.79
+      "latency_ms": 13.53
     },
     {
       "id": "en-023",
@@ -740,22 +741,22 @@
       },
       "found": [
         "study/ml/lecture-neural-networks.pdf",
-        "study/ml/exam-notes-gradient-descent.md",
         "study/ml/lecture-convolutional-networks.pdf",
+        "study/ml/exam-notes-gradient-descent.md",
         "study/ml/lecture-decision-trees.pdf",
-        "study/papers/exercise-and-memory-study.pdf",
         "study/ml/transformers-reading-notes.md",
-        "study/papers/sleep-and-memory-review.pdf",
-        "tech/data-pipeline-runbook.pdf",
+        "study/papers/exercise-and-memory-study.pdf",
         "tech/regex-cheatsheet.md",
+        "tech/data-pipeline-runbook.pdf",
+        "tech/docker-compose-notes.md",
         "work/hr/employee-handbook.pdf"
       ],
-      "top_score": 0.8832,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.9639,
-      "latency_ms": 8.91
+      "ndcg_10": 1.0,
+      "latency_ms": 20.11
     },
     {
       "id": "en-024",
@@ -769,22 +770,22 @@
       },
       "found": [
         "work/hr/employee-handbook.pdf",
-        "personal/new-year-goals-2025.md",
-        "home/insurance/travel-insurance-certificate.docx",
-        "personal/finance/tax-return-checklist-2025.txt",
-        "home/apartment/moving-checklist.md",
-        "travel/iceland-road-trip-itinerary.md",
-        "travel/travel-journal-portugal.txt",
         "tech/data-pipeline-runbook.pdf",
+        "personal/new-year-goals-2025.md",
+        "travel/travel-journal-portugal.txt",
+        "home/apartment/moving-checklist.md",
         "personal/letters/complaint-letter-lost-luggage.docx",
-        "tech/sql-window-functions.md"
+        "personal/finance/tax-return-checklist-2025.txt",
+        "personal/habit-tracking.md",
+        "home/insurance/travel-insurance-certificate.docx",
+        "personal/reviews/book-review-the-quiet-hours.txt"
       ],
-      "top_score": 0.8672,
+      "top_score": 0.8727,
       "recall_5": 0.5,
       "recall_10": 0.5,
       "mrr_10": 1.0,
       "ndcg_10": 0.8262,
-      "latency_ms": 12.67
+      "latency_ms": 13.2
     },
     {
       "id": "en-025",
@@ -799,21 +800,21 @@
       "found": [
         "work/hr/employee-handbook.pdf",
         "work/hr/remote-work-request.txt",
-        "home/apartment/moving-checklist.md",
-        "home/insurance/travel-insurance-certificate.docx",
-        "travel/visa-application-checklist.docx",
         "home/apartment/kitchen-renovation-log.md",
-        "personal/health/running-training-plan-10k.md",
-        "personal/finance/tax-return-checklist-2025.txt",
         "travel/travel-journal-portugal.txt",
-        "tech/data-pipeline-runbook.pdf"
+        "tech/data-pipeline-runbook.pdf",
+        "home/apartment/moving-checklist.md",
+        "personal/letters/complaint-letter-lost-luggage.docx",
+        "home/insurance/travel-insurance-certificate.docx",
+        "personal/reviews/book-review-the-quiet-hours.txt",
+        "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.8802,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.05
+      "latency_ms": 11.85
     },
     {
       "id": "en-026",
@@ -828,20 +829,20 @@
         "home/apartment/kitchen-renovation-log.md",
         "home/insurance/home-insurance-policy.pdf",
         "community/annual-budget-report-2025.pdf",
-        "work/invoices/invoice-INV-2025-03.pdf",
+        "home/insurance/car-insurance-policy.pdf",
         "study/thesis/thesis-proposal-data-pipelines.docx",
         "work/meetings/retrospective-checkout-launch.md",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "home/insurance/car-insurance-policy.pdf",
-        "community/solar-panel-project-proposal.docx",
-        "home/manuals/washing-machine-error-codes.txt"
+        "work/incidents/incident-report-INC-4502.txt",
+        "personal/finance/personal-budget-2026.docx",
+        "home/garden/composting-guide.md"
       ],
-      "top_score": 0.8718,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.93
+      "latency_ms": 20.58
     },
     {
       "id": "en-027",
@@ -857,19 +858,19 @@
         "home/insurance/car-insurance-policy.pdf",
         "home/apartment/kitchen-renovation-log.md",
         "home/insurance/travel-insurance-certificate.docx",
-        "travel/iceland-road-trip-itinerary.md",
-        "work/incidents/server-incident-report.txt",
         "study/thesis/thesis-proposal-data-pipelines.docx",
+        "travel/travel-journal-portugal.txt",
         "work/hr/employee-handbook.pdf",
-        "tech/data-pipeline-runbook.pdf",
-        "work/incidents/incident-report-INC-4502.txt"
+        "home/apartment/moving-checklist.md",
+        "travel/iceland-road-trip-itinerary.md",
+        "personal/letters/complaint-letter-lost-luggage.docx"
       ],
-      "top_score": 0.8639,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.54
+      "latency_ms": 12.1
     },
     {
       "id": "en-028",
@@ -882,22 +883,22 @@
       },
       "found": [
         "home/garden/composting-guide.md",
-        "home/garden/houseplant-watering-schedule.txt",
         "home/apartment/kitchen-renovation-log.md",
+        "home/garden/houseplant-watering-schedule.txt",
         "home/manuals/robot-vacuum-quick-start.pdf",
-        "home/bike/bike-maintenance-checklist.txt",
         "home/garden/growing-tomatoes.md",
-        "home/manuals/espresso-machine-manual.pdf",
-        "travel/travel-journal-portugal.txt",
+        "home/bike/bike-maintenance-checklist.txt",
         "home/apartment/moving-checklist.md",
+        "travel/travel-journal-portugal.txt",
+        "home/insurance/home-insurance-policy.pdf",
         "study/biology/lab-report-enzyme-activity.docx"
       ],
-      "top_score": 0.8433,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.96
+      "latency_ms": 14.24
     },
     {
       "id": "en-029",
@@ -910,22 +911,22 @@
       },
       "found": [
         "travel/packing-list-beach-holiday.txt",
-        "travel/packing-list-iceland.txt",
-        "travel/lisbon-weekend-itinerary.md",
         "travel/travel-journal-portugal.txt",
-        "travel/iceland-road-trip-itinerary.md",
+        "travel/lisbon-weekend-itinerary.md",
         "travel/visa-application-checklist.docx",
-        "travel/camping-gear-list.txt",
-        "home/recipes/meal-plan-week-12.md",
+        "travel/packing-list-iceland.txt",
+        "work/hr/employee-handbook.pdf",
+        "personal/health/running-training-plan-10k.md",
+        "community/library-events-spring-2026.md",
         "home/garden/houseplant-watering-schedule.txt",
-        "personal/health/running-training-plan-10k.md"
+        "home/apartment/kitchen-renovation-log.md"
       ],
-      "top_score": 0.8743,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.03
+      "latency_ms": 14.38
     },
     {
       "id": "en-030",
@@ -938,22 +939,22 @@
       },
       "found": [
         "travel/japan-rail-pass-notes.md",
-        "home/insurance/travel-insurance-certificate.docx",
         "travel/visa-application-checklist.docx",
+        "home/insurance/travel-insurance-certificate.docx",
         "home/bike/e-bike-comparison.docx",
-        "travel/iceland-road-trip-itinerary.md",
         "work/hr/employee-handbook.pdf",
         "travel/kyoto-itinerary.md",
+        "travel/iceland-road-trip-itinerary.md",
+        "personal/health/blood-test-results-2025.pdf",
         "travel/packing-list-iceland.txt",
-        "travel/travel-journal-portugal.txt",
-        "personal/health/blood-test-results-2025.pdf"
+        "travel/travel-journal-portugal.txt"
       ],
-      "top_score": 0.8375,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 13.02
+      "latency_ms": 21.83
     },
     {
       "id": "en-031",
@@ -968,21 +969,21 @@
       "found": [
         "work/finance/expense-report-berlin-trip.docx",
         "work/hr/employee-handbook.pdf",
-        "travel/visa-application-checklist.docx",
-        "home/insurance/travel-insurance-certificate.docx",
-        "personal/letters/complaint-letter-lost-luggage.docx",
-        "work/invoices/receipt-office-chairs.txt",
-        "travel/travel-journal-portugal.txt",
         "personal/finance/tax-return-checklist-2025.txt",
-        "work/invoices/invoice-INV-2024-12.docx",
-        "home/apartment/kitchen-renovation-log.md"
+        "travel/travel-journal-portugal.txt",
+        "personal/letters/complaint-letter-lost-luggage.docx",
+        "home/insurance/travel-insurance-certificate.docx",
+        "travel/visa-application-checklist.docx",
+        "home/apartment/kitchen-renovation-log.md",
+        "home/apartment/moving-checklist.md",
+        "work/invoices/receipt-office-chairs.txt"
       ],
-      "top_score": 0.8457,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 8.75
+      "latency_ms": 17.04
     },
     {
       "id": "en-032",
@@ -995,22 +996,22 @@
       },
       "found": [
         "study/biology/lab-report-enzyme-activity.docx",
-        "study/biology/lab-report-photosynthesis.docx",
         "study/thesis/thesis-proposal-data-pipelines.docx",
-        "study/ml/exam-notes-gradient-descent.md",
         "home/apartment/kitchen-renovation-log.md",
-        "home/garden/growing-tomatoes.md",
-        "tech/data-pipeline-runbook.pdf",
         "work/incidents/postmortem-dns-outage.md",
+        "study/biology/lab-report-photosynthesis.docx",
+        "travel/travel-journal-portugal.txt",
+        "study/papers/sleep-and-memory-review.pdf",
+        "home/recipes/recipe-tomato-soup.md",
         "work/incidents/incident-report-INC-4502.txt",
-        "study/ml/lecture-neural-networks.pdf"
+        "home/recipes/meal-plan-week-12.md"
       ],
-      "top_score": 0.8738,
+      "top_score": 0.8847,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.68
+      "latency_ms": 23.88
     },
     {
       "id": "en-033",
@@ -1027,18 +1028,18 @@
         "home/apartment/utility-bill-electricity-2025-01.txt",
         "home/manuals/robot-vacuum-quick-start.pdf",
         "study/ml/exam-notes-gradient-descent.md",
+        "home/apartment/kitchen-renovation-log.md",
+        "travel/travel-journal-portugal.txt",
+        "community/city-council-minutes-bike-lanes.pdf",
         "home/manuals/coffee-grinder-manual.pdf",
-        "work/meetings/one-on-one-notes-priya.txt",
-        "work/meetings/board-meeting-minutes-2025-03.docx",
-        "home/manuals/espresso-machine-manual.pdf",
-        "home/apartment/kitchen-renovation-log.md"
+        "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.8562,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.9
+      "latency_ms": 12.78
     },
     {
       "id": "en-034",
@@ -1053,20 +1054,20 @@
         "personal/finance/mortgage-comparison.md",
         "home/apartment/kitchen-renovation-log.md",
         "home/insurance/home-insurance-policy.pdf",
-        "home/apartment/moving-checklist.md",
         "work/hr/employee-handbook.pdf",
-        "home/insurance/car-insurance-policy.pdf",
-        "work/meetings/retrospective-checkout-launch.md",
-        "personal/finance/personal-budget-2026.docx",
-        "work/meetings/meeting-notes-q4-planning.txt",
-        "travel/iceland-road-trip-itinerary.md"
+        "home/apartment/moving-checklist.md",
+        "travel/travel-journal-portugal.txt",
+        "work/invoices/invoice-INV-2024-12.docx",
+        "personal/finance/tax-return-checklist-2025.txt",
+        "tech/data-pipeline-runbook.pdf",
+        "home/insurance/car-insurance-policy.pdf"
       ],
-      "top_score": 0.859,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.79
+      "latency_ms": 15.68
     },
     {
       "id": "en-035",
@@ -1078,23 +1079,23 @@
         "tech/git-cheatsheet.md": 2
       },
       "found": [
+        "tech/ssh-keys-setup.md",
         "tech/data-pipeline-runbook.pdf",
         "tech/git-cheatsheet.md",
-        "tech/bash-scripting-notes.md",
-        "tech/ssh-keys-setup.md",
         "work/incidents/postmortem-dns-outage.md",
-        "work/incidents/incident-report-INC-4502.txt",
-        "work/hr/employee-handbook.pdf",
+        "tech/bash-scripting-notes.md",
         "tech/api-design-guidelines.docx",
-        "tech/docker-compose-notes.md",
+        "work/incidents/incident-report-INC-4502.txt",
+        "home/apartment/moving-checklist.md",
+        "work/hr/employee-handbook.pdf",
         "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.8465,
+      "top_score": 0.8731,
       "recall_5": 1.0,
       "recall_10": 1.0,
-      "mrr_10": 0.5,
-      "ndcg_10": 0.6309,
-      "latency_ms": 10.87
+      "mrr_10": 0.3333,
+      "ndcg_10": 0.5,
+      "latency_ms": 13.33
     },
     {
       "id": "en-036",
@@ -1108,21 +1109,21 @@
       "found": [
         "tech/python-virtual-environments.md",
         "tech/bash-scripting-notes.md",
-        "tech/git-cheatsheet.md",
         "tech/ssh-keys-setup.md",
-        "tech/data-pipeline-runbook.pdf",
         "tech/regex-cheatsheet.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
         "tech/docker-compose-notes.md",
+        "tech/data-pipeline-runbook.pdf",
         "home/apartment/kitchen-renovation-log.md",
-        "study/thesis/thesis-proposal-data-pipelines.docx"
+        "tech/git-cheatsheet.md",
+        "study/thesis/thesis-proposal-data-pipelines.docx",
+        "work/meetings/meeting-notes-q4-planning.txt"
       ],
-      "top_score": 0.8715,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.28
+      "latency_ms": 15.86
     },
     {
       "id": "en-037",
@@ -1137,21 +1138,21 @@
       "found": [
         "personal/habit-tracking.md",
         "personal/new-year-goals-2025.md",
+        "home/manuals/robot-vacuum-quick-start.pdf",
         "home/apartment/moving-checklist.md",
+        "home/apartment/kitchen-renovation-log.md",
         "study/ml/exam-notes-gradient-descent.md",
+        "work/hr/employee-handbook.pdf",
         "personal/reviews/book-review-the-quiet-hours.txt",
         "tech/data-pipeline-runbook.pdf",
-        "study/papers/sleep-and-memory-review.pdf",
-        "home/garden/composting-guide.md",
-        "work/hr/employee-handbook.pdf",
-        "study/papers/exercise-and-memory-study.pdf"
+        "study/papers/sleep-and-memory-review.pdf"
       ],
-      "top_score": 0.883,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.23
+      "latency_ms": 16.45
     },
     {
       "id": "en-038",
@@ -1171,17 +1172,17 @@
         "personal/new-year-goals-2025.md",
         "personal/health/running-training-plan-10k.md",
         "travel/lisbon-weekend-itinerary.md",
-        "travel/travel-journal-portugal.txt",
         "travel/iceland-road-trip-itinerary.md",
+        "travel/travel-journal-portugal.txt",
         "home/insurance/travel-insurance-certificate.docx",
         "tech/api-design-guidelines.docx"
       ],
-      "top_score": 0.8784,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.45
+      "latency_ms": 10.0
     },
     {
       "id": "en-039",
@@ -1194,23 +1195,23 @@
         "work/meetings/meeting-notes-q3-planning.txt": 1
       },
       "found": [
-        "work/meetings/meeting-notes-q3-planning.txt",
         "work/meetings/meeting-notes-q4-planning.txt",
+        "work/meetings/meeting-notes-q3-planning.txt",
         "work/meetings/one-on-one-notes-priya.txt",
-        "work/meetings/retrospective-checkout-launch.md",
         "work/meetings/board-meeting-minutes-2025-03.docx",
-        "home/apartment/kitchen-renovation-log.md",
-        "personal/health/running-training-plan-10k.md",
+        "work/meetings/retrospective-checkout-launch.md",
+        "community/city-council-minutes-bike-lanes.pdf",
+        "work/hr/employee-handbook.pdf",
         "travel/iceland-road-trip-itinerary.md",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/hr/employee-handbook.pdf"
+        "home/apartment/kitchen-renovation-log.md",
+        "community/city-council-minutes-parking.pdf"
       ],
-      "top_score": 0.8938,
+      "top_score": 1.2116,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.7967,
-      "latency_ms": 10.81
+      "ndcg_10": 1.0,
+      "latency_ms": 12.62
     },
     {
       "id": "en-040",
@@ -1228,17 +1229,17 @@
         "work/reports/quarterly-sales-report-q2-2025.pdf",
         "travel/travel-journal-portugal.txt",
         "study/biology/cell-biology-summary.md",
-        "personal/finance/personal-budget-2026.docx",
         "home/insurance/home-insurance-policy.pdf",
+        "personal/finance/personal-budget-2026.docx",
         "work/incidents/postmortem-dns-outage.md",
         "home/apartment/utility-bill-electricity-2025-01.txt"
       ],
-      "top_score": 0.8868,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 8.78
+      "latency_ms": 9.96
     },
     {
       "id": "en-041",
@@ -1253,20 +1254,20 @@
         "study/thesis/thesis-proposal-data-pipelines.docx",
         "study/ml/exam-notes-gradient-descent.md",
         "study/math/linear-algebra-study-plan.md",
+        "community/solar-panel-project-proposal.docx",
         "home/apartment/moving-checklist.md",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "work/invoices/invoice-INV-2025-03.pdf",
         "personal/health/running-training-plan-10k.md",
         "travel/travel-journal-portugal.txt",
-        "work/meetings/meeting-notes-q3-planning.txt",
-        "work/contracts/freelance-contract-web-design.docx"
+        "work/invoices/invoice-INV-2025-03.pdf",
+        "work/meetings/meeting-notes-q3-planning.txt"
       ],
-      "top_score": 0.8356,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.16
+      "latency_ms": 7.7
     },
     {
       "id": "en-042",
@@ -1281,22 +1282,22 @@
       },
       "found": [
         "travel/packing-list-iceland.txt",
-        "travel/camping-gear-list.txt",
         "travel/packing-list-beach-holiday.txt",
+        "travel/camping-gear-list.txt",
         "home/apartment/moving-checklist.md",
         "travel/visa-application-checklist.docx",
         "home/recipes/meal-plan-week-12.md",
+        "travel/travel-journal-portugal.txt",
         "tech/api-design-guidelines.docx",
         "tech/docker-compose-notes.md",
-        "home/garden/composting-guide.md",
-        "travel/travel-journal-portugal.txt"
+        "home/apartment/kitchen-renovation-log.md"
       ],
-      "top_score": 0.8471,
+      "top_score": 1.2811,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.9514,
-      "latency_ms": 10.09
+      "ndcg_10": 1.0,
+      "latency_ms": 8.28
     },
     {
       "id": "en-043",
@@ -1306,23 +1307,23 @@
       "author": "claude",
       "relevant": {},
       "found": [
+        "home/insurance/car-insurance-policy.pdf",
         "home/bike/bike-maintenance-checklist.txt",
         "home/manuals/robot-vacuum-quick-start.pdf",
-        "home/insurance/car-insurance-policy.pdf",
-        "home/apartment/moving-checklist.md",
+        "travel/travel-journal-portugal.txt",
         "home/apartment/kitchen-renovation-log.md",
+        "home/apartment/moving-checklist.md",
         "travel/iceland-road-trip-itinerary.md",
-        "home/bike/e-bike-comparison.docx",
-        "tech/git-cheatsheet.md",
+        "home/manuals/coffee-grinder-manual.pdf",
         "tech/data-pipeline-runbook.pdf",
-        "travel/travel-journal-portugal.txt"
+        "tech/git-cheatsheet.md"
       ],
-      "top_score": 0.8293,
+      "top_score": 0.7769,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.39
+      "latency_ms": 8.7
     },
     {
       "id": "en-044",
@@ -1332,23 +1333,23 @@
       "author": "claude",
       "relevant": {},
       "found": [
+        "work/meetings/meeting-notes-q3-planning.txt",
         "work/reports/quarterly-sales-report-q2-2025.pdf",
         "work/meetings/board-meeting-minutes-2025-03.docx",
-        "work/meetings/meeting-notes-q3-planning.txt",
         "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/meetings/meeting-notes-q4-planning.txt",
+        "work/meetings/retrospective-checkout-launch.md",
         "work/hr/performance-review-2025.docx",
         "work/reports/customer-survey-results-2025.pdf",
+        "work/meetings/meeting-notes-q4-planning.txt",
         "work/hr/employee-handbook.pdf",
-        "work/meetings/retrospective-checkout-launch.md",
-        "work/events/conference-agenda.docx"
+        "personal/new-year-goals-2025.md"
       ],
-      "top_score": 0.8665,
+      "top_score": 0.7897,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.43
+      "latency_ms": 15.3
     },
     {
       "id": "en-045",
@@ -1362,19 +1363,19 @@
         "home/apartment/kitchen-renovation-log.md",
         "work/hr/employee-handbook.pdf",
         "work/meetings/meeting-notes-q3-planning.txt",
-        "travel/iceland-road-trip-itinerary.md",
+        "home/recipes/meal-plan-week-12.md",
         "work/meetings/meeting-notes-q4-planning.txt",
-        "home/insurance/travel-insurance-certificate.docx",
-        "home/apartment/moving-checklist.md",
+        "travel/camping-gear-list.txt",
         "travel/visa-application-checklist.docx",
-        "travel/camping-gear-list.txt"
+        "travel/iceland-road-trip-itinerary.md",
+        "work/meetings/board-meeting-minutes-2025-03.docx"
       ],
-      "top_score": 0.8178,
+      "top_score": 1.0,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.9
+      "latency_ms": 14.28
     },
     {
       "id": "en-046",
@@ -1385,22 +1386,22 @@
       "relevant": {},
       "found": [
         "personal/finance/tax-return-checklist-2025.txt",
-        "work/meetings/board-meeting-minutes-2025-03.docx",
-        "work/hr/employee-handbook.pdf",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "home/apartment/moving-checklist.md",
-        "tech/data-pipeline-runbook.pdf",
         "travel/visa-application-checklist.docx",
-        "work/invoices/invoice-INV-2025-03.pdf",
+        "study/thesis/thesis-proposal-data-pipelines.docx",
         "tech/ssh-keys-setup.md",
-        "work/contracts/mutual-nda.pdf"
+        "work/hr/employee-handbook.pdf",
+        "tech/data-pipeline-runbook.pdf",
+        "work/meetings/board-meeting-minutes-2025-03.docx",
+        "work/incidents/incident-report-INC-4502.txt",
+        "tech/git-cheatsheet.md",
+        "home/apartment/moving-checklist.md"
       ],
-      "top_score": 0.8322,
+      "top_score": 0.7,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 9.48
+      "latency_ms": 11.61
     },
     {
       "id": "en-047",
@@ -1421,12 +1422,12 @@
         "study/ml/exam-notes-gradient-descent.md",
         "travel/travel-journal-portugal.txt"
       ],
-      "top_score": 0.8462,
+      "top_score": 0.7,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.08
+      "latency_ms": 10.45
     },
     {
       "id": "en-048",
@@ -1436,23 +1437,23 @@
       "author": "claude",
       "relevant": {},
       "found": [
+        "tech/python-virtual-environments.md",
         "tech/data-pipeline-runbook.pdf",
         "work/incidents/server-incident-report.txt",
-        "tech/python-virtual-environments.md",
         "study/ml/exam-notes-gradient-descent.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
         "tech/bash-scripting-notes.md",
+        "work/meetings/meeting-notes-q4-planning.txt",
         "work/meetings/retrospective-checkout-launch.md",
+        "tech/regex-cheatsheet.md",
         "tech/git-cheatsheet.md",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/incidents/postmortem-dns-outage.md"
+        "study/thesis/thesis-proposal-data-pipelines.docx"
       ],
-      "top_score": 0.8365,
+      "top_score": 0.8485,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 9.86
+      "latency_ms": 10.69
     },
     {
       "id": "en-049",
@@ -1466,23 +1467,23 @@
         "travel/lisbon-weekend-itinerary.md": 1
       },
       "found": [
-        "travel/lisbon-weekend-itinerary.md",
         "travel/travel-journal-portugal.txt",
-        "travel/flight-booking-confirmation.pdf",
+        "travel/lisbon-weekend-itinerary.md",
         "home/insurance/travel-insurance-certificate.docx",
-        "travel/packing-list-iceland.txt",
-        "work/hr/employee-handbook.pdf",
-        "travel/hotel-reservation-kyoto.txt",
-        "community/library-events-spring-2026.md",
+        "travel/flight-booking-confirmation.pdf",
         "travel/visa-application-checklist.docx",
-        "work/hr/remote-work-request.txt"
+        "work/hr/employee-handbook.pdf",
+        "travel/packing-list-iceland.txt",
+        "work/hr/remote-work-request.txt",
+        "community/library-events-spring-2026.md",
+        "travel/hotel-reservation-kyoto.txt"
       ],
-      "top_score": 0.8559,
+      "top_score": 1.1041,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.8213,
-      "latency_ms": 9.1
+      "ndcg_10": 0.9832,
+      "latency_ms": 9.83
     },
     {
       "id": "en-050",
@@ -1495,22 +1496,22 @@
       },
       "found": [
         "home/insurance/home-insurance-policy.pdf",
-        "home/insurance/car-insurance-policy.pdf",
         "home/insurance/travel-insurance-certificate.docx",
-        "home/apartment/kitchen-renovation-log.md",
+        "home/insurance/car-insurance-policy.pdf",
+        "work/hr/employee-handbook.pdf",
         "home/apartment/moving-checklist.md",
         "travel/iceland-road-trip-itinerary.md",
-        "work/hr/employee-handbook.pdf",
+        "home/apartment/kitchen-renovation-log.md",
         "personal/finance/personal-budget-2026.docx",
-        "personal/finance/mortgage-comparison.md",
-        "tech/data-pipeline-runbook.pdf"
+        "tech/bash-scripting-notes.md",
+        "home/recipes/meal-plan-week-12.md"
       ],
-      "top_score": 0.8857,
+      "top_score": 1.2299,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.67
+      "latency_ms": 9.62
     },
     {
       "id": "en-051",
@@ -1524,9 +1525,9 @@
         "study/biology/lab-report-photosynthesis.docx": 1
       },
       "found": [
-        "study/math/probability-cheat-sheet.md",
-        "study/biology/lab-report-photosynthesis.docx",
         "study/thesis/thesis-proposal-data-pipelines.docx",
+        "study/biology/lab-report-photosynthesis.docx",
+        "study/math/probability-cheat-sheet.md",
         "study/ml/exam-notes-gradient-descent.md",
         "study/biology/lab-report-enzyme-activity.docx",
         "personal/health/blood-test-results-2025.pdf",
@@ -1535,12 +1536,12 @@
         "study/biology/cell-biology-summary.md",
         "tech/regex-cheatsheet.md"
       ],
-      "top_score": 0.8496,
+      "top_score": 1.2473,
       "recall_5": 0.6667,
       "recall_10": 1.0,
       "mrr_10": 0.5,
       "ndcg_10": 0.5051,
-      "latency_ms": 10.18
+      "latency_ms": 8.27
     },
     {
       "id": "en-052",
@@ -1555,21 +1556,21 @@
       "found": [
         "study/papers/sleep-and-memory-review.pdf",
         "personal/reviews/book-review-the-quiet-hours.txt",
+        "study/papers/caffeine-and-attention-review.pdf",
+        "personal/health/running-training-plan-10k.md",
         "work/incidents/postmortem-dns-outage.md",
         "study/papers/exercise-and-memory-study.pdf",
         "travel/travel-journal-portugal.txt",
         "home/apartment/kitchen-renovation-log.md",
-        "personal/health/running-training-plan-10k.md",
         "travel/hotel-reservation-kyoto.txt",
-        "study/papers/caffeine-and-attention-review.pdf",
         "tech/sql-window-functions.md"
       ],
-      "top_score": 0.8395,
-      "recall_5": 0.5,
+      "top_score": 1.3,
+      "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
-      "ndcg_10": 0.9091,
-      "latency_ms": 9.06
+      "ndcg_10": 0.9639,
+      "latency_ms": 7.7
     },
     {
       "id": "en-053",
@@ -1584,21 +1585,21 @@
       "found": [
         "home/manuals/espresso-machine-manual.pdf",
         "home/manuals/coffee-grinder-manual.pdf",
-        "study/papers/caffeine-and-attention-review.pdf",
         "personal/habit-tracking.md",
         "home/manuals/washing-machine-error-codes.txt",
+        "study/papers/caffeine-and-attention-review.pdf",
         "personal/reviews/book-review-the-quiet-hours.txt",
-        "home/apartment/kitchen-renovation-log.md",
-        "study/ml/transformers-reading-notes.md",
+        "personal/reviews/cafe-review.txt",
         "study/thesis/thesis-proposal-data-pipelines.docx",
-        "work/incidents/incident-report-INC-4502.txt"
+        "home/apartment/kitchen-renovation-log.md",
+        "study/ml/transformers-reading-notes.md"
       ],
-      "top_score": 0.8443,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.68
+      "latency_ms": 8.14
     },
     {
       "id": "en-054",
@@ -1616,17 +1617,17 @@
         "work/meetings/retrospective-checkout-launch.md",
         "work/invoices/invoice-INV-2024-11.docx",
         "home/apartment/moving-checklist.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
         "tech/git-cheatsheet.md",
+        "work/meetings/meeting-notes-q4-planning.txt",
         "home/apartment/kitchen-renovation-log.md",
         "tech/regex-cheatsheet.md"
       ],
-      "top_score": 0.8376,
+      "top_score": 1.0,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 7.76
+      "latency_ms": 7.56
     },
     {
       "id": "en-055",
@@ -1640,21 +1641,21 @@
       "found": [
         "work/invoices/invoice-INV-2024-12.docx",
         "home/apartment/utility-bill-electricity-2025-01.txt",
+        "home/apartment/moving-checklist.md",
         "home/bike/e-bike-comparison.docx",
         "home/apartment/kitchen-renovation-log.md",
         "community/library-events-spring-2026.md",
         "community/annual-budget-report-2025.pdf",
         "work/hr/employee-handbook.pdf",
         "work/invoices/receipt-office-chairs.txt",
-        "home/recipes/meal-plan-week-12.md",
-        "community/neighborhood-association-agenda.txt"
+        "home/recipes/meal-plan-week-12.md"
       ],
-      "top_score": 0.8354,
+      "top_score": 1.3,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.74
+      "latency_ms": 8.63
     },
     {
       "id": "en-056",
@@ -1673,18 +1674,18 @@
         "community/city-council-minutes-bike-lanes.pdf",
         "work/meetings/meeting-notes-q3-planning.txt",
         "travel/iceland-road-trip-itinerary.md",
+        "work/meetings/board-meeting-minutes-2025-03.docx",
         "work/meetings/meeting-notes-q4-planning.txt",
         "work/events/conference-agenda.docx",
-        "home/insurance/car-insurance-policy.pdf",
         "home/bike/e-bike-comparison.docx",
-        "work/meetings/board-meeting-minutes-2025-03.docx"
+        "home/insurance/car-insurance-policy.pdf"
       ],
-      "top_score": 0.8315,
+      "top_score": 0.9854,
       "recall_5": 1.0,
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.8213,
-      "latency_ms": 11.75
+      "latency_ms": 11.53
     }
   ]
 }

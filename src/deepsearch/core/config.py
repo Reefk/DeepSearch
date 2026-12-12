@@ -196,6 +196,9 @@ class StorageSettings(_Section):
     db_path: Path = Path("data/deepsearch.db")
     vectors_path: Path = Path("data/vectors.usearch")
     """The vector index (HNSW graph + the only copy of the vectors, ADR-003)."""
+    chunk_text: Literal["plain", "zlib"] = "zlib"
+    """How chunk text (for snippets) is stored: ``zlib`` (default) about halves it; ``plain``
+    stores it as is. A change takes effect at the next ``deepsearch index`` (ADR-018)."""
 
 
 class VectorIndexSettings(_Section):

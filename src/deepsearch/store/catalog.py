@@ -27,7 +27,8 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from deepsearch.store import keywords, name_index
+from deepsearch.store import chunk_text, keywords, name_index
+from deepsearch.store.chunk_text import ChunkTextStore
 from deepsearch.store.db import StoreError, get_meta, transaction
 
 ChunkIds = npt.NDArray[np.int64]
@@ -227,14 +228,15 @@ def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> di
         batch = chunk_ids[start : start + _BATCH]
         cursor = conn.execute(
             "SELECT chunks.id, chunks.content_id, files.path, chunks.locator_kind,"
-            " chunks.locator_start, chunks.locator_end, chunks.text"
+            " chunks.locator_start, chunks.locator_end, chunks.text, chunks.text_zlib"
             " FROM chunks JOIN files ON files.content_id = chunks.content_id"
             f" WHERE files.status = 'indexed' AND chunks.id IN ({', '.join('?' * len(batch))})"
             " ORDER BY chunks.id, files.path",
             tuple(batch),
         )
-        for chunk_id, content_id, path, kind, first, last, text in cursor:
-            found.setdefault(chunk_id, (content_id, kind, first, last, text))
+        for chunk_id, content_id, path, kind, first, last, text, packed in cursor:
+            if chunk_id not in found:
+                found[chunk_id] = (content_id, kind, first, last, chunk_text.unpack(text, packed))
             paths.setdefault(chunk_id, []).append(path)
     return {
         chunk_id: ChunkRow(chunk_id, content_id, tuple(paths[chunk_id]), kind, first, last, text)
@@ -278,8 +280,10 @@ def write_file(
     chunks: Sequence[NewChunk],
     *,
     now: datetime | None = None,
+    text_store: ChunkTextStore = chunk_text.DEFAULT,
 ) -> WrittenFile:
     """Store a file and the chunks of its content, in place of what was stored for it before.
+    The chunk text is stored the way ``text_store`` does (ADR-018).
 
     With chunks, the file is ``pending`` until :func:`mark_indexed`; without, it is ``empty``. If
     other files hold the same content, its chunks are replaced for them too, and they take the
@@ -294,7 +298,8 @@ def write_file(
         content_id = _content_id(conn, file.content_hash)
         removed = _delete_chunks(conn, content_id)
         new_ids = [
-            _insert_chunk(conn, content_id, ordinal, chunk) for ordinal, chunk in enumerate(chunks)
+            _insert_chunk(conn, content_id, ordinal, chunk, text_store)
+            for ordinal, chunk in enumerate(chunks)
         ]
         keywords.add(conn, ((i, c.text, c.lang) for i, c in zip(new_ids, chunks, strict=True)))
         file_id = _upsert(conn, file, status, error=None, indexed_at=done_at, content_id=content_id)
@@ -445,12 +450,13 @@ def contents_longer_than(conn: sqlite3.Connection, chunks: int) -> list[int]:
 def contents_with_text_of_at_least(conn: sqlite3.Connection, size: int) -> list[int]:
     """The contents whose chunks hold at least ``size`` bytes of text (UTF-8): a change of the
     per-file text cap affects only them."""
-    rows = conn.execute(
-        "SELECT content_id FROM chunks GROUP BY content_id"
-        " HAVING SUM(LENGTH(CAST(text AS BLOB))) >= ? ORDER BY content_id",
-        (size,),
-    )
-    return [int(row[0]) for row in rows]
+    totals: dict[int, int] = {}
+    for content_id, text, packed in conn.execute(
+        "SELECT content_id, text, text_zlib FROM chunks"
+    ):  # in Python: compressed text has to be unpacked to be measured
+        length = len(chunk_text.unpack(text, packed).encode("utf-8"))
+        totals[content_id] = totals.get(content_id, 0) + length
+    return sorted(content_id for content_id, total in totals.items() if total >= size)
 
 
 def _upsert(
@@ -535,17 +541,25 @@ def _delete_chunks(conn: sqlite3.Connection, content_id: int) -> list[int]:
     return removed
 
 
-def _insert_chunk(conn: sqlite3.Connection, content_id: int, ordinal: int, chunk: NewChunk) -> int:
+def _insert_chunk(
+    conn: sqlite3.Connection,
+    content_id: int,
+    ordinal: int,
+    chunk: NewChunk,
+    text_store: ChunkTextStore,
+) -> int:
+    text, packed = text_store.pack(chunk.text)
     cursor = conn.execute(
         "INSERT INTO chunks (content_id, ordinal, locator_kind, locator_start, locator_end, text,"
-        " lang, vector) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+        " text_zlib, lang, vector) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         (
             content_id,
             ordinal,
             chunk.locator_kind,
             chunk.locator_start,
             chunk.locator_end,
-            chunk.text,
+            text,
+            packed,
             chunk.lang,
             int(chunk.vector),
         ),

@@ -98,6 +98,7 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
             report.name_only,
             "kept by name only (text not read: other types, too large, online-only)",
         ),
+        (report.text_repacked, "chunks' stored text repacked (`storage.chunk_text` changed)"),
         (report.failed, "couldn't be read (see `deepsearch stats`)"),
         (report.deleted, "removed from the index (deleted or now excluded)"),
     ]

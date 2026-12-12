@@ -23,6 +23,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from importlib.resources import files
 
+from deepsearch.store import chunk_text
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.text.normalize import get_normalizer
 
@@ -127,9 +128,10 @@ def ensure_current(conn: sqlite3.Connection) -> bool:
 
 
 def _fill(conn: sqlite3.Connection) -> int:
-    cursor = conn.execute("SELECT id, text, lang FROM chunks ORDER BY id")
+    packed = chunk_text.packed_column(conn)
+    cursor = conn.execute(f"SELECT id, text, {packed}, lang FROM chunks ORDER BY id")
     count = 0
     while batch := cursor.fetchmany(_FILL_BATCH):
-        add(conn, ((int(row[0]), str(row[1]), row[2]) for row in batch))
+        add(conn, ((int(row[0]), chunk_text.unpack(row[1], row[2]), row[3]) for row in batch))
         count += len(batch)
     return count

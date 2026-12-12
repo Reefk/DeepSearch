@@ -53,6 +53,10 @@ Phase 3: hybrid search (in progress).
   (`matched_by`). The default method and weights are chosen by the Phase 3 ablation.
 
 ### Changed
+- **Chunk text is stored compressed** (zlib, schema version 6, ADR-018): the owner's index went
+  from 22.8 to 14.9 MB, and snippets read just as fast. `storage.chunk_text: plain` stores it as
+  is. The next `deepsearch index` repacks an existing index; `deepsearch compact` then gives the
+  space back.
 - **Hybrid search is the default** (ADR-006): meaning, keyword and name search, combined by
   min-max fusion with keywords and names weighted 0.3. On the private test set nDCG@10 is 0.857
   (meaning only: 0.733). `--mode semantic` keeps the old behaviour.

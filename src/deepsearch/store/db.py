@@ -56,6 +56,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     _read_sql("migration_3.sql"),
     _migration_4,
     _migration_5,
+    # 6: chunk text can be stored compressed (store/chunk_text.py, ADR-018). A row with text_zlib
+    # holds an empty text; old rows stay readable as they are.
+    "ALTER TABLE chunks ADD COLUMN text_zlib BLOB;",
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 

@@ -82,6 +82,9 @@ storage:
   db_path: data/deepsearch.db
   # The vector index: the search graph and the only copy of the vectors.
   vectors_path: data/vectors.usearch
+  # Chunk text, shown in snippets: zlib (default) stores it compressed, about half the size;
+  # plain stores it as is. A change applies at the next `deepsearch index`.
+  chunk_text: zlib
 
 vector_index:
   # exact: compare the query with every vector (fast enough up to ~1M chunks, never misses).

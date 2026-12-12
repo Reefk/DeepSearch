@@ -63,7 +63,7 @@ from deepsearch.ingest.scanner import (
     scan,
 )
 from deepsearch.models.embedder import Embedder, Passage
-from deepsearch.store import catalog
+from deepsearch.store import catalog, chunk_text
 from deepsearch.store.catalog import (
     LEGACY_ENGINE,
     FileFacts,
@@ -136,6 +136,8 @@ class IndexReport:
     """Indexed files sent back to be read again because the cap on stored text changed."""
     name_only: int = 0
     """Files stored (new or changed) by name only: their text isn't read (Phase 3)."""
+    text_repacked: int = 0
+    """Chunks whose stored text was repacked because ``storage.chunk_text`` changed (ADR-018)."""
     chunks: int = 0
     """Chunks embedded."""
     empty: int = 0
@@ -194,6 +196,7 @@ class _Run:
         self._on_file = on_file
         self._rules = ScanRules.from_settings(settings.index)
         self._path = settings.storage.vectors_path
+        self._text_store = chunk_text.store_for(settings.storage.chunk_text)
         self._save_every = settings.vector_index.save_every_minutes * 60
         self._unsaved: list[int] = []
         """Files whose vectors are in memory but not yet in the saved index file."""
@@ -222,6 +225,7 @@ class _Run:
         self._check_cap()
         self._check_text_cap()
         with self._timed("db_write"):
+            self.report.text_repacked = chunk_text.ensure_packed(self._conn, self._text_store)
             records = catalog.file_records(self._conn)
         seen: set[str] = set()
         scanned: list[Path] = []
@@ -486,7 +490,7 @@ class _Run:
             for ordinal, chunk in enumerate(chunks)
         ]
         with self._timed("db_write"):
-            written = catalog.write_file(self._conn, facts, rows)
+            written = catalog.write_file(self._conn, facts, rows, text_store=self._text_store)
         self._written.add(content_hash)
         self._forget(written.removed_chunk_ids)
         if vectors is None:

@@ -38,7 +38,7 @@ from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
 from deepsearch.search.by_name import NameSearch
-from deepsearch.store import catalog, vectors
+from deepsearch.store import catalog, chunk_text, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
 from deepsearch.store.vectors import VectorIndex, load_index
@@ -430,9 +430,11 @@ def test_the_first_chunk_carries_the_file_name_and_folder(
     path = root / "study" / "long_notes.txt"
     assert notes[0].title == name_and_folder(path, root) == "long notes (study)"
     assert all(p.title is None for p in notes[1:])
-    stored = conn.execute(
-        "SELECT text FROM chunks WHERE id = ?", (chunk_ids_of(conn, path)[0],)
-    ).fetchone()[0]
+    stored = chunk_text.unpack(
+        *conn.execute(
+            "SELECT text, text_zlib FROM chunks WHERE id = ?", (chunk_ids_of(conn, path)[0],)
+        ).fetchone()
+    )
     assert stored == notes[0].text  # the stored text stays clean, for snippets
     assert "long notes" not in stored
 
@@ -996,14 +998,14 @@ def text_capped(settings: Settings, mb: float | None) -> Settings:
 
 
 def chunk_sizes(conn: sqlite3.Connection, path: Path) -> list[int]:
-    """The stored text of a file's chunks, in UTF-8 bytes, in order."""
+    """The stored text of a file's chunks, in UTF-8 bytes, in order (unpacked: ADR-018)."""
     rows = conn.execute(
-        "SELECT LENGTH(CAST(chunks.text AS BLOB)) FROM chunks"
+        "SELECT chunks.text, chunks.text_zlib FROM chunks"
         " JOIN files ON files.content_id = chunks.content_id"
         " WHERE files.path = ? ORDER BY chunks.ordinal",
         (str(path),),
     )
-    return [int(row[0]) for row in rows]
+    return [len(chunk_text.unpack(text, packed).encode("utf-8")) for text, packed in rows]
 
 
 def test_only_the_chunks_that_start_before_the_text_cap_are_stored(
@@ -1268,3 +1270,28 @@ def test_an_online_only_file_never_read_is_kept_by_name(
 
 def paths_found_by_name(conn: sqlite3.Connection, query: str) -> list[str]:
     return [hit.path for hit in NameSearch(conn).search(query)]
+
+
+# --- how chunk text is stored (ADR-018) -----------------------------------------------------------
+
+
+def with_chunk_text(settings: Settings, kind: Literal["plain", "zlib"]) -> Settings:
+    storage = settings.storage.model_copy(update={"chunk_text": kind})
+    return settings.model_copy(update={"storage": storage})
+
+
+def test_a_change_of_chunk_text_storage_repacks_on_the_next_run(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    plain = with_chunk_text(settings, "plain")
+    run(root, conn, plain)
+    ids = chunk_ids_of(conn, root / "notes.txt")
+    before = [row.text for row in catalog.indexed_chunk_rows(conn, ids).values()]
+
+    report = run(root, conn, with_chunk_text(settings, "zlib"))
+
+    assert report.text_repacked > 0
+    assert report.embedded == 0  # nothing read or embedded again
+    assert [row.text for row in catalog.indexed_chunk_rows(conn, ids).values()] == before
+    assert run(root, conn, with_chunk_text(settings, "zlib")).text_repacked == 0
+    assert_in_step(conn, settings)

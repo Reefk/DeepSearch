@@ -37,6 +37,7 @@ from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
+from deepsearch.search.by_name import NameSearch
 from deepsearch.store import catalog, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
@@ -1161,3 +1162,109 @@ def test_a_file_far_bigger_than_the_cap_is_chunked_only_at_its_head() -> None:
     assert cut
     assert sum(len(c.text.encode()) for c in kept) >= 1000
     assert seen == [pipeline.HEAD_FACTOR * 1000]  # one pass over the head, not the whole file
+
+
+# --- files kept by name only (Phase 3) ------------------------------------------------------------
+
+
+def with_extensions(settings: Settings, *extensions: str) -> Settings:
+    index = settings.index.model_copy(update={"extensions": list(extensions)})
+    return settings.model_copy(update={"index": index})
+
+
+def test_a_file_of_another_type_is_kept_by_name_only(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    (root / "photos").mkdir()
+    (root / "photos" / "beach_trip.jpg").write_bytes(b"\xff\xd8 not really a photo")
+
+    report = run(root, conn, settings)
+
+    assert statuses(conn, root)["photos/beach_trip.jpg"] == "name_only"
+    assert report.name_only == 1
+    assert report.skipped[SkipReason.UNSUPPORTED] == 1  # still counted as not read
+    assert paths_found_by_name(conn, "beach") == [str(root / "photos" / "beach_trip.jpg")]
+    assert run(root, conn, settings).name_only == 0  # unchanged: nothing to do
+    os.utime(root / "photos" / "beach_trip.jpg", ns=(1, 1))
+    assert run(root, conn, settings).name_only == 1  # changed: stored again
+    assert_in_step(conn, settings)
+
+
+def test_a_file_too_large_to_read_is_kept_by_name_only(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    write(root / "huge_log.txt", "x" * 3000)
+    index = settings.index.model_copy(update={"max_file_size_mb": 0.002})  # ~2 KB
+
+    run(root, conn, settings.model_copy(update={"index": index}))
+
+    assert statuses(conn, root)["huge_log.txt"] == "name_only"
+
+
+def test_secret_hidden_and_excluded_files_get_no_entry(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    write(root / ".env", "PASSWORD=secret")
+    write(root / "id_rsa", "-----BEGIN KEY-----")
+
+    run(root, conn, settings)
+
+    assert {".env", "id_rsa", ".hidden.txt"}.isdisjoint(statuses(conn, root))
+    assert paths_found_by_name(conn, "rsa") == []
+
+
+def test_a_name_only_file_is_read_once_its_type_is_supported(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, with_extensions(settings, "md"))
+    assert statuses(conn, root)["notes.txt"] == "name_only"
+
+    report = run(root, conn, settings)  # txt is supported again: read, though unchanged
+
+    assert statuses(conn, root)["notes.txt"] == "indexed"
+    assert report.embedded >= 1
+    assert_in_step(conn, settings)
+
+
+def test_an_indexed_file_whose_type_is_dropped_loses_its_text_but_keeps_its_name(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    old_chunks = chunk_ids_of(conn, root / "notes.txt")
+
+    report = run(root, conn, with_extensions(settings, "md"))
+
+    assert statuses(conn, root)["notes.txt"] == "name_only"
+    assert report.deleted == 0
+    assert chunk_ids_of(conn, root / "notes.txt") == []
+    assert not any(chunk_id in saved_index(settings) for chunk_id in old_chunks)
+    assert_in_step(conn, settings)
+
+
+def test_a_deleted_name_only_file_leaves_the_index(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    (root / "setup.exe").write_bytes(b"MZ")
+    run(root, conn, settings)
+    (root / "setup.exe").unlink()
+
+    report = run(root, conn, settings)
+
+    assert report.deleted == 1
+    assert "setup.exe" not in statuses(conn, root)
+    assert paths_found_by_name(conn, "setup") == []
+
+
+def test_an_online_only_file_never_read_is_kept_by_name(
+    root: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write(root / "cloud_report.txt", "never downloaded")
+    pretend_online_only(monkeypatch, "cloud_report.txt")
+
+    run(root, conn, settings)
+
+    assert statuses(conn, root)["cloud_report.txt"] == "name_only"
+
+
+def paths_found_by_name(conn: sqlite3.Connection, query: str) -> list[str]:
+    return [hit.path for hit in NameSearch(conn).search(query)]

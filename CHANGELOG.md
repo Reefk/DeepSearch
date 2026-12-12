@@ -11,8 +11,11 @@ Phase 3: hybrid search (in progress).
 - **Name search** (schema version 5): every file's name, extension and closest folders are
   searchable by words, and its name by 3-letter pieces (FTS5 `trigram`), so `budgt` finds
   `budget_2024.xlsx`. An exact or starts-with name match gets a bonus. Lexical and hybrid search
-  include a `name` list (`search.names`, `search.name_weight`). Files gain a `name_only` status
-  for files whose text isn't read.
+  include a `name` list (`search.names`, `search.name_weight`).
+- **Files kept by name only:** files of other types (images, zips, installers), files over the
+  size limit and OneDrive online-only files are stored by name (status `name_only`, no text), so
+  name search finds them. Files skipped as possibly secret, hidden or excluded still get no entry.
+  A name-only file is read as soon as its type is supported.
 - **Snippets with marked words:** each result shows the ~250 characters of its best chunk with
   the most query words, marked through the same normalizer as the keyword index. Hybrid results
   say which searches found them (`meaning`, `words` or `meaning + words`).

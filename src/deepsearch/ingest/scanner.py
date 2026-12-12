@@ -61,6 +61,9 @@ class SkippedEntry:
     path: Path
     reason: SkipReason
     is_dir: bool
+    size: int = 0
+    """Bytes (from the folder listing: nothing is opened)."""
+    mtime_ns: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,7 +211,7 @@ def _walk(
                 logger.debug("Skipped (%s): %s", reason, path)
                 skipped[reason] += 1
                 if on_skip is not None:
-                    on_skip(SkippedEntry(path, reason, is_dir))
+                    on_skip(SkippedEntry(path, reason, is_dir, st.st_size, st.st_mtime_ns))
             elif is_dir:
                 subfolders.append(path)
             else:

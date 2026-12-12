@@ -95,6 +95,10 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
         (report.unchanged, "unchanged"),
         (report.touched, "same content, new date (nothing redone)"),
         (report.empty, "with no text (e.g. scanned PDFs)"),
+        (
+            report.name_only,
+            "kept by name only (text not read: other types, too large, online-only)",
+        ),
         (report.failed, "couldn't be read (see `deepsearch stats`)"),
         (report.deleted, "removed from the index (deleted or now excluded)"),
     ]

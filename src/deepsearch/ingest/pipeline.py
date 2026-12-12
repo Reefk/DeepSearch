@@ -90,6 +90,9 @@ MB = 1024 * 1024
 HEAD_FACTOR = 2
 """A file bigger than the text cap is cut into chunks only up to this many times the cap: the
 tokenizer is the slow part, and the rest would be thrown away (a 28 MB file took 142 s)."""
+NAME_ONLY_REASONS = frozenset({SkipReason.UNSUPPORTED, SkipReason.TOO_LARGE, SkipReason.CLOUD_ONLY})
+"""Skipped files kept by their name (Phase 3): their text isn't read, but they are real files the
+owner may look for. Files skipped as possibly secret, hidden or excluded get no entry at all."""
 SPECIAL_TOKENS = 2
 """The start and end markers a tokenizer adds around every text (``<s>`` and ``</s>`` in e5); the
 model's limit counts them too."""
@@ -131,6 +134,8 @@ class IndexReport:
     stored."""
     text_recapped: int = 0
     """Indexed files sent back to be read again because the cap on stored text changed."""
+    name_only: int = 0
+    """Files stored (new or changed) by name only: their text isn't read (Phase 3)."""
     chunks: int = 0
     """Chunks embedded."""
     empty: int = 0
@@ -222,21 +227,24 @@ class _Run:
         scanned: list[Path] = []
         online_only_folders: list[Path] = []
 
-        def keep_online_only(entry: SkippedEntry) -> None:
-            """An online-only file is still there: count it as seen, so it isn't deleted."""
-            if entry.reason is not SkipReason.CLOUD_ONLY:
-                return
+        by_name: list[SkippedEntry] = []
+
+        def keep_by_name(entry: SkippedEntry) -> None:
+            """A file whose text isn't read is still there: it is seen (not deleted) and kept by
+            its name. An online-only folder can't be listed without downloading it."""
             if entry.is_dir:
-                online_only_folders.append(entry.path)
-            else:
+                if entry.reason is SkipReason.CLOUD_ONLY:
+                    online_only_folders.append(entry.path)
+            elif entry.reason in NAME_ONLY_REASONS:
                 seen.add(str(entry.path))
+                by_name.append(entry)
 
         try:
             for root in outermost_roots(roots):
                 try:
                     with self._timed("scan"):
                         found_files = list(
-                            scan([root], self._rules, self.report.skipped, keep_online_only)
+                            scan([root], self._rules, self.report.skipped, keep_by_name)
                         )
                 except NotADirectoryError:
                     self._missing(root)
@@ -249,6 +257,9 @@ class _Run:
                         self._on_file(found, self.report)
                     if self._save_due():
                         self._save()
+                for entry in by_name:
+                    self._keep_name(entry, records.get(str(entry.path)))
+                by_name.clear()
                 # A drive unplugged during the scan looks like an empty folder: don't trust it.
                 if _is_folder(root):
                     scanned.append(root)
@@ -373,8 +384,10 @@ class _Run:
     def _update(self, found: FoundFile, record: FileRecord | None) -> None:
         """Bring one file's rows and vectors up to date."""
         self.report.found += 1
-        # A pending file is unfinished work: redone even if it looks unchanged.
-        done = record if record is not None and record.status is not FileStatus.PENDING else None
+        # A pending file is unfinished work: redone even if it looks unchanged. A file kept by
+        # name only whose text can now be read (its type was added, say) is read.
+        unfinished = (FileStatus.PENDING, FileStatus.NAME_ONLY)
+        done = record if record is not None and record.status not in unfinished else None
         if done is not None and (done.size, done.mtime_ns) == (found.size, found.mtime_ns):
             self.report.unchanged += 1
             return
@@ -398,6 +411,24 @@ class _Run:
             self._share(found, content_hash, stored.id)
             return
         self._embed_file(found, content_hash)
+
+    def _keep_name(self, entry: SkippedEntry, record: FileRecord | None) -> None:
+        """Store a file whose text isn't read by its name only (unless that is already done)."""
+        if record is not None:
+            if record.status is FileStatus.NAME_ONLY and (record.size, record.mtime_ns) == (
+                entry.size,
+                entry.mtime_ns,
+            ):
+                return  # unchanged
+            if entry.reason is SkipReason.CLOUD_ONLY and record.status is not FileStatus.NAME_ONLY:
+                return  # read while it was on the disk: its text stays searchable
+        facts = FileFacts(
+            str(entry.path), entry.path.suffix.lstrip(".").lower(), entry.size, entry.mtime_ns, None
+        )
+        with self._timed("db_write"):
+            written = catalog.write_name_only(self._conn, facts)
+        self._forget(written.removed_chunk_ids)  # its text was indexed before: no longer
+        self.report.name_only += 1
 
     def _share(self, found: FoundFile, content_hash: str, content_id: int) -> None:
         """Store a copy of a stored content: no reading, no embedding (ADR-016)."""

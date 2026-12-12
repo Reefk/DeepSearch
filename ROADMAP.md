@@ -757,6 +757,13 @@ under it as you type, and Enter opens the file at the right page. Everything els
   Control test (first start 7.4 s, then 1.2 s), so the app runs in the tray with the window
   created once and hidden.
 
+**Where we stopped (2026-12-12, end of session):** tasks 1-2 of the approved plan are done
+(per-user folder, ADR-020; local service, ADR-019). Next is task 3: `deepsearch search` uses a
+running service (read `service.json`, check `/healthz`, else load the model as today). Then task 4
+(the search page), task 5 (window, tray, Ctrl+Shift+Space), task 6 (settings, folders,
+background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI `e2e-ui`,
+README screenshot, v0.4.0).
+
 **Tasks**
 - [ ] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
   candidate: pywebview (BSD-3-Clause), which shows our own HTML UI in Windows' built-in WebView2, so
@@ -773,6 +780,10 @@ under it as you type, and Enter opens the file at the right page. Everything els
   GET  /api/status        → progress, errors, file count
   GET  /healthz
   ```
+  **Progress 2026-12-12 (`3a4cce6`, ADR-019):** `deepsearch serve` with `/api/search` (and a
+  type filter), `/api/files/{id}`, `/preview` (by the result's `chunk_id`; the stored text), `/open`
+  (a POST), `/api/status` (counts) and `/healthz`. Left for task 6: `POST /api/folders` and
+  indexing progress in `/api/status`. `rerank` waits for Phase 8.
 - [x] Pydantic models for every request and response, automatic OpenAPI (`api/schemas.py`;
   served at `/api/openapi.json`, behind the token).
 - [x] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every

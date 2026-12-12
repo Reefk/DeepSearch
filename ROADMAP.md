@@ -591,7 +591,7 @@ Python) and adopted only if it helps.
 - [x] **Numbers and identifiers:** `INV-2024-11` is indexed both as a whole and as parts.
   **Done 2026-12-12:** tested end to end through the keyword index and keyword search (the
   invoice is first; a file with only `2024` and `11` comes after it).
-- [ ] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
+- [x] **File and folder names:** cleaned (`_` and `-` become spaces, camelCase is split) and indexed in
   FTS5 together with the folder path. (In the vector index they are already prepended to the first
   chunk since Phase 1; with EmbeddingGemma 2 they go in its `title:` field.) Files with no extractable
   content (executables, archives) get a name-only entry, and so do files over the size limit and
@@ -601,6 +601,16 @@ Python) and adopted only if it helps.
   - names also get a **trigram index** (FTS5's `trigram` tokenizer) for typo-tolerant matching of
     parts of names, answered in milliseconds;
   - an exact or prefix name match gets a bonus in the fusion, measured on the `file_name` queries.
+  **Done 2026-12-12:** `store/name_index.py` (schema version 5) holds two contentless FTS5 tables:
+  the name, extension and two closest folders by word, and the cleaned name in 3-letter pieces.
+  `search/by_name.py` scores a file by the share of query words that match a name word: the same
+  word, its start, or the same word with one typo (two in long words). Exact name matches get
+  +1 and starts-with matches +0.5. Names are a third list (`name`) in lexical and hybrid search.
+  The files table gained the `name_only` status. Real index (copy): 3,912 files are kept by name
+  only, and the names add 1.8 MB (~0.5 KB per file). Still open for the ablation:
+  - RRF uses only the rank, so an exact name match ties with the top keyword match. In the `cv`
+    query, `CV-REEF.docx` came 2nd.
+  - The `file_name` queries decide `name_weight` and the fusion.
 - [x] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants). Each file's text is cut at the per-file
   text cap decided in Phase 2.

@@ -73,6 +73,20 @@ def test_eval_writes_reports_and_keeps_its_index_next_to_the_queries(workdir: Pa
     assert not (workdir / "data").exists()  # never the user's own index
 
 
+def test_runs_that_differ_only_in_search_share_one_index(workdir: Path) -> None:
+    (workdir / "keywords.yaml").write_text("search:\n  mode: lexical\n", encoding="utf-8")
+    base = ("--queries", "eval/queries/q.jsonl", "--corpus", "מסמכים", "--index", "shared")
+
+    first = run(*base, "--name", "meaning")
+    second = run(*base, "--name", "words", "--config", "keywords.yaml")
+
+    assert first.exit_code == 0, visible(first.output)
+    assert second.exit_code == 0, visible(second.output)
+    assert sorted(p.name for p in (workdir / "eval" / "cache").iterdir()) == ["shared"]
+    reports = sorted(p.name[11:] for p in (workdir / "eval" / "reports").glob("*.json"))
+    assert reports == ["meaning.json", "words.json"]
+
+
 def test_a_private_queries_file_keeps_its_reports_private(workdir: Path) -> None:
     write_queries(workdir / "eval" / "private" / "queries" / "mine.jsonl", QUERY)
 

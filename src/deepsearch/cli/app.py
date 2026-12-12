@@ -368,12 +368,21 @@ def evaluate(
             help="Folder for the reports. Default: reports/ next to the queries' folder.",
         ),
     ] = None,
+    index: Annotated[
+        str | None,
+        typer.Option(
+            "--index",
+            help="The cached index to use, by name. Default: the run's name. Runs that differ "
+            "only in their search settings can share one, e.g. in an ablation.",
+        ),
+    ] = None,
 ) -> None:
     """Index the corpus, run every query and write a report (Markdown + JSON).
 
-    The index is kept in cache/<name>/ next to the queries' folder (eval/cache/ for
-    eval/queries/), so a second run only checks the files. The reports hold the queries and file
-    paths: a private queries file (eval/private/queries/) gets its reports in eval/private/.
+    The index is kept in cache/<name>/ (or cache/<index>/) next to the queries' folder
+    (eval/cache/ for eval/queries/), so a second run only checks the files. The reports hold
+    the queries and file paths: a private queries file (eval/private/queries/) gets its reports
+    in eval/private/.
     """
     if ctx.invoked_subcommand is not None:
         return
@@ -391,7 +400,7 @@ def evaluate(
         _fail(err, str(exc))
     run_name = name or (config.stem if config is not None else "default")
     base = queries.resolve().parent.parent  # eval/ for eval/queries/x.jsonl
-    settings = _in_eval_cache(settings, base, run_name)
+    settings = _in_eval_cache(settings, base, index or run_name)
     embedder = _load_model(err, settings)
     try:
         with err.status("Indexing the corpus and running the queries..."):

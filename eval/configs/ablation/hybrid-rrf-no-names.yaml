@@ -1,0 +1,10 @@
+# Phase 3 ablation (meaning + keywords, RRF). The default model; only the search settings change, so every
+# variant shares one index (deepsearch eval --index).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+search:
+  mode: hybrid
+  fusion: rrf
+  names: false

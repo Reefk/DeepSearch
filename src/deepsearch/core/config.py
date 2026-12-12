@@ -227,24 +227,24 @@ class VectorIndexSettings(_Section):
 
 
 class SearchSettings(_Section):
-    mode: Literal["semantic", "lexical", "hybrid"] = "semantic"
+    mode: Literal["semantic", "lexical", "hybrid"] = "hybrid"
     """semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
-    combined by ``fusion``. The default is chosen by the Phase 3 ablation (ADR-006); until then
-    search works as in Phase 2."""
-    fusion: Literal["rrf", "zscore", "linear"] = "rrf"
-    """How hybrid search combines the two lists: reciprocal rank fusion (ranks only), z-scores or
-    min-max scaled scores (weighted by ``lexical_weight``)."""
-    lexical_weight: float = Field(default=0.15, ge=0, le=1)
-    """For z-score and linear fusion: the keyword list's share of the score, meaning gets the
-    rest. 0.15 is the starting value (ROADMAP Phase 3); RRF weighs both lists equally."""
+    plus file names, combined by ``fusion``. Hybrid is the default (ADR-006): best overall on the
+    private test set, with no question type where it collapses."""
+    fusion: Literal["rrf", "zscore", "linear"] = "linear"
+    """How hybrid search combines the lists: reciprocal rank fusion (ranks only), z-scores or
+    min-max scaled scores (weighted by ``lexical_weight`` and ``name_weight``). Min-max is the
+    default (ADR-006); RRF did badly on cross-lingual questions, z-score on file names."""
+    lexical_weight: float = Field(default=0.3, ge=0, le=1)
+    """For z-score and linear fusion: the keyword list's weight; meaning gets 1 minus it. 0.3 was
+    best in the Phase 3 ablation (0.15 lost codes such as ``W-33901``); RRF weighs lists equally."""
     depth: int = Field(default=50, ge=1)
     """Hybrid search: files taken from each list before fusion."""
     names: bool = True
     """Lexical and hybrid search also search file names (typos included), and find files whose
     text isn't read. Off: words (and meaning) only, for the ablation."""
-    name_weight: float = Field(default=0.15, ge=0, le=1)
-    """For z-score and linear fusion: the name list's weight (the starting value; the ablation
-    tunes it on the file_name queries)."""
+    name_weight: float = Field(default=0.3, ge=0, le=1)
+    """For z-score and linear fusion: the name list's weight (0.3, from the Phase 3 ablation)."""
 
 
 class Settings(_Section):

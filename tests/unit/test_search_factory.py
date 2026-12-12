@@ -55,7 +55,9 @@ def test_the_fusion_comes_from_the_settings(fusion: str, kind: type) -> None:
 
 
 def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
-    made = factory.make_fusion(SearchSettings(fusion="zscore", lexical_weight=0.25))
+    made = factory.make_fusion(
+        SearchSettings(fusion="zscore", lexical_weight=0.25, name_weight=0.15)
+    )
 
     assert isinstance(made, ZScore)
     assert dict(made.weights) == {"meaning": 0.75, "words": 0.25, "name": 0.15}
@@ -66,11 +68,15 @@ def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
     [
         ({"mode": "semantic"}, "semantic"),
         ({"mode": "lexical"}, "lexical"),
-        ({"mode": "hybrid"}, "hybrid (rrf)"),
-        ({"mode": "hybrid", "fusion": "zscore"}, "hybrid (zscore, words 0.15, name 0.15)"),
+        ({"mode": "hybrid"}, "hybrid (linear, words 0.3, name 0.3)"),  # the default (ADR-006)
+        ({"mode": "hybrid", "fusion": "rrf"}, "hybrid (rrf)"),
+        (
+            {"mode": "hybrid", "fusion": "zscore", "lexical_weight": 0.15, "name_weight": 0.15},
+            "hybrid (zscore, words 0.15, name 0.15)",
+        ),
         ({"mode": "lexical", "names": False}, "lexical, no names"),
         (
-            {"mode": "hybrid", "fusion": "linear", "names": False},
+            {"mode": "hybrid", "fusion": "linear", "names": False, "lexical_weight": 0.15},
             "hybrid (linear, words 0.15), no names",
         ),
     ],

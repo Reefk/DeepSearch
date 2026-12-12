@@ -691,10 +691,20 @@ Python) and adopted only if it helps.
 - [x] **Match explanation** per result: `words`, `meaning` or `both`.
   **Done 2026-12-12:** `FileHit.matched_by`, filled by the fusion; hybrid results show
   `meaning`, `words` or `meaning + words`.
-- [ ] **Ablation:** semantic only, BM25 only, BM25 without stemming, BM25 with and without stopwords
+- [x] **Ablation:** semantic only, BM25 only, BM25 without stemming, BM25 with and without stopwords
   (owner, 2026-12-06: measured on nDCG@10 **and** the keyword index's size; the list is per language,
   and semantic search always keeps every word), hybrid with RRF, hybrid with z-score, and file names
   prepended to the first chunk vs. every chunk. The decisions are recorded in ADR-006.
+  **Done 2026-12-12 (search modes and fusions):** 10 variants on the private set (100 queries,
+  Arctic ONNX), sharing one index (`deepsearch eval --index`, `eval/configs/ablation/`).
+  - Owner, 2026-12-12: the default is **hybrid, min-max fusion, keywords and names weighted 0.3**,
+    with nDCG@10 **0.857** (meaning only 0.733, keywords only 0.684, RRF 0.850).
+  - The run found and fixed a fusion bug: files without text were marked down by lists that can't
+    hold them (0.744 -> 0.852).
+  - CI baseline (e5-small): 0.946 -> 0.961.
+  - Details in ADR-006.
+  - [ ] Still to measure: BM25 with stemming or stopwords (the analyzer has neither yet), and file
+    names in every chunk vs. the first.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for normalization: idempotence (`norm(norm(x)) == norm(x)`),

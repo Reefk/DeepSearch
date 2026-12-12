@@ -102,17 +102,17 @@ vector_index:
   save_every_minutes: 10
 
 search:
-  # semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both.
-  # The default is chosen by the Phase 3 evaluation; `deepsearch search --mode` overrides it.
-  mode: semantic
-  # How hybrid search combines the two lists: rrf (by rank), zscore or linear (by score).
-  fusion: rrf
-  # zscore and linear: the keyword list's share of the score (meaning gets the rest).
-  lexical_weight: 0.15
+  # semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
+  # plus file names (ADR-006). `deepsearch search --mode` overrides it.
+  mode: hybrid
+  # How hybrid search combines the lists: rrf (by rank), zscore or linear (min-max, by score).
+  fusion: linear
+  # zscore and linear: the keyword list's weight (meaning gets 1 minus it).
+  lexical_weight: 0.3
   # Hybrid search: files taken from each list before they are combined.
   depth: 50
   # Lexical and hybrid search also search file names (typos included) and find files whose
   # text isn't read (images, zips...). false: words (and meaning) only.
   names: true
   # zscore and linear: the name list's weight.
-  name_weight: 0.15
+  name_weight: 0.3

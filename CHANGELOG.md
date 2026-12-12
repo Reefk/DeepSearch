@@ -52,6 +52,15 @@ Phase 3: hybrid search (in progress).
   keeps the chunk from the list where it ranked best and says which searches found it
   (`matched_by`). The default method and weights are chosen by the Phase 3 ablation.
 
+### Changed
+- **Hybrid search is the default** (ADR-006): meaning, keyword and name search, combined by
+  min-max fusion with keywords and names weighted 0.3. On the private test set nDCG@10 is 0.857
+  (meaning only: 0.733). `--mode semantic` keeps the old behaviour.
+
+### Fixed
+- Fusion no longer marks down a file without text in lists that can't hold it, so an exact name
+  match on a photo or a zip now ranks first.
+
 ## [0.2.0] - 2026-12-12
 Phase 2: evaluation harness. Every change is now measured, and the measurements chose the model,
 the vector size, the search method and the indexing speedups. The owner's folders went from an

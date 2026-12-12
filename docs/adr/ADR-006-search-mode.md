@@ -1,0 +1,83 @@
+# ADR-006 — Hybrid search with min-max fusion is the default
+
+- **Status:** accepted
+- **Date:** 2026-12-12
+- **Phase:** 3
+
+## Context
+Phase 3 added keyword search (SQLite FTS5, BM25) and name search (file names by word and by
+3-letter piece, typos included) next to Phase 2's meaning search. It also added three ways to
+combine their lists (`search/fusion.py`). Until now the default stayed meaning search alone, as
+in Phase 2, until an evaluation picked one.
+
+The searches fail in different places:
+- Meaning search misses exact codes (`W-33901`, `RFC 4180`) and file names.
+- Keyword search misses questions put in other words, and questions in another language.
+- Name search is the only way to find a file whose text isn't read (a photo, a zip).
+
+Constraints: everything runs locally on a laptop CPU, and a search should stay well under 100 ms
+once the model is loaded.
+
+## Options considered
+1. **Meaning search only** (the Phase 2 behaviour): the best on paraphrase and cross-lingual
+   questions, but weak on codes and blind to files without text.
+2. **Keyword + name search, no model:** fast and strong on exact words, codes and names, but poor
+   on paraphrases and useless across languages (this English-first index has no translation).
+3. **Hybrid, reciprocal rank fusion (RRF):** the common default elsewhere, and needs no tuning.
+   But it adds ranks equally, so a list that is confidently wrong counts as much as one that is
+   right. On cross-lingual questions keyword and name search return noise, and it drags meaning
+   search's correct answers down.
+4. **Hybrid, z-score fusion:** keeps meaning search's strengths. But the name list is short, and
+   a z-score in a short list can't get high, so file names barely help.
+5. **Hybrid, min-max fusion** (chosen): each list is scaled to 0..1 and then weighted. Meaning
+   gets 1 minus the keyword weight; keywords and names get 0.3 each.
+
+## Decision
+`search.mode: hybrid`, `search.fusion: linear` (min-max), `lexical_weight: 0.3`,
+`name_weight: 0.3`. `deepsearch search --mode` and `config.yaml` still choose any other mode.
+
+## Evidence
+Private test set: 100 questions over 519 of the owner's files (472 with text and 47 by name
+only). The model is Arctic-l through ONNX int8, and every variant uses the same index. Ten
+variants were run with `deepsearch eval --index` (configs in `eval/configs/ablation/`).
+nDCG@10:
+
+| Variant | All | Paraphrase | Keyword | Identifier | File name | Cross-lingual | Owner's 12 |
+|---|---|---|---|---|---|---|---|
+| Meaning only | 0.733 | 0.902 | 0.895 | 0.643 | 0.274 | 0.993 | 0.836 |
+| Keywords only | 0.684 | 0.739 | 0.896 | 0.977 | 0.215 | 0.332 | 0.590 |
+| Keywords + names | 0.823 | 0.757 | 0.927 | 0.926 | 0.827 | 0.332 | 0.590 |
+| Hybrid RRF | 0.850 | 0.853 | 0.897 | 0.859 | 0.835 | 0.582 | 0.709 |
+| Hybrid z-score (0.15) | 0.763 | 0.900 | 0.909 | 0.710 | 0.357 | 0.992 | 0.819 |
+| Hybrid min-max (0.15) | 0.852 | 0.900 | 0.910 | 0.713 | 0.772 | 0.977 | 0.814 |
+| **Hybrid min-max (0.3)** | **0.857** | 0.886 | 0.912 | 0.763 | 0.781 | 0.963 | 0.815 |
+
+- **Names:** without them, every hybrid scores 0.73–0.74 and file-name questions 0.27.
+- **A fix the ablation found:** a file with no text was first marked down by the meaning and
+  keyword lists, which can never hold it. Fixing that (`e239785`) took min-max from 0.744 to
+  0.852.
+- **Speed:** p95 59 ms per query, against 26 ms for meaning search alone.
+- **The CI test corpus** (e5-small, 56 questions): nDCG@10 went from 0.946 to 0.961. Recall@10
+  stayed at 0.990. Paraphrase questions fell from 0.942 to 0.923.
+
+Limits of the evidence:
+- 81 of the 93 scored questions were written by Claude after reading the files, which favours
+  exact words.
+- On the owner's own 12 questions, meaning search alone is slightly ahead (0.836 against 0.815),
+  which is too few to separate them.
+- The weights were tuned on the same 100 questions, so 0.857 is a little optimistic.
+- Not measured: BM25 with stemming or stopword lists. Neither exists in the analyzer, so there
+  was nothing to compare.
+
+## Consequences
+- **Gains:** every search finds files by name, files without text included. Codes and IDs are
+  found much more often.
+- **Cost:** search loads the model, as meaning search did, and takes about twice as long per
+  query. Keyword-only search (`--mode lexical`) stays available without the model.
+- **Weakest spot:** codes. Keyword search alone gets 0.977 on identifiers, the hybrid 0.763.
+  Adapting the weights to the query (more weight on words when it looks like a code) is a
+  possible next step, measured before it is adopted.
+- **Revisit:**
+  - when Hebrew queries arrive (Phase 5): the keyword list is still per-language;
+  - after the owner adds more of his own questions;
+  - after a model change.

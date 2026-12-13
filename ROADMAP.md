@@ -65,7 +65,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ v0.4.0 |
-| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | 🚧 |
 | 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
 | 7 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
 | 8 | Reranker | reranking + measured contribution | 1 week | ⬜ |
@@ -896,6 +896,22 @@ in the README.
 ## Phase 5 — Hebrew + cross-lingual search
 **Goal:** everything from Phases 1–4 works in Hebrew and on mixed Hebrew/English text, and a query in one
 language finds documents in the other.
+
+**Owner's decisions at the start (2026-12-13):**
+- **Build the options in and let measurements choose** (owner: "built in various options and see
+  what functions the best"). Each Hebrew text-processing choice is a setting, and the ablation
+  picks the default.
+- **Hebrew prefixes:** build both (A) our own light prefix rules and (B) a model that finds the
+  base word (DictaBERT-lex or Shoshan, after checking the licence: CC BY 4.0 vs the paper's CC
+  BY-SA note), and measure A against B (plus letter trigrams as a reference).
+- **Embedding model:** measure first; keep Arctic-l unless it clearly loses on Hebrew.
+- **Hebrew questions:** 20 Hebrew + 8 cross-lingual in the public fixtures; 40+ written by the
+  owner about the private corpus (`eval/private/`); the public Kol-Zchut set for volume.
+- **Mixed text:** each word gets the cleaning of its own script.
+- **New dependencies approved:** `hypothesis` (tests, MPL-2.0; after an import test under Smart App
+  Control), `charset-normalizer` (MIT) only if a plain UTF-8-else-cp1255 rule isn't enough, and
+  the option-B model. Not used: HebMorph (AGPL), `python-bidi` (LGPL), stanza (heavy).
+- Research radar: vault `Research Radar.md`, 2026-12-13.
 
 **Tasks**
 - [ ] **Hebrew fixtures:** `tests/fixtures/corpus/he/` and `mixed/` — synthetic documents (TXT, MD, DOCX,

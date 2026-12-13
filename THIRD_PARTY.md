@@ -48,8 +48,6 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | sympy | 1.14.0 | BSD-3-Clause | (via torch) |
 | mpmath | 1.3.0 | BSD-3-Clause | (via sympy) |
 | networkx | 3.7 | BSD-3-Clause | (via torch) |
-| Jinja2 | 3.1.6 | BSD-3-Clause | (via torch) |
-| MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) |
 | fsspec | 2026.9.0 | BSD-3-Clause | (via torch, huggingface-hub) |
 | setuptools | 84.2.1 | MIT | (via torch) |
 | httpx2 | 2.18.0 | BSD-3-Clause | (via huggingface-hub) HTTP client |
@@ -73,7 +71,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | annotated-doc | 0.0.7 | MIT | (via fastapi) |
 | uvicorn | 0.56.0 | BSD-3-Clause | Runs the local service. Plain `uvicorn`, without the `[standard]` extras (httptools, uvloop, watchfiles are compiled, a Smart App Control risk, and not needed for one local user). |
 | Jinja2 | 3.1.6 | BSD-3-Clause | HTML templates for the search page (Phase 4) |
-| MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) HTML escaping. Its optional compiled part loads under Smart App Control (2026-12-12); it falls back to pure Python if not. |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) HTML escaping; also used directly for folder paths on the page. Its optional compiled part loads under Smart App Control (2026-12-12); it falls back to pure Python if not. |
 
 ### Development only
 | Name | Version | License | Why |
@@ -102,6 +100,11 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | platformdirs | 4.14.9 | MIT | (via virtualenv) |
 | python-discovery | 1.9.10 | MIT | (via virtualenv) |
 | ruamel.yaml | 0.19.1 | MIT | (via pre-commit-hooks) YAML checks |
+
+## Vendored files (copied into the repo, not installed)
+| Name | Version | License | File | Why |
+|---|---|---|---|---|
+| htmx | 2.0.11 | 0BSD (Zero-Clause BSD: no conditions) | `src/deepsearch/ui/static/htmx.min.js` | Updates the search page in place without a JavaScript build (Phase 4). From the npm package `htmx.org@2.0.11`; the package's sha512 checked against the registry; file sha256 `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`. Vendored so the app works offline. |
 
 ## Models
 | Name | Source | License | Commercial use | Used for |

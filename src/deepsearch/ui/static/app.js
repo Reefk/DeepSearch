@@ -1,0 +1,106 @@
+// DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
+// only moves the selection, loads the preview of the selected result and opens files.
+// Keys: Up/Down select, Enter opens, Esc clears the search. Focus stays in the search box.
+"use strict";
+
+(function () {
+  const input = document.getElementById("q");
+  const hits = document.getElementById("hits");
+  const PREVIEW_DELAY_MS = 80; // holding an arrow key doesn't fire a preview per step
+  let previewTimer = null;
+
+  function allHits() {
+    return Array.from(hits.querySelectorAll(".hit"));
+  }
+
+  function selected() {
+    return hits.querySelector('.hit[aria-selected="true"]');
+  }
+
+  function select(hit) {
+    const current = selected();
+    if (current === hit) return;
+    if (current) current.setAttribute("aria-selected", "false");
+    if (!hit) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    hit.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", hit.id);
+    hit.scrollIntoView({ block: "nearest" });
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => showPreview(hit), PREVIEW_DELAY_MS);
+  }
+
+  function showPreview(hit) {
+    const params = new URLSearchParams({ q: input.value });
+    if (hit.dataset.chunk) params.set("chunk", hit.dataset.chunk);
+    htmx.ajax("GET", `/ui/preview/${hit.dataset.file}?${params}`, {
+      target: "#preview",
+      swap: "innerHTML",
+    });
+  }
+
+  function openSelected() {
+    const hit = selected();
+    if (!hit) return;
+    htmx.ajax("POST", `/ui/open/${hit.dataset.file}`, { target: "#toast", swap: "innerHTML" });
+  }
+
+  function move(step) {
+    const list = allHits();
+    if (!list.length) return;
+    const at = list.indexOf(selected());
+    const next = at < 0 ? 0 : Math.min(Math.max(at + step, 0), list.length - 1);
+    select(list[next]);
+  }
+
+  function clearPreview() {
+    document.getElementById("preview").innerHTML =
+      '<div class="empty">Select a result to see its passage here.</div>';
+  }
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      move(-1);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      openSelected();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      if (input.value) {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        clearPreview();
+      }
+    }
+  });
+
+  hits.addEventListener("click", (event) => {
+    const hit = event.target.closest(".hit");
+    if (hit) select(hit);
+    input.focus();
+  });
+
+  hits.addEventListener("dblclick", (event) => {
+    const hit = event.target.closest(".hit");
+    if (!hit) return;
+    select(hit);
+    openSelected();
+  });
+
+  // After new results arrive: keep the selection if its section wasn't replaced, else select the
+  // first result. Names arrive first, so the first name match is previewed at once.
+  document.body.addEventListener("htmx:afterSwap", (event) => {
+    const swapped = event.detail.target;
+    if (swapped.id !== "names" && swapped.id !== "results") return;
+    if (selected()) return;
+    const first = allHits()[0];
+    if (first) select(first);
+    else clearPreview();
+  });
+})();

@@ -34,7 +34,9 @@ so exact codes like `INV-2024-11` are found) and by file name (typos included, s
 the page or lines of its best passage, a snippet with your words marked, and which searches found
 it. `--mode semantic` or `--mode lexical` runs one kind alone. While `deepsearch serve` runs on
 the same index, `search` asks it instead of loading the model itself (about 2 s for the command
-instead of 16 s); `--no-service` searches without it.
+instead of 16 s); `--no-service` searches without it. `serve` also prints the link to the
+**search page**: file-name matches appear as you type, the best matches follow with snippets,
+and a preview shows the passage. Arrows select, Enter opens, Esc clears.
 `index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
 searchable, and nothing is downloaded. The index and your `config.yaml` live in a per-user
 folder (`%LOCALAPPDATA%\DeepSearch` on Windows, `~/.local/share/deepsearch` elsewhere), so every

@@ -30,6 +30,15 @@ Phase 4: desktop app and local service (in progress).
   1.9 s for the command instead of 16 s. It falls back to searching by itself when there is no
   service, it searches another index, or it fails; `--no-service` skips it. `/api/status` now
   says which index the service searches.
+- **Search page** at `/` of the service (Jinja2 + HTMX 2.0.11, vendored: no JavaScript build,
+  works offline). File-name matches appear at once in their own section while the full search
+  runs; the best matches follow below, with snippets, the words marked, the place in the file and
+  which searches found them. A preview pane shows the whole passage from the stored text (the file
+  is never opened). A file-type filter; keyboard-first: arrows select, Enter opens, Esc clears.
+  Light and dark themes follow the system. `dir="auto"` on all user text, and folder paths keep
+  their order with Hebrew folder names. `deepsearch serve` prints the link to open it.
+- Page security (ADR-019 amendment): every page needs the token (a cookie set once from
+  `/?token=`), a strict Content-Security-Policy, and no caching of results.
 
 ### Fixed
 - **Fusion:** a file missing from a list where every value is equal (one result, say a name that

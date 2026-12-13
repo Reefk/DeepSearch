@@ -265,7 +265,14 @@ def serve(
     service = SearchService(settings, embedder)
     api = create_app(service, token=token, port=chosen)
     service_file.write(chosen, token)
-    _print(out, [Text(f"DeepSearch is running at http://127.0.0.1:{chosen} (Ctrl+C to stop).")])
+    _print(
+        out,
+        [
+            Text(f"DeepSearch is running at http://127.0.0.1:{chosen} (Ctrl+C to stop)."),
+            Text(f"Search page: http://127.0.0.1:{chosen}/?token={token}"),
+            Text("(The link works until the service stops; don't share it.)", style="dim"),
+        ],
+    )
     try:
         # access_log=False: request lines can hold query text, which is never logged.
         uvicorn.run(api, host="127.0.0.1", port=chosen, access_log=False, log_level="warning")

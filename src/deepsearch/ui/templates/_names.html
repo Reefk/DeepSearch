@@ -1,0 +1,7 @@
+{% set compact = true %}
+{% if results %}
+<h2 class="section">Names</h2>
+<ol class="list compact">
+  {% for r in results %}{% include "_hit.html" %}{% endfor %}
+</ol>
+{% endif %}

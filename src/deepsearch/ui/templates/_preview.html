@@ -1,0 +1,23 @@
+<div class="preview-head">
+  <span class="badge big t-{{ type_group(info.extension) }}">{{ (info.extension or "file")[:4]|upper }}</span>
+  <div>
+    <div class="name" dir="auto">{{ info.name }}</div>
+    <div class="folder">{{ folder_html(folder) }}</div>
+  </div>
+</div>
+<div class="meta">
+  {% if passage %}<span>{{ passage.place }}</span>{% endif %}
+  <span>{{ size }}</span><span>modified {{ modified }}</span>
+</div>
+{% if passage %}
+<div class="passage" dir="auto">
+  {%- for text, marked in segments(passage.text, passage.marks) -%}
+    {%- if marked -%}<mark>{{ text }}</mark>{%- else -%}{{ text }}{%- endif -%}
+  {%- endfor -%}
+</div>
+{% else %}
+<div class="hint">Found by its name: this file's text isn't in the index.</div>
+{% endif %}
+<button class="open" type="button" hx-post="/ui/open/{{ info.file_id }}" hx-target="#toast">
+  Open <kbd>Enter</kbd>
+</button>

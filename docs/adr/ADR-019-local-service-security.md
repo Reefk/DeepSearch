@@ -54,3 +54,23 @@ Checks run in a middleware, before any endpoint (`api/security.py`, `api/app.py`
 - The search page (task 4) gets the token as a cookie set when the desktop window first loads it.
 - Adding folders (task 6) will check the folder exists and is a folder; it adds to `index.roots`,
   which then limits what can be opened.
+
+## Amendment (2026-12-13, Phase 4 task 4): the search page
+The page and its HTML pieces (`/`, `/ui/*`) hold the same private data as `/api`, so:
+- **Everything needs the token** except `/healthz` and `/static/*` (the page's own CSS and
+  scripts, which hold no data). A request without it gets 401: JSON for `/api`, a short page
+  saying how to open DeepSearch for the rest.
+- **Logging in:** the window (task 5) opens `/?token=...` once. The answer stores the token in
+  a cookie (`HttpOnly`: scripts can't read it; `SameSite=Strict`: never sent with a request from
+  another site) and redirects to `/`, so the token doesn't stay in the address. A wrong token gets
+  401 and no cookie. Until the window exists, `deepsearch serve` prints this link.
+- **Content-Security-Policy** on every answer: scripts, styles and requests only from the
+  service itself; no inline scripts or styles, no `eval`; no other page may frame it. The page is
+  written to need none of those (HTMX's own inline style and `eval` are turned off in its
+  config). Even if a file name or passage got past Jinja2's escaping, the browser wouldn't run it.
+- **No caching** (`Cache-Control: no-store`) of anything but `/static`, `Referrer-Policy:
+  no-referrer`, `X-Content-Type-Options: nosniff`.
+- **Opening a file** from the page is `POST /ui/open/{id}`, with the same checks as the API.
+- **Known limit:** browsers keep cookies per host, not per port, so a browser would also send
+  the cookie to another service on `127.0.0.1`. The window (task 5) has its own cookie store; in an
+  ordinary browser the token still dies when the service stops.

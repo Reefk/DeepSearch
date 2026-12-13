@@ -1,0 +1,16 @@
+{% set compact = false %}
+{% if problem is defined and problem %}
+<div class="message error">{{ problem }}</div>
+{% elif results is none %}
+<div class="hint">Type to search by meaning, words or file name.</div>
+{% elif not results %}
+<div class="hint">No files match. Try other words.</div>
+{% else %}
+<h2 class="section">Best matches</h2>
+<ol class="list">
+  {% for r in results %}{% include "_hit.html" %}{% endfor %}
+</ol>
+{% endif %}
+{% if took is defined and took is not none %}
+<span id="took" hx-swap-oob="true">{{ "%.0f"|format(took) }} ms</span>
+{% endif %}

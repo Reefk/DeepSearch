@@ -759,8 +759,8 @@ under it as you type, and Enter opens the file at the right page. Everything els
 
 **Progress:** tasks 1-3 of the approved plan are done (per-user folder, ADR-020; local service,
 ADR-019; on 2026-12-13, `deepsearch search` uses a running service on the same index: the command
-takes 1.9 s instead of 16 s, and `--no-service` skips it). Next is task 4
-(the search page), task 5 (window, tray, Ctrl+Shift+Space), task 6 (settings, folders,
+takes 1.9 s instead of 16 s, and `--no-service` skips it). Task 4, the search page, is done
+(2026-12-13). Next is task 5 (window, tray, Ctrl+Shift+Space), task 6 (settings, folders,
 background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI `e2e-ui`,
 README screenshot, v0.4.0).
 
@@ -793,12 +793,16 @@ README screenshot, v0.4.0).
   **Done 2026-12-12 (ADR-019):** Host and Origin checks, and a per-start token in a header or
   cookie. Files are named by id, never by path, and opened only inside `index.roots`. Opening a
   file is a POST. Request lines aren't logged.
-- [ ] **UI** (Jinja2 + HTMX, shown in the window): search box, results with snippet, match reason,
+- [x] **UI** (Jinja2 + HTMX, shown in the window): search box, results with snippet, match reason,
   location and filters; keyboard-first (arrows, Enter, Esc). `dir="auto"` on all user text from the
   start (free now, and ready for Hebrew in Phase 5). Name matches (Phase 3's trigram index) appear
   at once in their own section while the meaning search follows; they don't push content matches
   out of the list (from the Kensaku review, 2026-12-07). Previews are built from the stored text,
   never by opening the file, so a preview can't download an online-only OneDrive file.
+  **Done 2026-12-13:** `ui/pages.py`, templates and vendored HTMX 2.0.11. Names section (no
+  model) first, then the best matches without the files already shown; preview pane; type filter;
+  arrows, Enter, Esc; light and dark. Every page needs the token (cookie) and runs under a strict
+  CSP (ADR-019 amendment). Hebrew folder paths are isolated per folder so they keep their order.
 - [ ] **Minimal settings:** indexed folders, excluded folders (owner's privacy question), and "Delete
   the index".
 - [ ] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,

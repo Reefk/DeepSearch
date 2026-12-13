@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  {# No inline styles or eval: the page runs under a strict Content-Security-Policy. #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true, "historyEnabled": false}'>
+  <title>DeepSearch</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="search">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" name="q" type="search" dir="auto" autofocus autocomplete="off" spellcheck="false"
+             maxlength="500" placeholder="Search your files" aria-label="Search your files"
+             role="combobox" aria-controls="hits" aria-expanded="true">
+    </div>
+    <select id="type" name="type" aria-label="File type">
+      <option value="">All types</option>
+      {% for key, (label, _) in groups.items() %}
+      <option value="{{ key }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+  </header>
+
+  <main class="panes">
+    <div id="hits" class="hits" role="listbox" aria-label="Results">
+      <section id="names" class="names"
+               hx-get="/ui/names" hx-trigger="input changed delay:60ms from:#q, change from:#type"
+               hx-include="#q, #type" hx-sync="this:replace"></section>
+      <section id="results" class="results"
+               hx-get="/ui/results" hx-trigger="input changed delay:200ms from:#q, change from:#type"
+               hx-include="#q, #type" hx-sync="this:replace">
+        {% set results = none %}{% set took = none %}
+        {% include "_results.html" %}
+      </section>
+    </div>
+    <aside id="preview" class="preview" aria-live="polite">
+      <div class="empty">Select a result to see its passage here.</div>
+    </aside>
+  </main>
+
+  <footer class="status">
+    {% if status %}
+    <span>{{ "{:,}".format(status.files.get("indexed", 0) + status.files.get("name_only", 0)) }} files</span>
+    <span>{{ status.search_mode }} search</span>
+    {% endif %}
+    <span id="took"></span>
+    <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Esc</kbd> clear</span>
+  </footer>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>

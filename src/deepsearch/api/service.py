@@ -13,7 +13,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from deepsearch import __version__
@@ -22,6 +22,7 @@ from deepsearch.api.security import inside_roots
 from deepsearch.core.config import Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.search import factory
+from deepsearch.search.by_name import NameSearch
 from deepsearch.search.hybrid import Searcher
 from deepsearch.search.results import FileHit, place
 from deepsearch.store import catalog
@@ -74,16 +75,29 @@ class SearchService:
     def search(self, request: schemas.SearchRequest) -> schemas.SearchResponse:
         started = time.perf_counter()
         mode = request.mode or self._settings.search.mode
-        wanted = {t.lower().lstrip(".") for t in request.types}
-        depth = max(request.top * TYPE_FILTER_DEPTH, 50) if wanted else request.top
-        hits = self._searcher(mode).search(request.query, depth)
-        if wanted:
-            hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
-        hits = hits[: request.top]
-        ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
-        results = [self._result(hit, ids[hit.path], request.query) for hit in hits]
+        searcher = self._searcher(mode)
+        results = self._filtered(searcher, request.query, request.top, request.types)
         took = (time.perf_counter() - started) * 1000
         return schemas.SearchResponse(results=results, took_ms=round(took, 2))
+
+    def names(self, query: str, *, top: int, types: Sequence[str] = ()) -> list[schemas.Result]:
+        """The files whose *name* matches ``query``: no model, so it answers at once. The search
+        page shows these first, while the full search is still running."""
+        return self._filtered(NameSearch(self._db()), query, top, types)
+
+    def _filtered(
+        self, searcher: Searcher, query: str, top: int, types: Sequence[str]
+    ) -> list[schemas.Result]:
+        """The ``top`` results of ``searcher``, only files with an extension in ``types`` (all
+        when empty)."""
+        wanted = {t.lower().lstrip(".") for t in types}
+        depth = max(top * TYPE_FILTER_DEPTH, 50) if wanted else top
+        hits = searcher.search(query, depth)
+        if wanted:
+            hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
+        hits = hits[:top]
+        ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
+        return [self._result(hit, ids[hit.path], query) for hit in hits]
 
     def _searcher(self, mode: str) -> Searcher:
         """The open search for ``mode``, opened again if the vector index changed on disk."""

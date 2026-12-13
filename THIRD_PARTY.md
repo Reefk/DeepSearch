@@ -90,6 +90,8 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | pytest-cov | 7.1.0 | MIT | Coverage |
 | pre-commit | 4.7.0 | MIT | Git hook runner |
 | httpx | 0.29.0 | BSD-3-Clause | FastAPI's `TestClient` (tests of the local service, Phase 4) |
+| playwright | 1.66.0 | Apache-2.0 | Browser tests of the search page (`tests/e2e_ui/`, Phase 4). Bundles a signed `node.exe`; `python -m playwright install chromium` downloads Chromium (BSD-3-Clause) outside the repo. Both ran under Smart App Control (first start 28 s while Windows checked them, then 2 s). **pytest-playwright is not used:** it needs python-slugify, whose dependency text-unidecode is offered under the Artistic licence *or* the GPL, which the licence check refuses; `tests/e2e_ui/conftest.py` has the few fixtures instead. |
+| greenlet | 3.5.6 | MIT AND PSF-2.0 | (via playwright) |
 | pre-commit-hooks | 6.0.0 | MIT | Whitespace, EOF, large-file, private-key, YAML/TOML checks |
 | pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |

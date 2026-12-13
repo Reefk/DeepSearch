@@ -1,0 +1,101 @@
+"""The search page as a user works it, in a real browser: type, see the right file first with the
+words marked, read the passage, open it with the keyboard, filter by type, open Settings."""
+
+import re
+
+from playwright.sync_api import Page, expect
+from ui_site import Site, wait_until
+
+FIRST_HIT = "#hits .hit >> nth=0"
+"""The first row of the list: file names come first, then the best passages."""
+FIRST_PASSAGE = "#results .hit >> nth=0"
+SOURDOUGH = "recipe-sourdough-bread.txt"
+
+
+def search(page: Page, query: str) -> None:
+    page.locator("#q").fill(query)  # fires "input", which htmx listens to
+
+
+def test_the_page_opens_ready_to_type(page: Page) -> None:
+    expect(page.locator("#q")).to_be_focused()
+    expect(page.locator("#results")).to_contain_text("Type to search")
+    expect(page.locator("#count")).to_have_text(re.compile(r"^\d{2,3} files$"))
+
+
+def test_the_file_named_like_the_search_comes_first(page: Page) -> None:
+    search(page, "sourdough")
+
+    expect(page.locator(FIRST_HIT).locator(".name")).to_have_text(SOURDOUGH)
+    expect(page.locator("#took")).to_have_text(re.compile(r"^\d+ ms$"))
+
+
+def test_a_file_found_by_its_words_shows_them_marked(page: Page) -> None:
+    search(page, "hydration autolyse")  # words in the recipe, not in its name
+
+    first = page.locator(FIRST_PASSAGE)
+    expect(first.locator(".name")).to_have_text(SOURDOUGH)
+    expect(first.locator(".snippet mark").first).to_have_text(
+        re.compile("hydration|autolyse", re.I)
+    )
+
+
+def test_a_file_name_is_found_as_it_is_typed(page: Page) -> None:
+    search(page, "espresso")
+
+    expect(page.locator("#names")).to_contain_text("espresso-machine-manual.pdf")
+
+
+def test_clicking_a_result_shows_its_passage(page: Page) -> None:
+    search(page, "hydration autolyse")
+    page.locator(FIRST_PASSAGE).click()
+
+    preview = page.locator("#preview")
+    expect(preview.locator(".name")).to_have_text(SOURDOUGH)
+    expect(preview.locator(".passage mark").first).to_have_text(
+        re.compile("hydration|autolyse", re.I)
+    )
+    expect(preview.locator("button.open")).to_be_visible()
+
+
+def test_enter_opens_the_selected_file_and_ctrl_enter_its_folder(page: Page, site: Site) -> None:
+    search(page, "sourdough")
+    expect(page.locator(FIRST_HIT).locator(".name")).to_have_text(SOURDOUGH)
+    expect(page.locator("#took")).not_to_be_empty()  # both sections are in, nothing moves
+    opened_before, revealed_before = len(site.recorded.opened), len(site.recorded.revealed)
+
+    page.locator("#q").press("ArrowDown")
+    expect(page.locator(FIRST_HIT)).to_have_attribute("aria-selected", "true")
+    page.locator("#q").press("Enter")
+    expect(page.locator("#toast")).not_to_be_empty()
+    page.locator("#q").press("Control+Enter")
+
+    assert wait_until(lambda: len(site.recorded.revealed) == revealed_before + 1)
+    assert site.recorded.opened[opened_before:] == [site.corpus / "home" / "recipes" / SOURDOUGH]
+
+
+def test_the_type_filter_keeps_only_that_type(page: Page) -> None:
+    search(page, "warranty")
+    expect(page.locator(FIRST_PASSAGE)).to_be_visible()
+
+    page.locator("#type").select_option("pdf")
+
+    badges = page.locator("#results .hit .badge")
+    expect(badges.first).to_have_text("PDF")
+    for text in badges.all_inner_texts():
+        assert text == "PDF"
+
+
+def test_escape_clears_the_search(page: Page) -> None:
+    search(page, "sourdough")
+    expect(page.locator(FIRST_HIT)).to_be_visible()
+
+    page.locator("#q").press("Escape")
+
+    expect(page.locator("#q")).to_have_value("")
+    expect(page.locator("#results")).to_contain_text("Type to search")
+
+
+def test_settings_show_the_folder_that_is_searched(page: Page, site: Site) -> None:
+    page.locator("#gear").click()
+
+    expect(page.locator("#settings")).to_contain_text(str(site.corpus))

@@ -1,0 +1,132 @@
+"""The search page in a real browser (Playwright's Chromium) against a real server: uvicorn on its
+own thread, as in the desktop app, searching an index of the synthetic corpus (100 made-up files
+in ``tests/fixtures/corpus/en``) built with the fake model, so nothing is downloaded.
+
+Plain Playwright, not the pytest-playwright plugin: the plugin needs python-slugify, whose
+dependency text-unidecode is offered under a GPL licence, which the project's licence check
+refuses (CLAUDE.md §7). The few fixtures it would give are here instead.
+
+When a test fails, its screenshot and a Playwright trace go to ``test-results/<test>/``; open the
+trace with ``uv run python -m playwright show-trace <file>``. CI uploads that folder.
+"""
+
+import re
+import socket
+from collections.abc import Generator, Iterator
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Page, Playwright, sync_playwright
+from ui_site import Recorded, Site
+
+from deepsearch.api.app import create_app
+from deepsearch.api.indexer import Indexer
+from deepsearch.api.library import Library
+from deepsearch.api.service import SearchService
+from deepsearch.core.config import IndexSettings, SearchSettings, Settings, StorageSettings
+from deepsearch.desktop.app import BackgroundServer
+from deepsearch.ingest.pipeline import index_folders
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.store.db import connect
+
+CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
+RESULTS = Path(__file__).parents[2] / "test-results"
+TOKEN = "e2e-ui-token"
+DIMS = 64
+_REPORTS = pytest.StashKey[dict[str, pytest.TestReport]]()
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+@pytest.fixture(scope="session")
+def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
+    data = tmp_path_factory.mktemp("index")
+    corpus = CORPUS.resolve()
+    settings = Settings(
+        index=IndexSettings(roots=[corpus]),
+        storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
+        # By words and names: the fake model's "meaning" is noise, which would make the order of
+        # results a coin toss. These tests check the page; ranking quality with the real model is
+        # the quality gate's job (eval/, CI job quality-gate).
+        search=SearchSettings(mode="lexical"),
+    )
+    conn = connect(settings.storage.db_path)
+    try:
+        index_folders([corpus], conn=conn, embedder=FakeEmbedder(DIMS), settings=settings)
+    finally:
+        conn.close()
+    return settings
+
+
+@pytest.fixture(scope="session")
+def site(settings: Settings, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Site]:
+    recorded = Recorded()
+    service = SearchService(
+        settings,
+        FakeEmbedder(DIMS),
+        opener=recorded.opened.append,
+        revealer=recorded.revealed.append,
+    )
+    indexer = Indexer(settings=lambda: service.settings, embedder=lambda: FakeEmbedder(DIMS))
+    config_file = tmp_path_factory.mktemp("config") / "config.yaml"
+    library = Library(service, indexer, config_file)
+    port = free_port()
+
+    def stopped() -> None:  # on the server's thread, which owns the service's connection
+        library.stop(10)
+        service.close()
+
+    server = BackgroundServer(
+        create_app(service, token=TOKEN, port=port, library=library), port, stopped
+    )
+    server.start()
+    try:
+        yield Site(f"http://127.0.0.1:{port}/?token={TOKEN}", recorded, CORPUS.resolve())
+    finally:
+        server.stop()
+
+
+@pytest.fixture(scope="session")
+def playwright() -> Iterator[Playwright]:
+    with sync_playwright() as playwright:
+        yield playwright
+
+
+@pytest.fixture(scope="session")
+def browser(playwright: Playwright) -> Iterator[Browser]:
+    browser = playwright.chromium.launch()
+    yield browser
+    browser.close()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item,
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Keep each phase's report on the test, so ``page`` knows at teardown whether it failed."""
+    report = yield
+    item.stash.setdefault(_REPORTS, {})[report.when] = report
+    return report
+
+
+@pytest.fixture
+def page(browser: Browser, site: Site, request: pytest.FixtureRequest) -> Iterator[Page]:
+    """A fresh page (its own cookies) with the search page open, logged in like the window."""
+    context = browser.new_context(viewport={"width": 1100, "height": 700})
+    context.tracing.start(screenshots=True, snapshots=True)
+    page = context.new_page()
+    page.goto(site.url)
+    yield page
+    reports = request.node.stash.get(_REPORTS, {})
+    if any(report.failed for report in reports.values()):
+        folder = RESULTS / re.sub(r"[^\w.-]+", "_", request.node.nodeid)
+        folder.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=folder / "screenshot.png", full_page=True)
+        context.tracing.stop(path=folder / "trace.zip")
+    else:
+        context.tracing.stop()
+    context.close()

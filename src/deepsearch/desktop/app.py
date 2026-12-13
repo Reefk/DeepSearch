@@ -177,7 +177,13 @@ class BackgroundServer:
 
 
 def port_free(port: int) -> bool:
+    """Whether the service could listen on ``port`` now. Asked the way uvicorn binds: on Linux
+    and macOS with ``SO_REUSEADDR``, so a port left waiting by a service that just stopped
+    (TIME_WAIT) counts as free, as it is for uvicorn. Not on Windows, where that option would
+    let two programs share a port."""
     with socket.socket() as sock:
+        if sys.platform != "win32":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(("127.0.0.1", port))
         except OSError:

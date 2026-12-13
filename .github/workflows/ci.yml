@@ -63,6 +63,58 @@ jobs:
       - name: CLI launcher smoke test
         run: uv run deepsearch --version
 
+  # The search page in a real browser (Playwright's Chromium) against a real server. Linux only
+  # (owner, 2026-12-13): the page is the same HTML on both systems, and Windows runs the desktop
+  # smoke test (tests/e2e/test_desktop_smoke.py) in `check`.
+  e2e-ui:
+    name: e2e-ui (browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(uv run python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+
+      # Chromium (~170 MB) is kept between runs; a new Playwright version brings its own.
+      - name: Browser cache
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium and the system libraries it needs
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: uv run python -m playwright install --with-deps chromium
+
+      - name: System libraries only (Chromium came from the cache)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: uv run python -m playwright install-deps chromium
+
+      - name: Tests (e2e_ui)
+        run: uv run python -m pytest -m e2e_ui
+
+      # A failing test leaves its screenshot and Playwright trace here (tests/e2e_ui/conftest.py).
+      # See a trace with: uv run python -m playwright show-trace trace.zip
+      - name: Upload screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-ui-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   integration:
     name: integration (${{ matrix.os }}, real model)
     runs-on: ${{ matrix.os }}

@@ -20,6 +20,21 @@ best matches by meaning and by words. The preview shows the passage.*
 [Quick start](#quick-start) · [Measured](#measured-results) · [Roadmap](#roadmap-and-final-goal) ·
 [Privacy](#privacy-and-security) · [Development](#development) · [Credits](#credits)
 
+## Why DeepSearch
+Most file search finds a file only if you remember its exact name or the exact words inside it.
+But people remember what a file is *about*, not what it is called. DeepSearch is built for that:
+a local search by meaning, fast, and not only by the exact name.
+
+- **Type what you remember.** "The contract with the landlord" or "notes about the budget
+  meeting" finds the file even when those words are not in its name. It understands meaning
+  (embeddings), and it still matches exact names and words (hybrid search).
+- **Everything stays on your PC.** The index, the model and the search all run locally. No cloud,
+  no account, and no file leaves the computer. It works offline.
+- **Fast.** Results appear as you type, a warm search takes about 60 ms, and
+  **Ctrl+Shift+Space** opens the search window from anywhere.
+- **English first.** Hebrew and cross-language search are on the [roadmap](#roadmap-and-final-goal)
+  (Phase 5).
+
 ## Goals
 - **Hybrid search**: semantic (embeddings) + lexical (BM25). English first, then Hebrew and
   cross-lingual queries.
@@ -127,6 +142,7 @@ uv run python -m deepsearch stats                    # files, chunks, sizes on d
 uv run python -m deepsearch compact                  # give freed space back to the disk
 uv run python -m deepsearch serve                    # keep the model loaded: searches take ~60 ms
 uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
+uv run python -m deepsearch desktop-icon             # Windows: a DeepSearch icon on the Desktop and in Start
 ```
 
 **Search.** `search` combines three searches by default: by meaning (the embedding model), by

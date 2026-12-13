@@ -64,6 +64,19 @@
     {% endif %}
   </section>
 
+  {% if taskbar is not none %}
+  <section class="group">
+    <h3>Window</h3>
+    <label class="switch-row">
+      <input type="checkbox" {% if taskbar %}checked{% endif %} hx-post="/ui/settings/taskbar" hx-trigger="change"
+             hx-vals='{{ {"on": "false" if taskbar else "true"} | tojson }}'>
+      <span>Show DeepSearch on the taskbar</span>
+    </label>
+    <p class="hint">A button with the running apps at the bottom of the screen; Esc or a click elsewhere
+      then minimizes the window. Off: it lives in the tray, by the clock.</p>
+  </section>
+  {% endif %}
+
   <section class="group">
     <h3>Index</h3>
     {% include "_indexing.html" %}

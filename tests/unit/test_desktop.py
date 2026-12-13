@@ -6,6 +6,8 @@ tests/integration/test_desktop.py (Windows only)."""
 import logging
 import struct
 import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -119,6 +121,12 @@ class FakeWindow:
     def hide(self) -> None:
         self.calls.append("hide")
 
+    def minimize(self) -> None:
+        self.calls.append("minimize")
+
+    def restore(self) -> None:
+        self.calls.append("restore")
+
     def destroy(self) -> None:
         self.calls.append("destroy")
 
@@ -210,6 +218,153 @@ def test_before_the_window_exists_nothing_happens() -> None:
     controller.quit()
 
     assert not controller.visible
+
+
+# --- with a taskbar button (desktop.taskbar) ------------------------------------------------
+
+
+@pytest.fixture
+def on_taskbar(window: FakeWindow) -> desktop.WindowController:
+    controller = desktop.WindowController(taskbar=True)
+    controller.attach(window)
+    controller.wait = 0.01
+    return controller
+
+
+def wait_for(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "it didn't happen"
+        time.sleep(0.005)
+
+
+def test_on_the_taskbar_hiding_minimizes_and_showing_restores(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.toggle()
+    on_taskbar.toggle()
+    assert not on_taskbar.visible
+    on_taskbar.toggle()
+
+    assert on_taskbar.visible
+    assert window.calls == ["show", "minimize", "restore", "show"]
+
+
+def test_a_press_on_the_taskbar_leaves_the_minimizing_to_windows(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    """Pressing DeepSearch's own button takes the focus first; Windows minimizes the window when
+    the click ends. Minimizing it first would make that click restore it."""
+    on_taskbar.show()
+    on_taskbar.taskbar_has_focus = lambda: True
+    state = desktop.WindowState(visible=True, minimized=False)
+    on_taskbar.read_state = lambda: state
+
+    on_taskbar.hide()  # the page's blur, while the button is pressed
+    assert window.calls == ["show"]
+    state = desktop.WindowState(visible=False, minimized=True)
+    on_taskbar.on_state_changed()  # Windows minimized it
+    time.sleep(0.05)  # the wait is over
+
+    assert window.calls == ["show"]
+    assert not on_taskbar.visible
+    on_taskbar.show()
+    assert window.calls == ["show", "restore", "show"]
+
+
+def test_a_click_on_another_apps_button_still_minimizes(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show()
+    on_taskbar.taskbar_has_focus = lambda: True
+
+    on_taskbar.hide()
+
+    wait_for(lambda: window.calls == ["show", "minimize"])
+    assert not on_taskbar.visible
+
+
+def test_a_press_on_the_taskbar_that_comes_back_to_the_window_leaves_it(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show()
+    on_taskbar.taskbar_has_focus = lambda: True
+    on_taskbar.has_focus = lambda: True  # the press ended back on DeepSearch
+
+    on_taskbar.hide()
+    time.sleep(0.05)
+
+    assert window.calls == ["show"]
+    assert on_taskbar.visible
+
+
+def test_restoring_from_the_taskbar_is_noticed_so_the_shortcut_then_hides(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show()
+    on_taskbar.hide()
+    on_taskbar.read_state = lambda: desktop.WindowState(visible=True, minimized=False)
+
+    on_taskbar.on_state_changed()  # the user clicked the button
+    on_taskbar.toggle()  # the shortcut
+
+    assert window.calls == ["show", "minimize", "minimize"]
+
+
+def test_the_switch_gives_a_visible_window_its_button_and_keeps_it_in_front(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    styles: list[bool] = []
+    controller.restyle = styles.append
+    fronted: list[bool] = []
+    controller.bring_to_front = lambda: fronted.append(True)
+    controller.show()
+
+    controller.set_taskbar(True)
+
+    assert styles == [True]
+    assert window.calls == ["show", "hide", "show"]  # hidden and shown: the taskbar notices
+    assert controller.visible and controller.taskbar
+    assert fronted == [True, True]
+    controller.hide()
+    assert window.calls[-1] == "minimize"
+
+
+def test_the_switch_on_a_minimized_window_takes_its_button_away(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    styles: list[bool] = []
+    on_taskbar.restyle = styles.append
+    on_taskbar.show()
+    on_taskbar.hide()
+
+    on_taskbar.set_taskbar(False)
+
+    assert styles == [False]
+    assert window.calls == ["show", "minimize", "restore", "hide"]
+    assert not on_taskbar.visible
+    on_taskbar.show()
+    assert window.calls[-1] == "show"
+
+
+def test_the_switch_on_a_hidden_window_leaves_just_its_button(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    controller.set_taskbar(True)
+
+    assert window.calls == ["hide", "show", "minimize"]
+    assert not controller.visible
+    controller.set_taskbar(True)  # the same again changes nothing
+    assert window.calls == ["hide", "show", "minimize"]
+
+
+def test_starting_hidden_with_the_taskbar_leaves_just_its_button(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show_minimized()
+
+    assert window.calls == ["show", "minimize"]
+    assert not on_taskbar.visible
 
 
 # --- where the window goes ------------------------------------------------------------------

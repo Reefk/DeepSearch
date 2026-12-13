@@ -6,8 +6,8 @@
   messages, so a thread of its own makes a hidden one and runs its message loop.
 - :func:`single_instance`: a named mutex, so a second ``deepsearch app`` doesn't start, and
   :func:`open_running`, with which it asks the running app to open its window instead.
-- :func:`style_window`: no taskbar button, rounded corners (Windows 11), and
-  :func:`bring_to_front`.
+- :func:`style_window`: a taskbar button or none, rounded corners (Windows 11), and
+  :func:`bring_to_front`; :func:`taskbar_has_focus`.
 
 Windows only: importing this module elsewhere raises ``OSError`` (no ``WinDLL``).
 """
@@ -150,8 +150,12 @@ def _declare() -> None:
     user32.SetForegroundWindow.argtypes = [h]
     user32.SetForegroundWindow.restype = wintypes.BOOL
     user32.GetForegroundWindow.restype = h
+    user32.GetClassNameW.argtypes = [h, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
     user32.IsWindowVisible.argtypes = [h]
     user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.IsIconic.argtypes = [h]
+    user32.IsIconic.restype = wintypes.BOOL
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
     user32.CreateIconFromResourceEx.argtypes = [
         ctypes.c_char_p, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
@@ -393,11 +397,17 @@ def open_running(message_name: str) -> bool:
     return bool(user32.PostMessageW(HWND_BROADCAST, message, 0, 0))
 
 
-def style_window(hwnd: int) -> None:
-    """No taskbar or Alt+Tab entry (a tool window, like other quick-search boxes) and, on
-    Windows 11, rounded corners. Each step is cosmetic, so failures are ignored."""
+def style_window(hwnd: int, *, taskbar: bool) -> None:
+    """``taskbar``: a taskbar button and an Alt+Tab entry, like other apps; else neither (a tool
+    window, like other quick-search boxes). And, on Windows 11, rounded corners. Each step is
+    cosmetic, so failures are ignored. The taskbar notices a change when the window is next
+    shown."""
     style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
-    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+    if taskbar:
+        style = (style | WS_EX_APPWINDOW) & ~WS_EX_TOOLWINDOW
+    else:
+        style = (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style)
     corner = ctypes.c_int(DWMWCP_ROUND)
     dwmapi.DwmSetWindowAttribute(
         hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(corner), ctypes.sizeof(corner)
@@ -414,5 +424,23 @@ def is_visible(hwnd: int) -> bool:
     return bool(user32.IsWindowVisible(hwnd))
 
 
+def is_minimized(hwnd: int) -> bool:
+    return bool(user32.IsIconic(hwnd))
+
+
 def foreground_window() -> int:
     return user32.GetForegroundWindow() or 0
+
+
+TASKBAR_CLASSES = frozenset({"Shell_TrayWnd", "Shell_SecondaryTrayWnd"})
+"""The window classes of the taskbar, on the main screen and on the others."""
+
+
+def taskbar_has_focus() -> bool:
+    """Whether the taskbar has the keyboard, as it does while one of its buttons is pressed."""
+    hwnd = foreground_window()
+    if not hwnd:
+        return False
+    name = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, name, len(name))
+    return name.value in TASKBAR_CLASSES

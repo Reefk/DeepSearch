@@ -1,8 +1,8 @@
-"""Saving the folder lists the app's settings change (``index.roots`` and
-``index.exclude_folders``) into ``config.yaml`` (owner, 2026-12-13: one file the app, the CLI and
-the user share).
+"""Saving what the app's Settings panel changes (``index.roots``, ``index.exclude_folders`` and
+``desktop.taskbar``) into ``config.yaml`` (owner, 2026-12-13: one file the app, the CLI and the
+user share).
 
-Only those two keys change; every other setting in the file is kept. The file is read and
+Only those keys change; every other setting in the file is kept. The file is read and
 written as YAML data, so comments in it are lost: the previous version is kept next to it as
 ``config.yaml.bak``. The new file is written beside the old one and then swapped in, so a crash
 never leaves half a file.
@@ -18,23 +18,39 @@ from deepsearch.core.config import ConfigError
 
 BACKUP_SUFFIX = ".bak"
 HEADER = (
-    "# DeepSearch settings. The app's Settings page rewrites index.roots and\n"
-    "# index.exclude_folders here (comments are not kept); the previous version is in\n"
-    "# config.yaml.bak. See config.yaml.example for every setting.\n"
+    "# DeepSearch settings. The app's Settings page rewrites index.roots,\n"
+    "# index.exclude_folders and desktop.taskbar here (comments are not kept); the previous\n"
+    "# version is in config.yaml.bak. See config.yaml.example for every setting.\n"
 )
 
 
 def save_folders(config_file: Path, roots: Sequence[Path], exclude_folders: Sequence[Path]) -> None:
     """Write ``roots`` and ``exclude_folders`` into ``config_file`` (created if missing)."""
     data = _read(config_file)
-    index = data.setdefault("index", {})
-    if not isinstance(index, dict):
-        raise ConfigError(f"'index' in {config_file} isn't a section; fix the file by hand.")
+    index = _section(data, "index", config_file)
     index["roots"] = [str(root) for root in roots]
     if exclude_folders:
         index["exclude_folders"] = [str(folder) for folder in exclude_folders]
     else:
-        index.pop("exclude_folders", None)  # pyright: ignore[reportUnknownMemberType]
+        index.pop("exclude_folders", None)
+    _write(config_file, data)
+
+
+def save_taskbar(config_file: Path, on: bool) -> None:
+    """Write ``desktop.taskbar`` into ``config_file`` (created if missing)."""
+    data = _read(config_file)
+    _section(data, "desktop", config_file)["taskbar"] = on
+    _write(config_file, data)
+
+
+def _section(data: dict[str, Any], name: str, config_file: Path) -> dict[str, Any]:
+    section = data.setdefault(name, {})
+    if not isinstance(section, dict):
+        raise ConfigError(f"'{name}' in {config_file} isn't a section; fix the file by hand.")
+    return section  # pyright: ignore[reportUnknownVariableType]
+
+
+def _write(config_file: Path, data: dict[str, Any]) -> None:
     text = HEADER + yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
     config_file.parent.mkdir(parents=True, exist_ok=True)
     if config_file.exists():

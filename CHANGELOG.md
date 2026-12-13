@@ -6,6 +6,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **A taskbar button** for the desktop app (owner, 2026-12-13; ADR-022): DeepSearch stays on the
+  taskbar with the running apps, with its own icon. Esc or a click elsewhere minimizes the window
+  instead of hiding it, and the button opens it again. `desktop.taskbar` (on by default) or the
+  new switch in Settings turns it off, back to a tray-only app; the switch works at once.
+
 ## [0.4.0] - 2026-12-13
 Phase 4: desktop app and local service. A search window opens from anywhere with
 Ctrl+Shift+Space (2.6-10.8 ms from the keys to the window) or from a Desktop icon, backed by a

@@ -1,5 +1,6 @@
 """Windows smoke test (Phase 4): the real ``deepsearch app`` starts as its own process, its window
-shows, its global shortcut is registered and its service answers.
+shows (with a taskbar button, or without one when ``desktop.taskbar`` is off), its global shortcut
+is registered and its service answers.
 
 It runs on its own per-user folder, so it neither blocks nor opens a DeepSearch app the developer
 may have open (one app per folder), with an unusual shortcut, no start banner, and search by words
@@ -25,8 +26,20 @@ from deepsearch.core import crash_log
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the desktop app is Windows-only")
 
 TITLE = "DeepSearch"
+GWL_EXSTYLE = -20
+WS_EX_TOOLWINDOW = 0x80  # no taskbar button
+WS_EX_APPWINDOW = 0x40000  # a taskbar button
 TEST_HOTKEY = "ctrl+alt+shift+f10"  # unusual, so the test never takes one the user relies on
 START_TIMEOUT = 90.0  # pywebview's first start on a fresh machine can take a while
+STACKS_AFTER = 75  # seconds: a start still hanging then prints every thread's stack
+# `python -m deepsearch app`, with faulthandler set to print where each thread is stuck if the
+# app hangs: a rare hang (no output at all, 2 in ~70 starts, 2026-12-13) has no other trace.
+APP_COMMAND = (
+    "import faulthandler, runpy, sys; "
+    f"faulthandler.dump_traceback_later({STACKS_AFTER}, exit=False); "
+    "sys.argv = ['deepsearch', 'app']; "
+    "runpy.run_module('deepsearch', run_name='__main__', alter_sys=True)"
+)
 
 
 def free_port() -> int:
@@ -55,6 +68,14 @@ def visible_windows(title: str) -> set[int]:
     return found
 
 
+def extended_style(hwnd: int) -> int:
+    assert sys.platform == "win32"
+    user32 = ctypes.WinDLL("user32")
+    user32.GetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    return int(user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE))
+
+
 def shortcut_is_free(hotkey: str) -> bool:
     """Try to take the shortcut in this process; give it back at once if that worked."""
     assert sys.platform == "win32"
@@ -73,6 +94,7 @@ class App:
     process: subprocess.Popen[bytes]
     port: int
     home: Path
+    taskbar: bool
     lines: list[str] = field(default_factory=list[str])
     started: threading.Event = field(default_factory=threading.Event)
 
@@ -90,8 +112,8 @@ class App:
         return "\n".join(parts)
 
 
-@pytest.fixture
-def app(tmp_path: Path) -> Iterator[App]:
+@pytest.fixture(params=[True, False], ids=["taskbar", "tray-only"])
+def app(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[App]:
     port = free_port()
     home = tmp_path / "home"
     env = {
@@ -100,18 +122,19 @@ def app(tmp_path: Path) -> Iterator[App]:
         "DEEPSEARCH_SEARCH__MODE": "lexical",
         "DEEPSEARCH_DESKTOP__HOTKEY": TEST_HOTKEY,
         "DEEPSEARCH_DESKTOP__START_BANNER": "false",
+        "DEEPSEARCH_DESKTOP__TASKBAR": str(request.param).lower(),
         "DEEPSEARCH_SERVICE__PORT": str(port),
         "PYTHONUNBUFFERED": "1",  # each line as it is printed, not when the app ends
         "PYTHONUTF8": "1",
     }
     process = subprocess.Popen(
-        [sys.executable, "-m", "deepsearch", "app"],
+        [sys.executable, "-c", APP_COMMAND],
         cwd=tmp_path,
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    app = App(process, port, home)
+    app = App(process, port, home, taskbar=request.param)
 
     def read() -> None:
         assert process.stdout is not None
@@ -141,7 +164,13 @@ def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -
     deadline = time.monotonic() + 15
     while not visible_windows(TITLE) - before and time.monotonic() < deadline:
         time.sleep(0.2)
-    assert visible_windows(TITLE) - before, f"the window didn't show\n{app.report()}"
+    shown = visible_windows(TITLE) - before
+    assert shown, f"the window didn't show\n{app.report()}"
+    style = extended_style(next(iter(shown)))
+    if app.taskbar:
+        assert style & WS_EX_APPWINDOW and not style & WS_EX_TOOLWINDOW, hex(style)
+    else:
+        assert style & WS_EX_TOOLWINDOW and not style & WS_EX_APPWINDOW, hex(style)
     with urllib.request.urlopen(f"http://127.0.0.1:{app.port}/healthz", timeout=5) as answer:
         assert answer.status == 200
     assert app.process.poll() is None, app.report()  # still running

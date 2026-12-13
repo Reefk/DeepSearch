@@ -395,12 +395,16 @@ def test_each_result_and_the_preview_offer_show_in_folder(browser: TestClient) -
 class FakeWindow:
     def __init__(self) -> None:
         self.hidden = 0
+        self.taskbar = True
 
     def hide(self) -> None:
         self.hidden += 1
 
     def pick_folder(self) -> str | None:
         return None
+
+    def set_taskbar(self, on: bool) -> None:
+        self.taskbar = on
 
 
 def make_window_app(settings: Settings, window: FakeWindow) -> TestClient:

@@ -49,3 +49,17 @@ and how to open it (`desktop.start_banner`). The lock and the message are per da
   "DeepSearch" needs an AppUserModelID, left for later.
 - Two data folders can run two apps at once. That's rare, and each uses its own index.
 - Moving the project or its environment means running `deepsearch desktop-icon` again.
+
+## Amendment (2026-12-13, after v0.4.0): a taskbar button
+The owner asked to see DeepSearch with the running apps on the taskbar, and chose **always
+there, on by default** over "only while the window is open". So `desktop.taskbar: true` gives
+the window a taskbar button and its own icon, and "hide" (Esc, a click elsewhere, Alt+F4)
+minimizes it instead. Off, it is the tray-only app above, and a switch in Settings changes it
+at once (the window is hidden and shown, so the taskbar notices). Details:
+- Pressing the window's own taskbar button takes the focus first, which the page reads as a
+  click elsewhere. If DeepSearch minimized then, the end of the click would restore it, so
+  while the taskbar has the focus the app waits half a second and minimizes only if Windows
+  hasn't and the window didn't get the focus back.
+- The user minimizes and restores it from the taskbar too; pywebview reports that on threads
+  of its own, out of order, so the app reads the window's real state from Windows each time.
+- Still Python's group on the taskbar (no AppUserModelID yet); pinning it pins Python.

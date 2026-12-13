@@ -11,6 +11,8 @@ How it fits together:
 
 Every show and hide goes through :class:`WindowController`, so it always knows whether the
 window is visible: the shortcut toggles, and the page asks to hide (Esc, a click elsewhere).
+With a taskbar button (``desktop.taskbar``, on by default) "hide" means minimize, so the button
+stays while the app runs, as with other apps.
 """
 
 import hashlib
@@ -58,6 +60,8 @@ BACKGROUND = "#faf9f5"
 """The window's colour before the page has drawn (the page's cream background)."""
 MIN_SIZE = (560, 360)
 SERVER_START_TIMEOUT = 10.0
+TASKBAR_CLICK_WAIT = 0.5
+"""Seconds a click on the taskbar may take before minimizing (``WindowController.hide``)."""
 
 
 class AppError(Exception):
@@ -69,21 +73,43 @@ class Window(Protocol):
 
     def show(self) -> None: ...
     def hide(self) -> None: ...
+    def minimize(self) -> None: ...
+    def restore(self) -> None: ...
     def destroy(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class WindowState:
+    visible: bool
+    """Shown and not minimized."""
+    minimized: bool
 
 
 class WindowController:
     """Shows, hides and closes the one window, from any thread.
 
     ``bring_to_front`` runs after each show: Windows gives the keyboard to the window only if
-    asked, right after the shortcut or a tray click."""
+    asked, right after the shortcut or a tray click.
 
-    def __init__(self) -> None:
+    ``taskbar``: the window keeps a taskbar button, so hiding it minimizes it. The user can also
+    minimize and restore it from the taskbar; ``on_state_changed`` then reads its real state.
+    The ``restyle``, ``read_state``, ``taskbar_has_focus`` and ``has_focus`` hooks are set once
+    the real window exists (no-ops in tests unless a test sets them)."""
+
+    def __init__(self, *, taskbar: bool = False) -> None:
         self._window: Window | None = None
         self._lock = threading.Lock()
         self._visible = False
+        self._minimized = False
+        self._taskbar = taskbar
         self._quitting = False
         self.bring_to_front: Callable[[], None] = lambda: None
+        self.restyle: Callable[[bool], None] = lambda taskbar: None
+        """Gives the window a taskbar button (``True``) or takes it away."""
+        self.read_state: Callable[[], WindowState] | None = None
+        self.taskbar_has_focus: Callable[[], bool] = lambda: False
+        self.has_focus: Callable[[], bool] = lambda: False
+        self.wait = TASKBAR_CLICK_WAIT
         self.folder_dialog: Callable[[], str | None] = lambda: None
         """Shows the system's folder dialog (set once the window exists)."""
         self._dialog_open = False
@@ -97,10 +123,17 @@ class WindowController:
     def visible(self) -> bool:
         return self._visible
 
+    @property
+    def taskbar(self) -> bool:
+        return self._taskbar
+
     def show(self) -> None:
         with self._lock:
             if self._window is None or self._quitting:
                 return
+            if self._minimized:
+                self._window.restore()
+                self._minimized = False
             self._window.show()
             self._visible = True
             self.bring_to_front()
@@ -111,8 +144,72 @@ class WindowController:
             # A dialog takes the focus, which looks like a click elsewhere: stay while it's open.
             if self._window is None or not self._visible or self._quitting or self._dialog_open:
                 return
-            self._window.hide()
+            if not self._taskbar:
+                self._window.hide()
+                self._visible = False
+                return
+            if self.taskbar_has_focus():
+                # A press on the taskbar took the focus. If it was DeepSearch's own button,
+                # Windows minimizes the window when the click ends; minimizing it first would
+                # make that click restore it. So wait, and minimize only if nobody did.
+                timer = threading.Timer(self.wait, self._minimize_if_left)
+                timer.daemon = True
+                timer.start()
+                return
+            self._minimize()
+
+    def _minimize_if_left(self) -> None:
+        with self._lock:
+            if self._window is None or not self._visible or self._quitting or self.has_focus():
+                return
+            self._minimize()
+
+    def _minimize(self) -> None:
+        assert self._window is not None
+        self._window.minimize()
+        self._visible = False
+        self._minimized = True
+
+    def show_minimized(self) -> None:
+        """Start as a taskbar button only (``deepsearch app --hidden`` with the taskbar on)."""
+        with self._lock:
+            if self._window is None or self._quitting:
+                return
+            self._window.show()
+            self._minimize()
+
+    def set_taskbar(self, on: bool) -> None:
+        """Give the window a taskbar button, or take it away (the Settings switch). Windows
+        shows the change once the window is hidden and shown again."""
+        with self._lock:
+            if self._window is None or self._quitting or on == self._taskbar:
+                self._taskbar = on
+                return
+            self._taskbar = on
+            window, was_visible = self._window, self._visible
+            if self._minimized:
+                window.restore()
+                self._minimized = False
+            window.hide()
+            self.restyle(on)
             self._visible = False
+            if was_visible:
+                window.show()
+                self._visible = True
+                self.bring_to_front()
+            elif on:
+                window.show()
+                self._minimize()
+
+    def on_state_changed(self) -> None:
+        """The window was minimized or restored, perhaps from the taskbar: read its state.
+        pywebview tells on threads of their own, so the order of the news isn't the order of
+        the changes; the window itself is."""
+        with self._lock:
+            if self.read_state is None or self._window is None or self._quitting:
+                return
+            state = self.read_state()
+            self._visible, self._minimized = state.visible, state.minimized
 
     def pick_folder(self) -> str | None:
         """The folder the user picks in the system's dialog, or ``None`` if cancelled."""
@@ -258,7 +355,7 @@ def run(
     token = new_token()
     service = SearchService(settings, embedder)
     library = make_library(service) if make_library is not None else None
-    controller = WindowController()
+    controller = WindowController(taskbar=settings.desktop.taskbar)
 
     def stopped() -> None:  # on the server's thread, after the last request
         if library is not None:
@@ -312,6 +409,8 @@ def _run_window(
     )
     controller.attach(window)
     window.events.closing += controller.on_closing
+    window.events.minimized += controller.on_state_changed
+    window.events.restored += controller.on_state_changed
 
     def folder_dialog() -> str | None:
         chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
@@ -331,8 +430,12 @@ def _run_window(
         """Runs on pywebview's helper thread once the GUI loop is up."""
         hwnd = _window_handle(window)
         if hwnd:
-            winapi.style_window(hwnd)
+            winapi.style_window(hwnd, taskbar=controller.taskbar)
             controller.bring_to_front = lambda: winapi.bring_to_front(hwnd)
+            controller.restyle = lambda on: winapi.style_window(hwnd, taskbar=on)
+            controller.read_state = lambda: _window_state(winapi, hwnd)
+            controller.taskbar_has_focus = winapi.taskbar_has_focus
+            controller.has_focus = lambda: winapi.foreground_window() == hwnd
         try:
             tray.start()
         except OSError:
@@ -344,11 +447,30 @@ def _run_window(
             tray.show_banner(*start_banner(hotkey, tray.hotkey_registered))
         if not start_hidden or not tray.icon_shown:
             controller.show()  # with no tray icon, a hidden window couldn't be reached
+        elif controller.taskbar:
+            controller.show_minimized()
 
     try:
-        webview.start(started, private_mode=True)
+        # The icon of the window and of its taskbar button (pywebview's Windows part uses it,
+        # though its docs say GTK/Qt only); without it, Python's.
+        webview.start(started, private_mode=True, icon=str(_icon_file()))
     finally:
         tray.stop()
+
+
+def _window_state(winapi: Any, hwnd: int) -> WindowState:
+    minimized = winapi.is_minimized(hwnd)
+    return WindowState(visible=winapi.is_visible(hwnd) and not minimized, minimized=minimized)
+
+
+def _icon_file() -> Path:
+    """DeepSearch's .ico in the per-user folder (``deepsearch desktop-icon`` writes the same)."""
+    from deepsearch.desktop import shortcut
+
+    path = paths.app_dir() / shortcut.ICON_NAME
+    if not path.exists():
+        path = shortcut.write_icon(paths.app_dir())
+    return path
 
 
 def start_banner(hotkey: Hotkey, hotkey_registered: bool) -> tuple[str, str]:

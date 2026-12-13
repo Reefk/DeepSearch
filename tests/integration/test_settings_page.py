@@ -42,12 +42,16 @@ class FakeWindow:
     def __init__(self) -> None:
         self.chosen: str | None = None
         self.hidden = 0
+        self.taskbar = True
 
     def hide(self) -> None:
         self.hidden += 1
 
     def pick_folder(self) -> str | None:
         return self.chosen
+
+    def set_taskbar(self, on: bool) -> None:
+        self.taskbar = on
 
 
 def write(path: Path, text: str) -> None:
@@ -255,6 +259,60 @@ def test_browse_is_refused_in_a_browser(world: World) -> None:
     panel = text(world.client.post("/ui/settings/pick?kind=root").text)
 
     assert "Paste the folder's path" in panel
+
+
+# --- the desktop window's taskbar button ----------------------------------------------------------
+
+
+def test_the_taskbar_switch_turns_the_button_off_and_on_and_saves_it(
+    tmp_path: Path, docs: Path
+) -> None:
+    window = FakeWindow()
+    world = make_world(tmp_path, docs, window)
+    world.config_file.parent.mkdir(parents=True)
+    world.config_file.write_text("desktop:\n  hotkey: ctrl+alt+k\n", encoding="utf-8")
+    with world.client:
+        panel = world.client.get("/ui/settings").text
+        assert "Show DeepSearch on the taskbar" in panel
+        assert "checked" in panel.split("Show DeepSearch on the taskbar")[0].rsplit("<label", 1)[1]
+
+        off = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
+
+        assert window.taskbar is False
+        assert "lives in the tray only" in off
+        saved = yaml.safe_load(world.config_file.read_text(encoding="utf-8"))
+        assert saved["desktop"] == {"hotkey": "ctrl+alt+k", "taskbar": False}  # the rest kept
+        assert '{"on": "true"}' in html.unescape(off)  # the switch now turns it back on
+
+        world.client.post("/ui/settings/taskbar", data={"on": "true"})
+
+        assert window.taskbar is True
+        saved = yaml.safe_load(world.config_file.read_text(encoding="utf-8"))
+        assert saved["desktop"]["taskbar"] is True
+        shut_down(world)
+
+
+def test_a_config_that_cannot_be_saved_leaves_the_button_as_it_was(
+    tmp_path: Path, docs: Path
+) -> None:
+    window = FakeWindow()
+    world = make_world(tmp_path, docs, window)
+    world.config_file.parent.mkdir(parents=True)
+    world.config_file.write_text("desktop: [not, a, section]\n", encoding="utf-8")
+    with world.client:
+        panel = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
+        shut_down(world)
+
+    assert "Couldn't save the settings" in panel
+    assert window.taskbar is True
+
+
+def test_in_a_browser_there_is_no_taskbar_switch(world: World) -> None:
+    assert "Show DeepSearch on the taskbar" not in world.client.get("/ui/settings").text
+    refused = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
+
+    assert "a setting of the desktop app" in refused
+    assert not world.config_file.exists()
 
 
 # --- the JSON API ---------------------------------------------------------------------------------

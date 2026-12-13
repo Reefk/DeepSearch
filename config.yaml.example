@@ -142,3 +142,6 @@ desktop:
   hide_on_blur: true
   # When the app starts, show a notification that it runs and how to open it.
   start_banner: true
+  # A DeepSearch button on the taskbar while the app runs; Esc then minimizes the window.
+  # false: tray icon only. The app's Settings panel switches it too.
+  taskbar: true

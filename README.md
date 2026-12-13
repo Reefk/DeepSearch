@@ -160,7 +160,8 @@ Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
 
 **Desktop app.** On Windows, `deepsearch app` runs it all as a desktop app: it waits in the tray,
 and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
-milliseconds; Esc or a click elsewhere hides it again. `deepsearch desktop-icon` puts an icon on
+milliseconds; Esc or a click elsewhere minimizes it to its taskbar button (Settings can make it a
+tray-only app instead). `deepsearch desktop-icon` puts an icon on
 the Desktop and in the Start menu that starts it with no console window; clicking it while the
 app runs opens the window, and a notification says when it has started
 ([ADR-022](docs/adr/ADR-022-desktop-app-start.md)).

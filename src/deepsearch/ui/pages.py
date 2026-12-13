@@ -37,6 +37,8 @@ from deepsearch.api import schemas
 from deepsearch.api.indexer import Progress
 from deepsearch.api.library import FolderError, Library
 from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
+from deepsearch.core.config import ConfigError
+from deepsearch.core.settings_file import save_taskbar
 from deepsearch.search.semantic import SearchError
 from deepsearch.store.db import StoreError
 
@@ -143,6 +145,13 @@ class WindowControl(Protocol):
     def pick_folder(self) -> str | None:
         """Show the system's folder dialog; the folder chosen, or ``None``."""
         ...
+
+    @property
+    def taskbar(self) -> bool:
+        """Whether the window has a taskbar button."""
+        ...
+
+    def set_taskbar(self, on: bool) -> None: ...
 
 
 STOP_TIMEOUT = 60.0
@@ -296,6 +305,7 @@ def _settings_routes(
             always_skipped=library.always_skipped,
             progress=index.progress(),
             can_pick=window is not None,
+            taskbar=window.taskbar if window is not None else None,
             confirm_delete=confirm_delete,
             config_file=str(library.config_file),
             oob=True,
@@ -330,6 +340,21 @@ def _settings_routes(
     async def include_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         path = await _form_value(request, "path")
         return act(lambda: library.include_folder(path))
+
+    @router.post("/ui/settings/taskbar")
+    async def taskbar(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """The desktop app's taskbar button, on or off; saved in config.yaml."""
+        if window is None:
+            return panel("The taskbar button is a setting of the desktop app.", "error")
+        on = await _form_value(request, "on") == "true"
+        try:
+            save_taskbar(library.config_file, on)
+        except (ConfigError, OSError) as exc:
+            return panel(f"Couldn't save the settings to {library.config_file}: {exc}", "error")
+        await run_in_threadpool(window.set_taskbar, on)  # waits for the window's own thread
+        if on:
+            return panel("DeepSearch now has a button on the taskbar; Esc minimizes it.")
+        return panel("DeepSearch now lives in the tray only; Esc hides it.")
 
     @router.post("/ui/settings/pick")
     async def pick(kind: str = "root") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

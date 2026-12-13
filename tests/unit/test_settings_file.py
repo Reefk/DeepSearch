@@ -1,4 +1,4 @@
-"""Saving the folder lists into config.yaml (core/settings_file.py)."""
+"""Saving the folder lists and the taskbar switch into config.yaml (core/settings_file.py)."""
 
 from pathlib import Path
 from typing import Any
@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 import yaml
 
-from deepsearch.core.config import ConfigError, load_settings
-from deepsearch.core.settings_file import save_folders
+from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.core.settings_file import save_folders, save_taskbar
 
 
 def read(path: Path) -> dict[str, Any]:
@@ -111,3 +111,39 @@ def test_an_index_that_is_not_a_section_is_refused(tmp_path: Path) -> None:
         save_folders(config, [tmp_path], [])
 
     assert config.read_text(encoding="utf-8") == "index: 5\n"
+
+
+# --- the taskbar switch -----------------------------------------------------------------------
+
+
+def test_the_taskbar_switch_is_written_under_desktop_and_the_rest_is_kept(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("desktop:\n  hotkey: ctrl+alt+k\nindex:\n  roots: []\n", encoding="utf-8")
+
+    save_taskbar(config, False)
+
+    assert read(config) == {
+        "desktop": {"hotkey": "ctrl+alt+k", "taskbar": False},
+        "index": {"roots": []},
+    }
+    assert load_settings(config, environ={}).desktop.taskbar is False
+
+
+def test_the_taskbar_switch_is_on_by_default_and_can_be_saved_into_a_new_file(
+    tmp_path: Path,
+) -> None:
+    config = tmp_path / "new" / "config.yaml"
+    assert Settings().desktop.taskbar is True
+
+    save_taskbar(config, True)
+
+    assert read(config) == {"desktop": {"taskbar": True}}
+
+
+def test_a_desktop_that_is_not_a_section_is_refused(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("desktop: 3\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="'desktop'"):
+        save_taskbar(config, False)
+    assert config.read_text(encoding="utf-8") == "desktop: 3\n"

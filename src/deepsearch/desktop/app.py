@@ -37,6 +37,9 @@ from deepsearch.models.embedder import Embedder
 log = logging.getLogger(__name__)
 
 APP_NAME = "DeepSearch"
+LOCK_NAME = f"{APP_NAME}.App"
+OPEN_MESSAGE = f"{APP_NAME}.Open"
+"""The message a second start sends the running app: open your window."""
 STOP_TIMEOUT = 60.0
 """Seconds Quit waits for a run in progress to save its last file."""
 BACKGROUND = "#faf9f5"
@@ -190,6 +193,21 @@ class Started:
     icon_shown: bool
 
 
+def open_running() -> bool:
+    """If the app already runs, ask it to open its window and say ``True``. Checked before the
+    model loads, so a second click on the desktop icon opens the window at once."""
+    if sys.platform != "win32":
+        return False
+    from deepsearch.desktop import winapi
+
+    lock = winapi.single_instance(LOCK_NAME)
+    if lock is not None:
+        lock.release()  # nobody runs it; ``run`` takes the lock for good
+        return False
+    winapi.open_running(OPEN_MESSAGE)
+    return True
+
+
 def run(
     settings: Settings,
     embedder: Embedder | None,
@@ -210,8 +228,9 @@ def run(
 
     from deepsearch.desktop import winapi
 
-    lock = winapi.single_instance(f"{APP_NAME}.App")
-    if lock is None:
+    lock = winapi.single_instance(LOCK_NAME)
+    if lock is None:  # started in the moment since `open_running` looked
+        winapi.open_running(OPEN_MESSAGE)
         raise AppError(
             f"DeepSearch is already running. Press {hotkey.label} or click its tray icon."
         )
@@ -285,6 +304,7 @@ def _run_window(
         on_hotkey=controller.toggle,
         on_open=controller.show,
         on_quit=controller.quit,
+        open_message=OPEN_MESSAGE,
     )
 
     def started() -> None:
@@ -300,6 +320,8 @@ def _run_window(
             controller.quit()
             return
         on_started(Started(tray.hotkey_registered, tray.icon_shown))
+        if settings.desktop.start_banner:
+            tray.show_banner(*start_banner(hotkey, tray.hotkey_registered))
         if not start_hidden or not tray.icon_shown:
             controller.show()  # with no tray icon, a hidden window couldn't be reached
 
@@ -307,6 +329,15 @@ def _run_window(
         webview.start(started, private_mode=True)
     finally:
         tray.stop()
+
+
+def start_banner(hotkey: Hotkey, hotkey_registered: bool) -> tuple[str, str]:
+    """The title and text of the notification that says the app has started."""
+    if hotkey_registered:
+        how = f"Press {hotkey.label} to search from anywhere."
+    else:
+        how = f"{hotkey.label} is taken by another app: open DeepSearch from its tray icon."
+    return f"{APP_NAME} is running", f"{how} It keeps running in the tray; quit it from there."
 
 
 def place_window(screen: tuple[int, int, int, int], width: int, height: int) -> tuple[int, int]:

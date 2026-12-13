@@ -17,6 +17,12 @@ Phase 4: desktop app and local service (in progress).
   `deepsearch move-index` (it never overwrites an index).
 
 ### Added
+- `deepsearch desktop-icon` (Windows): a DeepSearch icon on the Desktop and in the Start menu that
+  starts the desktop app with no console window. Starting the app again (the icon, or
+  `deepsearch app`) now opens the running app's window instead of only saying it already runs.
+- **Start banner**: when the desktop app starts, a Windows notification says it runs and how to
+  open it (the shortcut, or the tray icon); a click on it opens the window. `desktop.start_banner:
+  false` turns it off.
 - **Local service** (`deepsearch serve`, ADR-019): loads the model once and answers on
   127.0.0.1 only (`service.port`, default 47615). Endpoints: `/api/search` (with a file-type
   filter), `/api/files/{id}`, `/api/files/{id}/preview` (the whole passage from the stored text,

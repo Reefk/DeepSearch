@@ -4,6 +4,7 @@ the app itself replaced). The real window, tray and shortcut are in
 tests/integration/test_desktop.py (Windows only)."""
 
 import struct
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
 from deepsearch.core.config import DesktopSettings, Settings
 from deepsearch.desktop import app as desktop
-from deepsearch.desktop import icon
+from deepsearch.desktop import icon, shortcut
 from deepsearch.desktop.hotkey import (
     MOD_ALT,
     MOD_CONTROL,
@@ -236,6 +237,7 @@ def indexed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "deepsearch.db").write_bytes(b"")
     monkeypatch.setattr(cli_app, "_load_embedder", lambda settings: FakeEmbedder(8))
+    monkeypatch.setattr(desktop, "open_running", lambda: False)  # never the user's real app
     return tmp_path
 
 
@@ -291,3 +293,122 @@ def test_app_reports_why_it_cant_start(indexed: Path, monkeypatch: pytest.Monkey
 
     assert result.exit_code == 1
     assert "already running" in result.output
+
+
+def test_a_second_start_opens_the_running_app_without_loading_the_model(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_model(settings: Settings) -> object:
+        raise AssertionError("the model must not load when the app already runs")
+
+    def no_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        raise AssertionError("a second app must not start")
+
+    monkeypatch.setattr(desktop, "open_running", lambda: True)
+    monkeypatch.setattr(cli_app, "_load_embedder", no_model)
+    monkeypatch.setattr(desktop, "run", no_run)
+
+    result = runner.invoke(app, ["app"])
+
+    assert result.exit_code == 0, result.output
+    assert "already running" in result.output
+
+
+# --- the desktop icon ---------------------------------------------------------------------------
+
+
+def test_the_ico_file_lists_each_size_and_points_at_its_image() -> None:
+    sizes = (16, 32, 256)
+    data = shortcut.ico_file(sizes)
+
+    reserved, kind, count = struct.unpack_from("<HHH", data, 0)
+    assert (reserved, kind, count) == (0, 1, 3)
+    end = 0
+    for number, size in enumerate(sizes):
+        width, height, _, _, planes, bits, length, offset = struct.unpack_from(
+            "<BBBBHHII", data, 6 + 16 * number
+        )
+        assert width == height == (0 if size == 256 else size)  # one byte: 0 means 256
+        assert (planes, bits) == (1, 32)
+        assert data[offset : offset + length] == icon.icon_resource(size)
+        end = offset + length
+    assert end == len(data)  # the last image ends the file
+
+
+def test_the_shortcut_runs_the_windowless_python_of_this_environment(tmp_path: Path) -> None:
+    scripts = tmp_path / "Scripts"
+    scripts.mkdir()
+    (scripts / "python.exe").write_bytes(b"")
+    (scripts / "pythonw.exe").write_bytes(b"")
+
+    target = shortcut.launch(tmp_path / "home", scripts / "python.exe")
+
+    assert target.program == scripts / "pythonw.exe"
+    assert target.arguments == "-m deepsearch app"
+    assert target.folder == tmp_path / "home"
+
+
+def test_without_pythonw_the_shortcut_runs_plain_python(tmp_path: Path) -> None:
+    (tmp_path / "python.exe").write_bytes(b"")
+
+    assert shortcut.launch(tmp_path, tmp_path / "python.exe").program == tmp_path / "python.exe"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the command is Windows-only")
+def test_desktop_icon_puts_the_icon_on_the_desktop_and_in_the_start_menu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path / "home"))
+    made: list[tuple[Path, shortcut.Launch, Path]] = []
+    monkeypatch.setattr(shortcut, "special_folder", lambda name: tmp_path / name)
+    monkeypatch.setattr(shortcut, "ico_file", lambda: b"icon")  # drawing 256 px takes seconds
+
+    def fake_link(link: Path, target: shortcut.Launch, icon_file: Path) -> Path:
+        made.append((link, target, icon_file))
+        return link
+
+    monkeypatch.setattr(shortcut, "create_link", fake_link)
+
+    result = runner.invoke(app, ["desktop-icon"])
+
+    assert result.exit_code == 0, result.output
+    assert [link for link, _, _ in made] == [
+        tmp_path / "Desktop" / "DeepSearch.lnk",
+        tmp_path / "Programs" / "DeepSearch.lnk",
+    ]
+    icon_file = tmp_path / "home" / "DeepSearch.ico"
+    assert icon_file.read_bytes() == b"icon"
+    assert all(target.arguments == "-m deepsearch app" for _, target, _ in made)
+    assert all(used == icon_file for _, _, used in made)
+    assert "Double-click" in result.output
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="checks the message on other systems")
+def test_desktop_icon_says_it_is_windows_only_elsewhere() -> None:
+    result = runner.invoke(app, ["desktop-icon"])
+
+    assert result.exit_code == 1
+    assert "Windows only" in result.output
+
+
+# --- the start banner ---------------------------------------------------------------------------
+
+
+def test_the_start_banner_says_it_runs_and_how_to_open_it() -> None:
+    title, text = desktop.start_banner(parse_hotkey("ctrl+shift+space"), hotkey_registered=True)
+
+    assert title == "DeepSearch is running"
+    assert "Press Ctrl+Shift+Space to search" in text
+    assert "tray" in text
+
+
+def test_the_start_banner_points_to_the_tray_when_the_shortcut_is_taken() -> None:
+    _, text = desktop.start_banner(parse_hotkey("ctrl+shift+space"), hotkey_registered=False)
+
+    assert "taken by another app" in text
+    assert "tray icon" in text
+
+
+def test_the_start_banner_is_on_unless_turned_off() -> None:
+    assert DesktopSettings().start_banner
+    assert not DesktopSettings(start_banner=False).start_banner

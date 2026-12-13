@@ -1,10 +1,11 @@
 """The Windows parts of the desktop app, through the Windows API (ctypes), with no extra library
 (ADR-015; the usual tray library, pystray, is LGPL):
 
-- :class:`Tray`: the tray icon and its menu, and the global shortcut (``RegisterHotKey``). Both
-  need a window to receive their messages, so a thread of its own makes a hidden one and runs its
-  message loop.
-- :func:`single_instance`: a named mutex, so a second ``deepsearch app`` doesn't start.
+- :class:`Tray`: the tray icon and its menu, the global shortcut (``RegisterHotKey``), and the
+  banner (a Windows notification) that says the app runs. They need a window to receive their
+  messages, so a thread of its own makes a hidden one and runs its message loop.
+- :func:`single_instance`: a named mutex, so a second ``deepsearch app`` doesn't start, and
+  :func:`open_running`, with which it asks the running app to open its window instead.
 - :func:`style_window`: no taskbar button, rounded corners (Windows 11), and
   :func:`bring_to_front`.
 
@@ -46,10 +47,12 @@ WM_APP = 0x8000
 WM_TRAY = WM_APP + 1  # our tray icon's callback message
 MOD_NOREPEAT = 0x4000  # holding the keys down doesn't repeat the shortcut
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
-NIF_MESSAGE, NIF_ICON, NIF_TIP = 0x1, 0x2, 0x4
+NIF_MESSAGE, NIF_ICON, NIF_TIP, NIF_INFO = 0x1, 0x2, 0x4, 0x10
+NIIF_USER, NIIF_NOSOUND, NIIF_LARGE_ICON = 0x4, 0x10, 0x20  # the banner: our icon, no sound
+NIN_BALLOONUSERCLICK = 0x0405  # the banner was clicked
 MF_STRING, MF_SEPARATOR = 0x0, 0x800
 TPM_RIGHTBUTTON, TPM_RETURNCMD, TPM_NONOTIFY = 0x2, 0x100, 0x80
-SM_CXSMICON = 49
+SM_CXICON, SM_CXSMICON = 11, 49
 LR_DEFAULTCOLOR = 0
 ERROR_ALREADY_EXISTS = 183
 GWL_EXSTYLE = -20
@@ -58,6 +61,8 @@ WS_EX_APPWINDOW = 0x40000
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWCP_ROUND = 2
 HOTKEY_ID = 1
+HWND_BROADCAST = 0xFFFF
+ASFW_ANY = 0xFFFFFFFF  # any process may take the foreground (as DWORD -1)
 MENU_OPEN, MENU_QUIT = 1, 2
 
 
@@ -140,6 +145,8 @@ def _declare() -> None:
     user32.TrackPopupMenu.restype = ctypes.c_int
     user32.DestroyMenu.argtypes = [wintypes.HMENU]
     user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+    user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+    user32.AllowSetForegroundWindow.restype = wintypes.BOOL
     user32.SetForegroundWindow.argtypes = [h]
     user32.SetForegroundWindow.restype = wintypes.BOOL
     user32.GetForegroundWindow.restype = h
@@ -173,7 +180,8 @@ class Tray:
     """The tray icon (left click opens, right click shows Open / Quit) and the global shortcut.
 
     The callbacks run on the tray's own thread. ``start`` returns once both are set up and tells
-    whether the shortcut could be registered: another app may already use it."""
+    whether the shortcut could be registered: another app may already use it. ``open_message``:
+    the name of the message :func:`open_running` sends, which opens the window too."""
 
     def __init__(
         self,
@@ -183,8 +191,10 @@ class Tray:
         on_hotkey: Callable[[], None],
         on_open: Callable[[], None],
         on_quit: Callable[[], None],
+        open_message: str | None = None,
     ) -> None:
         self._tooltip = tooltip[:127]
+        self._open_message = user32.RegisterWindowMessageW(open_message) if open_message else 0
         self._hotkey = hotkey
         self._on_hotkey = on_hotkey
         self._on_open = on_open
@@ -193,6 +203,7 @@ class Tray:
         self._ready = threading.Event()
         self._hwnd: int | None = None
         self._icon: int | None = None
+        self._banner_icon: int | None = None
         self._class_name = f"DeepSearchTray-{id(self)}"
         self._wndproc = WNDPROC(self._window_proc)  # kept: Windows calls it until the end
         self._taskbar_created = user32.RegisterWindowMessageW("TaskbarCreated")
@@ -249,8 +260,9 @@ class Tray:
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(message))
             user32.DispatchMessageW(ctypes.byref(message))
-        if self._icon:
-            user32.DestroyIcon(self._icon)
+        for handle in (self._icon, self._banner_icon):
+            if handle:
+                user32.DestroyIcon(handle)
         user32.UnregisterClassW(self._class_name, instance)
 
     def _window_proc(self, hwnd: int, message: int, wparam: int, lparam: int) -> int:
@@ -258,9 +270,12 @@ class Tray:
             if message == WM_HOTKEY and wparam == HOTKEY_ID:
                 self._on_hotkey()
                 return 0
+            if self._open_message and message == self._open_message:
+                self._on_open()  # a second start of the app (e.g. its desktop icon)
+                return 0
             if message == WM_TRAY:
                 event = lparam & 0xFFFF
-                if event == WM_LBUTTONUP:
+                if event in (WM_LBUTTONUP, NIN_BALLOONUSERCLICK):
                     self._on_open()
                 elif event == WM_RBUTTONUP:
                     self._menu(hwnd)
@@ -301,6 +316,25 @@ class Tray:
         elif chosen == MENU_QUIT:
             self._on_quit()
 
+    def show_banner(self, title: str, text: str) -> bool:
+        """Show a Windows notification from the tray icon, as apps do when they start in the
+        background; a click on it opens the window. ``False`` if there is no tray icon or Windows
+        refused (e.g. notifications are off, which is the user's choice)."""
+        if self._hwnd is None or not self.icon_shown:
+            return False
+        if self._banner_icon is None:
+            self._banner_icon = _make_icon(large=True)
+        data = NOTIFYICONDATAW()
+        data.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
+        data.hWnd = self._hwnd
+        data.uID = 1
+        data.uFlags = NIF_INFO
+        data.szInfoTitle = title[:63]
+        data.szInfo = text[:255]
+        data.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON | NIIF_NOSOUND
+        data.hBalloonIcon = self._banner_icon
+        return bool(shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(data)))
+
     def _notify(self, action: int) -> bool:
         data = NOTIFYICONDATAW()
         data.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
@@ -313,9 +347,10 @@ class Tray:
         return bool(shell32.Shell_NotifyIconW(action, ctypes.byref(data)))
 
 
-def _make_icon() -> int | None:
-    """The tray icon at the size Windows uses for small icons on this screen."""
-    size = user32.GetSystemMetrics(SM_CXSMICON) or 16
+def _make_icon(*, large: bool = False) -> int | None:
+    """The icon at the size Windows uses on this screen for small icons (the tray), or for large
+    ones (the banner)."""
+    size = user32.GetSystemMetrics(SM_CXICON if large else SM_CXSMICON) or (32 if large else 16)
     bits = icon.icon_resource(size)
     handle = user32.CreateIconFromResourceEx(
         bits, len(bits), True, 0x00030000, size, size, LR_DEFAULTCOLOR
@@ -345,6 +380,17 @@ def single_instance(name: str) -> InstanceLock | None:
         kernel32.CloseHandle(handle)
         return None
     return InstanceLock(handle)
+
+
+def open_running(message_name: str) -> bool:
+    """Ask the running app to open its window: send ``message_name`` to every top-level window,
+    where only the app's tray window knows it. This process may give the foreground away, because
+    the user just started it (a click on its icon), so the window can come to the front."""
+    message = user32.RegisterWindowMessageW(message_name)
+    if not message:
+        return False
+    user32.AllowSetForegroundWindow(ASFW_ANY)
+    return bool(user32.PostMessageW(HWND_BROADCAST, message, 0, 0))
 
 
 def style_window(hwnd: int) -> None:

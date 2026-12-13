@@ -258,6 +258,8 @@ class DesktopSettings(_Section):
     """The window's size in screen points (it scales with the display)."""
     hide_on_blur: bool = True
     """Hide the window when another window is clicked, like other quick-search boxes."""
+    start_banner: bool = True
+    """When the app starts, show a Windows notification that it runs and how to open it."""
 
 
 class SearchSettings(_Section):

@@ -307,6 +307,9 @@ def desktop_app(
         hotkey = parse_hotkey(settings.desktop.hotkey)
     except HotkeyError as exc:
         _fail(err, f"desktop.hotkey in config.yaml: {exc}")
+    if desktop.open_running():  # before the model loads: a second click opens the window at once
+        _print(out, [Text("DeepSearch is already running: its window is opening.")])
+        return
     # No index yet is fine: the window opens on Settings to add folders.
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
 
@@ -334,6 +337,38 @@ def desktop_app(
         )
     except desktop.AppError as exc:
         _fail(err, str(exc))
+
+
+@app.command(name="desktop-icon")
+def desktop_icon(
+    start_menu: Annotated[
+        bool,
+        typer.Option("--start-menu/--no-start-menu", help="Also add it to the Start menu."),
+    ] = True,
+) -> None:
+    """Put a DeepSearch icon on the Desktop (and in the Start menu) that starts the desktop app
+    with a double-click (Windows). Run it again after moving the project or its environment."""
+    from deepsearch.desktop import shortcut
+
+    out, err = _consoles()
+    if sys.platform != "win32":
+        _fail(err, "Desktop icons are made on Windows only, like the desktop app.")
+    app_folder = paths.app_dir()
+    target = shortcut.launch(app_folder)
+    folders = ["Desktop", "Programs"] if start_menu else ["Desktop"]
+    try:
+        icon_file = shortcut.write_icon(app_folder)
+        made = [
+            shortcut.create_link(
+                shortcut.special_folder(name) / shortcut.LINK_NAME, target, icon_file
+            )
+            for name in folders
+        ]
+    except (shortcut.ShortcutError, OSError) as exc:
+        _fail(err, str(exc))
+    lines = [Text(f"Made {link}") for link in made]
+    lines.append(Text("Double-click it to start DeepSearch; click again to open its window."))
+    _print(out, lines)
 
 
 @app.command(name="move-index")

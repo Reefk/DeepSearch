@@ -140,3 +140,5 @@ desktop:
   height: 560
   # Hide the window when you click another window.
   hide_on_blur: true
+  # When the app starts, show a notification that it runs and how to open it.
+  start_banner: true

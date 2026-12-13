@@ -1,12 +1,16 @@
 """The desktop app's real parts: the service on its background thread (every system), and on
-Windows the tray icon, the global shortcut, the single-instance lock and the icon handle. The
+Windows the tray icon, the global shortcut, the single-instance lock, the icon handle, the
+message that opens a running app's window, and a real desktop shortcut file. The
 window itself (pywebview) gets the Windows smoke test of Phase 4's last task."""
 
+import os
 import socket
+import subprocess
 import sys
 import threading
 import urllib.request
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -142,3 +146,77 @@ def test_windows_accepts_the_drawn_icon() -> None:
 
     assert handle
     winapi.user32.DestroyIcon(handle)
+
+
+@windows_only
+def test_a_second_start_asks_the_running_tray_to_open_the_window() -> None:
+    assert sys.platform == "win32"
+    from deepsearch.desktop import winapi
+
+    name = f"DeepSearch.Test.Open.{id(object())}"  # not the real app's message
+    opened = threading.Event()
+    tray = winapi.Tray(
+        tooltip="DeepSearch test",
+        hotkey=None,
+        on_hotkey=lambda: None,
+        on_open=opened.set,
+        on_quit=lambda: None,
+        open_message=name,
+    )
+    tray.start()
+    try:
+        assert winapi.open_running(name)
+        assert opened.wait(5)
+    finally:
+        tray.stop()
+
+
+@windows_only
+def test_windows_makes_the_shortcut_with_our_program_and_icon(tmp_path: Path) -> None:
+    from deepsearch.desktop import shortcut
+
+    folder = tmp_path / "תיקייה"  # a Hebrew folder name, like the owner's paths
+    icon_file = folder / "DeepSearch.ico"
+    folder.mkdir()
+    icon_file.write_bytes(shortcut.ico_file((16, 32)))
+    target = shortcut.launch(folder)
+
+    link = shortcut.create_link(folder / "DeepSearch.lnk", target, icon_file)
+
+    read_back = subprocess.run(
+        [
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+            "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); "
+            "$l.TargetPath; $l.Arguments; $l.IconLocation",
+        ],
+        env={**os.environ, "LINK": str(link)},
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8").splitlines()  # fmt: skip
+    assert read_back == [str(target.program), "-m deepsearch app", f"{icon_file},0"]
+
+
+@windows_only
+def test_windows_says_where_the_desktop_is() -> None:
+    from deepsearch.desktop import shortcut
+
+    assert shortcut.special_folder("Desktop").is_dir()
+
+
+@windows_only
+def test_windows_accepts_the_large_banner_icon() -> None:
+    assert sys.platform == "win32"
+    from deepsearch.desktop import winapi
+
+    handle = winapi._make_icon(large=True)  # pyright: ignore[reportPrivateUsage]
+
+    assert handle
+    winapi.user32.DestroyIcon(handle)
+
+
+@windows_only
+def test_no_banner_before_the_tray_icon_exists() -> None:
+    # A banner that shows needs a real notification on screen, so the tests check only this
+    # side; the banner itself was checked by eye on Windows 11.
+    assert not new_tray().show_banner("DeepSearch test", "never shown")

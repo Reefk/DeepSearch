@@ -412,6 +412,44 @@ def compact() -> None:
     _print(out, output.compacted(result))
 
 
+@app.command()
+def doctor() -> None:
+    """Check that DeepSearch can work here: the settings, the model, SQLite, the index (its
+    health, and that its parts agree), free disk space and the crash log. Changes nothing.
+    Fails if a check finds a problem."""
+    from deepsearch.cli.doctor import Status, run_checks
+
+    out, err = _consoles()
+    with err.status("Checking (a large index takes a little while)..."):
+        checks = run_checks()
+    styles = {
+        Status.OK: "green",
+        Status.WARNING: "yellow",
+        Status.PROBLEM: "red",
+        Status.SKIPPED: "dim",
+    }
+    lines: list[Text] = []
+    for check in checks:
+        line = Text()
+        line.append(f"{check.status.value:<8} ", style=styles[check.status])
+        line.append(check.name, style="bold")
+        line.append(f": {check.detail}")
+        lines.append(line)
+        if check.fix and check.status is not Status.OK:
+            lines.append(Text(f"         {check.fix}", style="dim"))
+    problems = sum(check.status is Status.PROBLEM for check in checks)
+    warnings = sum(check.status is Status.WARNING for check in checks)
+    if problems:
+        lines.append(Text(f"{problems} problem(s) to fix.", style="red"))
+    elif warnings:
+        lines.append(Text(f"Everything works; {warnings} warning(s) to look at.", style="yellow"))
+    else:
+        lines.append(Text("Everything works.", style="green"))
+    _print(out, lines)
+    if problems:
+        raise typer.Exit(1)
+
+
 def _consoles() -> tuple[Console, Console]:
     """stdout for results, stderr for progress and errors. Made per command, so they write to the
     streams of the moment (tests swap them)."""

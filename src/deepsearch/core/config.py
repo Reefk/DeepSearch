@@ -321,6 +321,13 @@ def config_file_for_writing(
     return found if found is not None else paths.app_dir(env) / paths.CONFIG_NAME
 
 
+def find_config_file(
+    path: Path | None = None, environ: Mapping[str, str] | None = None
+) -> Path | None:
+    """The config file :func:`load_settings` reads, or ``None`` if it uses the defaults."""
+    return _find_config_file(path, os.environ if environ is None else environ)
+
+
 def _find_config_file(path: Path | None, env: Mapping[str, str]) -> Path | None:
     if path is not None:
         return path

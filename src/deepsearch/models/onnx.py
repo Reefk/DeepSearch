@@ -125,7 +125,7 @@ class OnnxEmbedder:
         session_options: SessionOptionsHook | None = None,
     ) -> "OnnxEmbedder":
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
-        folder = _local_folder(spec, onnx_file)
+        folder = local_folder(spec, onnx_file)
         session = _session(spec, folder / onnx_file, threads, session_options)
         tokenizer = _tokenizer(spec, folder)
         pooling = _pooling(spec, folder / POOLING_FILE)
@@ -210,7 +210,8 @@ def _files(onnx_file: str) -> list[str]:
     return [onnx_file, f"{onnx_file}_data", POOLING_FILE, *TOKENIZER_FILES]
 
 
-def _local_folder(spec: ModelSpec, onnx_file: str) -> Path:
+def local_folder(spec: ModelSpec, onnx_file: str) -> Path:
+    """The model's folder in the local cache; ``ModelError`` if a file it needs is missing."""
     from huggingface_hub import snapshot_download
 
     missing = f"{spec.name} (version {spec.revision[:7]}, {onnx_file}) is not downloaded."

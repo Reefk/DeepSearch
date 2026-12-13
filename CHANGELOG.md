@@ -20,6 +20,10 @@ Phase 4: desktop app and local service (in progress).
 - `deepsearch desktop-icon` (Windows): a DeepSearch icon on the Desktop and in the Start menu that
   starts the desktop app with no console window. Starting the app again (the icon, or
   `deepsearch app`) now opens the running app's window instead of only saying it already runs.
+- **`deepsearch doctor`**: checks the settings, that the model is downloaded, that SQLite has
+  FTS5, the database's integrity, that the database and the vector index agree (read-only; the
+  next run repairs a mismatch), free disk space and the crash log. Each line says ok, warning,
+  problem or skipped, with how to fix it; the command fails if a check finds a problem.
 - **Crash log**: the desktop app and `deepsearch serve` write crashes and logged errors to
   `crash.log` in the per-user folder (capped at 1 MB, one older copy). An entry holds only the
   time, the message template, the error's type and where in the code it happened: never the

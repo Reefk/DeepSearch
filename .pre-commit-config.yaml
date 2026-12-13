@@ -12,6 +12,12 @@
 repos:
   - repo: local
     hooks:
+      # Owner's rule: nothing private in git. Refuses private file kinds, and files whose text or
+      # path holds a word from the local, never-committed .private-words list.
+      - id: check-private
+        name: check for private info
+        entry: uv run python scripts/check_private.py
+        language: system
       - id: check-added-large-files
         name: check for added large files (> 1 MB)
         entry: uv run python -m pre_commit_hooks.check_added_large_files --maxkb=1024

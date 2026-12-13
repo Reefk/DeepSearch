@@ -46,3 +46,6 @@ playwright-report/
 Thumbs.db
 bench/
 eval/cache/
+
+# The owner's private words for scripts/check_private.py (local only, never committed)
+.private-words

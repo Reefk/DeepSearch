@@ -45,11 +45,11 @@ def test_segments_keep_hebrew_and_marks_at_the_ends() -> None:
 
 
 def test_a_folder_path_keeps_its_order_with_hebrew_names() -> None:
-    html = folder_html("C:\\Users\\me\\ריף\\פרוייקטים")
+    html = folder_html("C:\\Users\\me\\מסמכים\\עבודה")
 
     assert html == (
         '<span class="path" dir="ltr"><bdi>C:</bdi>\\<bdi>Users</bdi>\\<bdi>me</bdi>\\'
-        "<bdi>ריף</bdi>\\<bdi>פרוייקטים</bdi></span>"
+        "<bdi>מסמכים</bdi>\\<bdi>עבודה</bdi></span>"
     )
 
 

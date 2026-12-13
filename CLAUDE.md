@@ -75,6 +75,18 @@ DEFAULT_BRANCH: main
 - **Never commit:** `.env`, secrets, model weights (`*.gguf`, `*.safetensors`, `*.bin`, `*.onnx`),
   `data/`, `*.npy`, the owner's personal files, `eval/private/`, or any vault content. If something like
   this shows up in `git status`, stop and fix `.gitignore`.
+- **Nothing private ever goes to git or GitHub** (owner's rule, 2026-12-13). The repo is public.
+  That means none of the owner's documents or file names, user name, email, personal folder
+  paths, vault paths, or anything from the private index, in code, tests, docs, commit messages,
+  issues, release notes or images. Examples in code and tests use made-up names
+  (`C:\Users\me\Documents`). Screenshots come only from a demo index of the synthetic corpus in
+  a neutral folder, and every image is checked before it is committed.
+  - Enforced by the `check-private` pre-commit hook (`scripts/check_private.py`): it refuses
+    private file kinds and any staged file whose text or path holds a word from the local
+    `.private-words` list. That list is in `.gitignore` and stays on the owner's PC; add to it
+    whenever a new private word comes up. Never bypass the hook.
+  - If something private is found already pushed, tell the owner at once; removing it from
+    history needs their approval (it means a force-push).
 
 ## 4. Testing & CI rules
 - Every feature ships with tests at the levels listed for it in ROADMAP.md (unit / integration / e2e).

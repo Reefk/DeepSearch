@@ -1,6 +1,7 @@
 """The index database: schema, migrations, constraints and transactions."""
 
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -340,3 +341,27 @@ def test_a_failed_transaction_saves_nothing(db: sqlite3.Connection) -> None:
     assert count(db, "files") == 0
     assert count(db, "chunks") == 0
     assert not db.in_transaction
+
+
+def test_two_connections_can_open_a_new_database_at_the_same_moment(tmp_path: Path) -> None:
+    """The app's indexer and a status request can both open a new index at once. SQLite refuses
+    one of two simultaneous switches to WAL without waiting (1 in 3 such races, 2026-12-13)."""
+    errors: list[Exception] = []
+    for i in range(40):
+        path = tmp_path / str(i) / "deepsearch.db"
+        start = threading.Barrier(2)
+
+        def open_it(path: Path = path, start: threading.Barrier = start) -> None:
+            start.wait()
+            try:
+                connect(path).close()
+            except StoreError as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=open_it) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+    assert errors == []

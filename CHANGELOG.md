@@ -12,6 +12,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   instead of hiding it, and the button opens it again. `desktop.taskbar` (on by default) or the
   new switch in Settings turns it off, back to a tray-only app; the switch works at once.
 
+### Fixed
+- **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read
+  the window's handle while pywebview was still creating it, and both threads waited for each
+  other. It now waits until pywebview has built the window. Found by the Windows smoke test,
+  which now prints every thread's stack if a start hangs.
+- **Opening a new index from two places at once** (the app's indexing and a status request) failed
+  1 time in 3 with "database is locked": SQLite refuses a second simultaneous switch to WAL
+  without waiting. Opening retries that step for up to 5 s.
+
 ## [0.4.0] - 2026-12-13
 Phase 4: desktop app and local service. A search window opens from anywhere with
 Ctrl+Shift+Space (2.6-10.8 ms from the keys to the window) or from a Desktop icon, backed by a

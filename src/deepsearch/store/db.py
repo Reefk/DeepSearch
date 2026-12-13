@@ -15,6 +15,7 @@ every multi-statement change goes through :func:`transaction`.
 
 import logging
 import sqlite3
+import time
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from importlib.resources import files
@@ -23,6 +24,8 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION_KEY = "schema_version"
+WAL_WAIT_SECONDS = 5.0
+"""How long opening a new database waits for another connection that is switching it to WAL."""
 
 
 class StoreError(Exception):
@@ -75,7 +78,7 @@ def connect(path: Path) -> sqlite3.Connection:
     try:
         conn.execute("PRAGMA foreign_keys = ON")  # off by default, per connection
         # WAL: readers don't block the writer, so search keeps working during indexing.
-        conn.execute("PRAGMA journal_mode = WAL")
+        _use_wal(conn)
         # In WAL mode, NORMAL can lose the last commits on a power cut but never corrupts the file;
         # the lost files are simply indexed again.
         conn.execute("PRAGMA synchronous = NORMAL")
@@ -94,6 +97,26 @@ def connect(path: Path) -> sqlite3.Connection:
         conn.close()
         raise
     return conn
+
+
+def _use_wal(conn: sqlite3.Connection, wait: float = WAL_WAIT_SECONDS) -> None:
+    """Switch the database to WAL; a database stays in WAL once switched.
+
+    When two connections open a new database at once (the app's indexer and a status request,
+    say), SQLite refuses the second switch at once with "database is locked" instead of waiting
+    (waiting could deadlock), so the busy timeout doesn't help. Retry briefly: once the other
+    connection has switched the file, the switch here succeeds."""
+    deadline = time.monotonic() + wait
+    pause = 0.005
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY or time.monotonic() > deadline:
+                raise
+        time.sleep(pause)
+        pause = min(pause * 2, 0.1)
 
 
 @contextmanager

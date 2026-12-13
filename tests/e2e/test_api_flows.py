@@ -97,7 +97,9 @@ def run_index(client: httpx.Client) -> dict[str, object]:
     assert client.post("/api/index").status_code == 200
     deadline = time.monotonic() + RUN_TIMEOUT
     while time.monotonic() < deadline:
-        indexing = client.get("/api/status").json()["indexing"]
+        answer = client.get("/api/status")
+        assert answer.status_code == 200, f"{answer.status_code}: {answer.text}"
+        indexing = answer.json()["indexing"]
         if indexing is not None and indexing["state"] not in ("running", "stopping"):
             return indexing
         time.sleep(0.05)

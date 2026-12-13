@@ -26,6 +26,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   "בית" finds "ובבית"; `search.hebrew_prefixes: none` turns that off. The keyword index is
   rebuilt once, from the stored text (seconds, no re-embedding). On the Hebrew test questions
   nDCG@10 rose from 0.834 to 0.862; the English test sets are unchanged.
+- **Language of each file and chunk** (Phase 5): `he`, `en` or `mixed`, from the share of Hebrew
+  letters, instead of "en" for everything. Used for statistics and the per-language scores;
+  search results don't change. Files get it when they are next indexed.
 
 ### Fixed
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read

@@ -76,12 +76,11 @@ from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.run_lock import RunLockedError, run_lock
 from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
 from deepsearch.text.chunker import Chunk, chunk_segments
+from deepsearch.text.lang import detect
 from deepsearch.text.names import name_and_folder
 
 log = logging.getLogger(__name__)
 
-LANG = "en"
-"""Every chunk's language until Phase 5 adds language detection."""
 CAP_KEY = "chunk_max_per_file"
 """``meta`` key of the cap on chunks with a vector per file; ``none`` when there is no cap."""
 CAP_NONE = "none"
@@ -466,8 +465,14 @@ class _Run:
 
     def _share(self, found: FoundFile, content_hash: str, content_id: int) -> None:
         """Store a copy of a stored content: no reading, no embedding (ADR-016)."""
+        # A copy is not read: it has the language of the stored file it is a copy of.
+        row = self._conn.execute(
+            "SELECT lang FROM files WHERE content_hash = ? AND lang IS NOT NULL LIMIT 1",
+            (content_hash,),
+        ).fetchone()
+        facts = _facts(found, content_hash, row[0] if row else "en")
         with self._timed("db_write"):
-            written = catalog.link_file(self._conn, _facts(found, content_hash), content_id)
+            written = catalog.link_file(self._conn, facts, content_id)
         self._forget(written.removed_chunk_ids)
         if written.status is FileStatus.PENDING:  # marked indexed with its content, at the save
             self._unsaved.append(written.file_id)
@@ -501,6 +506,8 @@ class _Run:
             return
         if cut:
             self.report.text_cut += 1
+        if chunks:  # a file without text keeps the default
+            facts = replace(facts, lang=detect(" ".join(chunk.text for chunk in chunks)))
         cap = self._settings.chunking.max_chunks_per_file
         embedded = chunks if cap is None else chunks[:cap]  # the rest: keyword search only
         vectors = None
@@ -655,14 +662,14 @@ def _fit_title(title: str, first_chunk: Chunk, embedder: Embedder) -> str | None
     return None
 
 
-def _facts(found: FoundFile, content_hash: str | None) -> FileFacts:
+def _facts(found: FoundFile, content_hash: str | None, lang: str = "en") -> FileFacts:
     return FileFacts(
         path=str(found.path),
         ext=found.ext,
         size=found.size,
         mtime_ns=found.mtime_ns,
         content_hash=content_hash,
-        lang=LANG,
+        lang=lang,
     )
 
 
@@ -718,7 +725,9 @@ def _within_text_cap(chunks: Sequence[Chunk], cap: int) -> Sequence[Chunk]:
 
 def _new_chunk(chunk: Chunk, *, vector: bool) -> NewChunk:
     locator = chunk.locator
-    return NewChunk(chunk.text, locator.kind, locator.start, locator.end, LANG, vector)
+    return NewChunk(
+        chunk.text, locator.kind, locator.start, locator.end, detect(chunk.text), vector
+    )
 
 
 def _sha256(path: Path) -> str:

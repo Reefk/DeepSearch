@@ -41,6 +41,6 @@ CREATE TABLE chunks (
     locator_start INTEGER NOT NULL,        -- first page/paragraph/line of the chunk
     locator_end   INTEGER NOT NULL,        -- last one (a chunk can span two pages)
     text          TEXT    NOT NULL,
-    lang          TEXT    NOT NULL,        -- detected language: always "en" until Phase 5
+    lang          TEXT    NOT NULL,        -- detected language: he, en or mixed (text/lang.py, Phase 5)
     UNIQUE (file_id, ordinal)              -- also serves as the index for "chunks of this file"
 ) STRICT;

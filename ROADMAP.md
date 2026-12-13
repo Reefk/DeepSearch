@@ -923,8 +923,10 @@ language finds documents in the other.
   0.594, keyword 0.800 (niqqud miss); e5-small 0.754, cross-lingual 0.227.
 - [ ] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
   in PDFs.
-- [ ] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
-  `he`, `en` or `mixed`. Fills the `lang` columns.
+- [x] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
+  `he`, `en` or `mixed`. Fills the `lang` columns. Done 2026-12-13: Hebrew share ≥ 0.8 → he, ≤ 0.2 →
+  en, else mixed; no letters → en. A copy of a stored file takes that file's language. Search doesn't
+  read it (keyword search goes by each word's script); existing rows change when a file is re-indexed.
 - [x] **`text/hebrew.py`** — a `HebrewNormalizer` behind the Phase 3 `Normalizer` interface (done
   2026-12-13 as option A, `search.hebrew_prefixes: rules`, the default; `none` for the ablation.
   Fixture-he nDCG@10 0.834 → 0.862, R@10 0.962 → 1.000; private English set unchanged at 0.874;

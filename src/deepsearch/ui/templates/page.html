@@ -12,8 +12,10 @@
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
-<body>
-  <header class="bar">
+{# In the desktop app: data-window tells app.js it may ask the app to hide the window; the bar's
+   own background drags the frameless window (pywebview's drag region). #}
+<body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}>
+  <header class="bar pywebview-drag-region">
     <div class="search">
       <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" name="q" type="search" dir="auto" autofocus autocomplete="off" spellcheck="false"
@@ -46,12 +48,13 @@
   </main>
 
   <footer class="status">
+    <span class="brand">DeepSearch</span>
     {% if status %}
     <span>{{ "{:,}".format(status.files.get("indexed", 0) + status.files.get("name_only", 0)) }} files</span>
     <span>{{ status.search_mode }} search</span>
     {% endif %}
     <span id="took"></span>
-    <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Esc</kbd> clear</span>
+    <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Ctrl+Enter</kbd> folder · <kbd>Esc</kbd> {{ "clear · hide" if in_window else "clear" }}</span>
   </footer>
   <div id="toast" class="toast" role="status"></div>
 </body>

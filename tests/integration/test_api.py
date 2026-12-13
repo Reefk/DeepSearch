@@ -106,6 +106,7 @@ def test_health_needs_no_token(client: TestClient) -> None:
         ("get", "/api/files/1"),
         ("get", "/api/files/1/preview?chunk=1"),
         ("post", "/api/files/1/open"),
+        ("post", "/api/files/1/reveal"),
         ("get", "/api/openapi.json"),
     ],
 )
@@ -258,6 +259,23 @@ def test_a_file_outside_the_indexed_folders_is_never_opened(
 
     assert response.status_code == 409
     assert opened.paths == []
+
+
+def test_reveal_shows_the_file_in_its_folder(
+    settings: Settings, opened: Opened, root: Path
+) -> None:
+    revealed = Opened()
+    service = SearchService(settings, FakeEmbedder(64), opener=opened, revealer=revealed)
+    with TestClient(create_app(service, token=TOKEN, port=PORT), base_url=BASE) as client:
+        client.headers[TOKEN_HEADER] = TOKEN
+        file_id = search(client, "tomato")[0]["file_id"]
+        response = client.post(f"/api/files/{file_id}/reveal")
+        elsewhere = client.post("/api/files/9999/reveal")
+
+    assert response.status_code == 204
+    assert revealed.paths == [root / "home" / "tomato_soup.md"]
+    assert opened.paths == []
+    assert elsewhere.status_code == 404
 
 
 def test_unknown_files_are_404(client: TestClient) -> None:

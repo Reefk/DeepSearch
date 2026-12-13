@@ -1,0 +1,275 @@
+"""The desktop app's pure parts: the shortcut setting, the tray icon's drawing, the window
+controller (with a fake window), where the window goes, and the `deepsearch app` command (with
+the app itself replaced). The real window, tray and shortcut are in
+tests/integration/test_desktop.py (Windows only)."""
+
+import struct
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from deepsearch.cli import app as cli_app
+from deepsearch.cli.app import app
+from deepsearch.core.config import DesktopSettings, Settings
+from deepsearch.desktop import app as desktop
+from deepsearch.desktop import icon
+from deepsearch.desktop.hotkey import (
+    MOD_ALT,
+    MOD_CONTROL,
+    MOD_SHIFT,
+    MOD_WIN,
+    HotkeyError,
+    parse_hotkey,
+)
+from deepsearch.models.fake import FakeEmbedder
+
+# --- the shortcut setting ---------------------------------------------------------------------
+
+
+def test_the_default_shortcut() -> None:
+    hotkey = parse_hotkey(DesktopSettings().hotkey)
+
+    assert hotkey.modifiers == MOD_CONTROL | MOD_SHIFT
+    assert hotkey.key == 0x20  # VK_SPACE
+    assert hotkey.label == "Ctrl+Shift+Space"
+
+
+@pytest.mark.parametrize(
+    ("text", "modifiers", "key", "label"),
+    [
+        ("Ctrl + Alt + K", MOD_CONTROL | MOD_ALT, ord("K"), "Ctrl+Alt+K"),
+        ("win+shift+7", MOD_WIN | MOD_SHIFT, ord("7"), "Win+Shift+7"),
+        ("control+f12", MOD_CONTROL, 0x7B, "Ctrl+F12"),
+        ("alt+f1", MOD_ALT, 0x70, "Alt+F1"),
+        ("shift+pagedown", MOD_SHIFT, 0x22, "Shift+PageDown"),
+    ],
+)
+def test_shortcuts_are_read_whatever_the_case_and_spaces(
+    text: str, modifiers: int, key: int, label: str
+) -> None:
+    hotkey = parse_hotkey(text)
+
+    assert (hotkey.modifiers, hotkey.key, hotkey.label) == (modifiers, key, label)
+
+
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [
+        ("", "isn't a shortcut"),
+        ("ctrl++space", "isn't a shortcut"),
+        ("space", "needs a modifier"),
+        ("ctrl+shift", "ends with a modifier"),
+        ("ctrl+ctrl+space", "appears twice"),
+        ("hyper+space", "isn't a modifier"),
+        ("ctrl+f25", "isn't a key"),
+        ("ctrl+é", "isn't a key"),
+    ],
+)
+def test_a_shortcut_that_cant_work_is_refused_with_a_reason(text: str, says: str) -> None:
+    with pytest.raises(HotkeyError, match=says):
+        parse_hotkey(text)
+
+
+# --- the tray icon ----------------------------------------------------------------------------
+
+
+def test_the_icon_is_drawn_at_the_size_asked() -> None:
+    pixels = icon.render(24)
+
+    assert len(pixels) == 24
+    assert all(len(row) == 24 for row in pixels)
+
+
+def test_the_icon_has_round_corners_a_terracotta_square_and_a_cream_glass() -> None:
+    pixels = icon.render(32)
+
+    assert pixels[0][0][3] == 0  # the corner is transparent
+    assert pixels[16][2] == (*icon.BACKGROUND, 255)  # the square's left edge, middle
+    ring_top = pixels[round(0.44 * 32 - 0.2 * 32)][round(0.44 * 32)]
+    assert ring_top[:3] == icon.FOREGROUND  # on the magnifier's ring
+
+
+def test_the_icon_resource_is_a_32_bit_bitmap_with_a_mask() -> None:
+    size = 16
+    data = icon.icon_resource(size)
+
+    header_size, width, height, _, bits = struct.unpack_from("<IiiHH", data)
+    assert (header_size, width, height, bits) == (40, size, size * 2, 32)
+    assert len(data) == 40 + size * size * 4 + 4 * size  # colours + a 1-bit mask, 4-byte rows
+
+
+def test_a_tiny_icon_is_refused() -> None:
+    with pytest.raises(ValueError, match="too small"):
+        icon.render(4)
+
+
+# --- the window controller ------------------------------------------------------------------
+
+
+class FakeWindow:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def show(self) -> None:
+        self.calls.append("show")
+
+    def hide(self) -> None:
+        self.calls.append("hide")
+
+    def destroy(self) -> None:
+        self.calls.append("destroy")
+
+
+@pytest.fixture
+def window() -> FakeWindow:
+    return FakeWindow()
+
+
+@pytest.fixture
+def controller(window: FakeWindow) -> desktop.WindowController:
+    controller = desktop.WindowController()
+    controller.attach(window)
+    return controller
+
+
+def test_the_shortcut_toggles_the_window(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    controller.toggle()
+    assert controller.visible
+    controller.toggle()
+    assert not controller.visible
+
+    assert window.calls == ["show", "hide"]
+
+
+def test_showing_brings_the_window_to_the_front(controller: desktop.WindowController) -> None:
+    fronted: list[bool] = []
+    controller.bring_to_front = lambda: fronted.append(True)
+
+    controller.show()
+
+    assert fronted == [True]
+    assert controller.shown_at is not None
+
+
+def test_hiding_twice_hides_once(controller: desktop.WindowController, window: FakeWindow) -> None:
+    """Esc and the click-away both ask to hide; the second ask does nothing."""
+    controller.show()
+    controller.hide()
+    controller.hide()
+
+    assert window.calls == ["show", "hide"]
+
+
+def test_closing_the_window_hides_it_and_the_app_keeps_running(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    controller.show()
+
+    allowed = controller.on_closing()
+
+    assert allowed is False
+    assert window.calls == ["show", "hide"]
+
+
+def test_quit_closes_for_good(controller: desktop.WindowController, window: FakeWindow) -> None:
+    controller.quit()
+
+    assert controller.on_closing() is True
+    controller.show()
+    controller.quit()
+    assert window.calls == ["destroy"]
+
+
+def test_before_the_window_exists_nothing_happens() -> None:
+    controller = desktop.WindowController()
+
+    controller.toggle()
+    controller.quit()
+
+    assert not controller.visible
+
+
+# --- where the window goes ------------------------------------------------------------------
+
+
+def test_the_window_is_centred_across_and_a_little_above_the_middle() -> None:
+    assert desktop.place_window((0, 0, 1920, 1080), 880, 560) == (520, 208)
+
+
+def test_the_window_stays_on_its_screen() -> None:
+    assert desktop.place_window((1920, 0, 1280, 720), 880, 560) == (2120, 64)
+    assert desktop.place_window((0, 0, 800, 500), 880, 560) == (0, 0)
+
+
+# --- the `deepsearch app` command -----------------------------------------------------------
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def indexed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty folder with a database file, so the command gets as far as starting the app."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path / "data"))
+    monkeypatch.delenv("DEEPSEARCH_CONFIG", raising=False)
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "deepsearch.db").write_bytes(b"")
+    monkeypatch.setattr(cli_app, "_load_embedder", lambda settings: FakeEmbedder(8))
+    return tmp_path
+
+
+def test_app_refuses_a_bad_shortcut_setting(indexed: Path) -> None:
+    (indexed / "config.yaml").write_text("desktop:\n  hotkey: space\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["app"])
+
+    assert result.exit_code == 1
+    assert "desktop.hotkey" in result.output
+    assert "needs a modifier" in result.output
+
+
+def test_app_says_how_to_search_once_it_runs(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        assert kwargs["start_hidden"] is True
+        started = kwargs["on_started"]
+        assert callable(started)
+        started(desktop.Started(hotkey_registered=True, icon_shown=True))
+
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    result = runner.invoke(app, ["app", "--hidden"])
+
+    assert result.exit_code == 0, result.output
+    assert "Press Ctrl+Shift+Space to search" in result.output
+
+
+def test_app_says_when_the_shortcut_is_taken(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        started = kwargs["on_started"]
+        assert callable(started)
+        started(desktop.Started(hotkey_registered=False, icon_shown=True))
+
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    result = runner.invoke(app, ["app"])
+
+    assert "taken by another app" in " ".join(result.output.split())
+
+
+def test_app_reports_why_it_cant_start(indexed: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        raise desktop.AppError("DeepSearch is already running.")
+
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    result = runner.invoke(app, ["app"])
+
+    assert result.exit_code == 1
+    assert "already running" in result.output

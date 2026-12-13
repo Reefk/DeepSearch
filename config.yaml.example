@@ -127,3 +127,12 @@ service:
   # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.
   # It answers only on this computer (127.0.0.1), with a new secret token at every start.
   port: 47615
+
+desktop:
+  # The desktop app (`deepsearch app`, Windows): a search window with a tray icon.
+  # The shortcut that shows and hides the window: ctrl, shift, alt or win, and a key.
+  hotkey: ctrl+shift+space
+  width: 880
+  height: 560
+  # Hide the window when you click another window.
+  hide_on_blur: true

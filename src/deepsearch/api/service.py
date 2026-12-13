@@ -46,6 +46,19 @@ def open_with_default_app(path: Path) -> None:
         subprocess.Popen([command, str(path)])  # no shell; the caller checked the path
 
 
+def show_in_folder(path: Path) -> None:
+    """Open the folder that holds ``path`` in the file manager, with the file selected where the
+    system can (Windows Explorer, macOS Finder; on Linux the folder only)."""
+    if sys.platform == "win32":
+        # "/select," then the path as its own argument: Explorer reads them as one, and Python
+        # quotes a path with spaces. Explorer's exit code means nothing, so it isn't checked.
+        subprocess.Popen(["explorer", "/select,", str(path)])  # no shell; the caller checked it
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(path)])
+    else:
+        subprocess.Popen(["xdg-open", str(path.parent)])
+
+
 class SearchService:
     def __init__(
         self,
@@ -53,10 +66,12 @@ class SearchService:
         embedder: Embedder | None,
         *,
         opener: Callable[[Path], None] = open_with_default_app,
+        revealer: Callable[[Path], None] = show_in_folder,
     ) -> None:
         self._settings = settings
         self._embedder = embedder
         self._opener = opener
+        self._revealer = revealer
         self._conn: sqlite3.Connection | None = None
         self._searchers: dict[str, tuple[Searcher, float]] = {}
 
@@ -175,12 +190,20 @@ class SearchService:
     def open_file(self, file_id: int) -> None:
         """Open the file with its default app, only if it is inside an indexed folder and still
         there."""
+        self._opener(self._openable(file_id))
+
+    def show_in_folder(self, file_id: int) -> None:
+        """Show the file in its folder (the file manager, file selected), with the same checks
+        as :meth:`open_file`."""
+        self._revealer(self._openable(file_id))
+
+    def _openable(self, file_id: int) -> Path:
         path = Path(self._record(file_id).path)
         if not inside_roots(path, self._settings.index.roots):
             raise ServiceError("This file isn't inside an indexed folder (index.roots).")
         if not path.is_file():
             raise ServiceError("This file isn't there anymore: it was moved or deleted.")
-        self._opener(path)
+        return path
 
     def _record(self, file_id: int) -> catalog.FileRecord:
         record = catalog.file_record(self._db(), file_id)

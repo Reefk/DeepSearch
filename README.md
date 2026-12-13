@@ -26,6 +26,7 @@ uv run python -m deepsearch search "INV-2024-11" --mode lexical   # words and na
 uv run python -m deepsearch stats                    # files, chunks, sizes on disk, model
 uv run python -m deepsearch compact                  # give freed space back to the disk
 uv run python -m deepsearch serve                    # keep the model loaded: searches take ~60 ms
+uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
 ```
 
 `search` combines three searches by default: by meaning (the embedding model), by words (BM25,
@@ -36,7 +37,10 @@ it. `--mode semantic` or `--mode lexical` runs one kind alone. While `deepsearch
 the same index, `search` asks it instead of loading the model itself (about 2 s for the command
 instead of 16 s); `--no-service` searches without it. `serve` also prints the link to the
 **search page**: file-name matches appear as you type, the best matches follow with snippets,
-and a preview shows the passage. Arrows select, Enter opens, Esc clears.
+and a preview shows the passage. Arrows select, Enter opens, Ctrl+Enter shows the file in its
+folder, Esc clears. On Windows, `deepsearch app` runs it all as a desktop app: it waits in the
+tray, and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a
+few milliseconds; Esc or a click elsewhere hides it again.
 `index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
 searchable, and nothing is downloaded. The index and your `config.yaml` live in a per-user
 folder (`%LOCALAPPDATA%\DeepSearch` on Windows, `~/.local/share/deepsearch` elsewhere), so every

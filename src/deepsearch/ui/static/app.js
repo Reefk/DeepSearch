@@ -1,6 +1,8 @@
 // DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
-// Keys: Up/Down select, Enter opens, Esc clears the search. Focus stays in the search box.
+// Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
+// In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
+// another window, a file opened. The app does the hiding (POST /ui/window/hide).
 "use strict";
 
 (function () {
@@ -8,6 +10,12 @@
   const hits = document.getElementById("hits");
   const PREVIEW_DELAY_MS = 80; // holding an arrow key doesn't fire a preview per step
   let previewTimer = null;
+  const inWindow = document.body.dataset.window === "1";
+  const hideOnBlur = document.body.dataset.hideOnBlur === "1";
+
+  function hideWindow() {
+    if (inWindow) fetch("/ui/window/hide", { method: "POST" });
+  }
 
   function allHits() {
     return Array.from(hits.querySelectorAll(".hit"));
@@ -41,10 +49,10 @@
     });
   }
 
-  function openSelected() {
+  function openSelected(action) {
     const hit = selected();
     if (!hit) return;
-    htmx.ajax("POST", `/ui/open/${hit.dataset.file}`, { target: "#toast", swap: "innerHTML" });
+    htmx.ajax("POST", `/ui/${action}/${hit.dataset.file}`, { target: "#toast", swap: "innerHTML" });
   }
 
   function move(step) {
@@ -69,15 +77,26 @@
       move(-1);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      openSelected();
+      openSelected(event.ctrlKey || event.metaKey ? "reveal" : "open");
     } else if (event.key === "Escape") {
       event.preventDefault();
       if (input.value) {
         input.value = "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
         clearPreview();
+      } else {
+        hideWindow();
       }
     }
+  });
+
+  // The window coming back (shortcut, tray): ready to type, the last search selected.
+  window.addEventListener("focus", () => {
+    input.focus();
+    input.select();
+  });
+  window.addEventListener("blur", () => {
+    if (hideOnBlur) hideWindow();
   });
 
   hits.addEventListener("click", (event) => {
@@ -90,13 +109,18 @@
     const hit = event.target.closest(".hit");
     if (!hit) return;
     select(hit);
-    openSelected();
+    openSelected("open");
   });
 
   // After new results arrive: keep the selection if its section wasn't replaced, else select the
   // first result. Names arrive first, so the first name match is previewed at once.
   document.body.addEventListener("htmx:afterSwap", (event) => {
     const swapped = event.detail.target;
+    if (swapped.id === "toast") {
+      // Only opening a file or its folder answers into the toast.
+      if (!swapped.querySelector(".error")) hideWindow();
+      return;
+    }
     if (swapped.id !== "names" && swapped.id !== "results") return;
     if (selected()) return;
     const first = allHits()[0];

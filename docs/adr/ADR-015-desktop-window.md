@@ -48,3 +48,22 @@ license policy.
   Windows API call (`DwmSetWindowAttribute`), tested when the window is built.
 - **Tests:** the pages are tested in Edge (locally) and Chromium (CI) with Playwright. The window
   itself gets a Windows smoke test.
+
+## Amendment (2026-12-13, Phase 4 task 5): the window as built
+- `deepsearch app` (`desktop/app.py`) runs the service (uvicorn) on a background thread, makes
+  the window once (frameless, hidden), and gives the main thread to pywebview's GUI loop. A tray
+  thread (`desktop/winapi.py`) owns a hidden window that receives the tray icon's clicks and the
+  shortcut (`RegisterHotKey`, `Shell_NotifyIcon`, through ctypes).
+- **Measured on the owner's PC:** from the shortcut to a visible window in front, 2.6-10.8 ms
+  (6 tries); hiding about 1 ms. Target: under 300 ms.
+- **The page asks the app to hide** through its own service (`POST /ui/window/hide`, token and
+  Origin checked, and only present inside the app) instead of pywebview's JavaScript bridge: the
+  bridge builds its functions with `new Function`, which the page's CSP (no `eval`) refuses.
+  Loosening the CSP for it wasn't worth it.
+- No taskbar or Alt+Tab entry (`WS_EX_TOOLWINDOW`), rounded corners on Windows 11
+  (`DwmSetWindowAttribute`), centred on the main screen. Alt+F4 hides; Quit is in the tray menu.
+  A named mutex keeps it to one app per user. The tray icon is drawn in code at the size Windows
+  asks for (`desktop/icon.py`), so the repository holds no image file.
+- Frosted glass wasn't added: the page's own cream background was the chosen look (owner,
+  2026-12-13: "more in cream color").
+- On macOS and Linux, `deepsearch app` says to use `deepsearch serve` and a browser for now.

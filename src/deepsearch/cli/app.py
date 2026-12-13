@@ -281,6 +281,47 @@ def serve(
         service.close()
 
 
+@app.command(name="app")
+def desktop_app(
+    hidden: Annotated[
+        bool,
+        typer.Option("--hidden", help="Start in the tray only; the shortcut opens the window."),
+    ] = False,
+) -> None:
+    """Run DeepSearch as a desktop app (Windows): a search window that a global shortcut
+    (Ctrl+Shift+Space; desktop.hotkey in config.yaml) or the tray icon opens. It keeps running in
+    the tray; quit it from the tray icon's menu. `deepsearch search` uses it like `serve`."""
+    from deepsearch.desktop import app as desktop
+    from deepsearch.desktop.hotkey import HotkeyError, parse_hotkey
+
+    out, err = _consoles()
+    settings = _settings(err)
+    try:
+        hotkey = parse_hotkey(settings.desktop.hotkey)
+    except HotkeyError as exc:
+        _fail(err, f"desktop.hotkey in config.yaml: {exc}")
+    _require_database(err, settings)
+    embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
+
+    def started(state: desktop.Started) -> None:
+        lines = [Text(f"DeepSearch is running. Press {hotkey.label} to search.")]
+        if not state.hotkey_registered:
+            lines = [
+                Text(
+                    f"DeepSearch is running, but {hotkey.label} is taken by another app: open "
+                    "the window from the tray icon, or set desktop.hotkey in config.yaml.",
+                    style="yellow",
+                )
+            ]
+        lines.append(Text("Quit from the tray icon's menu.", style="dim"))
+        _print(out, lines)
+
+    try:
+        desktop.run(settings, embedder, hotkey=hotkey, start_hidden=hidden, on_started=started)
+    except desktop.AppError as exc:
+        _fail(err, str(exc))
+
+
 @app.command(name="move-index")
 def move_index() -> None:
     """Move an index from before v0.4.0 (data/ under this folder) to where DeepSearch now keeps

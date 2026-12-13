@@ -760,16 +760,24 @@ under it as you type, and Enter opens the file at the right page. Everything els
 **Progress:** tasks 1-3 of the approved plan are done (per-user folder, ADR-020; local service,
 ADR-019; on 2026-12-13, `deepsearch search` uses a running service on the same index: the command
 takes 1.9 s instead of 16 s, and `--no-service` skips it). Task 4, the search page, is done
-(2026-12-13). Next is task 5 (window, tray, Ctrl+Shift+Space), task 6 (settings, folders,
-background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI `e2e-ui`,
-README screenshot, v0.4.0).
+(2026-12-13). Task 5, the desktop app (window, tray, Ctrl+Shift+Space), is done (2026-12-13),
+with a cream restyle and "Show in folder" asked for by the owner. Next is task 6 (settings,
+folders, background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI
+`e2e-ui`, README screenshot, v0.4.0).
 
 **Tasks**
-- [ ] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
+- [x] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
   candidate: pywebview (BSD-3-Clause), which shows our own HTML UI in Windows' built-in WebView2, so
   the same pages are tested with Playwright. Alternatives: Tauri (needs a Rust toolchain), Electron
   (heavy), Qt (LGPL, against the policy). Global shortcut and tray icon through the Windows API if
   possible, without new dependencies. Import-test under Smart App Control first.
+  **Done 2026-12-13 (ADR-015 amendment):** `deepsearch app` runs the service, the model and the
+  window in one process. The window is made once and hidden; Ctrl+Shift+Space (`desktop.hotkey`)
+  or the tray icon shows it. **Measured: 2.6-10.8 ms from the shortcut to a visible, focused
+  window** (target < 300 ms). It hides on Esc, a click elsewhere and after opening a file; no
+  taskbar button; one app at a time. Tray and shortcut use the Windows API through ctypes, no
+  new library. Also (owner, 2026-12-13): a cream, Claude-like look for the page, and **Show in
+  folder** on every result (Ctrl+Enter).
 - [ ] **Local service** (FastAPI), which the window talks to:
   ```
   POST /api/search        {query, filters?, top?, rerank?} → results[]

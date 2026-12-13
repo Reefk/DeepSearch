@@ -71,6 +71,13 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | annotated-doc | 0.0.7 | MIT | (via fastapi) |
 | uvicorn | 0.56.0 | BSD-3-Clause | Runs the local service. Plain `uvicorn`, without the `[standard]` extras (httptools, uvloop, watchfiles are compiled, a Smart App Control risk, and not needed for one local user). |
 | Jinja2 | 3.1.6 | BSD-3-Clause | HTML templates for the search page (Phase 4) |
+| pywebview | 6.2.1 | BSD-3-Clause | The desktop app's window (`deepsearch app`, ADR-015): shows the search page in Windows' built-in WebView2. Passed the Smart App Control test (2026-12-12). |
+| pythonnet | 3.2.1 | MIT | (via pywebview, Windows only) runs .NET (WinForms, WebView2) from Python |
+| clr-loader | 0.3.1 | MIT | (via pythonnet) loads the .NET runtime |
+| cffi | 2.1.1 | MIT-0 | (via clr-loader) calls C from Python |
+| pycparser | 3.12 | BSD-3-Clause | (via cffi) |
+| bottle | 0.13.5 | MIT | (via pywebview) its built-in file server; not used (the window loads our own service) |
+| proxy-tools | 0.1.0 | MIT | (via pywebview) |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | (via Jinja2) HTML escaping; also used directly for folder paths on the page. Its optional compiled part loads under Smart App Control (2026-12-12); it falls back to pure Python if not. |
 
 ### Development only

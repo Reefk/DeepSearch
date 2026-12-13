@@ -4,7 +4,12 @@ As the user types, two requests go out: ``/ui/names`` (name search, no model, so
 once) and ``/ui/results`` (the full search). Name matches get their own section at the top, so
 they never push content matches out of the list; a file shown there is left out of the content
 list below. Selecting a result shows its passage (``/ui/preview``), built from the stored text:
-the file is never opened. Enter opens the file (``/ui/open``, a POST).
+the file is never opened. Enter opens the file (``/ui/open``, a POST); Ctrl+Enter or the folder
+button shows it in its folder (``/ui/reveal``, a POST).
+
+Inside the desktop app (``deepsearch app``) the page also asks the app to hide its window
+(``/ui/window/hide``: Esc on an empty search box, a click on another window, a file opened). That
+route exists only when the app passes its window: a page in a browser has nothing to hide.
 
 The routes answer with HTML pieces, errors included (as a message), because HTMX only swaps in
 successful answers. All user text (names, folders, snippets) is escaped by Jinja2 and marked
@@ -14,6 +19,7 @@ successful answers. All user text (names, folders, snippets) is escaped by Jinja
 import datetime as dt
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
@@ -120,8 +126,15 @@ def _environment() -> Environment:
     return env
 
 
-def ui_router(service: SearchService) -> APIRouter:
-    """The page and its pieces. The token check (``api/app.py``) runs before every route."""
+class WindowControl(Protocol):
+    """What the page may ask of the desktop app's window."""
+
+    def hide(self) -> None: ...
+
+
+def ui_router(service: SearchService, window: WindowControl | None = None) -> APIRouter:
+    """The page and its pieces. The token check (``api/app.py``) runs before every route.
+    ``window``: the desktop app's window, which the page may hide; ``None`` in a browser."""
     env = _environment()
     router = APIRouter()
 
@@ -131,13 +144,18 @@ def ui_router(service: SearchService) -> APIRouter:
     def message(text: str, kind: str = "info") -> HTMLResponse:
         return render("_message.html", text=text, kind=kind)
 
+    shell = {
+        "in_window": window is not None,
+        "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
+    }
+
     @router.get("/")
     async def page() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         try:
             status = service.status()
         except (ServiceError, StoreError) as exc:
-            return render("page.html", status=None, problem=str(exc))
-        return render("page.html", status=status, problem=None)
+            return render("page.html", status=None, problem=str(exc), **shell)
+        return render("page.html", status=status, problem=None, **shell)
 
     @router.get("/ui/names")
     async def names(q: str = "", type: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
@@ -200,6 +218,25 @@ def ui_router(service: SearchService) -> APIRouter:
         except ServiceError as exc:
             return message(str(exc), "error")
         return message(f"Opened {name}")
+
+    @router.post("/ui/reveal/{file_id}")
+    async def reveal_file(file_id: int) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        try:
+            name = service.file_info(file_id).name
+            service.show_in_folder(file_id)
+        except LookupError as exc:
+            return message(str(exc.args[0] if exc.args else exc), "error")
+        except ServiceError as exc:
+            return message(str(exc), "error")
+        return message(f"Showing {name} in its folder")
+
+    if window is not None:
+        hide = window.hide
+
+        @router.post("/ui/window/hide", status_code=204)
+        async def hide_window() -> None:  # pyright: ignore[reportUnusedFunction]
+            """Hide the desktop app's window; the app keeps running in the tray."""
+            hide()
 
     return router
 

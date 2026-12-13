@@ -39,6 +39,22 @@ Phase 4: desktop app and local service (in progress).
   their order with Hebrew folder names. `deepsearch serve` prints the link to open it.
 - Page security (ADR-019 amendment): every page needs the token (a cookie set once from
   `/?token=`), a strict Content-Security-Policy, and no caching of results.
+- **Desktop app** (`deepsearch app`, Windows; ADR-015): the search page in a window of its own
+  that **Ctrl+Shift+Space** (`desktop.hotkey`) or the tray icon opens, with the service and the
+  model inside the same process. The window is made once and only shown and hidden: from the
+  shortcut to a visible, focused window takes 3-11 ms. It hides on Esc (in an empty search box),
+  when another window is clicked (`desktop.hide_on_blur`), and after a file opens. A tray icon
+  (drawn in code) with Open and Quit; no taskbar button; rounded corners on Windows 11; only one
+  app runs at a time. `--hidden` starts in the tray. Shortcut and tray use the Windows API
+  directly, with no extra library.
+- **Show in folder:** a folder button on every result and in the preview, and Ctrl+Enter, open
+  the file's folder with the file selected (`POST /api/files/{id}/reveal`, `/ui/reveal/{id}`),
+  with the same checks as opening.
+
+### Changed
+- **The search page's look:** cream background, soft borders, a terracotta accent, and a serif
+  for the text you read (snippets and passages); a warm dark theme to match. The preview's buttons
+  come before the passage, so they don't scroll away.
 
 ### Fixed
 - **Fusion:** a file missing from a list where every value is equal (one result, say a name that

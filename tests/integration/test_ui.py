@@ -336,3 +336,112 @@ def test_open_of_a_missing_file_gives_a_message(browser: TestClient, opened: Ope
 
     assert 'class="message error"' in piece
     assert opened.paths == []
+
+
+# --- show in folder -------------------------------------------------------------------------------
+
+
+def make_revealing(settings: Settings, opened: Opened, revealed: Opened) -> TestClient:
+    service = SearchService(settings, FakeEmbedder(64), opener=opened, revealer=revealed)
+    client = TestClient(create_app(service, token=TOKEN, port=PORT), base_url=BASE)
+    client.cookies.set(TOKEN_COOKIE, TOKEN)
+    return client
+
+
+def test_show_in_folder_shows_the_file_and_says_so(
+    settings: Settings, opened: Opened, root: Path
+) -> None:
+    revealed = Opened()
+    with make_revealing(settings, opened, revealed) as client:
+        file_id, _ = ids(client, "tomato soup")["tomato_soup.md"]
+        piece = client.post(f"/ui/reveal/{file_id}").text
+
+    assert "Showing tomato_soup.md in its folder" in piece
+    assert revealed.paths == [root / "kitchen" / "tomato_soup.md"]
+    assert opened.paths == []  # the file itself isn't opened
+
+
+def test_show_in_folder_of_a_missing_file_gives_a_message(
+    settings: Settings, opened: Opened
+) -> None:
+    revealed = Opened()
+    with make_revealing(settings, opened, revealed) as client:
+        piece = client.post("/ui/reveal/99999").text
+
+    assert 'class="message error"' in piece
+    assert revealed.paths == []
+
+
+def test_show_in_folder_needs_the_token(stranger: TestClient) -> None:
+    assert stranger.post("/ui/reveal/1").status_code == 401
+
+
+def test_each_result_and_the_preview_offer_show_in_folder(browser: TestClient) -> None:
+    file_id, chunk = ids(browser, "tomato soup")["tomato_soup.md"]
+
+    names = browser.get("/ui/names", params={"q": "tomato soup"}).text
+    results = browser.get("/ui/results", params={"q": "tomato soup"}).text
+    preview = browser.get(f"/ui/preview/{file_id}", params={"chunk": chunk, "q": "soup"}).text
+
+    assert f'hx-post="/ui/reveal/{file_id}"' in names  # found by name, so listed there
+    assert results.count('hx-post="/ui/reveal/') == results.count('class="hit"') > 0
+    assert f'hx-post="/ui/reveal/{file_id}"' in preview
+    assert "Show in folder" in preview
+
+
+# --- inside the desktop app's window ------------------------------------------------------------
+
+
+class FakeWindow:
+    def __init__(self) -> None:
+        self.hidden = 0
+
+    def hide(self) -> None:
+        self.hidden += 1
+
+
+def make_window_app(settings: Settings, window: FakeWindow) -> TestClient:
+    service = SearchService(settings, FakeEmbedder(64))
+    return TestClient(create_app(service, token=TOKEN, port=PORT, window=window), base_url=BASE)
+
+
+def test_in_the_window_the_page_can_hide_it(settings: Settings) -> None:
+    window = FakeWindow()
+    with make_window_app(settings, window) as client:
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        page = client.get("/").text
+        response = client.post("/ui/window/hide")
+
+    assert 'data-window="1"' in page
+    assert 'data-hide-on-blur="1"' in page
+    assert response.status_code == 204
+    assert window.hidden == 1
+
+
+def test_hiding_on_blur_can_be_turned_off(settings: Settings) -> None:
+    desktop = settings.desktop.model_copy(update={"hide_on_blur": False})
+    calm = settings.model_copy(update={"desktop": desktop})
+    with make_window_app(calm, FakeWindow()) as client:
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        page = client.get("/").text
+
+    assert 'data-window="1"' in page
+    assert "data-hide-on-blur" not in page
+
+
+def test_hiding_the_window_needs_the_token_and_this_site(settings: Settings) -> None:
+    window = FakeWindow()
+    with make_window_app(settings, window) as client:
+        assert client.post("/ui/window/hide").status_code == 401
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        other_site = client.post("/ui/window/hide", headers={"Origin": "https://evil.example"})
+
+    assert other_site.status_code == 403
+    assert window.hidden == 0
+
+
+def test_in_a_browser_there_is_no_window_to_hide(browser: TestClient) -> None:
+    page = browser.get("/").text
+
+    assert "data-window" not in page
+    assert browser.post("/ui/window/hide").status_code in (404, 405)

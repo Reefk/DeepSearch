@@ -74,3 +74,13 @@ The page and its HTML pieces (`/`, `/ui/*`) hold the same private data as `/api`
 - **Known limit:** browsers keep cookies per host, not per port, so a browser would also send
   the cookie to another service on `127.0.0.1`. The window (task 5) has its own cookie store; in an
   ordinary browser the token still dies when the service stops.
+
+## Amendment (2026-12-13, Phase 4 task 5): the desktop app
+- **Show in folder** (`POST /api/files/{id}/reveal`, `POST /ui/reveal/{id}`) opens the file
+  manager on the file's folder. Same checks as opening: the file must be inside `index.roots`
+  and still exist; the path goes to Explorer as one argument, never through a shell.
+- **`POST /ui/window/hide`** exists only inside `deepsearch app`. It needs the token and passes
+  the Origin check like every POST, so another website can't hide the window (the worst it could
+  do anyway).
+- The window keeps its cookie in memory only (pywebview's private mode), so the token never
+  reaches the disk.

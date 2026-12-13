@@ -242,6 +242,20 @@ class ServiceSettings(_Section):
     port: int = Field(default=47615, ge=1024, le=65535)
 
 
+class DesktopSettings(_Section):
+    """The desktop app (``deepsearch app``, Phase 4): a search window that a global shortcut opens,
+    with a tray icon. Windows only for now (ADR-015)."""
+
+    hotkey: str = "ctrl+shift+space"
+    """The global shortcut that shows and hides the window: modifiers (ctrl, shift, alt, win) and
+    a key, joined by ``+``. Checked when the app starts."""
+    width: int = Field(default=880, ge=480)
+    height: int = Field(default=560, ge=320)
+    """The window's size in screen points (it scales with the display)."""
+    hide_on_blur: bool = True
+    """Hide the window when another window is clicked, like other quick-search boxes."""
+
+
 class SearchSettings(_Section):
     mode: Literal["semantic", "lexical", "hybrid"] = "hybrid"
     """semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
@@ -271,6 +285,7 @@ class Settings(_Section):
     vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
+    desktop: DesktopSettings = Field(default_factory=DesktopSettings)
 
 
 def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:

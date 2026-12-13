@@ -23,7 +23,7 @@ from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER, host_ok, origin_
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.search.semantic import SearchError
 from deepsearch.store.db import StoreError
-from deepsearch.ui.pages import STATIC_DIR, ui_router
+from deepsearch.ui.pages import STATIC_DIR, WindowControl, ui_router
 
 PUBLIC_PATHS = frozenset({"/healthz"})
 STATIC_PREFIX = "/static/"
@@ -44,8 +44,11 @@ CONTENT_SECURITY_POLICY = "; ".join(
 or a passage got past the escaping, the browser would refuse to run a script from it."""
 
 
-def create_app(service: SearchService, *, token: str, port: int) -> FastAPI:
-    """The service for ``port``: every ``/api`` request must carry ``token``."""
+def create_app(
+    service: SearchService, *, token: str, port: int, window: WindowControl | None = None
+) -> FastAPI:
+    """The service for ``port``: every request except ``/healthz`` and ``/static`` must carry
+    ``token``. ``window``: the desktop app's window, which the page may hide."""
     app = FastAPI(
         title="DeepSearch",
         version=__version__,
@@ -114,7 +117,12 @@ def create_app(service: SearchService, *, token: str, port: int) -> FastAPI:
         check applies to it."""
         service.open_file(file_id)
 
-    app.include_router(ui_router(service))
+    @app.post("/api/files/{file_id}/reveal", status_code=204)
+    async def reveal_file(file_id: int) -> None:  # pyright: ignore[reportUnusedFunction]
+        """Show the file in its folder (the file manager opens with the file selected)."""
+        service.show_in_folder(file_id)
+
+    app.include_router(ui_router(service, window))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
 

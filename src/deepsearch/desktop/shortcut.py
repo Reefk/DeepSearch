@@ -4,14 +4,11 @@ the desktop app with a double-click (and, when it already runs, opens its window
 - The icon picture is the tray icon (``icon.py``) saved as a ``.ico`` file in the per-user folder.
 - The shortcut runs ``pythonw.exe -m deepsearch app``: ``pythonw`` is the Python that opens no
   console window, from the same environment as this command, so it finds the same DeepSearch.
-- Windows makes ``.lnk`` files through a COM object (``WScript.Shell``); PowerShell, which every
-  Windows has, talks to it, so no extra library is needed. The paths go to PowerShell in
-  environment variables, never inside the script text, so any folder name is safe.
+- Windows makes the ``.lnk`` files itself, through its Unicode API (``shelllink.py``), so any
+  folder name works.
 """
 
-import os
 import struct
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,7 +21,6 @@ ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 """Windows picks the size it needs for the screen's scaling and the view (small to extra large)."""
 APP_ARGUMENTS = "-m deepsearch app"
 DESCRIPTION = "Search your files with DeepSearch"
-POWERSHELL_TIMEOUT = 30.0
 
 
 class ShortcutError(Exception):
@@ -74,60 +70,34 @@ def write_icon(app_folder: Path) -> Path:
 
 
 def special_folder(name: str) -> Path:
-    """A Windows folder by its .NET name: ``Desktop`` (moved by OneDrive on some PCs, so it is
-    asked for, not guessed), or ``Programs`` (the Start menu's)."""
-    script = (
-        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-        "[Environment]::GetFolderPath([Environment+SpecialFolder]$env:DEEPSEARCH_FOLDER)"
-    )
-    folder = _powershell(script, {"DEEPSEARCH_FOLDER": name}).strip()
-    if not folder:
-        raise ShortcutError(f"Windows didn't say where the {name} folder is.")
-    return Path(folder)
+    """A Windows folder: ``Desktop`` (moved by OneDrive on some PCs, so it is asked for, not
+    guessed), or ``Programs`` (the Start menu's)."""
+    if sys.platform != "win32":
+        raise ShortcutError("Desktop shortcuts are made on Windows only.")
+    from deepsearch.desktop import shelllink
+
+    try:
+        return shelllink.known_folder(name)
+    except OSError as exc:
+        raise ShortcutError(f"Windows didn't say where the {name} folder is: {exc}") from exc
 
 
 def create_link(link: Path, target: Launch, icon_file: Path) -> Path:
     """Make (or replace) the shortcut ``link``."""
-    script = (
-        "$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:DEEPSEARCH_LINK); "
-        "$link.TargetPath = $env:DEEPSEARCH_PROGRAM; "
-        "$link.Arguments = $env:DEEPSEARCH_ARGUMENTS; "
-        "$link.WorkingDirectory = $env:DEEPSEARCH_START_IN; "
-        "$link.IconLocation = $env:DEEPSEARCH_ICON + ',0'; "
-        "$link.Description = $env:DEEPSEARCH_DESCRIPTION; "
-        "$link.Save()"
-    )
-    link.parent.mkdir(parents=True, exist_ok=True)
-    _powershell(
-        script,
-        {
-            "DEEPSEARCH_LINK": str(link),
-            "DEEPSEARCH_PROGRAM": str(target.program),
-            "DEEPSEARCH_ARGUMENTS": target.arguments,
-            "DEEPSEARCH_START_IN": str(target.folder),
-            "DEEPSEARCH_ICON": str(icon_file),
-            "DEEPSEARCH_DESCRIPTION": DESCRIPTION,
-        },
-    )
-    if not link.is_file():
-        raise ShortcutError(f"Windows didn't make the shortcut {link}.")
-    return link
-
-
-def _powershell(script: str, values: dict[str, str]) -> str:
     if sys.platform != "win32":
         raise ShortcutError("Desktop shortcuts are made on Windows only.")
+    from deepsearch.desktop import shelllink
+
+    link.parent.mkdir(parents=True, exist_ok=True)
     try:
-        done = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-            env={**os.environ, **values},
-            capture_output=True,
-            timeout=POWERSHELL_TIMEOUT,
-            check=False,
+        shelllink.save_link(
+            link,
+            program=target.program,
+            arguments=target.arguments,
+            folder=target.folder,
+            icon=icon_file,
+            description=DESCRIPTION,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ShortcutError(f"PowerShell couldn't run: {exc}") from exc
-    if done.returncode != 0:
-        why = done.stderr.decode("utf-8", errors="replace").strip().splitlines()
-        raise ShortcutError(f"PowerShell failed: {why[0] if why else done.returncode}")
-    return done.stdout.decode("utf-8", errors="replace")
+    except OSError as exc:
+        raise ShortcutError(f"Windows couldn't make the shortcut {link}: {exc}") from exc
+    return link

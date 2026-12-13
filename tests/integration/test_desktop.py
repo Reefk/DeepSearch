@@ -3,9 +3,7 @@ Windows the tray icon, the global shortcut, the single-instance lock, the icon h
 message that opens a running app's window, and a real desktop shortcut file. The
 window itself (pywebview) gets the Windows smoke test of Phase 4's last task."""
 
-import os
 import socket
-import subprocess
 import sys
 import threading
 import urllib.request
@@ -172,10 +170,15 @@ def test_a_second_start_asks_the_running_tray_to_open_the_window() -> None:
 
 
 @windows_only
-def test_windows_makes_the_shortcut_with_our_program_and_icon(tmp_path: Path) -> None:
-    from deepsearch.desktop import shortcut
+@pytest.mark.parametrize("name", ["תיקייה", "φάκελος"])
+def test_windows_makes_the_shortcut_whatever_the_folder_is_called(
+    tmp_path: Path, name: str
+) -> None:
+    """Hebrew, like the owner's paths, and Greek, outside a Hebrew or English PC's code page."""
+    assert sys.platform == "win32"
+    from deepsearch.desktop import shelllink, shortcut
 
-    folder = tmp_path / "תיקייה"  # a Hebrew folder name, like the owner's paths
+    folder = tmp_path / name
     icon_file = folder / "DeepSearch.ico"
     folder.mkdir()
     icon_file.write_bytes(shortcut.ico_file((16, 32)))
@@ -183,18 +186,9 @@ def test_windows_makes_the_shortcut_with_our_program_and_icon(tmp_path: Path) ->
 
     link = shortcut.create_link(folder / "DeepSearch.lnk", target, icon_file)
 
-    read_back = subprocess.run(
-        [
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-            "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); "
-            "$l.TargetPath; $l.Arguments; $l.IconLocation",
-        ],
-        env={**os.environ, "LINK": str(link)},
-        capture_output=True,
-        check=True,
-    ).stdout.decode("utf-8").splitlines()  # fmt: skip
-    assert read_back == [str(target.program), "-m deepsearch app", f"{icon_file},0"]
+    assert shelllink.read_link(link) == shelllink.LinkInfo(
+        str(target.program), "-m deepsearch app", str(icon_file), 0
+    )
 
 
 @windows_only

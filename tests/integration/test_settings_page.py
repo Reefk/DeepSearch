@@ -182,12 +182,14 @@ def test_a_removed_folder_leaves_the_index_but_its_files_stay(world: World) -> N
 @pytest.mark.parametrize(
     ("path", "says"),
     [
-        ("relative\\folder", "full path"),
-        ("C:\\no\\such\\folder\\here", "doesn't exist"),
+        ("relative/folder", "full path"),
+        ("MISSING", "doesn't exist"),  # a full path on every system: see below
         ("", "full path"),
     ],
 )
 def test_a_bad_folder_is_explained_in_the_panel(world: World, path: str, says: str) -> None:
+    if path == "MISSING":
+        path = str(world.docs / "no such folder")
     panel = text(world.client.post("/ui/settings/folders", data={"path": path}).text)
 
     assert 'class="message error"' in panel

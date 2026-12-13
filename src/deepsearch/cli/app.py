@@ -22,6 +22,8 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.text import Text
 
 from deepsearch import __version__
+from deepsearch.api.client import ServiceUnavailableError, find_service
+from deepsearch.api.schemas import MAX_TOP, Result
 from deepsearch.cli import output
 from deepsearch.core import paths
 from deepsearch.core.config import ConfigError, Settings, load_settings
@@ -176,14 +178,26 @@ def search(
             show_default=False,
         ),
     ] = None,
+    no_service: Annotated[
+        bool,
+        typer.Option("--no-service", help="Search here even when `deepsearch serve` is running."),
+    ] = False,
 ) -> None:
-    """Find the files that best match QUERY, best first: by meaning, by words, or both."""
+    """Find the files that best match QUERY, best first: by meaning, by words, or both.
+
+    When `deepsearch serve` is running on the same index, it answers (in milliseconds: its model
+    is already loaded); otherwise this command loads the model itself."""
     out, err = _consoles()
     settings = _settings(err)
     if mode is not None:
         chosen = settings.search.model_copy(update={"mode": mode.value})
         settings = settings.model_copy(update={"search": chosen})
     _require_database(err, settings)  # before loading the model, which takes seconds
+    if not no_service and top <= MAX_TOP:
+        results = _search_through_service(settings, query, top, mode)
+        if results is not None:
+            _print(out, output.service_hits(results))
+            return
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     conn = _open_database(err, settings)
     try:
@@ -313,6 +327,20 @@ def _print(console: Console, lines: list[Text]) -> None:
 def _fail(err: Console, message: str) -> NoReturn:
     _print(err, [Text(f"Error: {message}", style="red")])
     raise typer.Exit(1)
+
+
+def _search_through_service(
+    settings: Settings, query: str, top: int, mode: "SearchMode | None"
+) -> list[Result] | None:
+    """The results from a running service on this index, or ``None`` to search here: no service,
+    another index, or any failure (a crashed service never breaks the command)."""
+    client = find_service(settings.storage.db_path)
+    if client is None:
+        return None
+    try:
+        return client.search(query, top=top, mode=mode.value if mode else None)
+    except ServiceUnavailableError:
+        return None
 
 
 def _settings(err: Console, *, old_index_hint: bool = True) -> Settings:

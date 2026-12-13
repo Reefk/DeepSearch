@@ -14,6 +14,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
+from deepsearch.api.client import ServiceUnavailableError
+from deepsearch.api.schemas import Mark
+from deepsearch.api.schemas import Result as ServiceResult
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import EXIT_INTERRUPTED, app
 from deepsearch.core.config import Settings
@@ -481,3 +484,83 @@ def test_move_index_says_when_there_is_nothing_to_move(workdir: Path) -> None:
 
     assert result.exit_code == 1
     assert "No index from before v0.4.0" in result.stderr
+
+
+# --- search through a running service (Phase 4) ---------------------------------------------------
+
+
+class FakeServiceClient:
+    """Stands in for a running `deepsearch serve`; records the searches it answers."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.searches: list[tuple[str, int, str | None]] = []
+
+    def search(self, query: str, *, top: int = 10, mode: str | None = None) -> list[ServiceResult]:
+        self.searches.append((query, top, mode))
+        if self.fail:
+            raise ServiceUnavailableError("connection reset")
+        return [
+            ServiceResult(
+                file_id=1,
+                path="C:/docs/tomato_soup.md",
+                name="tomato_soup.md",
+                folder="C:/docs",
+                extension="md",
+                place="lines 1-3",
+                chunk_id=7,
+                snippet="Simmer tomatoes with basil.",
+                marks=[Mark(start=8, end=16)],
+                matched_by=["meaning", "words"],
+                also_at=[],
+                score=0.91,
+            )
+        ]
+
+
+def with_service(monkeypatch: pytest.MonkeyPatch, client: FakeServiceClient | None) -> None:
+    monkeypatch.setattr(cli_app, "find_service", lambda db_path: client)
+
+
+def test_search_asks_the_running_service_and_loads_no_model(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("index", str(docs))
+    service = FakeServiceClient()
+    with_service(monkeypatch, service)
+
+    result = run("search", "tomatoes", "--top", "5", "--mode", "hybrid")
+
+    assert result.exit_code == 0, result.output
+    assert "tomato_soup.md  lines 1-3  0.91  meaning + words" in visible(result.stdout)
+    assert "Simmer tomatoes with basil." in result.stdout
+    assert service.searches == [("tomatoes", 5, "hybrid")]
+    assert loader.loaded == [256]  # only the index command loaded the model
+
+
+def test_search_falls_back_to_searching_here_when_the_service_fails(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("index", str(docs))
+    with_service(monkeypatch, FakeServiceClient(fail=True))
+
+    result = run("search", "tomato soup")
+
+    assert result.exit_code == 0, result.output
+    assert "tomato_soup.md" in result.stdout
+    assert loader.loaded == [256, 256]  # the search loaded the model itself
+
+
+@pytest.mark.parametrize("args", [["--no-service"], ["--top", "60"]])
+def test_search_skips_the_service_when_asked_or_when_it_cant_answer(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch, args: list[str]
+) -> None:
+    run("index", str(docs))
+    service = FakeServiceClient()
+    with_service(monkeypatch, service)
+
+    result = run("search", "tomato soup", *args)
+
+    assert result.exit_code == 0, result.output
+    assert service.searches == []
+    assert loader.loaded == [256, 256]

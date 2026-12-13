@@ -25,13 +25,16 @@ uv run python -m deepsearch search "the lease for the apartment on Elm Avenue"
 uv run python -m deepsearch search "INV-2024-11" --mode lexical   # words and names only, no model
 uv run python -m deepsearch stats                    # files, chunks, sizes on disk, model
 uv run python -m deepsearch compact                  # give freed space back to the disk
+uv run python -m deepsearch serve                    # keep the model loaded: searches take ~60 ms
 ```
 
 `search` combines three searches by default: by meaning (the embedding model), by words (BM25,
 so exact codes like `INV-2024-11` are found) and by file name (typos included, so `budgt` finds
 `budget_2024.xlsx`, and photos or zips are found by name). It lists files best first, each with
 the page or lines of its best passage, a snippet with your words marked, and which searches found
-it. `--mode semantic` or `--mode lexical` runs one kind alone.
+it. `--mode semantic` or `--mode lexical` runs one kind alone. While `deepsearch serve` runs on
+the same index, `search` asks it instead of loading the model itself (about 2 s for the command
+instead of 16 s); `--no-service` searches without it.
 `index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
 searchable, and nothing is downloaded. The index and your `config.yaml` live in a per-user
 folder (`%LOCALAPPDATA%\DeepSearch` on Windows, `~/.local/share/deepsearch` elsewhere), so every

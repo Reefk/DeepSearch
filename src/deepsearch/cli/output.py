@@ -11,6 +11,7 @@ from pathlib import Path
 from rich.markup import escape
 from rich.text import Text
 
+from deepsearch.api.schemas import Result
 from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
@@ -227,20 +228,48 @@ def hits(results: Sequence[FileHit], query: str = "") -> list[Text]:
         return [Text("No results.")]
     lines: list[Text] = []
     for rank, hit in enumerate(results, start=1):
-        head = Text()
-        head.append(f"{rank:>2}. ", style="bold")
-        head.append(Path(hit.path).name, style="bold cyan")
-        head.append(f"  {locator(hit.locator_kind, hit.locator_start, hit.locator_end)}", "green")
-        head.append(f"  {hit.score:.2f}", style="dim")
-        if hit.matched_by:  # hybrid search: "words", "meaning" or both
-            head.append(f"  {' + '.join(hit.matched_by)}", style="magenta")
-        lines += [head, Text(f"    {hit.path}", style="dim")]
-        lines += [Text(f"    also at {path}", style="dim") for path in hit.also_at[:COPIES_SHOWN]]
-        if len(hit.also_at) > COPIES_SHOWN:
-            more = len(hit.also_at) - COPIES_SHOWN
-            lines.append(Text(f"    and {more:,} more {'copy' if more == 1 else 'copies'}", "dim"))
+        place = locator(hit.locator_kind, hit.locator_start, hit.locator_end)
+        lines += _result_head(rank, hit.path, place, hit.score, hit.matched_by, hit.also_at)
         if hit.text:  # a file found only by its name has no text to show
             lines.append(_snippet_line(hit.text, query))
+    return lines
+
+
+def service_hits(results: Sequence[Result]) -> list[Text]:
+    """The same as :func:`hits`, for results from the running service, which come with their
+    snippet and marks already made."""
+    if not results:
+        return [Text("No results.")]
+    lines: list[Text] = []
+    for rank, result in enumerate(results, start=1):
+        lines += _result_head(
+            rank, result.path, result.place, result.score, result.matched_by, result.also_at
+        )
+        if result.snippet:
+            lines.append(_marked_line(result.snippet, [(m.start, m.end) for m in result.marks]))
+    return lines
+
+
+def _result_head(
+    rank: int,
+    path: str,
+    place: str,
+    score: float,
+    matched_by: Sequence[str],
+    also_at: Sequence[str],
+) -> list[Text]:
+    head = Text()
+    head.append(f"{rank:>2}. ", style="bold")
+    head.append(Path(path).name, style="bold cyan")
+    head.append(f"  {place}", "green")
+    head.append(f"  {score:.2f}", style="dim")
+    if matched_by:  # hybrid search: "words", "meaning" or both
+        head.append(f"  {' + '.join(matched_by)}", style="magenta")
+    lines = [head, Text(f"    {path}", style="dim")]
+    lines += [Text(f"    also at {copy}", style="dim") for copy in also_at[:COPIES_SHOWN]]
+    if len(also_at) > COPIES_SHOWN:
+        more = len(also_at) - COPIES_SHOWN
+        lines.append(Text(f"    and {more:,} more {'copy' if more == 1 else 'copies'}", "dim"))
     return lines
 
 
@@ -253,8 +282,12 @@ def _snippet_line(text: str, query: str) -> Text:
     if not query.strip():
         return Text(f"    {snippet(text)}")
     found = make_snippet(text, query)
-    line = Text(f"    {found.text}")
-    for start, end in found.marks:
+    return _marked_line(found.text, found.marks)
+
+
+def _marked_line(text: str, marks: Sequence[tuple[int, int]]) -> Text:
+    line = Text(f"    {text}")
+    for start, end in marks:
         line.stylize(MARK_STYLE, start + 4, end + 4)  # 4: the indent
     return line
 

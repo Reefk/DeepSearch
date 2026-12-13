@@ -26,6 +26,10 @@ Phase 4: desktop app and local service (in progress).
   cookie), `Host` and `Origin` checks against DNS rebinding and other websites, and files opened
   only inside the indexed folders. Request lines aren't logged (they can hold query text).
 - A new index run is picked up by a running service at its next search.
+- `deepsearch search` asks a running service on the same index instead of loading the model:
+  1.9 s for the command instead of 16 s. It falls back to searching by itself when there is no
+  service, it searches another index, or it fails; `--no-service` skips it. `/api/status` now
+  says which index the service searches.
 
 ### Fixed
 - **Fusion:** a file missing from a list where every value is equal (one result, say a name that

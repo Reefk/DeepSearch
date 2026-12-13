@@ -757,9 +757,9 @@ under it as you type, and Enter opens the file at the right page. Everything els
   Control test (first start 7.4 s, then 1.2 s), so the app runs in the tray with the window
   created once and hidden.
 
-**Where we stopped (2026-12-12, end of session):** tasks 1-2 of the approved plan are done
-(per-user folder, ADR-020; local service, ADR-019). Next is task 3: `deepsearch search` uses a
-running service (read `service.json`, check `/healthz`, else load the model as today). Then task 4
+**Progress:** tasks 1-3 of the approved plan are done (per-user folder, ADR-020; local service,
+ADR-019; on 2026-12-13, `deepsearch search` uses a running service on the same index: the command
+takes 1.9 s instead of 16 s, and `--no-service` skips it). Next is task 4
 (the search page), task 5 (window, tray, Ctrl+Shift+Space), task 6 (settings, folders,
 background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI `e2e-ui`,
 README screenshot, v0.4.0).
@@ -819,8 +819,9 @@ README screenshot, v0.4.0).
   warm search over localhost is measured end to end (p50 and p95), with a target p50 ≤ 100 ms.
   **Measured 2026-12-12** (`deepsearch serve`, Arctic ONNX int8, a copy of the private test index,
   the 100 private questions over localhost): first search 97 ms, then **p50 60.5 ms, p95 94.6 ms**
-  end to end; inside the service p50 58.5 ms, so HTTP adds ~2 ms. Target met. Still to do: the CLI
-  using the running service (task 3).
+  end to end; inside the service p50 58.5 ms, so HTTP adds ~2 ms. Target met. The CLI uses a
+  running service on the same index (2026-12-13): `deepsearch search` takes 1.9 s instead of 16 s,
+  most of it Python starting.
 - [x] **Where the index lives** (owner, 2026-12-08): today the index is in `data/` under the folder
   the commands run from, so running `deepsearch` from another folder finds no index, or starts a
   second one. The default moves to a per-user folder (`%LOCALAPPDATA%\DeepSearch` on Windows,

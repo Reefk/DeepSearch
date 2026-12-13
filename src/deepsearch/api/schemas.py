@@ -77,6 +77,8 @@ class Status(_Model):
     last_indexed_at: str | None
     model: str | None
     search_mode: str
+    db_path: str
+    """The index this service searches, so a client can check it's the one it means."""
 
 
 class Health(_Model):

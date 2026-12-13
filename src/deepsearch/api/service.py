@@ -187,6 +187,7 @@ class SearchService:
             last_indexed_at=summary.last_indexed_at,
             model=model.name if model is not None else None,
             search_mode=self._settings.search.mode,
+            db_path=str(self._settings.storage.db_path.resolve()),
         )
 
     def _db(self) -> sqlite3.Connection:

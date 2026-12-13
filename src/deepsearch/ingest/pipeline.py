@@ -73,6 +73,7 @@ from deepsearch.store.catalog import (
     NewChunk,
 )
 from deepsearch.store.db import get_meta, set_meta, transaction
+from deepsearch.store.run_lock import RunLockedError, run_lock
 from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.names import name_and_folder
@@ -105,7 +106,11 @@ adding to / saving the vector index."""
 
 
 class IndexingError(Exception):
-    """The run can't start: the settings don't fit the model."""
+    """The run can't start: the settings don't fit the model, or another run holds the index."""
+
+
+class IndexingStopped(Exception):  # noqa: N818 - not an error: the caller asked for it
+    """The run stopped because ``should_stop`` said so. The work done so far is saved."""
 
 
 @dataclass
@@ -168,14 +173,33 @@ def index_folders(
     clock: Callable[[], float] = time.monotonic,
     on_file: Callable[[FoundFile, IndexReport], None] | None = None,
     timer: Callable[[], float] = time.perf_counter,
+    should_stop: Callable[[], bool] | None = None,
+    prune_outside_roots: bool = False,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
     ``conn`` is an open index database (:func:`deepsearch.store.db.connect`). ``clock`` (seconds)
     times the saves; ``on_file`` is called after each file, e.g. to show progress; ``timer``
     (seconds) times the stages in ``IndexReport.stage_seconds``.
+
+    ``should_stop`` is asked after each file; when it says yes, the work so far is saved and
+    :class:`IndexingStopped` is raised. ``prune_outside_roots``: ``roots`` are all the folders
+    the index should hold (the app's folder list), so files outside them leave the index (a
+    folder was removed). Without it, other folders' files are kept, so ``deepsearch index
+    <one folder>`` doesn't drop the rest.
+
+    Only one run per index at a time, across processes (``store/run_lock.py``): if another run
+    holds it, :class:`IndexingError` is raised before anything is touched.
     """
-    return _Run(conn, embedder, settings, clock, on_file, timer).run(roots)
+    try:
+        with run_lock(settings.storage.db_path):
+            run = _Run(conn, embedder, settings, clock, on_file, timer, should_stop)
+            return run.run(roots, prune_outside_roots=prune_outside_roots)
+    except RunLockedError as exc:
+        raise IndexingError(
+            f"{exc} Another `deepsearch index` or the DeepSearch app is indexing; "
+            "wait for it to finish."
+        ) from exc
 
 
 class _Run:
@@ -187,8 +211,10 @@ class _Run:
         clock: Callable[[], float],
         on_file: Callable[[FoundFile, IndexReport], None] | None,
         timer: Callable[[], float] = time.perf_counter,
+        should_stop: Callable[[], bool] | None = None,
     ) -> None:
         self._timer = timer
+        self._should_stop = should_stop
         self._conn = conn
         self._embedder = embedder
         self._settings = settings
@@ -218,7 +244,7 @@ class _Run:
         finally:
             self.report.stage_seconds[stage] += self._timer() - start
 
-    def run(self, roots: Sequence[Path]) -> IndexReport:
+    def run(self, roots: Sequence[Path], *, prune_outside_roots: bool = False) -> IndexReport:
         _check_chunk_size(self._embedder, self._settings)
         self._index = self._open_index()
         self._repair()
@@ -259,6 +285,8 @@ class _Run:
                     self._update(found, records.get(str(found.path)))
                     if self._on_file is not None:
                         self._on_file(found, self.report)
+                    if self._should_stop is not None and self._should_stop():
+                        raise IndexingStopped
                     if self._save_due():
                         self._save()
                 for entry in by_name:
@@ -270,8 +298,10 @@ class _Run:
                 else:
                     self._missing(root)
             self._delete_missing(records, seen, scanned, online_only_folders)
-        except KeyboardInterrupt:
-            log.warning("Interrupted: saving the work done so far")
+            if prune_outside_roots:
+                self._delete_outside(records, roots)
+        except (KeyboardInterrupt, IndexingStopped):
+            log.warning("Stopped: saving the work done so far")
             self._save()
             raise
         self._save()
@@ -534,6 +564,20 @@ class _Run:
                 removed = catalog.delete_files(self._conn, gone)
             self._forget(removed)
             self.report.deleted = len(gone)
+
+    def _delete_outside(self, records: dict[str, FileRecord], roots: Sequence[Path]) -> None:
+        """Remove the files under none of ``roots``: their folder was taken off the list."""
+        kept = outermost_roots(roots)
+        outside = [
+            record.id
+            for path, record in records.items()
+            if not any(is_within(Path(path), root) for root in kept)
+        ]
+        if outside:
+            with self._timed("db_write"):
+                removed = catalog.delete_files(self._conn, outside)
+            self._forget(removed)
+            self.report.deleted += len(outside)
 
     def _missing(self, root: Path) -> None:
         log.warning("Can't reach %s: its files are left as they are", root)

@@ -761,9 +761,9 @@ under it as you type, and Enter opens the file at the right page. Everything els
 ADR-019; on 2026-12-13, `deepsearch search` uses a running service on the same index: the command
 takes 1.9 s instead of 16 s, and `--no-service` skips it). Task 4, the search page, is done
 (2026-12-13). Task 5, the desktop app (window, tray, Ctrl+Shift+Space), is done (2026-12-13),
-with a cream restyle and "Show in folder" asked for by the owner. Next is task 6 (settings,
-folders, background index run), task 7 (`purge`, `doctor`, crash log) and task 8 (Playwright, CI
-`e2e-ui`, README screenshot, v0.4.0).
+with a cream restyle and "Show in folder" asked for by the owner. Task 6 (settings, folders,
+background index run) is done (2026-12-13). Next is task 7 (`purge`, `doctor`, crash log) and
+task 8 (Playwright, CI `e2e-ui`, v0.4.0).
 
 **Tasks**
 - [x] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
@@ -792,6 +792,8 @@ folders, background index run), task 7 (`purge`, `doctor`, crash log) and task 8
   type filter), `/api/files/{id}`, `/preview` (by the result's `chunk_id`; the stored text), `/open`
   (a POST), `/api/status` (counts) and `/healthz`. Left for task 6: `POST /api/folders` and
   indexing progress in `/api/status`. `rerank` waits for Phase 8.
+  **Task 6 (2026-12-13):** `GET/POST /api/folders` (and remove, exclude, include), `POST
+  /api/index`, `/api/index/stop`, `DELETE /api/index`; `/api/status` has the run's progress.
 - [x] Pydantic models for every request and response, automatic OpenAPI (`api/schemas.py`;
   served at `/api/openapi.json`, behind the token).
 - [x] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every
@@ -811,8 +813,14 @@ folders, background index run), task 7 (`purge`, `doctor`, crash log) and task 8
   model) first, then the best matches without the files already shown; preview pane; type filter;
   arrows, Enter, Esc; light and dark. Every page needs the token (cookie) and runs under a strict
   CSP (ADR-019 amendment). Hebrew folder paths are isolated per folder so they keep their order.
-- [ ] **Minimal settings:** indexed folders, excluded folders (owner's privacy question), and "Delete
+- [x] **Minimal settings:** indexed folders, excluded folders (owner's privacy question), and "Delete
   the index".
+  **Done 2026-12-13:** a Settings panel in the window and on the page (the gear; it opens by
+  itself on a first run). Folders to search (paste, or Browse... in the app), folders to skip
+  (`index.exclude_folders`), Update and Stop, Delete index (asks first). Saved to `config.yaml`
+  with a `.bak` copy. Indexing runs in the background inside the service (its own thread and
+  database connection), and a lock file keeps two runs off one index. Progress in the footer and
+  in `/api/status`.
 - [ ] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,
   caches), never the user's files. Downloaded models are kept (they take minutes to download
   again) unless asked with `--models`.

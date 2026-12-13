@@ -1,0 +1,17 @@
+{# The footer's indexing note. While a run goes on it asks again every second; "oob" when it rides
+   along with the Settings panel's answer (hx-swap-oob), so a run that starts shows at once.
+   "count": the files in the index, sent once a run has ended, to update the footer's number. #}
+<span id="progress" class="progress{% if progress.state == 'failed' %} bad{% endif %}"
+      {%- if oob %} hx-swap-oob="true"{% endif %}
+      {%- if progress.active %} hx-get="/ui/progress" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  {%- if progress.state == "running" -%}
+    <span class="spinner" aria-hidden="true"></span>Indexing · {{ "{:,}".format(progress.checked) }} files checked
+  {%- elif progress.state == "stopping" -%}
+    <span class="spinner" aria-hidden="true"></span>Stopping…
+  {%- elif progress.state == "failed" -%}
+    Indexing failed: open Settings
+  {%- elif progress.state in ("done", "stopped") -%}
+    Index {{ "up to date" if progress.state == "done" else "stopped" }}
+  {%- endif -%}
+</span>
+{% if count is defined and count is not none %}<span id="count" hx-swap-oob="true">{{ "{:,}".format(count) }} files</span>{% endif %}

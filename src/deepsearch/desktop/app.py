@@ -27,6 +27,7 @@ from fastapi import FastAPI
 
 from deepsearch.api import service_file
 from deepsearch.api.app import create_app
+from deepsearch.api.library import Library
 from deepsearch.api.security import new_token
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import Settings
@@ -36,6 +37,8 @@ from deepsearch.models.embedder import Embedder
 log = logging.getLogger(__name__)
 
 APP_NAME = "DeepSearch"
+STOP_TIMEOUT = 60.0
+"""Seconds Quit waits for a run in progress to save its last file."""
 BACKGROUND = "#faf9f5"
 """The window's colour before the page has drawn (the page's cream background)."""
 MIN_SIZE = (560, 360)
@@ -66,6 +69,9 @@ class WindowController:
         self._visible = False
         self._quitting = False
         self.bring_to_front: Callable[[], None] = lambda: None
+        self.folder_dialog: Callable[[], str | None] = lambda: None
+        """Shows the system's folder dialog (set once the window exists)."""
+        self._dialog_open = False
         self.shown_at: float | None = None
         """``time.perf_counter()`` when the window was last shown (for the speed check)."""
 
@@ -87,10 +93,19 @@ class WindowController:
 
     def hide(self) -> None:
         with self._lock:
-            if self._window is None or not self._visible or self._quitting:
+            # A dialog takes the focus, which looks like a click elsewhere: stay while it's open.
+            if self._window is None or not self._visible or self._quitting or self._dialog_open:
                 return
             self._window.hide()
             self._visible = False
+
+    def pick_folder(self) -> str | None:
+        """The folder the user picks in the system's dialog, or ``None`` if cancelled."""
+        self._dialog_open = True
+        try:
+            return self.folder_dialog()
+        finally:
+            self._dialog_open = False
 
     def toggle(self) -> None:
         if self._visible:
@@ -182,8 +197,10 @@ def run(
     hotkey: Hotkey,
     start_hidden: bool,
     on_started: Callable[[Started], None],
+    make_library: Callable[[SearchService], Library] | None = None,
 ) -> None:
-    """Run the app until Quit (tray menu). Blocks: pywebview's GUI loop takes this thread."""
+    """Run the app until Quit (tray menu). Blocks: pywebview's GUI loop takes this thread.
+    ``make_library``: folder settings and background indexing for the Settings panel."""
     if sys.platform != "win32":
         raise AppError(
             "The desktop app runs on Windows for now. On this system, use `deepsearch serve` "
@@ -201,9 +218,18 @@ def run(
     port = settings.service.port
     token = new_token()
     service = SearchService(settings, embedder)
+    library = make_library(service) if make_library is not None else None
     controller = WindowController()
+
+    def stopped() -> None:  # on the server's thread, after the last request
+        if library is not None:
+            library.stop(STOP_TIMEOUT)  # a run in progress saves what it has done
+        service.close()
+
     server = BackgroundServer(
-        create_app(service, token=token, port=port, window=controller), port, service.close
+        create_app(service, token=token, port=port, window=controller, library=library),
+        port,
+        stopped,
     )
     try:
         server.start()
@@ -247,6 +273,12 @@ def _run_window(
     )
     controller.attach(window)
     window.events.closing += controller.on_closing
+
+    def folder_dialog() -> str | None:
+        chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
+        return str(chosen[0]) if chosen else None
+
+    controller.folder_dialog = folder_dialog
     tray = winapi.Tray(
         tooltip=f"{APP_NAME} ({hotkey.label})",
         hotkey=hotkey,

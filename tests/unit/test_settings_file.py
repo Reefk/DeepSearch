@@ -1,0 +1,113 @@
+"""Saving the folder lists into config.yaml (core/settings_file.py)."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from deepsearch.core.config import ConfigError, load_settings
+from deepsearch.core.settings_file import save_folders
+
+
+def read(path: Path) -> dict[str, Any]:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def test_roots_and_exclude_folders_are_written_under_index(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    docs, private = tmp_path / "docs", tmp_path / "docs" / "private"
+
+    save_folders(config, [docs], [private])
+
+    assert read(config) == {"index": {"roots": [str(docs)], "exclude_folders": [str(private)]}}
+
+
+def test_other_keys_and_sections_in_the_file_are_kept(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "search:\n  mode: hybrid\nindex:\n  exclude: ['.git']\n  roots: ['old']\n",
+        encoding="utf-8",
+    )
+
+    save_folders(config, [tmp_path / "docs"], [])
+
+    data = read(config)
+    assert data["search"] == {"mode": "hybrid"}
+    assert data["index"]["exclude"] == [".git"]
+    assert data["index"]["roots"] == [str(tmp_path / "docs")]
+
+
+def test_an_empty_exclude_list_removes_the_key(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    save_folders(config, [tmp_path / "docs"], [tmp_path / "docs" / "private"])
+
+    save_folders(config, [tmp_path / "docs"], [])
+
+    assert "exclude_folders" not in read(config)["index"]
+
+
+def test_a_missing_file_and_its_folder_are_created(tmp_path: Path) -> None:
+    config = tmp_path / "new" / "folder" / "config.yaml"
+
+    save_folders(config, [tmp_path], [])
+
+    assert read(config)["index"]["roots"] == [str(tmp_path)]
+    assert not config.with_name("config.yaml.bak").exists()  # nothing to back up
+
+
+def test_the_previous_file_is_kept_as_a_backup(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    old_text = "# my comment\nsearch:\n  mode: hybrid\n"
+    config.write_text(old_text, encoding="utf-8")
+
+    save_folders(config, [tmp_path / "docs"], [])
+
+    backup = tmp_path / "config.yaml.bak"
+    assert backup.read_text(encoding="utf-8") == old_text
+    assert "roots" in config.read_text(encoding="utf-8")
+
+
+def test_a_hebrew_path_survives_a_round_trip(tmp_path: Path) -> None:
+    config = tmp_path / "הגדרות" / "config.yaml"
+    folder = tmp_path / "מסמכים" / "עבודה"
+    skipped = folder / "פרטי"
+
+    save_folders(config, [folder], [skipped])
+
+    assert "מסמכים" in config.read_text(encoding="utf-8")  # written as text, not \u escapes
+    settings = load_settings(config)
+    assert settings.index.roots == [folder]
+    assert settings.index.exclude_folders == [skipped]
+
+
+def test_invalid_yaml_is_refused_and_the_file_is_left_alone(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    broken = "index: [unclosed\n  roots: : :\n"
+    config.write_text(broken, encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="valid YAML"):
+        save_folders(config, [tmp_path], [])
+
+    assert config.read_text(encoding="utf-8") == broken
+    assert not (tmp_path / "config.yaml.bak").exists()
+
+
+def test_a_file_that_is_not_a_mapping_is_refused(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("- just\n- a list\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="mapping"):
+        save_folders(config, [tmp_path], [])
+
+    assert config.read_text(encoding="utf-8") == "- just\n- a list\n"
+
+
+def test_an_index_that_is_not_a_section_is_refused(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("index: 5\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="isn't a section"):
+        save_folders(config, [tmp_path], [])
+
+    assert config.read_text(encoding="utf-8") == "index: 5\n"

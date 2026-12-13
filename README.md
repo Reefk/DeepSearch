@@ -145,6 +145,11 @@ Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
 and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
 milliseconds; Esc or a click elsewhere hides it again.
 
+**Settings.** The gear at the bottom right of the window (or the page) chooses the folders to
+search and the folders inside them to skip, updates or stops the index, and deletes it. Indexing
+runs in the background while you keep searching. On a first run the settings open by themselves,
+so `deepsearch app` is all it takes to start: no `deepsearch index` needed.
+
 **Indexing.**
 - `index` again picks up only new, changed and deleted files. Files OneDrive made online-only
   stay searchable, and nothing is downloaded.

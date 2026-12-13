@@ -1,0 +1,82 @@
+{# The Settings panel: which folders are searched and skipped, and the index. Every action
+   answers with this whole panel (swapped into #settings) and the footer's progress note. #}
+<div class="settings-panel" hx-target="#settings" hx-swap="innerHTML">
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button type="button" class="icon-button" data-close-settings aria-label="Close settings" title="Close (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  {% if note %}<div class="message {{ kind }}" dir="auto" role="status">{{ note }}</div>{% endif %}
+
+  <section class="group">
+    <h3>Folders to search</h3>
+    <p class="hint">DeepSearch reads the files in these folders and everything inside them.</p>
+    {% if roots %}
+    <ul class="folder-list">
+      {% for root in roots %}
+      <li>
+        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        {{ folder_html(root | string) }}
+        <button type="button" class="link-button" hx-post="/ui/settings/folders/remove"
+                hx-vals='{{ {"path": root | string} | tojson }}' title="Stop searching this folder">Remove</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-list">No folders yet. Add one to start: Documents is a good first choice.</p>
+    {% endif %}
+    <form class="add-folder" hx-post="/ui/settings/folders">
+      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
+             placeholder="Paste a folder's path, e.g. C:\Users\me\Documents" aria-label="Folder to search">
+      <button type="submit" class="button">Add</button>
+      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=root">Browse…</button>{% endif %}
+    </form>
+  </section>
+
+  <section class="group">
+    <h3>Folders to skip</h3>
+    <p class="hint">Folders inside the ones above that DeepSearch leaves out, with everything in them.</p>
+    {% if excluded %}
+    <ul class="folder-list">
+      {% for folder in excluded %}
+      <li>
+        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        {{ folder_html(folder | string) }}
+        <button type="button" class="link-button" hx-post="/ui/settings/excluded/remove"
+                hx-vals='{{ {"path": folder | string} | tojson }}' title="Search this folder again">Include</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if roots %}
+    <form class="add-folder" hx-post="/ui/settings/excluded">
+      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
+             placeholder="Paste a folder's path to skip" aria-label="Folder to skip">
+      <button type="submit" class="button">Skip</button>
+      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=exclude">Browse…</button>{% endif %}
+    </form>
+    {% endif %}
+    {% if always_skipped %}
+    <p class="hint">Always skipped, wherever they are:
+      {% for name in always_skipped %}<code dir="auto">{{ name }}</code>{% if not loop.last %} {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+  </section>
+
+  <section class="group">
+    <h3>Index</h3>
+    {% include "_indexing.html" %}
+    <div class="row delete-row">
+      {% if confirm_delete %}
+      <span class="confirm" dir="auto">Delete the whole index? Your files stay where they are; only DeepSearch's copy is removed.</span>
+      <button type="button" class="button danger" hx-post="/ui/index/delete">Delete index</button>
+      <button type="button" class="button" hx-get="/ui/settings">Cancel</button>
+      {% else %}
+      <button type="button" class="link-button danger-text" hx-get="/ui/settings/delete">Delete index…</button>
+      {% endif %}
+    </div>
+    <p class="hint small">Folder lists are saved in <bdi>{{ config_file }}</bdi></p>
+  </section>
+</div>
+{% include "_progress.html" %}

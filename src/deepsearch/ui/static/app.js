@@ -3,6 +3,9 @@
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
 // In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
 // another window, a file opened. The app does the hiding (POST /ui/window/hide).
+// Settings (the gear, or at once when no folder is set yet) replace the results while open; Esc
+// closes them. While they're open, a click on another window doesn't hide this one: the user may be
+// copying a folder's path from Explorer.
 "use strict";
 
 (function () {
@@ -12,6 +15,20 @@
   let previewTimer = null;
   const inWindow = document.body.dataset.window === "1";
   const hideOnBlur = document.body.dataset.hideOnBlur === "1";
+  const gear = document.getElementById("gear");
+
+  function settingsOpen() {
+    return document.body.classList.contains("settings-open");
+  }
+
+  function openSettings() {
+    document.body.classList.add("settings-open");
+  }
+
+  function closeSettings() {
+    document.body.classList.remove("settings-open");
+    input.focus();
+  }
 
   function hideWindow() {
     if (inWindow) fetch("/ui/window/hide", { method: "POST" });
@@ -68,7 +85,13 @@
       '<div class="empty">Select a result to see its passage here.</div>';
   }
 
+  // Typing a search closes the settings: the results come back.
+  input.addEventListener("input", () => {
+    if (settingsOpen()) document.body.classList.remove("settings-open");
+  });
+
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && settingsOpen()) return; // the settings close (below)
     if (event.key === "ArrowDown") {
       event.preventDefault();
       move(1);
@@ -92,12 +115,37 @@
 
   // The window coming back (shortcut, tray): ready to type, the last search selected.
   window.addEventListener("focus", () => {
+    if (settingsOpen()) return;
     input.focus();
     input.select();
   });
   window.addEventListener("blur", () => {
-    if (hideOnBlur) hideWindow();
+    if (hideOnBlur && !settingsOpen()) hideWindow();
   });
+
+  if (gear) {
+    // The gear loads the panel (hx-get); a second press closes it instead.
+    gear.addEventListener("htmx:confirm", (event) => {
+      if (settingsOpen()) {
+        event.preventDefault();
+        closeSettings();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest("[data-close-settings]")) closeSettings();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && settingsOpen()) {
+        event.preventDefault();
+        closeSettings();
+      }
+    });
+    // No folder yet: open the settings at once. (Not gear.click(): this script runs before
+    // HTMX has set up the page's elements.)
+    if (document.body.dataset.firstRun === "1") {
+      htmx.ajax("GET", "/ui/settings", { target: "#settings", swap: "innerHTML" });
+    }
+  }
 
   hits.addEventListener("click", (event) => {
     const hit = event.target.closest(".hit");
@@ -116,6 +164,12 @@
   // first result. Names arrive first, so the first name match is previewed at once.
   document.body.addEventListener("htmx:afterSwap", (event) => {
     const swapped = event.detail.target;
+    if (swapped.id === "settings") {
+      openSettings();
+      const first = swapped.querySelector("input");
+      if (first) first.focus();
+      return;
+    }
     if (swapped.id === "toast") {
       // Only opening a file or its folder answers into the toast.
       if (!swapped.querySelector(".error")) hideWindow();

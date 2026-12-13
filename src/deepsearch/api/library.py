@@ -1,0 +1,170 @@
+"""The Settings page's actions: which folders are searched, which are skipped, update or delete
+the index (Phase 4 task 6).
+
+Every change is checked first, saved to ``config.yaml`` (``core/settings_file.py``), given to the
+running service (so "open" and "show in folder" follow the new list at once), and followed by a
+background run (``api/indexer.py``) that indexes added folders and removes what left the list.
+
+Folders are given as text (pasted in a browser, or picked in the desktop app's folder dialog),
+so each is checked: a full path, an existing folder, not already covered.
+"""
+
+import os
+from collections.abc import Sequence
+from pathlib import Path
+
+from deepsearch.api.indexer import Indexer
+from deepsearch.api.service import SearchService, ServiceError
+from deepsearch.core.config import ConfigError
+from deepsearch.core.settings_file import save_folders
+from deepsearch.ingest.scanner import is_within
+
+MAX_PATH_CHARS = 1000
+
+
+class FolderError(ServiceError):
+    """A folder change that can't be made; the message says why, in plain words."""
+
+
+class Library:
+    def __init__(self, service: SearchService, indexer: Indexer, config_file: Path) -> None:
+        self._service = service
+        self._indexer = indexer
+        self.config_file = config_file
+
+    @property
+    def indexer(self) -> Indexer:
+        return self._indexer
+
+    @property
+    def roots(self) -> list[Path]:
+        return list(self._service.settings.index.roots)
+
+    @property
+    def excluded(self) -> list[Path]:
+        return list(self._service.settings.index.exclude_folders)
+
+    @property
+    def always_skipped(self) -> list[str]:
+        """Names skipped wherever they are (``index.exclude``), shown on the Settings page."""
+        return list(self._service.settings.index.exclude)
+
+    # --- searched folders ------------------------------------------------------------------------
+
+    def add_folder(self, text: str) -> str:
+        folder = parse_folder(text)
+        roots = self.roots
+        for root in roots:
+            if _same(folder, root):
+                raise FolderError(f"{folder} is already in the list.")
+            if is_within(folder, root):
+                raise FolderError(f"{folder} is already searched: it's inside {root}.")
+        inside = [root for root in roots if is_within(root, folder)]
+        kept = [root for root in roots if root not in inside]
+        excluded = [path for path in self.excluded if not _same(path, folder)]
+        self._save([*kept, folder], excluded)
+        message = f"Added {folder}. Indexing it now."
+        if inside:
+            message += " It holds " + ", ".join(str(root) for root in inside) + ", now part of it."
+        return message
+
+    def remove_folder(self, text: str) -> str:
+        folder = _known(text, self.roots, "isn't in the list of searched folders")
+        roots = [root for root in self.roots if not _same(root, folder)]
+        # Skipped folders inside it mean nothing any more.
+        excluded = [path for path in self.excluded if not is_within(path, folder)]
+        self._save(roots, excluded)
+        return f"Removed {folder}. Its files are leaving the index (your files aren't touched)."
+
+    # --- skipped folders -------------------------------------------------------------------------
+
+    def exclude_folder(self, text: str) -> str:
+        folder = parse_folder(text)
+        roots = self.roots
+        if any(_same(folder, root) for root in roots):
+            raise FolderError(f"{folder} is a searched folder: remove it from that list instead.")
+        if not any(is_within(folder, root) for root in roots):
+            raise FolderError(f"{folder} isn't inside a searched folder, so it isn't indexed.")
+        excluded = self.excluded
+        if any(_same(folder, path) or is_within(folder, path) for path in excluded):
+            raise FolderError(f"{folder} is already skipped.")
+        excluded = [path for path in excluded if not is_within(path, folder)]
+        self._save(roots, [*excluded, folder])
+        return f"{folder} will be skipped. Its files are leaving the index."
+
+    def include_folder(self, text: str) -> str:
+        folder = _known(text, self.excluded, "isn't in the list of skipped folders")
+        self._save(self.roots, [path for path in self.excluded if not _same(path, folder)])
+        return f"{folder} is searched again. Indexing it now."
+
+    # --- the index -------------------------------------------------------------------------------
+
+    def update(self) -> str:
+        if not self.roots:
+            raise FolderError("Add a folder first: there's nothing to index.")
+        if self._indexer.start():
+            return "Indexing: new and changed files are read; unchanged ones are skipped."
+        return "Indexing is already running; it will run once more when it finishes."
+
+    def stop(self, timeout: float | None = None) -> bool:
+        return self._indexer.stop(timeout)
+
+    def delete_index(self) -> str:
+        """Delete everything the index holds; the folder lists stay. The caller stops indexing
+        first (it can take a moment), on another thread than the service's."""
+        if self._indexer.running:
+            raise FolderError("Indexing is still stopping; try again in a moment.")
+        self._service.delete_index()
+        return "The index is deleted (your files aren't touched). Press Update to build it again."
+
+    # ---------------------------------------------------------------------------------------------
+
+    def _save(self, roots: Sequence[Path], excluded: Sequence[Path]) -> None:
+        try:
+            save_folders(self.config_file, roots, excluded)
+        except (ConfigError, OSError) as exc:
+            raise FolderError(f"Couldn't save the settings to {self.config_file}: {exc}") from exc
+        current = self._service.settings.index
+        self._service.update_index_settings(
+            current.model_copy(update={"roots": list(roots), "exclude_folders": list(excluded)})
+        )
+        if roots or current.roots:
+            self._indexer.start()
+
+
+def parse_folder(text: str) -> Path:
+    """A folder from text the user typed or pasted: quotes and spaces around it are dropped,
+    ``~`` is the home folder. It must be a full path to an existing folder."""
+    cleaned = text.strip().strip('"').strip("'").strip()
+    if not cleaned:
+        raise FolderError("Write or paste a folder's full path.")
+    if len(cleaned) > MAX_PATH_CHARS:
+        raise FolderError("That path is too long.")
+    path = Path(cleaned).expanduser()
+    if not path.is_absolute():
+        raise FolderError(f"Write the full path, like {_example()}.")
+    try:
+        if not path.is_dir():
+            reason = "isn't a folder" if path.exists() else "doesn't exist"
+            raise FolderError(f"{path} {reason}.")
+        return path.resolve()
+    except OSError as exc:
+        raise FolderError(f"Can't open {path}: {exc.strerror or exc}") from exc
+
+
+def _known(text: str, folders: Sequence[Path], missing: str) -> Path:
+    """One of ``folders``, named by text (it may no longer exist on disk, e.g. an unplugged
+    drive, and can still be removed)."""
+    cleaned = text.strip().strip('"').strip()
+    for folder in folders:
+        if _same(Path(cleaned), folder):
+            return folder
+    raise FolderError(f"{cleaned} {missing}.")
+
+
+def _same(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))  # noqa: PTH100
+
+
+def _example() -> str:
+    return r"C:\Users\me\Documents" if os.name == "nt" else "/home/me/Documents"

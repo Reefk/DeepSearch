@@ -399,6 +399,9 @@ class FakeWindow:
     def hide(self) -> None:
         self.hidden += 1
 
+    def pick_folder(self) -> str | None:
+        return None
+
 
 def make_window_app(settings: Settings, window: FakeWindow) -> TestClient:
     service = SearchService(settings, FakeEmbedder(64))

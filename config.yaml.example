@@ -9,6 +9,10 @@ index:
   #     - C:\Users\me\Documents
   #     - ~/notes
   roots: []
+  # Folders inside the roots that are never scanned, with everything in them (full paths). The
+  # app's Settings change this list and roots, and keep a .bak copy of this file.
+  #   exclude_folders:
+  #     - C:\Users\me\Documents\Private
   # File or folder names skipped anywhere while scanning (case-insensitive, * wildcards).
   # Hidden files (dot-names, or the Windows hidden/system attribute), symlinks, junctions and
   # OneDrive cloud-only files are always skipped.

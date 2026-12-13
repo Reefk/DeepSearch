@@ -58,6 +58,10 @@ class IndexSettings(_Section):
         ]
     )
     """File or folder names skipped anywhere while scanning (case-insensitive, ``*`` wildcards)."""
+    exclude_folders: list[Path] = Field(default_factory=list[Path])
+    """Folders never indexed, by full path, with everything inside them: a private folder inside
+    an indexed one. Set from the app's settings, or by hand. Files already indexed from such a
+    folder leave the index at the next run."""
     sensitive: list[str] = Field(
         default_factory=lambda: [
             "*.pem",  # private keys and certificates
@@ -303,6 +307,16 @@ def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = 
         return Settings.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(f"Invalid configuration:\n{exc}") from exc
+
+
+def config_file_for_writing(
+    path: Path | None = None, environ: Mapping[str, str] | None = None
+) -> Path:
+    """The config file the app's settings are saved to: the one the settings were read from
+    (same order as :func:`load_settings`), else ``config.yaml`` in the per-user folder."""
+    env = os.environ if environ is None else environ
+    found = _find_config_file(path, env)
+    return found if found is not None else paths.app_dir(env) / paths.CONFIG_NAME
 
 
 def _find_config_file(path: Path | None, env: Mapping[str, str]) -> Path | None:

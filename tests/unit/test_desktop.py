@@ -163,6 +163,24 @@ def test_hiding_twice_hides_once(controller: desktop.WindowController, window: F
     assert window.calls == ["show", "hide"]
 
 
+def test_the_folder_dialog_keeps_the_window_open_while_it_shows(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    """The dialog takes the focus, which looks like a click elsewhere to the page."""
+    controller.show()
+
+    def dialog() -> str:
+        controller.hide()  # the page's blur arrives while the dialog is open
+        return "C:\\Users\\me\\Documents"
+
+    controller.folder_dialog = dialog
+
+    assert controller.pick_folder() == "C:\\Users\\me\\Documents"
+    assert window.calls == ["show"]
+    controller.hide()  # once it's closed, hiding works again
+    assert window.calls == ["show", "hide"]
+
+
 def test_closing_the_window_hides_it_and_the_app_keeps_running(
     controller: desktop.WindowController, window: FakeWindow
 ) -> None:

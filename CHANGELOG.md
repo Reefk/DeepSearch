@@ -50,6 +50,19 @@ Phase 4: desktop app and local service (in progress).
 - **Show in folder:** a folder button on every result and in the preview, and Ctrl+Enter, open
   the file's folder with the file selected (`POST /api/files/{id}/reveal`, `/ui/reveal/{id}`),
   with the same checks as opening.
+- **Settings** in the app and on the search page (the gear, bottom right; it opens by itself
+  when no folder is set yet): add and remove the **folders to search** (paste a path, or
+  Browse... in the desktop app), **folders to skip** inside them with everything they hold
+  (`index.exclude_folders`), **Update index now** and **Stop**, and **Delete index** (asks first;
+  your files and the folder lists stay). The lists are saved to `config.yaml` (a `.bak` copy of
+  the previous file is kept). Indexing runs in the background inside the app while search keeps
+  working; the footer shows its progress, and a folder taken off the list leaves the index.
+  JSON twins: `GET/POST /api/folders`, `/api/folders/remove|exclude|include`, `POST /api/index`,
+  `/api/index/stop`, `DELETE /api/index`; `/api/status` reports the run.
+- `deepsearch app` and `serve` start with nothing indexed (the first run adds a folder in
+  Settings). Two index runs on one index never overlap: a second `deepsearch index` while the app
+  indexes stops with a plain message.
+- **check-private** pre-commit hook: nothing private reaches git (see CLAUDE.md).
 
 ### Changed
 - **The search page's look:** cream background, soft borders, a terracotta accent, and a serif

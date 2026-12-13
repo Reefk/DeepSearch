@@ -19,18 +19,23 @@ from pathlib import Path
 from deepsearch import __version__
 from deepsearch.api import schemas
 from deepsearch.api.security import inside_roots
-from deepsearch.core.config import Settings
+from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.search import factory
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.hybrid import Searcher
 from deepsearch.search.results import FileHit, place
-from deepsearch.store import catalog
+from deepsearch.store import catalog, maintenance
 from deepsearch.store.db import connect
 from deepsearch.text.snippets import make_snippet, mark_words
 
 TYPE_FILTER_DEPTH = 5
 """With a type filter, search ``top * 5`` files (at least 50) and keep the matching ones."""
+
+
+NOTHING_INDEXED = (
+    "Nothing is indexed yet: add a folder in Settings, or run `deepsearch index <folder>`."
+)
 
 
 class ServiceError(Exception):
@@ -78,6 +83,24 @@ class SearchService:
     @property
     def settings(self) -> Settings:
         return self._settings
+
+    def update_index_settings(self, index: IndexSettings) -> None:
+        """Use a new folder list (the Settings page changed it): opening files and showing them
+        in their folder follow it at once."""
+        self._settings = self._settings.model_copy(update={"index": index})
+
+    def delete_index(self) -> None:
+        """Close the index and delete its files (``store/maintenance.py``); the next request
+        finds nothing indexed. Indexing must not be running."""
+        self.close()
+        storage = self._settings.storage
+        try:
+            maintenance.delete_index_files(storage.db_path, storage.vectors_path)
+        except OSError as exc:
+            raise ServiceError(
+                f"Couldn't delete the index: {exc.strerror or exc}. Is `deepsearch index` "
+                "running in a terminal?"
+            ) from exc
 
     def close(self) -> None:
         if self._conn is not None:
@@ -214,6 +237,16 @@ class SearchService:
     # --- status ---------------------------------------------------------------------------------
 
     def status(self) -> schemas.Status:
+        if self._conn is None and not self._settings.storage.db_path.exists():
+            return schemas.Status(
+                version=__version__,
+                files={},
+                chunks=0,
+                last_indexed_at=None,
+                model=None,
+                search_mode=self._settings.search.mode,
+                db_path=str(self._settings.storage.db_path.resolve()),
+            )
         conn = self._db()
         summary = catalog.summary(conn, failed_limit=0)
         model = catalog.index_model(conn)
@@ -232,6 +265,6 @@ class SearchService:
         if self._conn is None:
             path = self._settings.storage.db_path
             if not path.exists():
-                raise ServiceError("Nothing is indexed yet. Run `deepsearch index <folder>` first.")
+                raise ServiceError(NOTHING_INDEXED)
             self._conn = connect(path)
         return self._conn

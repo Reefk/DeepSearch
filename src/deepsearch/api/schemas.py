@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 MAX_QUERY_CHARS = 500
 MAX_TOP = 50
+MAX_PATH_CHARS = 1000
 
 
 class _Model(BaseModel):
@@ -69,6 +70,19 @@ class Preview(_Model):
     marks: list[Mark]
 
 
+class Indexing(_Model):
+    """The background indexing run (Settings page, ``POST /api/index``)."""
+
+    state: Literal["idle", "running", "stopping", "done", "stopped", "failed"]
+    checked: int
+    """Files looked at so far."""
+    embedded: int
+    """New or changed files read and embedded so far."""
+    failed: int
+    message: str
+    """After a run: what it did, or why it failed."""
+
+
 class Status(_Model):
     version: str
     files: dict[str, int]
@@ -79,6 +93,25 @@ class Status(_Model):
     search_mode: str
     db_path: str
     """The index this service searches, so a client can check it's the one it means."""
+    indexing: Indexing | None = None
+    """The background run, when the service can index (``deepsearch app`` and ``serve``)."""
+
+
+class Folders(_Model):
+    roots: list[str]
+    """The folders searched (``index.roots``)."""
+    exclude_folders: list[str]
+    """Folders inside them that are skipped (``index.exclude_folders``)."""
+
+
+class FolderRequest(_Model):
+    path: str = Field(min_length=1, max_length=MAX_PATH_CHARS)
+    """A folder's full path."""
+
+
+class Message(_Model):
+    message: str
+    """What was done, in plain words."""
 
 
 class Health(_Model):

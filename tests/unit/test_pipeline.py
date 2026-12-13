@@ -32,7 +32,7 @@ from deepsearch.core.config import (
 )
 from deepsearch.ingest import pipeline, scanner
 from deepsearch.ingest.extract import Locator, Segment
-from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
+from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
@@ -41,6 +41,7 @@ from deepsearch.search.by_name import NameSearch
 from deepsearch.store import catalog, chunk_text, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
+from deepsearch.store.run_lock import run_lock
 from deepsearch.store.vectors import VectorIndex, load_index
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.names import name_and_folder
@@ -555,6 +556,67 @@ def test_ctrl_c_saves_the_work_done_first(
     embedder = RecordingEmbedder()
     assert run(root, conn, settings, embedder).embedded == 1
     assert len(embedder.calls) == 1
+
+
+def test_a_stop_request_saves_the_work_done_first(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    asked: list[int] = []
+
+    def stop_after_two() -> bool:
+        asked.append(1)
+        return len(asked) >= 2
+
+    with pytest.raises(IndexingStopped):
+        index_folders(
+            [root],
+            conn=conn,
+            embedder=RecordingEmbedder(),
+            settings=settings,
+            clock=FakeClock(),
+            should_stop=stop_after_two,
+        )
+
+    assert list(statuses(conn, root).values()) == ["indexed", "indexed"]
+    assert_in_step(conn, settings)
+    assert run(root, conn, settings).embedded == 2  # the next run does only the rest
+
+
+def test_the_app_s_folder_list_drops_files_of_removed_folders(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run([root / "home", root / "work"], conn, settings)
+
+    index_folders(
+        [root / "home"],
+        conn=conn,
+        embedder=RecordingEmbedder(),
+        settings=settings,
+        clock=FakeClock(),
+        prune_outside_roots=True,
+    )
+
+    assert statuses(conn, root) == {"home/tomato_soup.md": "indexed"}
+    assert_in_step(conn, settings)
+
+
+def test_one_folder_from_the_command_line_keeps_the_other_folders(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run([root / "home", root / "work"], conn, settings)
+
+    run(root / "home", conn, settings)  # `deepsearch index <one folder>`: no pruning
+
+    assert set(statuses(conn, root)) == {"home/tomato_soup.md", "work/invoice_INV-7.txt"}
+
+
+def test_two_runs_on_one_index_never_overlap(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    with run_lock(settings.storage.db_path), pytest.raises(IndexingError, match="Another"):
+        run(root, conn, settings)
+
+    assert run(root, conn, settings).embedded == 4  # free again once the first run ends
 
 
 def test_a_lost_index_file_means_embedding_everything_again(

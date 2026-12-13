@@ -1,0 +1,344 @@
+"""The Settings panel and its JSON twin (Phase 4 task 6): adding and removing folders, skipping a
+folder, background indexing that search sees when it ends, deleting the index, and the folder
+dialog of the desktop window. Through FastAPI's TestClient with the fake model; every test starts
+with nothing indexed, like a first run."""
+
+import html
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from deepsearch.api.app import create_app
+from deepsearch.api.indexer import Indexer
+from deepsearch.api.library import Library
+from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
+from deepsearch.api.service import SearchService
+from deepsearch.core.config import SearchSettings, Settings, StorageSettings
+from deepsearch.models.fake import FakeEmbedder
+
+PORT = 47616
+TOKEN = "settings-test-token"
+BASE = f"http://127.0.0.1:{PORT}"
+WAIT_SECONDS = 30.0
+
+
+@dataclass
+class World:
+    client: TestClient
+    library: Library
+    service: SearchService
+    docs: Path
+    config_file: Path
+
+
+class FakeWindow:
+    """The desktop window: its folder dialog answers with ``chosen``."""
+
+    def __init__(self) -> None:
+        self.chosen: str | None = None
+        self.hidden = 0
+
+    def hide(self) -> None:
+        self.hidden += 1
+
+    def pick_folder(self) -> str | None:
+        return self.chosen
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture
+def docs(tmp_path: Path) -> Path:
+    docs = tmp_path / "מסמכים"  # a Hebrew folder name
+    write(docs / "kitchen" / "tomato_soup.md", "# Tomato soup\n\nSimmer tomatoes with basil.")
+    write(docs / "budget-notes.txt", "The budget review moved to Thursday.")
+    write(docs / "private" / "diary.txt", "Dear diary, the soup was too salty today.")
+    return docs.resolve()
+
+
+def make_world(tmp_path: Path, docs: Path, window: FakeWindow | None = None) -> World:
+    settings = Settings(
+        storage=StorageSettings(
+            db_path=tmp_path / "index" / "deepsearch.db",
+            vectors_path=tmp_path / "index" / "vectors.usearch",
+        ),
+        search=SearchSettings(mode="hybrid"),
+    )
+    service = SearchService(settings, FakeEmbedder(64), opener=lambda _: None)
+    indexer = Indexer(settings=lambda: service.settings, embedder=lambda: FakeEmbedder(64))
+    config_file = tmp_path / "config" / "config.yaml"
+    library = Library(service, indexer, config_file)
+    app = create_app(service, token=TOKEN, port=PORT, window=window, library=library)
+    client = TestClient(app, base_url=BASE)
+    client.cookies.set(TOKEN_COOKIE, TOKEN)
+    return World(client, library, service, docs, config_file)
+
+
+@pytest.fixture
+def world(tmp_path: Path, docs: Path) -> Iterator[World]:
+    world = make_world(tmp_path, docs)
+    with world.client:
+        yield world
+        shut_down(world)
+
+
+def shut_down(world: World) -> None:
+    """No indexing thread outlives its test; the database closes on the thread that serves
+    requests (SQLite connections stay on their thread), as the app does when it stops."""
+    world.library.stop(WAIT_SECONDS)
+    portal = world.client.portal
+    assert portal is not None
+    portal.call(world.service.close)
+
+
+def text(page: str) -> str:
+    """The page as the user reads it (``&#39;`` back to an apostrophe)."""
+    return html.unescape(page)
+
+
+def wait_until_done(world: World) -> str:
+    deadline = time.monotonic() + WAIT_SECONDS
+    while world.library.indexer.progress().active:
+        assert time.monotonic() < deadline, "indexing didn't finish"
+        time.sleep(0.05)
+    return world.library.indexer.progress().state
+
+
+def names_found(world: World, query: str) -> set[str]:
+    response = world.client.post(
+        "/api/search", json={"query": query, "top": 20}, headers={TOKEN_HEADER: TOKEN}
+    )
+    assert response.status_code == 200, response.text
+    return {result["name"] for result in response.json()["results"]}
+
+
+def saved(world: World) -> dict[str, object]:
+    data = yaml.safe_load(world.config_file.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    index = data["index"]  # pyright: ignore[reportUnknownVariableType]
+    assert isinstance(index, dict)
+    return {str(k): v for k, v in index.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+
+
+# --- the page -------------------------------------------------------------------------------------
+
+
+def test_a_first_run_opens_settings_and_says_how_to_start(world: World) -> None:
+    page = world.client.get("/").text
+
+    assert 'data-first-run="1"' in page
+    assert 'id="gear"' in page
+    assert "Nothing is indexed yet" in page
+    panel = world.client.get("/ui/settings").text
+    assert "No folders yet" in panel
+    assert "Browse" not in panel  # a browser has no folder dialog
+
+
+def test_a_folder_added_on_the_page_is_saved_indexed_and_searchable(world: World) -> None:
+    panel = world.client.post("/ui/settings/folders", data={"path": f'"{world.docs}"'}).text
+
+    assert "budget-notes.txt" not in panel  # the panel lists folders, not files
+    assert "<bdi>מסמכים</bdi>" in panel
+    assert 'id="progress"' in panel and 'hx-swap-oob="true"' in panel
+    assert saved(world)["roots"] == [str(world.docs)]
+    assert wait_until_done(world) == "done"
+    assert "tomato_soup.md" in names_found(world, "tomato soup with basil")
+    assert "Up to date" in world.client.get("/ui/settings/indexing").text
+    assert 'data-first-run="1"' not in world.client.get("/").text
+
+
+def test_a_skipped_folder_leaves_the_index(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    assert "diary.txt" in names_found(world, "salty soup diary")
+
+    panel = world.client.post("/ui/settings/excluded", data={"path": str(world.docs / "private")})
+
+    assert "Include" in panel.text
+    assert saved(world)["exclude_folders"] == [str(world.docs / "private")]
+    wait_until_done(world)
+    assert "diary.txt" not in names_found(world, "salty soup diary")
+
+
+def test_a_removed_folder_leaves_the_index_but_its_files_stay(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    world.client.post("/ui/settings/folders/remove", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    assert names_found(world, "tomato soup") == set()
+    assert (world.docs / "kitchen" / "tomato_soup.md").is_file()
+
+
+@pytest.mark.parametrize(
+    ("path", "says"),
+    [
+        ("relative\\folder", "full path"),
+        ("C:\\no\\such\\folder\\here", "doesn't exist"),
+        ("", "full path"),
+    ],
+)
+def test_a_bad_folder_is_explained_in_the_panel(world: World, path: str, says: str) -> None:
+    panel = text(world.client.post("/ui/settings/folders", data={"path": path}).text)
+
+    assert 'class="message error"' in panel
+    assert says in panel
+    assert not world.config_file.exists()
+
+
+def test_deleting_the_index_asks_first_and_keeps_the_folders(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    confirm = world.client.get("/ui/settings/delete").text
+    assert "Delete the whole index?" in confirm
+    assert world.service.settings.storage.db_path.exists()  # asking deletes nothing
+
+    panel = world.client.post("/ui/index/delete").text
+
+    assert "The index is deleted" in panel
+    assert not world.service.settings.storage.db_path.exists()
+    assert saved(world)["roots"] == [str(world.docs)]
+    assert (world.docs / "budget-notes.txt").is_file()
+    assert "Nothing is indexed yet" in world.client.get("/").text
+
+
+def test_the_footer_shows_a_run_and_stops_asking_when_it_ends(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    note = world.client.get("/ui/progress").text
+
+    assert "Index up to date" in note
+    assert "hx-trigger" not in note  # polling ends with the run
+    assert '<span id="count" hx-swap-oob="true">3 files</span>' in note  # the footer's number
+
+
+def test_update_with_no_folder_says_to_add_one(world: World) -> None:
+    panel = world.client.post("/ui/index/update").text
+
+    assert "Add a folder first" in panel
+
+
+# --- the desktop window's folder dialog -----------------------------------------------------------
+
+
+def test_browse_adds_the_folder_picked_in_the_dialog(tmp_path: Path, docs: Path) -> None:
+    window = FakeWindow()
+    world = make_world(tmp_path, docs, window)
+    with world.client:
+        assert "Browse" in world.client.get("/ui/settings").text
+        window.chosen = str(docs)
+
+        panel = world.client.post("/ui/settings/pick?kind=root").text
+
+        assert "<bdi>מסמכים</bdi>" in panel
+        window.chosen = None  # cancelled: nothing changes
+        assert 'class="message' not in world.client.post("/ui/settings/pick?kind=root").text
+        wait_until_done(world)
+        shut_down(world)
+    assert window.hidden == 0
+
+
+def test_browse_is_refused_in_a_browser(world: World) -> None:
+    panel = text(world.client.post("/ui/settings/pick?kind=root").text)
+
+    assert "Paste the folder's path" in panel
+
+
+# --- the JSON API ---------------------------------------------------------------------------------
+
+
+def test_the_api_adds_lists_and_removes_folders(world: World) -> None:
+    headers = {TOKEN_HEADER: TOKEN}
+
+    added = world.client.post("/api/folders", json={"path": str(world.docs)}, headers=headers)
+    assert added.status_code == 200, added.text
+    assert world.client.get("/api/folders", headers=headers).json() == {
+        "roots": [str(world.docs)],
+        "exclude_folders": [],
+    }
+    wait_until_done(world)
+    status = world.client.get("/api/status", headers=headers).json()
+    assert status["indexing"]["state"] == "done"
+    assert status["chunks"] > 0
+
+    again = world.client.post("/api/folders", json={"path": str(world.docs)}, headers=headers)
+    assert again.status_code == 409
+    assert "already" in again.json()["detail"]
+
+    removed = world.client.post(
+        "/api/folders/remove", json={"path": str(world.docs)}, headers=headers
+    )
+    assert removed.status_code == 200
+    assert world.client.get("/api/folders", headers=headers).json()["roots"] == []
+
+
+def test_the_api_deletes_the_index(world: World) -> None:
+    headers = {TOKEN_HEADER: TOKEN}
+    world.client.post("/api/folders", json={"path": str(world.docs)}, headers=headers)
+    wait_until_done(world)
+
+    response = world.client.delete("/api/index", headers=headers)
+
+    assert response.status_code == 200
+    assert not world.service.settings.storage.db_path.exists()
+
+
+@pytest.mark.parametrize(
+    ("method", "url"),
+    [
+        ("get", "/api/folders"),
+        ("post", "/api/folders"),
+        ("post", "/api/folders/remove"),
+        ("post", "/api/folders/exclude"),
+        ("post", "/api/folders/include"),
+        ("post", "/api/index"),
+        ("post", "/api/index/stop"),
+        ("delete", "/api/index"),
+        ("get", "/ui/settings"),
+        ("post", "/ui/settings/folders"),
+        ("post", "/ui/index/delete"),
+        ("get", "/ui/progress"),
+    ],
+)
+def test_every_settings_endpoint_needs_the_token(world: World, method: str, url: str) -> None:
+    world.client.cookies.clear()
+    for token in ("", "wrong"):
+        response = world.client.request(
+            method, url, headers={TOKEN_HEADER: token}, json={"path": str(world.docs)}
+        )
+        assert response.status_code == 401, (url, token)
+    assert not world.config_file.exists()
+
+
+def test_a_change_from_another_website_is_refused(world: World) -> None:
+    response = world.client.post(
+        "/ui/settings/folders",
+        data={"path": str(world.docs)},
+        headers={"Origin": "https://evil.example"},
+    )
+
+    assert response.status_code == 403
+    assert not world.config_file.exists()
+
+
+def test_without_a_library_there_is_no_settings_panel(tmp_path: Path) -> None:
+    settings = Settings(
+        storage=StorageSettings(db_path=tmp_path / "x.db", vectors_path=tmp_path / "x.usearch")
+    )
+    app = create_app(SearchService(settings, None), token=TOKEN, port=PORT)
+    with TestClient(app, base_url=BASE) as client:
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        assert 'id="gear"' not in client.get("/").text
+        assert client.get("/ui/settings").status_code == 404
+        assert client.get("/api/folders", headers={TOKEN_HEADER: TOKEN}).status_code == 404

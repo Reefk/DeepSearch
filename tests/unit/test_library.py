@@ -1,0 +1,370 @@
+"""The Settings page's actions (api/library.py): folder lists, update and delete the index.
+
+The indexer is a small fake that records calls: Library only starts, stops and asks it whether it
+runs. The service and the config file are real.
+"""
+
+from pathlib import Path
+from typing import cast
+
+import pytest
+import yaml
+
+from deepsearch.api.indexer import Indexer
+from deepsearch.api.library import FolderError, Library, parse_folder
+from deepsearch.api.service import SearchService
+from deepsearch.core.config import IndexSettings, Settings, StorageSettings
+
+
+class FakeIndexer:
+    def __init__(self) -> None:
+        self.starts = 0
+        self.stops: list[float | None] = []
+        self.running = False
+
+    def start(self) -> bool:
+        self.starts += 1
+        return not self.running
+
+    def stop(self, timeout: float | None = None) -> bool:
+        self.stops.append(timeout)
+        return True
+
+
+class Setup:
+    def __init__(self, tmp_path: Path) -> None:
+        self.home = (tmp_path / "בית").resolve()
+        self.data = self.home / "data"
+        self.config = self.home / "config" / "config.yaml"
+        self.settings = Settings(
+            storage=StorageSettings(
+                db_path=self.data / "index.db", vectors_path=self.data / "vectors.usearch"
+            )
+        )
+        self.service = SearchService(self.settings, embedder=None)
+        self.indexer = FakeIndexer()
+        self.library = Library(self.service, cast(Indexer, self.indexer), self.config)
+
+    def folder(self, *parts: str) -> Path:
+        path = self.home.joinpath("docs", *parts)
+        path.mkdir(parents=True, exist_ok=True)
+        return path.resolve()
+
+    def saved(self) -> dict[str, list[str]]:
+        return yaml.safe_load(self.config.read_text(encoding="utf-8"))["index"]
+
+
+@pytest.fixture
+def setup(tmp_path: Path) -> Setup:
+    return Setup(tmp_path)
+
+
+def with_roots(setup: Setup, *roots: Path, excluded: tuple[Path, ...] = ()) -> None:
+    """Start from a list of searched folders, without going through the library."""
+    index = IndexSettings(roots=list(roots), exclude_folders=list(excluded))
+    setup.service.update_index_settings(index)
+
+
+# --- parse_folder ------------------------------------------------------------------------------
+
+
+def test_parse_folder_gives_the_resolved_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "מסמכים"
+    folder.mkdir()
+
+    assert parse_folder(str(folder)) == folder.resolve()
+
+
+@pytest.mark.parametrize("quote", ['"', "'"])
+def test_quotes_and_spaces_around_a_pasted_path_are_dropped(tmp_path: Path, quote: str) -> None:
+    assert parse_folder(f"  {quote}{tmp_path}{quote} \n") == tmp_path.resolve()
+
+
+def test_an_empty_path_is_refused() -> None:
+    with pytest.raises(FolderError, match="paste a folder"):
+        parse_folder('  ""  ')
+
+
+def test_a_relative_path_is_refused() -> None:
+    with pytest.raises(FolderError, match="full path"):
+        parse_folder("some/relative/folder")
+
+
+def test_a_missing_folder_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(FolderError, match="doesn't exist"):
+        parse_folder(str(tmp_path / "nowhere"))
+
+
+def test_a_file_is_refused_as_a_folder(tmp_path: Path) -> None:
+    file = tmp_path / "notes.txt"
+    file.write_text("hello", encoding="utf-8")
+
+    with pytest.raises(FolderError, match="isn't a folder"):
+        parse_folder(str(file))
+
+
+def test_a_very_long_path_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(FolderError, match="too long"):
+        parse_folder(str(tmp_path / ("x" * 1500)))
+
+
+# --- searched folders --------------------------------------------------------------------------
+
+
+def test_adding_a_folder_saves_it_updates_the_service_and_starts_indexing(setup: Setup) -> None:
+    folder = setup.folder("עבודה")
+
+    message = setup.library.add_folder(str(folder))
+
+    assert "Added" in message
+    assert setup.saved()["roots"] == [str(folder)]
+    assert setup.service.settings.index.roots == [folder]
+    assert setup.library.roots == [folder]
+    assert setup.indexer.starts == 1
+
+
+def test_adding_a_folder_keeps_the_other_roots(setup: Setup) -> None:
+    first, second = setup.folder("a"), setup.folder("b")
+    setup.library.add_folder(str(first))
+
+    setup.library.add_folder(str(second))
+
+    assert setup.library.roots == [first, second]
+    assert setup.saved()["roots"] == [str(first), str(second)]
+
+
+def test_adding_the_same_folder_again_is_refused(setup: Setup) -> None:
+    folder = setup.folder("a")
+    setup.library.add_folder(str(folder))
+
+    with pytest.raises(FolderError, match="already in the list"):
+        setup.library.add_folder(str(folder))
+
+    assert setup.library.roots == [folder]
+
+
+def test_a_folder_inside_a_root_is_refused(setup: Setup) -> None:
+    root = setup.folder("a")
+    inner = setup.folder("a", "inner")
+    setup.library.add_folder(str(root))
+    starts = setup.indexer.starts
+
+    with pytest.raises(FolderError, match="already searched"):
+        setup.library.add_folder(str(inner))
+
+    assert setup.library.roots == [root]
+    assert setup.indexer.starts == starts
+
+
+def test_adding_a_parent_folder_replaces_the_roots_inside_it(setup: Setup) -> None:
+    parent = setup.folder("a")
+    inner1, inner2, other = setup.folder("a", "x"), setup.folder("a", "y"), setup.folder("b")
+    with_roots(setup, inner1, inner2, other)
+
+    message = setup.library.add_folder(str(parent))
+
+    assert setup.library.roots == [other, parent]
+    assert setup.saved()["roots"] == [str(other), str(parent)]
+    assert "now part of it" in message
+
+
+def test_adding_a_folder_makes_it_searched_again_if_it_was_skipped(setup: Setup) -> None:
+    skipped = setup.folder("a", "private")
+    with_roots(setup, setup.folder("b"), excluded=(skipped,))
+
+    setup.library.add_folder(str(skipped))
+
+    assert setup.library.excluded == []
+
+
+def test_a_refused_folder_changes_nothing(setup: Setup, tmp_path: Path) -> None:
+    with pytest.raises(FolderError):
+        setup.library.add_folder(str(tmp_path / "nowhere"))
+
+    assert not setup.config.exists()
+    assert setup.library.roots == []
+    assert setup.indexer.starts == 0
+
+
+def test_removing_a_folder_saves_the_list_and_starts_a_run(setup: Setup) -> None:
+    first, second = setup.folder("a"), setup.folder("b")
+    with_roots(setup, first, second)
+
+    message = setup.library.remove_folder(str(first))
+
+    assert "Removed" in message
+    assert setup.library.roots == [second]
+    assert setup.saved()["roots"] == [str(second)]
+    assert setup.indexer.starts == 1
+
+
+def test_removing_a_folder_also_forgets_the_skipped_folders_inside_it(setup: Setup) -> None:
+    root, skipped = setup.folder("a"), setup.folder("a", "private")
+    other_root, other_skipped = setup.folder("b"), setup.folder("b", "tmp")
+    with_roots(setup, root, other_root, excluded=(skipped, other_skipped))
+
+    setup.library.remove_folder(str(root))
+
+    assert setup.library.excluded == [other_skipped]
+
+
+def test_removing_a_folder_that_is_not_in_the_list_is_refused(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    with pytest.raises(FolderError, match="isn't in the list of searched folders"):
+        setup.library.remove_folder(str(setup.folder("b")))
+
+
+def test_a_folder_gone_from_disk_can_still_be_removed(setup: Setup) -> None:
+    gone = setup.home / "unplugged"
+    with_roots(setup, gone)
+
+    setup.library.remove_folder(f'"{gone}"')
+
+    assert setup.library.roots == []
+
+
+# --- skipped folders ---------------------------------------------------------------------------
+
+
+def test_skipping_a_folder_inside_a_root_saves_it(setup: Setup) -> None:
+    root, inner = setup.folder("a"), setup.folder("a", "private")
+    with_roots(setup, root)
+
+    message = setup.library.exclude_folder(str(inner))
+
+    assert "will be skipped" in message
+    assert setup.library.excluded == [inner]
+    assert setup.saved()["exclude_folders"] == [str(inner)]
+    assert setup.indexer.starts == 1
+
+
+def test_a_skipped_folder_must_be_inside_a_root(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    with pytest.raises(FolderError, match="isn't inside a searched folder"):
+        setup.library.exclude_folder(str(setup.folder("b")))
+
+
+def test_a_root_cannot_be_skipped(setup: Setup) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+
+    with pytest.raises(FolderError, match="remove it from that list"):
+        setup.library.exclude_folder(str(root))
+
+
+def test_skipping_a_folder_twice_or_inside_a_skipped_one_is_refused(setup: Setup) -> None:
+    root, skipped = setup.folder("a"), setup.folder("a", "private")
+    deeper = setup.folder("a", "private", "deeper")
+    with_roots(setup, root, excluded=(skipped,))
+
+    with pytest.raises(FolderError, match="already skipped"):
+        setup.library.exclude_folder(str(skipped))
+    with pytest.raises(FolderError, match="already skipped"):
+        setup.library.exclude_folder(str(deeper))
+
+
+def test_skipping_a_parent_replaces_the_skipped_folders_inside_it(setup: Setup) -> None:
+    root, parent = setup.folder("a"), setup.folder("a", "p")
+    child = setup.folder("a", "p", "c")
+    with_roots(setup, root, excluded=(child,))
+
+    setup.library.exclude_folder(str(parent))
+
+    assert setup.library.excluded == [parent]
+
+
+def test_including_a_skipped_folder_searches_it_again(setup: Setup) -> None:
+    root, skipped = setup.folder("a"), setup.folder("a", "private")
+    with_roots(setup, root, excluded=(skipped,))
+
+    message = setup.library.include_folder(str(skipped))
+
+    assert "searched again" in message
+    assert setup.library.excluded == []
+    assert "exclude_folders" not in setup.saved()
+    assert setup.indexer.starts == 1
+
+
+def test_including_a_folder_that_is_not_skipped_is_refused(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    with pytest.raises(FolderError, match="isn't in the list of skipped folders"):
+        setup.library.include_folder(str(setup.folder("a", "x")))
+
+
+def test_always_skipped_names_come_from_the_settings(setup: Setup) -> None:
+    assert ".git" in setup.library.always_skipped
+
+
+# --- the index ---------------------------------------------------------------------------------
+
+
+def test_update_with_no_folders_is_refused(setup: Setup) -> None:
+    with pytest.raises(FolderError, match="Add a folder first"):
+        setup.library.update()
+
+    assert setup.indexer.starts == 0
+
+
+def test_update_starts_a_run(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    message = setup.library.update()
+
+    assert message.startswith("Indexing:")
+    assert setup.indexer.starts == 1
+
+
+def test_update_while_running_says_it_will_run_again(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+    setup.indexer.running = True
+
+    message = setup.library.update()
+
+    assert "already running" in message
+
+
+def test_stop_passes_the_timeout_to_the_indexer(setup: Setup) -> None:
+    assert setup.library.stop(2.5) is True
+
+    assert setup.indexer.stops == [2.5]
+
+
+def test_delete_index_removes_the_index_files_and_keeps_the_folder_lists(setup: Setup) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+    setup.data.mkdir(parents=True)
+    files = [setup.data / "index.db", setup.data / "vectors.usearch"]
+    for file in files:
+        file.write_bytes(b"data")
+
+    message = setup.library.delete_index()
+
+    assert "deleted" in message
+    assert not any(file.exists() for file in files)
+    assert setup.library.roots == [root]
+
+
+def test_delete_index_is_refused_while_indexing_runs(setup: Setup) -> None:
+    setup.data.mkdir(parents=True)
+    db = setup.data / "index.db"
+    db.write_bytes(b"data")
+    setup.indexer.running = True
+
+    with pytest.raises(FolderError, match="still stopping"):
+        setup.library.delete_index()
+
+    assert db.exists()
+
+
+def test_a_config_file_that_cannot_be_changed_is_reported_in_plain_words(setup: Setup) -> None:
+    setup.config.parent.mkdir(parents=True)
+    setup.config.write_text("index: [broken\n", encoding="utf-8")
+
+    with pytest.raises(FolderError, match="Couldn't save the settings"):
+        setup.library.add_folder(str(setup.folder("a")))
+
+    assert setup.library.roots == []
+    assert setup.indexer.starts == 0

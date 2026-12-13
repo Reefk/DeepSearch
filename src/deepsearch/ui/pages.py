@@ -7,6 +7,11 @@ list below. Selecting a result shows its passage (``/ui/preview``), built from t
 the file is never opened. Enter opens the file (``/ui/open``, a POST); Ctrl+Enter or the folder
 button shows it in its folder (``/ui/reveal``, a POST).
 
+With a ``Library`` (``deepsearch app`` and ``serve``), a Settings panel changes the folders
+searched and skipped, updates or deletes the index, and shows the background run's progress
+(``/ui/settings*``, ``/ui/index/*``, ``/ui/progress``; polled every second or two while a run
+goes on). Forms are read from the URL-encoded body by hand, so no form library is needed.
+
 Inside the desktop app (``deepsearch app``) the page also asks the app to hide its window
 (``/ui/window/hide``: Esc on an empty search box, a click on another window, a file opened). That
 route exists only when the app passes its window: a page in a browser has nothing to hide.
@@ -17,17 +22,21 @@ successful answers. All user text (names, folders, snippets) is escaped by Jinja
 """
 
 import datetime as dt
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import parse_qs
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from jinja2 import Environment, PackageLoader, StrictUndefined
 from markupsafe import Markup, escape
+from starlette.concurrency import run_in_threadpool
 
 from deepsearch.api import schemas
-from deepsearch.api.service import SearchService, ServiceError
+from deepsearch.api.indexer import Progress
+from deepsearch.api.library import FolderError, Library
+from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
 from deepsearch.search.semantic import SearchError
 from deepsearch.store.db import StoreError
 
@@ -84,7 +93,7 @@ def segments(text: str, marks: Sequence[schemas.Mark]) -> list[tuple[str, bool]]
 def folder_html(folder: str) -> Markup:
     """A folder path for the page: left to right, each folder name isolated in ``<bdi>``.
 
-    Without it, two Hebrew folder names in a row (``ריף\\פרוייקטים``) form one right-to-left
+    Without it, two Hebrew folder names in a row (``מסמכים\\עבודה``) form one right-to-left
     run, and the browser shows them in swapped order. Each name is escaped.
     """
     sep = "\\" if "\\" in folder else "/"
@@ -131,10 +140,23 @@ class WindowControl(Protocol):
 
     def hide(self) -> None: ...
 
+    def pick_folder(self) -> str | None:
+        """Show the system's folder dialog; the folder chosen, or ``None``."""
+        ...
 
-def ui_router(service: SearchService, window: WindowControl | None = None) -> APIRouter:
+
+STOP_TIMEOUT = 60.0
+"""Seconds to wait for indexing to stop before the index is deleted."""
+
+
+def ui_router(
+    service: SearchService,
+    window: WindowControl | None = None,
+    library: Library | None = None,
+) -> APIRouter:
     """The page and its pieces. The token check (``api/app.py``) runs before every route.
-    ``window``: the desktop app's window, which the page may hide; ``None`` in a browser."""
+    ``window``: the desktop app's window, which the page may hide; ``None`` in a browser.
+    ``library``: folder settings and background indexing; ``None`` hides the Settings panel."""
     env = _environment()
     router = APIRouter()
 
@@ -144,18 +166,27 @@ def ui_router(service: SearchService, window: WindowControl | None = None) -> AP
     def message(text: str, kind: str = "info") -> HTMLResponse:
         return render("_message.html", text=text, kind=kind)
 
-    shell = {
-        "in_window": window is not None,
-        "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
-    }
+    def shell() -> dict[str, object]:
+        return {
+            "in_window": window is not None,
+            "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
+            "has_settings": library is not None,
+            "first_run": library is not None and not library.roots,
+            "progress": library.indexer.progress() if library is not None else Progress(),
+            "oob": False,
+        }
 
     @router.get("/")
     async def page() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         try:
             status = service.status()
         except (ServiceError, StoreError) as exc:
-            return render("page.html", status=None, problem=str(exc), **shell)
-        return render("page.html", status=status, problem=None, **shell)
+            return render("page.html", status=None, problem=str(exc), **shell())
+        if not status.files:  # a first run: not an error, Settings opens to add a folder
+            return render(
+                "page.html", status=status, problem=NOTHING_INDEXED, problem_kind="info", **shell()
+            )
+        return render("page.html", status=status, problem=None, **shell())
 
     @router.get("/ui/names")
     async def names(q: str = "", type: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
@@ -238,7 +269,121 @@ def ui_router(service: SearchService, window: WindowControl | None = None) -> AP
             """Hide the desktop app's window; the app keeps running in the tray."""
             hide()
 
+    if library is not None:
+        _settings_routes(router, render, service, library, window)
+
     return router
+
+
+def _settings_routes(
+    router: APIRouter,
+    render: Callable[..., HTMLResponse],
+    service: SearchService,
+    library: Library,
+    window: WindowControl | None,
+) -> None:
+    """The Settings panel. Every action answers with the whole panel (and a note), plus the
+    footer's progress piece out of band, so a run that starts shows at once."""
+
+    def panel(note: str = "", kind: str = "info", *, confirm_delete: bool = False) -> HTMLResponse:
+        index = library.indexer
+        return render(
+            "_settings.html",
+            note=note,
+            kind=kind,
+            roots=library.roots,
+            excluded=library.excluded,
+            always_skipped=library.always_skipped,
+            progress=index.progress(),
+            can_pick=window is not None,
+            confirm_delete=confirm_delete,
+            config_file=str(library.config_file),
+            oob=True,
+        )
+
+    def act(action: Callable[[], str]) -> HTMLResponse:
+        try:
+            return panel(action())
+        except (FolderError, ServiceError) as exc:
+            return panel(str(exc), "error")
+
+    @router.get("/ui/settings")
+    async def settings() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return panel()
+
+    @router.post("/ui/settings/folders")
+    async def add_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.add_folder(path))
+
+    @router.post("/ui/settings/folders/remove")
+    async def remove_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.remove_folder(path))
+
+    @router.post("/ui/settings/excluded")
+    async def exclude_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.exclude_folder(path))
+
+    @router.post("/ui/settings/excluded/remove")
+    async def include_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.include_folder(path))
+
+    @router.post("/ui/settings/pick")
+    async def pick(kind: str = "root") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """The desktop app's folder dialog; the folder chosen is added (or skipped)."""
+        if window is None:
+            return panel("Paste the folder's path: a browser can't open a folder dialog.", "error")
+        chosen = await run_in_threadpool(window.pick_folder)  # waits for the user
+        if not chosen:
+            return panel()
+        if kind == "exclude":
+            return act(lambda: library.exclude_folder(chosen))
+        return act(lambda: library.add_folder(chosen))
+
+    @router.post("/ui/index/update")
+    async def update() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return act(library.update)
+
+    @router.post("/ui/index/stop")
+    async def stop() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        library.stop()
+        return panel("Stopping after the current file. The files done so far are saved.")
+
+    @router.get("/ui/settings/delete")
+    async def confirm_delete() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return panel(confirm_delete=True)
+
+    @router.post("/ui/index/delete")
+    async def delete() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        await run_in_threadpool(library.stop, STOP_TIMEOUT)
+        return act(library.delete_index)
+
+    @router.get("/ui/settings/indexing")
+    async def indexing() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return render("_indexing.html", progress=library.indexer.progress())
+
+    @router.get("/ui/progress")
+    async def progress() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        now = library.indexer.progress()
+        count = None if now.active else files_indexed()  # the run ended: a new number of files
+        return render("_progress.html", progress=now, oob=False, count=count)
+
+    def files_indexed() -> int | None:
+        try:
+            files = service.status().files
+        except (ServiceError, StoreError):
+            return None
+        return files.get("indexed", 0) + files.get("name_only", 0)
+
+
+async def _form_value(request: Request, name: str) -> str:
+    """One field of a URL-encoded form (HTMX's default for a POST)."""
+    body = (await request.body()).decode("utf-8", errors="replace")
+    values = parse_qs(body, max_num_fields=20).get(name, [""])
+    return values[0][: schemas.MAX_PATH_CHARS + 10]
 
 
 def _types(group: str) -> tuple[str, ...]:

@@ -33,6 +33,7 @@ class SkipReason(StrEnum):
     SENSITIVE = "may hold secrets (keys, passwords)"
     HIDDEN = "hidden"
     EXCLUDED = "excluded name"
+    EXCLUDED_FOLDER = "excluded folder"
     SYSTEM_FOLDER = "system folder"
     BUILD_OUTPUT = "build output of a code project"
     LINK = "symlink or junction"
@@ -81,6 +82,8 @@ class ScanRules:
     """Lower-case folder names."""
     project_files: tuple[str, ...] = ()
     """Lower-case name patterns."""
+    excluded_folders: frozenset[str] = frozenset()
+    """Full folder paths never scanned, compared as Windows does (``os.path.normcase``)."""
 
     @classmethod
     def from_settings(cls, settings: IndexSettings) -> "ScanRules":
@@ -92,10 +95,17 @@ class ScanRules:
             sensitive=tuple(pattern.lower() for pattern in settings.sensitive),
             build_folders=frozenset(name.lower() for name in settings.build_folders),
             project_files=tuple(pattern.lower() for pattern in settings.project_files),
+            excluded_folders=frozenset(
+                _compare_key(Path(os.path.abspath(folder.expanduser())))  # noqa: PTH100
+                for folder in settings.exclude_folders
+            ),
         )
 
     def is_excluded(self, name: str) -> bool:
         return _matches(name, self.exclude)
+
+    def is_excluded_folder(self, path: Path) -> bool:
+        return bool(self.excluded_folders) and _compare_key(path) in self.excluded_folders
 
     def is_sensitive(self, name: str) -> bool:
         return _matches(name, self.sensitive)
@@ -207,6 +217,8 @@ def _walk(
                 rules=rules,
                 in_project=in_project,
             )
+            if reason is None and is_dir and rules.is_excluded_folder(path):
+                reason = SkipReason.EXCLUDED_FOLDER
             if reason is not None:
                 logger.debug("Skipped (%s): %s", reason, path)
                 skipped[reason] += 1

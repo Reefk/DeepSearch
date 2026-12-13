@@ -1,0 +1,27 @@
+{# The Index section's live part: what the run is doing, and Update or Stop. Asks again every
+   second while a run goes on; once it ends, the last answer shows the summary and Update. #}
+<div id="indexing" class="indexing" hx-target="this" hx-swap="outerHTML"
+     {%- if progress.active %} hx-get="/ui/settings/indexing" hx-trigger="every 1s"{% endif %}>
+  <div class="run-state{% if progress.state == 'failed' %} bad{% endif %}" dir="auto">
+    {%- if progress.state == "running" -%}
+      <span class="spinner" aria-hidden="true"></span>
+      Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.embedded) }} read
+      {%- if progress.failed %}, {{ progress.failed }} couldn't be read{% endif %}.
+      {%- if progress.current %}<div class="current">Now: <bdi>{{ progress.current }}</bdi></div>{% endif %}
+    {%- elif progress.state == "stopping" -%}
+      <span class="spinner" aria-hidden="true"></span> Stopping after the current file…
+    {%- elif progress.message -%}
+      {{ progress.message }}
+    {%- else -%}
+      Press Update to read new and changed files. Search keeps working meanwhile.
+    {%- endif -%}
+  </div>
+  <div class="row">
+    {% if progress.active %}
+    <button type="button" class="button" hx-post="/ui/index/stop" hx-target="#settings" hx-swap="innerHTML"
+            {%- if progress.state == "stopping" %} disabled{% endif %}>Stop</button>
+    {% else %}
+    <button type="button" class="button primary" hx-post="/ui/index/update" hx-target="#settings" hx-swap="innerHTML">Update index now</button>
+    {% endif %}
+  </div>
+</div>

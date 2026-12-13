@@ -84,3 +84,17 @@ The page and its HTML pieces (`/`, `/ui/*`) hold the same private data as `/api`
   do anyway).
 - The window keeps its cookie in memory only (pywebview's private mode), so the token never
   reaches the disk.
+
+## Amendment (2026-12-13, Phase 4 task 6): settings and background indexing
+- New endpoints change the folder lists and the index: `GET/POST /api/folders`,
+  `/api/folders/remove`, `/exclude`, `/include`, `POST /api/index`, `/api/index/stop`,
+  `DELETE /api/index`, and the page's `/ui/settings*`, `/ui/index/*`, `/ui/progress`. They need
+  the token like everything else, and every change is a POST (or DELETE), so the Origin check
+  stops another website from adding a folder or deleting the index.
+- A folder must be an existing, absolute folder; it's resolved before it's saved. Files are still
+  opened only inside `index.roots`, which is now the list the user set. Deleting the index removes
+  only the index's own files, never the user's.
+- The folder lists are written to `config.yaml` only (`index.roots`, `index.exclude_folders`),
+  through a temporary file and an atomic replace, with a `.bak` copy of the previous file.
+- Progress shows the current file's name on the page only (the user's own screen); it's never
+  logged.

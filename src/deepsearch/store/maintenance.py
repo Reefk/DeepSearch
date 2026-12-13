@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deepsearch.store import keywords
+from deepsearch.store.run_lock import lock_path
 
 WAL_SUFFIX = "-wal"
 SHM_SUFFIX = "-shm"
@@ -63,6 +64,26 @@ def move_index(old_db: Path, old_vectors: Path, new_db: Path, new_vectors: Path)
             shutil.move(side, new_db.with_name(new_db.name + suffix))
     if old_vectors.exists():
         shutil.move(old_vectors, new_vectors)
+
+
+def delete_index_files(db_path: Path, vectors_path: Path) -> list[Path]:
+    """Delete an index: the database with its side files, the vector index and the indexing
+    lock file. Never anything else. Returns the files deleted. Every connection to the database
+    must be closed first; on Windows an open file can't be deleted (``PermissionError``), and the
+    database goes first, so a refusal leaves the index whole."""
+    candidates = [
+        db_path,
+        db_path.with_name(db_path.name + WAL_SUFFIX),
+        db_path.with_name(db_path.name + SHM_SUFFIX),
+        vectors_path,
+        lock_path(db_path),
+    ]
+    deleted: list[Path] = []
+    for path in candidates:
+        if path.exists():
+            path.unlink()
+            deleted.append(path)
+    return deleted
 
 
 def free_bytes(conn: sqlite3.Connection) -> int:

@@ -16,9 +16,11 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from deepsearch import __version__
 from deepsearch.api import schemas
+from deepsearch.api.library import Library
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER, host_ok, origin_ok, token_ok
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.search.semantic import SearchError
@@ -26,6 +28,8 @@ from deepsearch.store.db import StoreError
 from deepsearch.ui.pages import STATIC_DIR, WindowControl, ui_router
 
 PUBLIC_PATHS = frozenset({"/healthz"})
+STOP_TIMEOUT = 60.0
+"""Seconds to wait for indexing to stop before deleting the index (it stops after a file)."""
 STATIC_PREFIX = "/static/"
 
 CONTENT_SECURITY_POLICY = "; ".join(
@@ -45,10 +49,16 @@ or a passage got past the escaping, the browser would refuse to run a script fro
 
 
 def create_app(
-    service: SearchService, *, token: str, port: int, window: WindowControl | None = None
+    service: SearchService,
+    *,
+    token: str,
+    port: int,
+    window: WindowControl | None = None,
+    library: Library | None = None,
 ) -> FastAPI:
     """The service for ``port``: every request except ``/healthz`` and ``/static`` must carry
-    ``token``. ``window``: the desktop app's window, which the page may hide."""
+    ``token``. ``window``: the desktop app's window, which the page may hide. ``library``: the
+    folder settings and the background indexing; without it, the index is read-only."""
     app = FastAPI(
         title="DeepSearch",
         version=__version__,
@@ -96,7 +106,10 @@ def create_app(
 
     @app.get("/api/status")
     async def status() -> schemas.Status:  # pyright: ignore[reportUnusedFunction]
-        return service.status()
+        answer = service.status()
+        if library is None:
+            return answer
+        return answer.model_copy(update={"indexing": indexing_status(library)})
 
     @app.post("/api/search")
     async def search(request: schemas.SearchRequest) -> schemas.SearchResponse:  # pyright: ignore[reportUnusedFunction]
@@ -122,9 +135,69 @@ def create_app(
         """Show the file in its folder (the file manager opens with the file selected)."""
         service.show_in_folder(file_id)
 
-    app.include_router(ui_router(service, window))
+    if library is not None:
+        _settings_api(app, library)
+    app.include_router(ui_router(service, window, library))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
+
+
+def _settings_api(app: FastAPI, library: Library) -> None:
+    """Folders and indexing (Phase 4 task 6). Changes are POSTs, so the Origin check applies."""
+
+    @app.get("/api/folders")
+    async def folders() -> schemas.Folders:  # pyright: ignore[reportUnusedFunction]
+        return schemas.Folders(
+            roots=[str(root) for root in library.roots],
+            exclude_folders=[str(folder) for folder in library.excluded],
+        )
+
+    @app.post("/api/folders")
+    async def add_folder(request: schemas.FolderRequest) -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Search a folder too; indexing it starts at once."""
+        return schemas.Message(message=library.add_folder(request.path))
+
+    @app.post("/api/folders/remove")
+    async def remove_folder(request: schemas.FolderRequest) -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Stop searching a folder; its files leave the index (the files themselves stay)."""
+        return schemas.Message(message=library.remove_folder(request.path))
+
+    @app.post("/api/folders/exclude")
+    async def exclude_folder(request: schemas.FolderRequest) -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Skip a folder inside a searched one."""
+        return schemas.Message(message=library.exclude_folder(request.path))
+
+    @app.post("/api/folders/include")
+    async def include_folder(request: schemas.FolderRequest) -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Search a skipped folder again."""
+        return schemas.Message(message=library.include_folder(request.path))
+
+    @app.post("/api/index")
+    async def update_index() -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Index new and changed files in the background."""
+        return schemas.Message(message=library.update())
+
+    @app.post("/api/index/stop")
+    async def stop_index() -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        library.stop()
+        return schemas.Message(message="Stopping after the current file.")
+
+    @app.delete("/api/index")
+    async def delete_index() -> schemas.Message:  # pyright: ignore[reportUnusedFunction]
+        """Delete the index (never the user's files). Waits for indexing to stop first."""
+        await run_in_threadpool(library.stop, STOP_TIMEOUT)
+        return schemas.Message(message=library.delete_index())
+
+
+def indexing_status(library: Library) -> schemas.Indexing:
+    progress = library.indexer.progress()
+    return schemas.Indexing(
+        state=progress.state,
+        checked=progress.checked,
+        embedded=progress.embedded,
+        failed=progress.failed,
+        message=progress.message,
+    )
 
 
 def _log_in(given: str, token: str) -> Response:

@@ -1,6 +1,6 @@
 {% set compact = false %}
 {% if problem is defined and problem %}
-<div class="message error">{{ problem }}</div>
+<div class="message {{ problem_kind | default('error') }}" dir="auto">{{ problem }}</div>
 {% elif results is none %}
 <div class="hint">Type to search by meaning, words or file name.</div>
 {% elif not results %}

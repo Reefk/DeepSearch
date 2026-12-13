@@ -11,10 +11,11 @@ saves only the results.
 import io
 import sqlite3
 import sys
+import threading
 import time
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 from rich.console import Console
@@ -26,7 +27,7 @@ from deepsearch.api.client import ServiceUnavailableError, find_service
 from deepsearch.api.schemas import MAX_TOP, Result
 from deepsearch.cli import output
 from deepsearch.core import paths
-from deepsearch.core.config import ConfigError, Settings, load_settings
+from deepsearch.core.config import ConfigError, Settings, config_file_for_writing, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
     KEYWORDS,
@@ -56,6 +57,10 @@ from deepsearch.search import factory
 from deepsearch.search.semantic import SearchError
 from deepsearch.store import catalog, maintenance
 from deepsearch.store.db import StoreError, connect
+
+if TYPE_CHECKING:  # the web stack loads only for the commands that use it
+    from deepsearch.api.library import Library
+    from deepsearch.api.service import SearchService
 
 EXIT_INTERRUPTED = 130
 """The usual exit code after Ctrl+C."""
@@ -259,11 +264,12 @@ def serve(
     out, err = _consoles()
     settings = _settings(err)
     chosen = port or settings.service.port
-    _require_database(err, settings)
+    # No index yet is fine: the page's Settings panel adds folders and builds it.
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     token = new_token()
     service = SearchService(settings, embedder)
-    api = create_app(service, token=token, port=chosen)
+    library = _library(service, embedder)
+    api = create_app(service, token=token, port=chosen, library=library)
     service_file.write(chosen, token)
     _print(
         out,
@@ -278,6 +284,7 @@ def serve(
         uvicorn.run(api, host="127.0.0.1", port=chosen, access_log=False, log_level="warning")
     finally:
         service_file.remove()
+        library.stop(STOP_TIMEOUT)  # a run in progress saves what it has done
         service.close()
 
 
@@ -300,7 +307,7 @@ def desktop_app(
         hotkey = parse_hotkey(settings.desktop.hotkey)
     except HotkeyError as exc:
         _fail(err, f"desktop.hotkey in config.yaml: {exc}")
-    _require_database(err, settings)
+    # No index yet is fine: the window opens on Settings to add folders.
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
 
     def started(state: desktop.Started) -> None:
@@ -317,7 +324,14 @@ def desktop_app(
         _print(out, lines)
 
     try:
-        desktop.run(settings, embedder, hotkey=hotkey, start_hidden=hidden, on_started=started)
+        desktop.run(
+            settings,
+            embedder,
+            hotkey=hotkey,
+            start_hidden=hidden,
+            on_started=started,
+            make_library=lambda service: _library(service, embedder),
+        )
     except desktop.AppError as exc:
         _fail(err, str(exc))
 
@@ -414,6 +428,29 @@ def _load_embedder(settings: Settings) -> Embedder:
     return SentenceTransformerEmbedder.load(
         spec, dims=models.dims, device=models.device, threads=models.threads
     )
+
+
+STOP_TIMEOUT = 60.0
+"""Seconds a stopping service waits for a run to save its last file."""
+
+
+def _library(service: "SearchService", embedder: Embedder | None) -> "Library":
+    """Folder settings and background indexing for ``serve`` and ``app``. Indexing uses the
+    loaded model, or loads it on the first run if search runs without one (lexical mode)."""
+    from deepsearch.api.indexer import Indexer
+    from deepsearch.api.library import Library
+
+    loaded: list[Embedder] = [embedder] if embedder is not None else []
+    lock = threading.Lock()
+
+    def model() -> Embedder:
+        with lock:
+            if not loaded:
+                loaded.append(_load_embedder(service.settings))
+            return loaded[0]
+
+    indexer = Indexer(settings=lambda: service.settings, embedder=model)
+    return Library(service, indexer, config_file_for_writing())
 
 
 def _load_model(err: Console, settings: Settings) -> Embedder:

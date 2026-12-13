@@ -14,7 +14,7 @@
 </head>
 {# In the desktop app: data-window tells app.js it may ask the app to hide the window; the bar's
    own background drags the frameless window (pywebview's drag region). #}
-<body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}>
+<body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}{% if first_run %} data-first-run="1"{% endif %}>
   <header class="bar pywebview-drag-region">
     <div class="search">
       <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -45,16 +45,27 @@
     <aside id="preview" class="preview" aria-live="polite">
       <div class="empty">Select a result to see its passage here.</div>
     </aside>
+    {% if has_settings %}
+    {# Filled when opened (the gear below, or at once when no folder is set yet). #}
+    <section id="settings" class="settings" aria-label="Settings"></section>
+    {% endif %}
   </main>
 
   <footer class="status">
     <span class="brand">DeepSearch</span>
     {% if status %}
-    <span>{{ "{:,}".format(status.files.get("indexed", 0) + status.files.get("name_only", 0)) }} files</span>
+    <span id="count">{{ "{:,}".format(status.files.get("indexed", 0) + status.files.get("name_only", 0)) }} files</span>
     <span>{{ status.search_mode }} search</span>
     {% endif %}
     <span id="took"></span>
+    {% if has_settings %}{% include "_progress.html" %}{% endif %}
     <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Ctrl+Enter</kbd> folder · <kbd>Esc</kbd> {{ "clear · hide" if in_window else "clear" }}</span>
+    {% if has_settings %}
+    <button type="button" id="gear" class="icon-button gear" hx-get="/ui/settings" hx-target="#settings"
+            hx-swap="innerHTML" aria-label="Settings" title="Settings: folders and index">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    {% endif %}
   </footer>
   <div id="toast" class="toast" role="status"></div>
 </body>

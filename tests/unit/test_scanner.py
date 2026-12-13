@@ -180,6 +180,30 @@ def test_each_skipped_entry_is_reported_with_its_reason(tmp_path: Path) -> None:
     ]
 
 
+def test_folders_set_to_skip_are_left_out_with_everything_in_them(tmp_path: Path) -> None:
+    make(tmp_path, "keep.txt", "פרטי/secret.txt", "פרטי/deep/more.txt", "work/פרטי/kept.txt")
+    rules = ScanRules.from_settings(IndexSettings(exclude_folders=[tmp_path / "פרטי"]))
+    entries: list[SkippedEntry] = []
+
+    files = [
+        f.path.relative_to(tmp_path).as_posix()
+        for f in scan([tmp_path], rules, None, entries.append)
+    ]
+
+    assert files == ["keep.txt", "work/פרטי/kept.txt"]  # the same name elsewhere is kept
+    assert [(e.path.name, e.reason, e.is_dir) for e in entries] == [
+        ("פרטי", SkipReason.EXCLUDED_FOLDER, True)
+    ]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows compares paths ignoring case")
+def test_a_folder_to_skip_matches_in_any_case_on_windows(tmp_path: Path) -> None:
+    make(tmp_path, "Private/notes.txt", "keep.txt")
+    rules = ScanRules.from_settings(IndexSettings(exclude_folders=[tmp_path / "PRIVATE"]))
+
+    assert found(tmp_path, rules) == ["keep.txt"]
+
+
 def test_sensitive_names_can_be_turned_off(tmp_path: Path) -> None:
     make(tmp_path, "notes.txt", "server.pem")
     allowed = IndexSettings(extensions=["txt", "pem"], sensitive=[])

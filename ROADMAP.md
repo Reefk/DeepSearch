@@ -914,9 +914,13 @@ language finds documents in the other.
 - Research radar: vault `Research Radar.md`, 2026-12-13.
 
 **Tasks**
-- [ ] **Hebrew fixtures:** `tests/fixtures/corpus/he/` and `mixed/` — synthetic documents (TXT, MD, DOCX,
+- [x] **Hebrew fixtures:** `tests/fixtures/corpus/he/` and `mixed/` — synthetic documents (TXT, MD, DOCX,
   PDF) with niqqud, prefixes, final letters, geresh/gershayim, maqaf and numbers; one windows-1255 TXT;
-  one PDF with reversed Hebrew. Written from scratch.
+  one PDF with reversed Hebrew. Written from scratch. Done 2026-12-13: 22 Hebrew + 6 mixed files;
+  Hebrew PDFs drawn with Noto Sans Hebrew (OFL 1.1, `tests/fixtures/fonts/`); the 28 fixture
+  questions (`eval/queries/fixture-he.jsonl`, run on `tests/fixtures/corpus/` so answers can be in
+  `en/`, `he/` or `mixed/`). "Before" numbers (arctic-l ONNX int8): nDCG@10 0.834, cross-lingual
+  0.594, keyword 0.800 (niqqud miss); e5-small 0.754, cross-lingual 0.227.
 - [ ] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
   in PDFs.
 - [ ] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values

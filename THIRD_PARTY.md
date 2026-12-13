@@ -114,6 +114,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | Name | Version | License | File | Why |
 |---|---|---|---|---|
 | htmx | 2.0.11 | 0BSD (Zero-Clause BSD: no conditions) | `src/deepsearch/ui/static/htmx.min.js` | Updates the search page in place without a JavaScript build (Phase 4). From the npm package `htmx.org@2.0.11`; the package's sha512 checked against the registry; file sha256 `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`. Vendored so the app works offline. |
+| Noto Sans Hebrew | Regular, unhinted TTF from notofonts.github.io (2026-12-13) | SIL Open Font License 1.1 (free to use, bundle and ship; the font may not be sold on its own) | `tests/fixtures/fonts/NotoSansHebrew-Regular.ttf`, licence text in `tests/fixtures/fonts/OFL.txt` | Draws the Hebrew in the generated PDF test files (Phase 5): reportlab's built-in fonts have no Hebrew. Test fixtures only, not part of the app. File sha256 `04272f5600d0ec816d31d0df73b23aa8d3501ea359ebe820da31c11ffcf00853`. |
 
 ## Models
 | Name | Source | License | Commercial use | Used for |

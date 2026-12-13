@@ -65,11 +65,12 @@ select = [
 ]
 
 # Hebrew is a product language: the letter yod looks like a backtick to RUF001-003.
-allowed-confusables = ["י"]
+allowed-confusables = ["י", "ו", "ן", "׳", "״"]
 
 [tool.ruff.lint.per-file-ignores]
 # Document prose: wrapping the strings would change the test documents.
 "tests/fixtures/corpus_content.py" = ["E501"]
+"tests/fixtures/corpus_content_he.py" = ["E501"]
 
 # ---------------------------------------------------------------- pyright
 [tool.pyright]

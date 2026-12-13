@@ -46,6 +46,8 @@ class PdfDoc:
     name: str
     title: str
     pages: list[list[str]]
+    reversed_hebrew: bool = False
+    """Draw Hebrew in reading order, left to right, so it shows and extracts reversed."""
 
 
 # ----------------------------------------------------------------------------- TXT

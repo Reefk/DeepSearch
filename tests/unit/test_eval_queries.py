@@ -15,6 +15,8 @@ from deepsearch.eval.queries import QUERY_TYPES, EvalQuery, QueryFileError, load
 REPO = Path(__file__).parents[2]
 QUERIES_FILE = REPO / "eval" / "queries" / "fixture-en.jsonl"
 CORPUS = REPO / "tests" / "fixtures" / "corpus" / "en"
+HEBREW_QUERIES_FILE = REPO / "eval" / "queries" / "fixture-he.jsonl"
+ALL_CORPORA = REPO / "tests" / "fixtures" / "corpus"  # en/, he/ and mixed/: cross-lingual
 
 GOOD: dict[str, Any] = {
     "id": "en-001",
@@ -52,6 +54,24 @@ def test_the_fixture_set_covers_the_query_types_of_phase_1() -> None:
     assert counts["identifier"] >= 4
     assert counts["file_name"] >= 3
     assert counts["no_answer"] >= 5
+
+
+def test_the_hebrew_fixture_queries_point_at_real_files_in_all_corpora() -> None:
+    queries = load_queries(HEBREW_QUERIES_FILE, corpus=ALL_CORPORA)
+    assert len(queries) >= 28
+
+
+def test_the_hebrew_fixture_set_has_20_hebrew_and_8_cross_lingual_questions() -> None:
+    queries = load_queries(HEBREW_QUERIES_FILE)
+    counts = Counter(query.type for query in queries)
+    assert counts["cross_lingual"] >= 8
+    assert len(queries) - counts["cross_lingual"] >= 20
+    assert all(counts[kind] >= 2 for kind in ("paraphrase", "keyword", "file_name", "no_answer"))
+    # Both directions: a Hebrew question with an English answer, and the other way round.
+    crossing = [query for query in queries if query.type == "cross_lingual"]
+    answers = [{path.split("/")[0] for path in query.relevant} for query in crossing]
+    assert any(q.lang == "he" and a == {"en"} for q, a in zip(crossing, answers, strict=True))
+    assert any(q.lang == "en" and a == {"he"} for q, a in zip(crossing, answers, strict=True))
 
 
 # --- The loader ---

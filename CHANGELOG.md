@@ -15,6 +15,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   share an app ID (AppUserModelID `DeepSearch.App`), so Windows shows it as an app of its own,
   and pinning it pins DeepSearch. Run `deepsearch desktop-icon` once to add the ID to existing
   shortcuts.
+- **Hebrew and mixed test files** (Phase 5): 22 Hebrew files and 6 mixed Hebrew/English
+  files in TXT, MD, DOCX and PDF (`tests/fixtures/corpus/he/`, `mixed/`), with niqqud, prefixes,
+  final letters, geresh and gershayim, maqaf, numbers, one windows-1255 file and one PDF with
+  reversed Hebrew. 28 questions with known answers (`eval/queries/fixture-he.jsonl`): 20 in
+  Hebrew and 8 across languages.
 
 ### Fixed
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read

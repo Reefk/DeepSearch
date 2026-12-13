@@ -1,0 +1,28 @@
+{"id": "he-001", "query": "מה עושים כשהמכונה לא מוציאה את המים אחרי הכביסה", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/home/manuals/הוראות-הפעלה-מכונת-כביסה.pdf": 2}}
+{"id": "he-002", "query": "כמה עולה לשכור את הדירה בחיפה כל חודש", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/home/apartment/חוזה-שכירות.pdf": 2, "he/home/finance/תקציב-משפחתי-2026.docx": 1}}
+{"id": "he-003", "query": "מרק סמיך מקטניות לימים קרים", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/home/recipes/מרק-עדשים.txt": 2}}
+{"id": "he-004", "query": "מה שאלו אותי בראיון לתפקיד בתחום הדאטה", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/work/סיכום-ראיון-עבודה.txt": 2}}
+{"id": "he-005", "query": "כמה ירחים יש לכוכב הלכת הכי גדול", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/study/astronomy/סיכום-הרצאה-מערכת-השמש.pdf": 2}}
+{"id": "he-006", "query": "תוכנית הכנה לריצה של 21 קילומטר", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/health/training-plan-half-marathon.txt": 2, "en/personal/health/running-training-plan-10k.md": 1}}
+{"id": "he-007", "query": "באילו ימים אי אפשר להשתמש במעלית בבניין", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/home/building/הודעה-לדיירים.txt": 2}}
+{"id": "he-008", "query": "איזה זריקות צריך לתת לכלב קטן", "lang": "he", "type": "paraphrase", "author": "claude", "relevant": {"he/home/pets/טיפול-בגור-כלבים.txt": 2}}
+{"id": "he-009", "query": "האכלת ג'ירפות", "lang": "he", "type": "keyword", "author": "claude", "relevant": {"he/travel/יומן-ספארי.txt": 2}}
+{"id": "he-010", "query": "בחוזה דו שנתי", "lang": "he", "type": "keyword", "author": "claude", "relevant": {"he/home/apartment/חוזה-שכירות.pdf": 2}}
+{"id": "he-011", "query": "סבלנות אין סופית", "lang": "he", "type": "keyword", "author": "claude", "relevant": {"he/personal/ברכה-ליום-הולדת-לסבתא.txt": 2}}
+{"id": "he-012", "query": "קנס על איחור בהחזרת ספרים", "lang": "he", "type": "keyword", "author": "claude", "relevant": {"he/community/תקנון-הספרייה.pdf": 2}}
+{"id": "he-013", "query": "שירות מילואים בצה\"ל", "lang": "he", "type": "keyword", "author": "claude", "relevant": {"he/personal/admin/אישור-מילואים.docx": 2}}
+{"id": "he-014", "query": "תקלה TKT-8841", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"he/work/ישיבות/פרוטוקול-ישיבת-צוות-מרץ.txt": 2}}
+{"id": "he-015", "query": "BUG-3315", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"mixed/tech/release-notes-v2.3.md": 2}}
+{"id": "he-016", "query": "עוסק מורשה 559912345", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"he/work/חשבוניות/חשבונית-INV-HE-2025-07.docx": 2}}
+{"id": "he-017", "query": "שיעור גיטרה", "lang": "he", "type": "file_name", "author": "claude", "relevant": {"he/hobbies/שיעור-גיטרה-ראשון.txt": 2}}
+{"id": "he-018", "query": "טיפול שנתי לרכב", "lang": "he", "type": "file_name", "author": "claude", "relevant": {"he/home/car/טיפול-שנתי-לרכב.md": 2}}
+{"id": "he-019", "query": "מתכון לעוגת גבינה אפויה", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-020", "query": "איך מנקים אקווריום של דגים", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-021", "query": "מתכון ללחם מחמצת", "lang": "he", "type": "cross_lingual", "author": "claude", "relevant": {"en/home/recipes/recipe-sourdough-bread.txt": 2}}
+{"id": "he-022", "query": "פוליסת ביטוח לרכב", "lang": "he", "type": "cross_lingual", "author": "claude", "relevant": {"en/home/insurance/car-insurance-policy.pdf": 2}}
+{"id": "he-023", "query": "מסלול טיול ברכב באיסלנד", "lang": "he", "type": "cross_lingual", "author": "claude", "relevant": {"en/travel/iceland-road-trip-itinerary.md": 2, "en/travel/packing-list-iceland.txt": 1}}
+{"id": "he-024", "query": "סיכום הרצאה על עצי החלטה", "lang": "he", "type": "cross_lingual", "author": "claude", "relevant": {"en/study/ml/lecture-decision-trees.pdf": 2}}
+{"id": "he-025", "query": "shakshuka recipe with eggs in tomato sauce", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/home/recipes/מתכון-שקשוקה.md": 2}}
+{"id": "he-026", "query": "apartment lease in Haifa monthly rent", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/home/apartment/חוזה-שכירות.pdf": 2}}
+{"id": "he-027", "query": "library rules late return fine", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/community/תקנון-הספרייה.pdf": 2}}
+{"id": "he-028", "query": "puppy vaccination schedule", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/home/pets/טיפול-בגור-כלבים.txt": 2}}

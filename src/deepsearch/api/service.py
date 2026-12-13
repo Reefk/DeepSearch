@@ -266,5 +266,5 @@ class SearchService:
             path = self._settings.storage.db_path
             if not path.exists():
                 raise ServiceError(NOTHING_INDEXED)
-            self._conn = connect(path)
+            self._conn = connect(path, hebrew_prefixes=self._settings.search.hebrew_prefixes)
         return self._conn

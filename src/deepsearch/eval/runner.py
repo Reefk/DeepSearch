@@ -117,7 +117,7 @@ def run_eval(
     corpus = corpus.expanduser().resolve()
     if not corpus.is_dir():
         raise ValueError(f"the corpus folder doesn't exist: {corpus}")
-    conn = connect(settings.storage.db_path)
+    conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
     try:
         start = clock()
         report = index_folders([corpus], conn=conn, embedder=embedder, settings=settings)

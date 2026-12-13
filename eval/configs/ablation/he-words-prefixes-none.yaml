@@ -1,0 +1,10 @@
+# Phase 5 ablation: Hebrew prefixes "none", keyword search only (BM25), to see the analyzer alone.
+# The default model; every variant shares one index (deepsearch eval --index).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+search:
+  mode: lexical
+  names: false
+  hebrew_prefixes: none

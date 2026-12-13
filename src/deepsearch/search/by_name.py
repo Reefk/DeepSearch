@@ -49,7 +49,7 @@ class NameSearch:
         ids = name_index.candidates(self._conn, query)
         if not ids:
             return []
-        normalizer = get_normalizer(None)
+        normalizer = get_normalizer(None, name_index.NAME_PREFIXES)
         wanted = normalizer.normalize(clean_name(query))
         wanted_terms = set(normalizer.terms(query))
         by_chunk: list[tuple[int, float]] = []

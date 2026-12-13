@@ -21,13 +21,18 @@ from pathlib import PurePath
 
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.keywords import build_query
+from deepsearch.text.hebrew import PrefixMode
 from deepsearch.text.names import bare_name, name_words
 from deepsearch.text.normalize import get_normalizer
 
 log = logging.getLogger(__name__)
 
-ANALYZER = "names-1"
-"""Version of what is written to the name index; change it when the words or pieces change."""
+ANALYZER = "names-2"
+"""Version of what is written to the name index; change it when the words or pieces change.
+2: Hebrew spelling rules (Phase 5)."""
+NAME_PREFIXES: PrefixMode = "none"
+"""Names keep Hebrew words whole: a name is a few words, and its 3-letter pieces already match a
+word with a prefix glued on. The ablation can revisit this."""
 ANALYZER_KEY = "name_analyzer"
 TABLES_SQL = """
 CREATE VIRTUAL TABLE names_words USING fts5(
@@ -45,12 +50,12 @@ _FILL_BATCH = 1000
 
 def words_text(path: str) -> str:
     """A file's name words as the index stores them."""
-    return " ".join(get_normalizer(None).terms(name_words(PurePath(path))))
+    return " ".join(get_normalizer(None, NAME_PREFIXES).terms(name_words(PurePath(path))))
 
 
 def name_text(path: str) -> str:
     """A file's cleaned name (no extension), normalized: what the pieces are made from."""
-    return get_normalizer(None).normalize(bare_name(PurePath(path)))
+    return get_normalizer(None, NAME_PREFIXES).normalize(bare_name(PurePath(path)))
 
 
 def pieces(text: str) -> set[str]:
@@ -85,7 +90,7 @@ def remove(conn: sqlite3.Connection, file_ids: Sequence[int]) -> None:
 def candidates(conn: sqlite3.Connection, query: str, *, limit: int = CANDIDATES) -> list[int]:
     """Ids of the files whose name shares a word or a 3-letter piece with ``query``: the best
     ``limit`` of each kind (BM25), words first. Scoring them is the caller's job."""
-    normalizer = get_normalizer(None)
+    normalizer = get_normalizer(None, NAME_PREFIXES)
     found: dict[int, None] = {}  # ordered, no repeats
     words = normalizer.terms(query)
     if words:

@@ -925,7 +925,10 @@ language finds documents in the other.
   in PDFs.
 - [ ] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
   `he`, `en` or `mixed`. Fills the `lang` columns.
-- [ ] **`text/hebrew.py`** — a `HebrewNormalizer` behind the Phase 3 `Normalizer` interface:
+- [x] **`text/hebrew.py`** — a `HebrewNormalizer` behind the Phase 3 `Normalizer` interface (done
+  2026-12-13 as option A, `search.hebrew_prefixes: rules`, the default; `none` for the ablation.
+  Fixture-he nDCG@10 0.834 → 0.862, R@10 0.962 → 1.000; private English set unchanged at 0.874;
+  keyword index +11%, 2.84 → 3.14 MB on 472 files. Option B, a model, is measured next):
   - Strip niqqud and cantillation marks (U+0591–U+05C7). SQLite's `remove_diacritics` does **not** do
     this (see the Phase 0 characterization test in `tests/unit/test_sqlite_fts5.py`).
   - Normalize final letters, Hebrew maqaf, geresh and gershayim.
@@ -933,9 +936,9 @@ language finds documents in the other.
     letters remain. All variants go into the index.
   - An exception list for words whose "prefix" is part of the root (e.g. "משה", "בית"), extended
     based on measurement.
-- [ ] **Mixed text:** handle mixed Hebrew/English text such as "דוח Q3 של INV-2024-11". The approach
-  (e.g. choosing the normalizer per token by script) is an open design decision for Phase 5, made
-  with the owner.
+- [x] **Mixed text:** handle mixed Hebrew/English text such as "דוח Q3 של INV-2024-11". Owner's
+  decision (2026-12-13): per word, by script. One normalizer serves every chunk and query, so a
+  wrong or missing language tag can't make the two sides disagree.
 - [ ] **Evaluation:** 20 Hebrew and 8 cross-lingual fixture queries; Hebrew queries in the private
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
   ADR-005 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B

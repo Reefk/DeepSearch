@@ -21,6 +21,8 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 
+from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, PrefixMode
+
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION_KEY = "schema_version"
@@ -66,11 +68,12 @@ MIGRATIONS: tuple[Migration, ...] = (
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 
 
-def connect(path: Path) -> sqlite3.Connection:
+def connect(path: Path, *, hebrew_prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> sqlite3.Connection:
     """Open the index database at ``path``, creating it (and its folder) if needed.
 
     The schema is upgraded to the latest version before the connection is returned, and the
-    keyword index is rebuilt if it was made with an older analyzer.
+    keyword index is rebuilt if it was made with an older analyzer or another Hebrew prefix mode
+    (``search.hebrew_prefixes``).
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, autocommit=True)
@@ -86,7 +89,7 @@ def connect(path: Path) -> sqlite3.Connection:
         migrate(conn)
         from deepsearch.store import keywords  # imported here: keywords itself uses this module
 
-        keywords.ensure_current(conn)
+        keywords.ensure_current(conn, hebrew_prefixes)
         from deepsearch.store import name_index
 
         name_index.ensure_current(conn)

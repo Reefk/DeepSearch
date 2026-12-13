@@ -12,9 +12,11 @@ in a long one).
   they share their keyword rows too. Rows are written and deleted by :mod:`deepsearch.store.catalog`
   in the same transaction as the chunks, so the two never disagree.
 * **Contentless table** (``migration_4.sql``): the index holds no copy of the text.
-* **Rebuilt when the words change:** :data:`ANALYZER` names the current normalizer output. An index
-  made with another one is rebuilt from the stored chunk text (seconds; no model involved), so old
-  and new words are never mixed.
+* **Rebuilt when the words change:** the index records the analyzer that wrote it
+  (:func:`analyzer`: the normalizer's version and its Hebrew prefix mode, a setting). An index made
+  with another one is rebuilt from the stored chunk text (seconds; no model involved), so old and
+  new words are never mixed. Writes and searches read the recorded mode back, so both always use
+  the index's own rules.
 """
 
 import logging
@@ -25,13 +27,24 @@ from importlib.resources import files
 
 from deepsearch.store import chunk_text
 from deepsearch.store.db import get_meta, set_meta, transaction
-from deepsearch.text.normalize import get_normalizer
+from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, PREFIX_MODES, PrefixMode
+from deepsearch.text.normalize import Normalizer, get_normalizer
 
 log = logging.getLogger(__name__)
 
-ANALYZER = "en-1"
+VERSION = "words-2"
 """Version of the words written to the index. Change it whenever ``Normalizer.terms`` gives
-different words for the same text (e.g. stemming), so existing indexes are rebuilt."""
+different words for the same text (e.g. stemming), so existing indexes are rebuilt. 2: Hebrew
+rules, word by word by script (Phase 5)."""
+
+
+def analyzer(prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> str:
+    """The name an index built with this Hebrew prefix mode records, e.g. ``words-2:rules``."""
+    return f"{VERSION}:{prefixes}"
+
+
+ANALYZER = analyzer()
+"""The default analyzer."""
 ANALYZER_KEY = "keyword_analyzer"
 """Where the index's analyzer version is kept in ``meta``."""
 
@@ -46,17 +59,31 @@ class KeywordHit:
     """BM25 relevance: higher is better (FTS5 reports it negated; turned around here)."""
 
 
-def terms_text(text: str, lang: str | None) -> str:
+def terms_text(text: str, lang: str | None, prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> str:
     """A chunk's (or a query's) words, as the keyword index stores them: separated by spaces."""
-    return " ".join(get_normalizer(lang).terms(text))
+    return " ".join(get_normalizer(lang, prefixes).terms(text))
+
+
+def prefix_mode(conn: sqlite3.Connection) -> PrefixMode:
+    """The Hebrew prefix mode the index was built with (the default for an index not built yet)."""
+    recorded = get_meta(conn, ANALYZER_KEY) or ""
+    version, _, mode = recorded.partition(":")
+    if version == VERSION and mode in PREFIX_MODES:
+        return mode  # type: ignore[return-value]  # checked against PREFIX_MODES just above
+    return DEFAULT_PREFIX_MODE
+
+
+def _normalizer(conn: sqlite3.Connection) -> Normalizer:
+    return get_normalizer(None, prefix_mode(conn))
 
 
 def add(conn: sqlite3.Connection, chunks: Iterable[tuple[int, str, str | None]]) -> None:
-    """Index chunks given as ``(chunk_id, text, lang)``. Call inside the transaction that writes
-    the chunks."""
+    """Index chunks given as ``(chunk_id, text, lang)``, with the index's own rules. Call inside
+    the transaction that writes the chunks."""
+    normalizer = _normalizer(conn)
     conn.executemany(
         "INSERT INTO chunks_fts (rowid, terms) VALUES (?, ?)",
-        ((chunk_id, terms_text(text, lang)) for chunk_id, text, lang in chunks),
+        ((chunk_id, " ".join(normalizer.terms(text))) for chunk_id, text, _lang in chunks),
     )
 
 
@@ -86,7 +113,7 @@ def match(
     """The ``limit`` chunks that best match ``query``'s words, best first. Ties are ordered by
     chunk id, so the same query always gives the same order. A query without words finds
     nothing."""
-    words = get_normalizer(lang).terms(query)
+    words = _normalizer(conn).terms(query)
     if not words or limit < 1:
         return []
     rows = conn.execute(
@@ -101,29 +128,30 @@ def create_and_fill(conn: sqlite3.Connection) -> int:
     """Migration 4: create the keyword table and index every stored chunk. Runs inside the
     migration's transaction. Returns the number of chunks indexed."""
     conn.executescript(_TABLE_SQL)
-    count = _fill(conn)
     set_meta(conn, ANALYZER_KEY, ANALYZER)
-    return count
+    return _fill(conn)
 
 
-def is_current(conn: sqlite3.Connection) -> bool:
-    """Whether the keyword index was built with today's :data:`ANALYZER`."""
-    return get_meta(conn, ANALYZER_KEY) == ANALYZER
+def is_current(conn: sqlite3.Connection, prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> bool:
+    """Whether the keyword index was built with today's words and this Hebrew prefix mode."""
+    return get_meta(conn, ANALYZER_KEY) == analyzer(prefixes)
 
 
-def ensure_current(conn: sqlite3.Connection) -> bool:
-    """Rebuild the keyword index from the stored chunk text if it was made with another analyzer.
-    Returns whether it was rebuilt. One transaction: a crash leaves the old index in place."""
-    if is_current(conn):
+def ensure_current(conn: sqlite3.Connection, prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> bool:
+    """Rebuild the keyword index from the stored chunk text if it was made with another analyzer
+    or prefix mode. Returns whether it was rebuilt. One transaction: a crash leaves the old index
+    in place."""
+    if is_current(conn, prefixes):
         return False
+    wanted = analyzer(prefixes)
     with transaction(conn):
-        if is_current(conn):  # another process rebuilt it while this one waited for the lock
+        if is_current(conn, prefixes):  # another process rebuilt it while this one waited
             return False
         conn.execute("DROP TABLE IF EXISTS chunks_fts")
         conn.executescript(_TABLE_SQL)
+        set_meta(conn, ANALYZER_KEY, wanted)  # first: _fill writes with the recorded mode
         count = _fill(conn)
-        set_meta(conn, ANALYZER_KEY, ANALYZER)
-    log.info("Keyword index rebuilt for analyzer %s: %d chunks", ANALYZER, count)
+    log.info("Keyword index rebuilt for analyzer %s: %d chunks", wanted, count)
     return True
 
 

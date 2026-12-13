@@ -1,0 +1,8 @@
+# Phase 5 ablation: Hebrew prefixes "rules" (hybrid search as shipped). The default model; only the
+# keyword analyzer changes, so every variant shares one index (deepsearch eval --index).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+search:
+  hebrew_prefixes: rules

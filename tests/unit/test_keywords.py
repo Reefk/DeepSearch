@@ -183,3 +183,35 @@ def test_an_index_made_with_another_analyzer_is_rebuilt(tmp_path: Path) -> None:
     assert keywords.is_current(reopened)
     assert keywords.ensure_current(reopened) is False  # nothing to do the second time
     reopened.close()
+
+
+# ---------------------------------------------------------------- Hebrew prefix modes (Phase 5)
+
+
+def test_a_hebrew_word_finds_its_prefixed_forms(db: sqlite3.Connection) -> None:
+    ids = write(db, "C:/a.txt", "ובבית הספר למדנו", "חוזה שכירות דו־שנתי")
+
+    assert found(db, "בית") == [ids[0]]
+    assert found(db, "בחוזה") == [ids[1]]
+    assert found(db, "דו-שנתי") == [ids[1]]
+
+
+def test_the_index_records_its_prefix_mode(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "index.db", hebrew_prefixes="none")
+    assert get_meta(conn, keywords.ANALYZER_KEY) == keywords.analyzer("none")
+    assert keywords.prefix_mode(conn) == "none"
+    conn.close()
+
+
+def test_changing_the_prefix_mode_rebuilds_the_index(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "index.db", hebrew_prefixes="none")
+    ids = write(conn, "C:/a.txt", "ובבית הספר")
+    assert found(conn, "בית") == []  # whole words only
+    conn.close()
+
+    reopened = connect(tmp_path / "index.db", hebrew_prefixes="rules")
+
+    assert keywords.prefix_mode(reopened) == "rules"
+    assert found(reopened, "בית") == ids  # rebuilt with the variants, searched with them too
+    assert keywords.ensure_current(reopened, "rules") is False
+    reopened.close()

@@ -223,7 +223,7 @@ def test_a_model_that_is_not_downloaded_stops_before_the_database_is_made(
 def test_a_database_that_cannot_be_opened_is_an_error(
     docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def broken(path: Path) -> sqlite3.Connection:
+    def broken(path: Path, **options: object) -> sqlite3.Connection:
         raise StoreError("the index database is newer than this program")
 
     monkeypatch.setattr(cli_app, "connect", broken)

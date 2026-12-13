@@ -1,4 +1,4 @@
-"""Text normalization for keyword search, one `Normalizer` per language.
+"""Text normalization for keyword search: the `Normalizer` interface and its lookup.
 
 Why this exists, in simple words: the keyword index and the user's query must
 turn text into the SAME words. If the index stores "cafe" but the query keeps
@@ -6,11 +6,14 @@ turn text into the SAME words. If the index stores "cafe" but the query keeps
 (symmetric normalization). Never write a second, slightly different version of
 this logic for queries.
 
-Phase 5 adds Hebrew as a second implementation. Callers only use
-`get_normalizer(lang)`, so they do not change when a new language arrives.
+Since Phase 5 one normalizer serves every language, word by word by script
+(:class:`~deepsearch.text.hebrew.HebrewNormalizer`): a chunk's language can be wrong or mixed, and
+the query's language is not known, so choosing the rules per word is what keeps both sides equal.
 """
 
 from typing import Protocol
+
+from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, HebrewNormalizer, PrefixMode
 
 
 class Normalizer(Protocol):
@@ -27,13 +30,17 @@ class Normalizer(Protocol):
         ...
 
 
-def get_normalizer(lang: str | None) -> Normalizer:
-    """Return the normalizer for a language code.
+_NORMALIZERS: dict[PrefixMode, HebrewNormalizer] = {}
 
-    Today only English exists. It is also returned for `None` (language not
-    detected) and for any language we do not know yet, so callers never have to
-    handle a missing normalizer. Phase 5 adds "he" here without changing callers.
+
+def get_normalizer(lang: str | None, prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> Normalizer:
+    """Return the normalizer for text in any language.
+
+    ``lang`` is accepted for the callers' sake but does not choose the rules: every word is
+    handled by its script, so a chunk tagged "en" and a query in Hebrew still get the same words.
+    ``prefixes`` says how Hebrew prefixes are handled (:data:`~deepsearch.text.hebrew.PrefixMode`);
+    the keyword index records the mode it was built with, and searches it with the same one.
     """
-    from deepsearch.text.english import EnglishNormalizer
-
-    return EnglishNormalizer()
+    if prefixes not in _NORMALIZERS:
+        _NORMALIZERS[prefixes] = HebrewNormalizer(prefixes)
+    return _NORMALIZERS[prefixes]

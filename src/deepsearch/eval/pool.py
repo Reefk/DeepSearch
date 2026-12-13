@@ -96,7 +96,7 @@ def search_corpus(
 ) -> dict[str, list[Hit]]:
     """Index ``corpus`` into ``settings.storage`` (incremental) and keep each query's top files."""
     corpus = corpus.expanduser().resolve()
-    conn = connect(settings.storage.db_path)
+    conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
     try:
         index_folders([corpus], conn=conn, embedder=embedder, settings=settings)
         search = SemanticSearch.open(conn, embedder, settings)
@@ -140,7 +140,7 @@ def _index_hits(
     searcher: Callable[[sqlite3.Connection], Searcher],
 ) -> dict[str, list[Hit]]:
     corpus = corpus.expanduser().resolve()
-    conn = connect(settings.storage.db_path)
+    conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
     try:
         search = searcher(conn)
         return {

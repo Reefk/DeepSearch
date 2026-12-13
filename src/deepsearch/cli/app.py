@@ -603,7 +603,7 @@ def _require_database(err: Console, settings: Settings) -> None:
 
 def _open_database(err: Console, settings: Settings) -> sqlite3.Connection:
     try:
-        return connect(settings.storage.db_path)
+        return connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
     except (StoreError, sqlite3.Error, OSError) as exc:
         _fail(err, f"Can't open the database at {settings.storage.db_path.resolve()}: {exc}")
 

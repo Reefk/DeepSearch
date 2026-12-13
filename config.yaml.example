@@ -126,6 +126,9 @@ search:
   names: true
   # zscore and linear: the name list's weight.
   name_weight: 0.3
+  # Hebrew words in keyword search: rules also finds a word with prefixes glued on ("בית" finds
+  # "ובבית"); none keeps words whole. Changing it rebuilds the keyword index (seconds).
+  hebrew_prefixes: rules
 
 service:
   # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.

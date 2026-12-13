@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from deepsearch.core import paths
 from deepsearch.models.registry import ModelError, get_model
+from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, PrefixMode
 
 ENV_PREFIX = "DEEPSEARCH_"
 ENV_CONFIG_FILE = "DEEPSEARCH_CONFIG"
@@ -285,6 +286,10 @@ class SearchSettings(_Section):
     text isn't read. Off: words (and meaning) only, for the ablation."""
     name_weight: float = Field(default=0.3, ge=0, le=1)
     """For z-score and linear fusion: the name list's weight (0.3, from the Phase 3 ablation)."""
+    hebrew_prefixes: PrefixMode = DEFAULT_PREFIX_MODE
+    """Keyword search, Hebrew words: ``rules`` also indexes each word without its prefixes
+    (ו ה ב כ ל מ ש, so "בית" finds "ובבית"); ``none`` keeps words whole (Phase 5). Changing it
+    rebuilds the keyword index from the stored text (seconds, no model)."""
 
 
 class Settings(_Section):

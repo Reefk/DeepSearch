@@ -127,7 +127,9 @@ class Indexer:
         roots = [Path(root).expanduser().resolve() for root in settings.index.roots]
         try:
             embedder = self._embedder()
-            conn = connect(settings.storage.db_path)
+            conn = connect(
+                settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes
+            )
         except (ModelError, StoreError, sqlite3.Error, OSError) as exc:
             return Progress(state="failed", message=f"Indexing couldn't start: {exc}")
         try:

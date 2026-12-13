@@ -20,6 +20,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   final letters, geresh and gershayim, maqaf, numbers, one windows-1255 file and one PDF with
   reversed Hebrew. 28 questions with known answers (`eval/queries/fixture-he.jsonl`): 20 in
   Hebrew and 8 across languages.
+- **Hebrew keyword search** (Phase 5): every word is handled by its script. Hebrew words lose
+  their niqqud, final letters match normal ones, צה"ל and צה״ל agree, and maqaf joins like a
+  hyphen. A word is also indexed without its prefixes (ו ה ב כ ל מ ש, up to 3 letters), so
+  "בית" finds "ובבית"; `search.hebrew_prefixes: none` turns that off. The keyword index is
+  rebuilt once, from the stored text (seconds, no re-embedding). On the Hebrew test questions
+  nDCG@10 rose from 0.834 to 0.862; the English test sets are unchanged.
 
 ### Fixed
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read

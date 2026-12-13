@@ -430,3 +430,22 @@ def test_app_writes_its_errors_to_the_crash_log(
     written = (indexed / "data" / "crash.log").read_text(encoding="utf-8")
     assert "Tray failed for %s" in written
     assert "a private value" not in written
+
+
+# --- one app per per-user folder ------------------------------------------------------------------
+
+
+def test_one_folder_has_one_lock_and_message_however_it_is_written(tmp_path: Path) -> None:
+    folder = tmp_path / "home"
+    folder.mkdir()
+
+    same = desktop.instance_names(tmp_path / "sub" / ".." / "home")
+
+    assert desktop.instance_names(folder) == same
+    lock, message = same
+    assert lock.startswith("DeepSearch.App.") and message.startswith("DeepSearch.Open.")
+    assert lock.removeprefix("DeepSearch.App.") == message.removeprefix("DeepSearch.Open.")
+
+
+def test_another_folder_has_its_own_lock_and_message(tmp_path: Path) -> None:
+    assert desktop.instance_names(tmp_path / "a") != desktop.instance_names(tmp_path / "b")

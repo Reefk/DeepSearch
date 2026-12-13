@@ -13,13 +13,16 @@ Every show and hide goes through :class:`WindowController`, so it always knows w
 window is visible: the shortcut toggles, and the page asks to hide (Esc, a click elsewhere).
 """
 
+import hashlib
 import logging
+import os
 import socket
 import sys
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 import uvicorn
@@ -30,6 +33,7 @@ from deepsearch.api.app import create_app
 from deepsearch.api.library import Library
 from deepsearch.api.security import new_token
 from deepsearch.api.service import SearchService
+from deepsearch.core import paths
 from deepsearch.core.config import Settings
 from deepsearch.desktop.hotkey import Hotkey
 from deepsearch.models.embedder import Embedder
@@ -37,9 +41,17 @@ from deepsearch.models.embedder import Embedder
 log = logging.getLogger(__name__)
 
 APP_NAME = "DeepSearch"
-LOCK_NAME = f"{APP_NAME}.App"
-OPEN_MESSAGE = f"{APP_NAME}.Open"
-"""The message a second start sends the running app: open your window."""
+
+
+def instance_names(app_folder: Path) -> tuple[str, str]:
+    """The names of the app's lock and of the message a second start sends it ("open your
+    window"), for one per-user folder: one app runs per folder (owner, 2026-12-13), so an app on
+    another folder, like the Windows smoke test's, neither blocks nor opens the user's app."""
+    folder = os.path.normcase(str(app_folder.resolve()))
+    tag = hashlib.sha256(folder.encode("utf-8")).hexdigest()[:16]
+    return f"{APP_NAME}.App.{tag}", f"{APP_NAME}.Open.{tag}"
+
+
 STOP_TIMEOUT = 60.0
 """Seconds Quit waits for a run in progress to save its last file."""
 BACKGROUND = "#faf9f5"
@@ -206,11 +218,12 @@ def open_running() -> bool:
         return False
     from deepsearch.desktop import winapi
 
-    lock = winapi.single_instance(LOCK_NAME)
+    lock_name, open_message = instance_names(paths.app_dir())
+    lock = winapi.single_instance(lock_name)
     if lock is not None:
         lock.release()  # nobody runs it; ``run`` takes the lock for good
         return False
-    winapi.open_running(OPEN_MESSAGE)
+    winapi.open_running(open_message)
     return True
 
 
@@ -234,9 +247,10 @@ def run(
 
     from deepsearch.desktop import winapi
 
-    lock = winapi.single_instance(LOCK_NAME)
+    lock_name, open_message = instance_names(paths.app_dir())
+    lock = winapi.single_instance(lock_name)
     if lock is None:  # started in the moment since `open_running` looked
-        winapi.open_running(OPEN_MESSAGE)
+        winapi.open_running(open_message)
         raise AppError(
             f"DeepSearch is already running. Press {hotkey.label} or click its tray icon."
         )
@@ -310,7 +324,7 @@ def _run_window(
         on_hotkey=controller.toggle,
         on_open=controller.show,
         on_quit=controller.quit,
-        open_message=OPEN_MESSAGE,
+        open_message=instance_names(paths.app_dir())[1],
     )
 
     def started() -> None:

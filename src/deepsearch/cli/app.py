@@ -450,6 +450,61 @@ def doctor() -> None:
         raise typer.Exit(1)
 
 
+@app.command()
+def purge(
+    models: Annotated[
+        bool, typer.Option("--models", help="Also delete DeepSearch's downloaded models.")
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; delete.")] = False,
+) -> None:
+    """Delete what DeepSearch made: the index and the crash log (and with --models, its models),
+    to start again from zero. Never your own files; config.yaml and the desktop icon stay. Lists
+    what it will delete and asks first."""
+    from deepsearch.cli import purge as purging
+    from deepsearch.store.run_lock import RunLockedError, run_lock
+
+    out, err = _consoles()
+    settings = _settings(err, old_index_hint=False)
+    db_path = settings.storage.db_path
+    running = (
+        "DeepSearch is running: quit it from its tray icon (or stop `deepsearch serve`) first."
+    )
+    if find_service(db_path) is not None:
+        _fail(err, running)
+    if db_path.is_file():
+        try:
+            with run_lock(db_path):
+                pass  # free: no indexing run is using the index
+        except RunLockedError:
+            _fail(err, f"An indexing run is using the index. {running}")
+    items = purging.index_items(settings, paths.app_dir())
+    if models:
+        items += purging.model_items()
+    if not items:
+        _print(out, [Text("Nothing to delete: DeepSearch has no index or models here.")])
+        return
+    lines = [Text("This deletes:")]
+    for item in items:
+        what = f"the model {item.model} ({item.path})" if item.model else str(item.path)
+        lines.append(Text(f"  {what}  {_megabytes(item.size)}"))
+    lines.append(
+        Text("Your own files are never touched; config.yaml and the desktop icon stay.", "dim")
+    )
+    _print(out, lines)
+    if not yes and not typer.confirm("Delete these?", default=False):
+        _print(out, [Text("Nothing was deleted.")])
+        return
+    try:
+        freed = purging.delete(items)
+    except OSError as exc:
+        _fail(err, f"Couldn't delete everything ({exc}). Is DeepSearch still running?")
+    _print(out, [Text(f"Deleted. {_megabytes(freed)} freed.", style="green")])
+
+
+def _megabytes(size: int) -> str:
+    return f"{size / 1e6:,.1f} MB"
+
+
 def _consoles() -> tuple[Console, Console]:
     """stdout for results, stderr for progress and errors. Made per command, so they write to the
     streams of the moment (tests swap them)."""

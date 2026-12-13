@@ -66,20 +66,24 @@ def move_index(old_db: Path, old_vectors: Path, new_db: Path, new_vectors: Path)
         shutil.move(old_vectors, new_vectors)
 
 
-def delete_index_files(db_path: Path, vectors_path: Path) -> list[Path]:
-    """Delete an index: the database with its side files, the vector index and the indexing
-    lock file. Never anything else. Returns the files deleted. Every connection to the database
-    must be closed first; on Windows an open file can't be deleted (``PermissionError``), and the
-    database goes first, so a refusal leaves the index whole."""
-    candidates = [
+def index_files(db_path: Path, vectors_path: Path) -> list[Path]:
+    """Every file an index is made of, the database first (whether it exists or not)."""
+    return [
         db_path,
         db_path.with_name(db_path.name + WAL_SUFFIX),
         db_path.with_name(db_path.name + SHM_SUFFIX),
         vectors_path,
         lock_path(db_path),
     ]
+
+
+def delete_index_files(db_path: Path, vectors_path: Path) -> list[Path]:
+    """Delete an index: the database with its side files, the vector index and the indexing
+    lock file. Never anything else. Returns the files deleted. Every connection to the database
+    must be closed first; on Windows an open file can't be deleted (``PermissionError``), and the
+    database goes first, so a refusal leaves the index whole."""
     deleted: list[Path] = []
-    for path in candidates:
+    for path in index_files(db_path, vectors_path):
         if path.exists():
             path.unlink()
             deleted.append(path)

@@ -762,8 +762,9 @@ ADR-019; on 2026-12-13, `deepsearch search` uses a running service on the same i
 takes 1.9 s instead of 16 s, and `--no-service` skips it). Task 4, the search page, is done
 (2026-12-13). Task 5, the desktop app (window, tray, Ctrl+Shift+Space), is done (2026-12-13),
 with a cream restyle and "Show in folder" asked for by the owner. Task 6 (settings, folders,
-background index run) is done (2026-12-13). Next is task 7 (`purge`, `doctor`, crash log) and
-task 8 (Playwright, CI `e2e-ui`, v0.4.0).
+background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`, crash log;
+2026-12-13), with a desktop icon and a start banner asked for by the owner. Next is task 8
+(Playwright, CI `e2e-ui`, v0.4.0).
 
 **Tasks**
 - [x] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
@@ -821,14 +822,26 @@ task 8 (Playwright, CI `e2e-ui`, v0.4.0).
   with a `.bak` copy. Indexing runs in the background inside the service (its own thread and
   database connection), and a lock file keeps two runs off one index. Progress in the footer and
   in `/api/status`.
-- [ ] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,
+- [x] `deepsearch purge`: deletes everything the index created (database, vector index, thumbnails,
   caches), never the user's files. Downloaded models are kept (they take minutes to download
   again) unless asked with `--models`.
-- [ ] `deepsearch doctor` (from the Kensaku review, 2026-12-07): checks the config, that the model is
+  **Done 2026-12-13:** deletes the index files, the crash log and a stale `service.json`;
+  `config.yaml` and the desktop icon stay (owner's choice). Lists what goes with sizes and asks
+  (`--yes` skips). Refuses while the app, the service or an indexing run uses the index.
+  `--models` deletes only the registry's models from the shared Hugging Face cache.
+- [x] `deepsearch doctor` (from the Kensaku review, 2026-12-07): checks the config, that the model is
   downloaded, that SQLite has FTS5, the database's own check (`PRAGMA integrity_check`), that the
   database and the vector index agree (a read-only version of the repair at the start of each run),
   and free disk space. Plus a **crash log**: a local file with the error trace only, never file
   contents or query text (tested).
+  **Done 2026-12-13:** `cli/doctor.py`, ~2 s on the owner's index. `crash.log` (`core/crash_log.py`)
+  for `app` and `serve`: crashes on any thread and logged errors, 1 MB cap. An entry has the
+  message template, the error type and where it happened; the error's message is left out, since
+  it can hold a file name (owner's decision).
+- [x] **Desktop icon and start banner** (owner, 2026-12-13): `deepsearch desktop-icon` puts an
+  icon on the Desktop and in the Start menu (`pythonw`, no console; made through `IShellLinkW`,
+  because `WScript.Shell` fails on paths outside the PC's code page). Starting the app again opens
+  its window. A Windows notification says it runs (`desktop.start_banner`).
 - [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it

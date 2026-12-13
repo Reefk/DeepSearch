@@ -20,6 +20,11 @@ Phase 4: desktop app and local service (in progress).
 - `deepsearch desktop-icon` (Windows): a DeepSearch icon on the Desktop and in the Start menu that
   starts the desktop app with no console window. Starting the app again (the icon, or
   `deepsearch app`) now opens the running app's window instead of only saying it already runs.
+- **`deepsearch purge`**: deletes the index, the crash log and a stale `service.json`, after
+  listing them with their sizes and asking (`--yes` skips). Never the user's files;
+  `config.yaml` and the desktop icon stay. `--models` also deletes DeepSearch's own models from
+  the Hugging Face cache, never another program's. Refuses while DeepSearch or an indexing run
+  uses the index.
 - **`deepsearch doctor`**: checks the settings, that the model is downloaded, that SQLite has
   FTS5, the database's integrity, that the database and the vector index agree (read-only; the
   next run repairs a mismatch), free disk space and the crash log. Each line says ok, warning,

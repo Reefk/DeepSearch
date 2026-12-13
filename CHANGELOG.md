@@ -5,7 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
-Phase 4: desktop app and local service (in progress).
+
+## [0.4.0] - 2026-12-13
+Phase 4: desktop app and local service. A search window opens from anywhere with
+Ctrl+Shift+Space (2.6-10.8 ms from the keys to the window) or from a Desktop icon, backed by a
+local service that keeps the model loaded: a warm search takes p50 60.5 ms, p95 94.6 ms end to
+end on the private test set. Settings and indexing work from the window; `doctor`, `purge` and a
+crash log with no data in it look after the install.
 
 ### Changed
 - **The index lives in a per-user folder** (ADR-020): `%LOCALAPPDATA%\DeepSearch` on Windows,
@@ -15,15 +21,18 @@ Phase 4: desktop app and local service (in progress).
   counts from that file's folder.
 - An index from before v0.4.0 in `data/` is reported, and moved only by the new
   `deepsearch move-index` (it never overwrites an index).
+- **The search page's look:** cream background, soft borders, a terracotta accent, and a serif
+  for the text you read (snippets and passages); a warm dark theme to match. The preview's buttons
+  come before the passage, so they don't scroll away.
 
 ### Added
-- `deepsearch desktop-icon` (Windows): a DeepSearch icon on the Desktop and in the Start menu that
+- `deepsearch desktop-icon` (Windows, ADR-022): a DeepSearch icon on the Desktop and in the Start menu that
   starts the desktop app with no console window. Starting the app again (the icon, or
   `deepsearch app`) now opens the running app's window instead of only saying it already runs.
-- **One desktop app per data folder**: the app's lock and its "open your window" message are
+- **One desktop app per data folder** (ADR-022): the app's lock and its "open your window" message are
   named after the per-user folder, so an app on another folder (like the Windows smoke test)
   neither blocks nor opens yours.
-- **`deepsearch purge`**: deletes the index, the crash log and a stale `service.json`, after
+- **`deepsearch purge`** (ADR-021): deletes the index, the crash log and a stale `service.json`, after
   listing them with their sizes and asking (`--yes` skips). Never the user's files;
   `config.yaml` and the desktop icon stay. `--models` also deletes DeepSearch's own models from
   the Hugging Face cache, never another program's. Refuses while DeepSearch or an indexing run
@@ -32,7 +41,7 @@ Phase 4: desktop app and local service (in progress).
   FTS5, the database's integrity, that the database and the vector index agree (read-only; the
   next run repairs a mismatch), free disk space and the crash log. Each line says ok, warning,
   problem or skipped, with how to fix it; the command fails if a check finds a problem.
-- **Crash log**: the desktop app and `deepsearch serve` write crashes and logged errors to
+- **Crash log** (ADR-021): the desktop app and `deepsearch serve` write crashes and logged errors to
   `crash.log` in the per-user folder (capped at 1 MB, one older copy). An entry holds only the
   time, the message template, the error's type and where in the code it happened: never the
   error's message or any value, which can hold a file name or a search (tested).
@@ -85,16 +94,16 @@ Phase 4: desktop app and local service (in progress).
   Settings). Two index runs on one index never overlap: a second `deepsearch index` while the app
   indexes stops with a plain message.
 - **check-private** pre-commit hook: nothing private reaches git (see CLAUDE.md).
-
-### Changed
-- **The search page's look:** cream background, soft borders, a terracotta accent, and a serif
-  for the text you read (snippets and passages); a warm dark theme to match. The preview's buttons
-  come before the passage, so they don't scroll away.
+- **Tests:** the search page in a real browser (Playwright's Chromium, 9 tests, CI job `e2e-ui`
+  with screenshots and traces on failure); a Windows smoke test of the real desktop app (window,
+  shortcut, service); every API flow over a real socket with httpx.
 
 ### Fixed
 - **Fusion:** a file missing from a list where every value is equal (one result, say a name that
   matches one file) no longer gets the same credit as the files the list found. Private set
   nDCG@10 0.857 -> 0.874 (file names 0.781 -> 0.828, codes 0.763 -> 0.803); CI set unchanged.
+- **Linux:** a port just released by a stopped service (TIME_WAIT) no longer looks taken, so the
+  app can restart at once.
 
 ## [0.3.0] - 2026-12-12
 Phase 3: hybrid search. Meaning, keyword and file-name search, combined. On the private test
@@ -344,7 +353,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0

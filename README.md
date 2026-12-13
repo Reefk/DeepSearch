@@ -10,10 +10,9 @@ computer, with no cloud and no paid APIs.
 *The search page today, on the synthetic test corpus. File-name matches come first, then the
 best matches by meaning and by words. The preview shows the passage.*
 
-> 🚧 **Early development.** [v0.3.0](CHANGELOG.md) (Phase 3) searches documents (TXT, Markdown,
-> Word, PDF) offline, by meaning, by exact words and by file name, and measures its own quality.
-> Phase 4 (in progress) adds the local service, the search page and the desktop app shown here.
-> English first; Hebrew search arrives in Phase 5
+> 🚧 **Early development.** [v0.4.0](CHANGELOG.md) (Phase 4) searches documents (TXT, Markdown,
+> Word, PDF) offline, by meaning, by exact words and by file name, from the desktop window shown
+> here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. English first; Hebrew search arrives in Phase 5
 > ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
 
 **Contents:** [What it does](#what-it-does-today) · [How it works](#how-it-works) ·
@@ -143,6 +142,8 @@ uv run python -m deepsearch compact                  # give freed space back to 
 uv run python -m deepsearch serve                    # keep the model loaded: searches take ~60 ms
 uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
 uv run python -m deepsearch desktop-icon             # Windows: a DeepSearch icon on the Desktop and in Start
+uv run python -m deepsearch doctor                   # check the setup: settings, model, index, disk space
+uv run python -m deepsearch purge                    # delete the index to start again (asks first)
 ```
 
 **Search.** `search` combines three searches by default: by meaning (the embedding model), by
@@ -159,7 +160,17 @@ Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
 
 **Desktop app.** On Windows, `deepsearch app` runs it all as a desktop app: it waits in the tray,
 and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
-milliseconds; Esc or a click elsewhere hides it again.
+milliseconds; Esc or a click elsewhere hides it again. `deepsearch desktop-icon` puts an icon on
+the Desktop and in the Start menu that starts it with no console window; clicking it while the
+app runs opens the window, and a notification says when it has started
+([ADR-022](docs/adr/ADR-022-desktop-app-start.md)).
+
+**Looking after it.** `deepsearch doctor` checks the settings, the model, the database's health,
+that the index's parts agree, and free disk space, and says how to fix what it finds.
+`deepsearch purge` deletes the index (and with `--models` DeepSearch's models) to start from zero;
+your files and `config.yaml` stay. The app and the service keep a `crash.log` that records where
+something broke, never what you searched or a file's name
+([ADR-021](docs/adr/ADR-021-crash-log-and-purge.md)).
 
 **Settings.** The gear at the bottom right of the window (or the page) chooses the folders to
 search and the folders inside them to skip, updates or stops the index, and deletes it. Indexing
@@ -216,7 +227,7 @@ with no answer), and ten ways of searching were compared on one index
 Storing chunk text compressed shrank the owner's index from 22.8 to 14.9 MB with no change in
 snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 
-### Phase 4 so far (unreleased)
+### Phase 4 (v0.4.0)
 - Warm search through the local service, end to end over localhost: **p50 60.5 ms, p95 94.6 ms**
   (target p50 ≤ 100 ms).
 - From Ctrl+Shift+Space to a visible, focused window: **2.6-10.8 ms** (target < 300 ms).
@@ -234,14 +245,14 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"]
     end
-    subgraph now["🚧 Now"]
-        P4["4 · Desktop app<br>+ local service"]
+    subgraph now["⏭ Next up"]
+        P5["5 · Hebrew +<br>cross-lingual"]
     end
     subgraph next["⬜ Next"]
         direction TB
-        P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Image search"] --> P7["7 · Incremental<br>indexing"] --> P8["8 · Reranker"]
+        P6["6 · Image search"] --> P7["7 · Incremental<br>indexing"] --> P8["8 · Reranker"]
     end
     subgraph later["⬜ Later"]
         direction TB
@@ -255,8 +266,8 @@ flowchart LR
 | 0 | Infrastructure | repo, CI on Ubuntu + Windows, English test corpus | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `index` + `search` by meaning | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
 | 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
-| 3 | Hybrid search | BM25 + file names + fusion | ✅ |
-| 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | 🚧 |
+| 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
+| 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ⬜ |
 | 6 | Image search | a text query finds photos; thumbnails | ⬜ |
 | 7 | Incremental indexing | a watcher keeps the index up to date by itself | ⬜ |

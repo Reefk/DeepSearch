@@ -64,7 +64,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ |
-| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | 🚧 |
+| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ v0.4.0 |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ⬜ |
 | 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
 | 7 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
@@ -748,6 +748,8 @@ under it as you type, and Enter opens the file at the right page. Everything els
 **Owner's decisions at the start (2026-12-12):**
 - Plan and order approved. New dependencies: fastapi, uvicorn, jinja2, pywebview (with its MIT
   parts), and htmx 2.x vendored. For tests only: playwright, pytest-playwright and httpx.
+  (pytest-playwright was left out at task 8: it pulls in text-unidecode, offered under the GPL,
+  which the license check refuses. Our own fixtures in `tests/e2e_ui/conftest.py` replace it.)
 - The global shortcut is **Ctrl+Shift+Space**, configurable. Ctrl+Alt+Space is already taken on
   the owner's PC.
 - The index and config move to a **per-user folder**.
@@ -763,8 +765,9 @@ takes 1.9 s instead of 16 s, and `--no-service` skips it). Task 4, the search pa
 (2026-12-13). Task 5, the desktop app (window, tray, Ctrl+Shift+Space), is done (2026-12-13),
 with a cream restyle and "Show in folder" asked for by the owner. Task 6 (settings, folders,
 background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`, crash log;
-2026-12-13), with a desktop icon and a start banner asked for by the owner. Next is task 8
-(Playwright, CI `e2e-ui`, v0.4.0).
+2026-12-13), with a desktop icon and a start banner asked for by the owner. Task 8 is done
+(2026-12-13): Playwright tests of the page, the CI `e2e-ui` job, a Windows smoke test, and every
+API flow over a real socket. **Phase 4 is closed: v0.4.0, 2026-12-13.**
 
 **Tasks**
 - [x] **Desktop window:** the technology is chosen at the start of this phase (ADR-015). First
@@ -876,12 +879,14 @@ background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`,
 - Unit: schema validation, path traversal protection, the token and `Host` checks.
 - Integration: `TestClient` for every endpoint, with and without the token.
 - **E2E (Playwright):** open the page, search, correct first result, highlighted snippet, clicking a
-  result opens the preview, and filtering by type.
-- E2E API: a real server running in the background, with httpx against every flow.
-- Windows smoke test: the desktop window starts and the shortcut is registered.
+  result opens the preview, and filtering by type. Done: `tests/e2e_ui/test_search_page.py`, 9 tests.
+- E2E API: a real server running in the background, with httpx against every flow. Done:
+  `tests/e2e/test_api_flows.py`.
+- Windows smoke test: the desktop window starts and the shortcut is registered. Done:
+  `tests/e2e/test_desktop_smoke.py` (runs in the `check (windows-latest)` job).
 
 **CI:** an `e2e-ui` job that installs Playwright browsers and saves screenshots and traces as artifacts
-when a test fails.
+when a test fails. Done (Linux only, owner's choice; the browser is cached).
 
 **Definition of Done:** a full demo in the desktop window, Playwright green, `v0.4.0`, and a screenshot
 in the README.

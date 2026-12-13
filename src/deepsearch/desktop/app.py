@@ -499,10 +499,12 @@ def _place(screens: Any, width: int, height: int) -> tuple[int | None, int | Non
 
 
 def _window_handle(window: Any, timeout: float = 10.0) -> int:
-    """The native window's handle (``HWND``), once pywebview has made the form."""
-    deadline = time.monotonic() + timeout
-    while getattr(window, "native", None) is None:
-        if time.monotonic() > deadline:
-            return 0
-        time.sleep(0.01)
+    """The native window's handle (``HWND``), once pywebview has made the form.
+
+    It waits for ``before_show``, which pywebview sets after the form is built. Not for
+    ``window.native``: pywebview sets that early in the form's constructor, before the form has
+    made its handle, and reading ``Handle`` then makes WinForms create it on this thread while
+    the GUI thread creates it too, a deadlock (1 start in ~35; caught on CI, 2026-12-13)."""
+    if not window.events.before_show.wait(timeout):
+        return 0
     return int(window.native.Handle.ToInt64())

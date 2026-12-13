@@ -6,9 +6,12 @@ tests/integration/test_desktop.py (Windows only)."""
 import logging
 import struct
 import sys
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -218,6 +221,48 @@ def test_before_the_window_exists_nothing_happens() -> None:
     controller.quit()
 
     assert not controller.visible
+
+
+# --- the window's handle ------------------------------------------------------------------
+
+
+class Form:
+    """pywebview's form while its constructor runs: no handle yet. Reading ``Handle`` from
+    another thread then would make WinForms create it there too (a deadlock in the real app)."""
+
+    def __init__(self) -> None:
+        self.built = False
+
+    @property
+    def Handle(self) -> Any:  # noqa: N802 - the .NET name
+        assert self.built, "Handle read before the form was built"
+        return SimpleNamespace(ToInt64=lambda: 4242)
+
+
+def pywebview_window(form: Form) -> Any:
+    return SimpleNamespace(native=form, events=SimpleNamespace(before_show=threading.Event()))
+
+
+def test_the_handle_is_read_only_once_the_form_is_built() -> None:
+    form = Form()
+    window = pywebview_window(form)  # ``native`` is set early, as pywebview does
+    handles: list[int] = []
+    reader = threading.Thread(target=lambda: handles.append(desktop._window_handle(window, 5)))  # pyright: ignore[reportPrivateUsage]
+    reader.start()
+    time.sleep(0.05)
+    assert handles == []  # still waiting, without touching Handle
+
+    form.built = True
+    window.events.before_show.set()
+    reader.join(5)
+
+    assert handles == [4242]
+
+
+def test_no_handle_if_the_form_never_comes() -> None:
+    window = pywebview_window(Form())
+
+    assert desktop._window_handle(window, 0.01) == 0  # pyright: ignore[reportPrivateUsage]
 
 
 # --- with a taskbar button (desktop.taskbar) ------------------------------------------------

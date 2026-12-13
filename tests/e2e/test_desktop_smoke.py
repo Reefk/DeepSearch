@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from deepsearch.core import crash_log
+
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the desktop app is Windows-only")
 
 TITLE = "DeepSearch"
@@ -70,16 +72,31 @@ def shortcut_is_free(hotkey: str) -> bool:
 class App:
     process: subprocess.Popen[bytes]
     port: int
+    home: Path
     lines: list[str] = field(default_factory=list[str])
     started: threading.Event = field(default_factory=threading.Event)
+
+    def report(self) -> str:
+        """What the app printed, whether it still runs, and its crash log: errors after the
+        start (say, the tray failing) go only to the log, as from the desktop icon."""
+        code = self.process.poll()
+        parts = [
+            "\n".join(self.lines) or "no output",
+            "the app is still running" if code is None else f"the app ended with code {code}",
+        ]
+        log = self.home / crash_log.CRASH_LOG_NAME
+        if log.exists():
+            parts.append(f"{log.name}:\n{log.read_text(encoding='utf-8')}")
+        return "\n".join(parts)
 
 
 @pytest.fixture
 def app(tmp_path: Path) -> Iterator[App]:
     port = free_port()
+    home = tmp_path / "home"
     env = {
         **{k: v for k, v in os.environ.items() if not k.startswith("DEEPSEARCH_")},
-        "DEEPSEARCH_HOME": str(tmp_path / "home"),
+        "DEEPSEARCH_HOME": str(home),
         "DEEPSEARCH_SEARCH__MODE": "lexical",
         "DEEPSEARCH_DESKTOP__HOTKEY": TEST_HOTKEY,
         "DEEPSEARCH_DESKTOP__START_BANNER": "false",
@@ -94,7 +111,7 @@ def app(tmp_path: Path) -> Iterator[App]:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    app = App(process, port)
+    app = App(process, port, home)
 
     def read() -> None:
         assert process.stdout is not None
@@ -118,13 +135,13 @@ def app(tmp_path: Path) -> Iterator[App]:
 def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -> None:
     before = visible_windows(TITLE)
 
-    assert app.started.wait(START_TIMEOUT), "\n".join(app.lines) or "no output"
+    assert app.started.wait(START_TIMEOUT), app.report()
 
     assert not shortcut_is_free(TEST_HOTKEY), "the app didn't register its shortcut"
     deadline = time.monotonic() + 15
     while not visible_windows(TITLE) - before and time.monotonic() < deadline:
         time.sleep(0.2)
-    assert visible_windows(TITLE) - before, "the window didn't show"
+    assert visible_windows(TITLE) - before, f"the window didn't show\n{app.report()}"
     with urllib.request.urlopen(f"http://127.0.0.1:{app.port}/healthz", timeout=5) as answer:
         assert answer.status == 200
-    assert app.process.poll() is None, "\n".join(app.lines)  # still running
+    assert app.process.poll() is None, app.report()  # still running

@@ -930,7 +930,10 @@ language finds documents in the other.
 - [x] **`text/hebrew.py`** — a `HebrewNormalizer` behind the Phase 3 `Normalizer` interface (done
   2026-12-13 as option A, `search.hebrew_prefixes: rules`, the default; `none` for the ablation.
   Fixture-he nDCG@10 0.834 → 0.862, R@10 0.962 → 1.000; private English set unchanged at 0.874;
-  keyword index +11%, 2.84 → 3.14 MB on 472 files. Option B, a model, is measured next):
+  keyword index +11%, 2.84 → 3.14 MB on 472 files. Option B, `model` (DictaBERT-lex lemmas), built
+  and measured 2026-12-13 on 64 private Hebrew questions (drafts by Claude, partly edited by the
+  owner): none 0.725, A 0.747, B 0.754 nDCG@10; B costs 740 MB, 2x query time and ~6.5 min to
+  rebuild the keyword index on 472 files. Owner to choose; final record in ADR-007):
   - Strip niqqud and cantillation marks (U+0591–U+05C7). SQLite's `remove_diacritics` does **not** do
     this (see the Phase 0 characterization test in `tests/unit/test_sqlite_fts5.py`).
   - Normalize final letters, Hebrew maqaf, geresh and gershayim.

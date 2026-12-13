@@ -42,5 +42,11 @@ def get_normalizer(lang: str | None, prefixes: PrefixMode = DEFAULT_PREFIX_MODE)
     the keyword index records the mode it was built with, and searches it with the same one.
     """
     if prefixes not in _NORMALIZERS:
-        _NORMALIZERS[prefixes] = HebrewNormalizer(prefixes)
+        if prefixes == "model":
+            # Option B: a model, loaded (and on first use downloaded) only when asked for.
+            from deepsearch.models.hebrew_lemmas import DictaLemmatizer
+
+            _NORMALIZERS[prefixes] = HebrewNormalizer(prefixes, DictaLemmatizer.load())
+        else:
+            _NORMALIZERS[prefixes] = HebrewNormalizer(prefixes)
     return _NORMALIZERS[prefixes]

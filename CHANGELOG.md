@@ -29,6 +29,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Language of each file and chunk** (Phase 5): `he`, `en` or `mixed`, from the share of Hebrew
   letters, instead of "en" for everything. Used for statistics and the per-language scores;
   search results don't change. Files get it when they are next indexed.
+- **Option B for Hebrew keyword search, for measuring only**: `search.hebrew_prefixes: model`
+  adds each Hebrew word's base form from the DictaBERT-lex model (CC BY 4.0, about 740 MB,
+  downloaded on first use). The default stays `rules` (option A).
 
 ### Fixed
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read

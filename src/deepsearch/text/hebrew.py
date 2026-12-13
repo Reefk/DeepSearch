@@ -29,17 +29,21 @@ Hebrew rules:
      :data:`MIN_STEM` letters left). All variants go into the index; the whole word is always
      kept, so an exact match still counts most. Words in :data:`NOT_PREFIXED` keep only their
      whole form.
+   * ``model`` (option B, measured against A): the word, plus its base form (lemma) as a model
+     reads it in context (:class:`Lemmatizer`, e.g. DictaBERT-lex in
+     :mod:`deepsearch.models.hebrew_lemmas`). The lemma drops prefixes and also endings
+     ("ובבתים" → "בית").
 
 A one-letter Hebrew word is dropped: it can only be a prefix cut off by a hyphen ("ה-API").
 """
 
 import re
-from collections.abc import Iterable
-from typing import Literal, get_args
+from collections.abc import Iterable, Sequence
+from typing import Literal, Protocol, get_args
 
 from deepsearch.text.english import EnglishNormalizer
 
-PrefixMode = Literal["none", "rules"]
+PrefixMode = Literal["none", "rules", "model"]
 """How Hebrew prefixes are handled; see the module docstring."""
 PREFIX_MODES: tuple[str, ...] = get_args(PrefixMode)
 DEFAULT_PREFIX_MODE: PrefixMode = "rules"
@@ -54,6 +58,14 @@ _HEBREW_MARKS = str.maketrans({"־": "-", "׳": "'", "״": '"'})
 # A geresh or gershayim between two Hebrew letters, or a geresh after one (ג'ירפה, צה"ל, ז').
 _IN_WORD_MARK = re.compile("(?<=[א-ת])(?:['\"](?=[א-ת])|'(?![א-ת]))")
 _HEBREW_WORD = re.compile("[א-ת]+")
+
+
+class Lemmatizer(Protocol):
+    """Finds each word's base form in context (mode ``model``)."""
+
+    def lemmas(self, words: Sequence[str]) -> list[str | None]:
+        """One lemma per word (``None`` where there is none), in the same order."""
+        ...
 
 
 def _prefixes() -> frozenset[str]:
@@ -131,10 +143,15 @@ class HebrewNormalizer:
 
     lang = "he"
 
-    def __init__(self, prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> None:
+    def __init__(
+        self, prefixes: PrefixMode = DEFAULT_PREFIX_MODE, lemmatizer: Lemmatizer | None = None
+    ) -> None:
         if prefixes not in PREFIX_MODES:
             raise ValueError(f"Unknown Hebrew prefix mode {prefixes!r}; use one of {PREFIX_MODES}")
+        if (prefixes == "model") != (lemmatizer is not None):
+            raise ValueError("Prefix mode 'model', and only it, needs a lemmatizer")
         self.prefixes: PrefixMode = prefixes
+        self._lemmatizer = lemmatizer
         self._english = EnglishNormalizer()
 
     def normalize(self, text: str) -> str:
@@ -143,10 +160,28 @@ class HebrewNormalizer:
 
     def terms(self, text: str) -> list[str]:
         """The words for the keyword index, in order. A Hebrew word is followed by its prefix
-        variants (mode ``rules``); every other word is as :class:`EnglishNormalizer` gives it."""
-        return list(self._expand(self._english.terms(self.normalize(text))))
+        variants (mode ``rules``) or its lemmas (mode ``model``); every other word is as
+        :class:`EnglishNormalizer` gives it."""
+        normalized = self.normalize(text)
+        lemmas = self._lemmas(text) if self._lemmatizer is not None else {}
+        return list(self._expand(self._english.terms(normalized), lemmas))
 
-    def _expand(self, words: Iterable[str]) -> Iterable[str]:
+    def _lemmas(self, text: str) -> dict[str, set[str]]:
+        """Each Hebrew word of ``text`` (folded) with its lemmas there (folded, other than it).
+        The model reads the words with their final letters, as they are written."""
+        assert self._lemmatizer is not None
+        cleaned = _IN_WORD_MARK.sub("", self._english.normalize(text).translate(_HEBREW_MARKS))
+        words = _HEBREW_WORD.findall(cleaned)
+        found: dict[str, set[str]] = {}
+        for word, lemma in zip(words, self._lemmatizer.lemmas(words), strict=True):
+            if lemma is None:
+                continue
+            word, lemma = fold(word), fold(lemma)
+            if lemma != word and len(lemma) > 1 and is_hebrew(lemma):
+                found.setdefault(word, set()).add(lemma)
+        return found
+
+    def _expand(self, words: Iterable[str], lemmas: dict[str, set[str]]) -> Iterable[str]:
         for word in words:
             if not is_hebrew(word):
                 yield word
@@ -154,3 +189,5 @@ class HebrewNormalizer:
                 yield word
                 if self.prefixes == "rules":
                     yield from prefix_variants(word)
+                elif self.prefixes == "model":
+                    yield from sorted(lemmas.get(word, ()))

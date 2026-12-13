@@ -288,8 +288,10 @@ class SearchSettings(_Section):
     """For z-score and linear fusion: the name list's weight (0.3, from the Phase 3 ablation)."""
     hebrew_prefixes: PrefixMode = DEFAULT_PREFIX_MODE
     """Keyword search, Hebrew words: ``rules`` also indexes each word without its prefixes
-    (ו ה ב כ ל מ ש, so "בית" finds "ובבית"); ``none`` keeps words whole (Phase 5). Changing it
-    rebuilds the keyword index from the stored text (seconds, no model)."""
+    (ו ה ב כ ל מ ש, so "בית" finds "ובבית"); ``none`` keeps words whole; ``model`` adds each
+    word's base form from the DictaBERT-lex model (about 740 MB, downloaded on first use; Phase 5
+    ablation). Changing it rebuilds the keyword index from the stored text (seconds with rules or
+    none, no embedding model)."""
 
 
 class Settings(_Section):

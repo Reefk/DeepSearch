@@ -2,11 +2,13 @@
 checks (idempotence, niqqud robustness, no crash on any text)."""
 
 import unicodedata
+from collections.abc import Sequence
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from deepsearch.models.hebrew_lemmas import pick_lemma
 from deepsearch.text.hebrew import (
     MAX_PREFIX,
     MIN_STEM,
@@ -163,3 +165,56 @@ def test_every_variant_is_a_tail_of_the_word(word: str) -> None:
         assert folded.endswith(stem)
         assert len(stem) >= MIN_STEM
         assert folded[: len(folded) - len(stem)] in PREFIXES
+
+
+# ---------------------------------------------------------------- lemmas (option B)
+
+
+class FakeLemmatizer:
+    """A lemma table instead of a model; records what it was asked."""
+
+    def __init__(self, table: dict[str, str]) -> None:
+        self.table = table
+        self.asked: list[list[str]] = []
+
+    def lemmas(self, words: Sequence[str]) -> list[str | None]:
+        self.asked.append(list(words))
+        return [self.table.get(word) for word in words]
+
+
+def test_model_mode_adds_each_words_lemma() -> None:
+    lemmatizer = FakeLemmatizer({"ובבתים": "בית", "הלכתי": "הלך"})
+    normalizer = HebrewNormalizer("model", lemmatizer)
+
+    assert normalizer.terms("ובבתים הלכתי invoice") == ["ובבתימ", "בית", "הלכתי", "הלכ", "invoice"]
+    # The model reads the words as written: final letters kept, niqqud and English left out.
+    assert lemmatizer.asked == [["ובבתים", "הלכתי"]]
+
+
+def test_a_query_finds_a_text_through_their_shared_lemma() -> None:
+    lemmatizer = FakeLemmatizer({"ובבתים": "בית", "הבית": "בית"})
+    normalizer = HebrewNormalizer("model", lemmatizer)
+    assert set(normalizer.terms("הבית")) & set(normalizer.terms("ובבתים")) == {"בית"}
+
+
+def test_model_mode_and_only_it_needs_a_lemmatizer() -> None:
+    with pytest.raises(ValueError, match="lemmatizer"):
+        HebrewNormalizer("model")
+    with pytest.raises(ValueError, match="lemmatizer"):
+        HebrewNormalizer("rules", FakeLemmatizer({}))
+
+
+@pytest.mark.parametrize(
+    ("word", "candidates", "expected"),
+    [
+        ("בשנת", ["שנה", "שנת"], "שנה"),
+        ("לימודיו", ["[BLANK]", "לימוד"], "לימוד"),  # special answers are skipped
+        ("קישון", ["[BLANK]", "##ון", "ספר"], None),  # nothing related: no lemma
+        ("ספרים", ["ספר"], "ספר"),
+        ("אוהב", ["אהב"], "אהב"),  # one strong letter each is enough when that is all there is
+    ],
+)
+def test_the_lemma_is_the_first_candidate_sharing_strong_letters(
+    word: str, candidates: list[str], expected: str | None
+) -> None:
+    assert pick_lemma(word, candidates) == expected

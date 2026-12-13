@@ -342,8 +342,12 @@ def run(
         )
     import webview  # here, not at the top: it loads .NET, which only this command needs
 
-    from deepsearch.desktop import winapi
+    from deepsearch.desktop import shortcut, winapi
 
+    try:  # before any window: the taskbar then shows DeepSearch's icon, not Python's
+        winapi.set_app_id(shortcut.APP_ID)
+    except OSError:
+        log.warning("Windows refused the app's ID; the taskbar may show Python's icon")
     lock_name, open_message = instance_names(paths.app_dir())
     lock = winapi.single_instance(lock_name)
     if lock is None:  # started in the moment since `open_running` looked

@@ -2,7 +2,10 @@
 Unicode calls (ctypes, no extra library):
 
 - the folders come from ``SHGetKnownFolderPath`` (the Desktop may be moved, e.g. by OneDrive);
-- a shortcut is made by the Shell's ``IShellLinkW`` COM object and saved by its ``IPersistFile``.
+- a shortcut is made by the Shell's ``IShellLinkW`` COM object and saved by its ``IPersistFile``;
+  its app ID (``System.AppUserModel.ID``) is set through its ``IPropertyStore``. With the same ID
+  as the running app, the taskbar shows the app under the shortcut's name and icon, not under
+  the program that runs it (``pythonw.exe``).
 
 Why not the simpler ``WScript.Shell`` (from PowerShell or VBScript): it saves a shortcut only if
 its path fits the PC's code page, so a folder named in another alphabet (Greek on a Hebrew PC,
@@ -42,6 +45,9 @@ KNOWN_FOLDERS = {
 CLSID_SHELL_LINK = "{00021401-0000-0000-C000-000000000046}"
 IID_SHELL_LINK_W = "{000214F9-0000-0000-C000-000000000046}"
 IID_PERSIST_FILE = "{0000010B-0000-0000-C000-000000000046}"
+IID_PROPERTY_STORE = "{886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}"
+PKEY_APP_USER_MODEL_ID = ("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}", 5)  # System.AppUserModel.ID
+VT_EMPTY, VT_LPWSTR = 0, 31
 
 # Method slots. IUnknown: 0 QueryInterface, 2 Release.
 QUERY_INTERFACE, RELEASE = 0, 2
@@ -50,6 +56,8 @@ GET_PATH, SET_DESCRIPTION, SET_WORKING_DIRECTORY = 3, 7, 9
 GET_ARGUMENTS, SET_ARGUMENTS, GET_ICON_LOCATION, SET_ICON_LOCATION, SET_PATH = 10, 11, 16, 17, 20
 # IPersistFile
 LOAD, SAVE = 5, 6
+# IPropertyStore
+GET_VALUE, SET_VALUE, COMMIT = 5, 6, 7
 
 
 class GUID(ctypes.Structure):
@@ -58,6 +66,23 @@ class GUID(ctypes.Structure):
         ("Data2", wintypes.WORD),
         ("Data3", wintypes.WORD),
         ("Data4", ctypes.c_ubyte * 8),
+    ]
+
+
+class PROPERTYKEY(ctypes.Structure):
+    _fields_ = [("fmtid", GUID), ("pid", wintypes.DWORD)]
+
+
+class PROPVARIANT(ctypes.Structure):
+    """A property value: its type, then a union as wide as two pointers (only a string here)."""
+
+    _fields_ = [
+        ("vt", ctypes.c_ushort),
+        ("reserved1", ctypes.c_ushort),
+        ("reserved2", ctypes.c_ushort),
+        ("reserved3", ctypes.c_ushort),
+        ("pointer", ctypes.c_void_p),
+        ("padding", ctypes.c_void_p),
     ]
 
 
@@ -71,6 +96,7 @@ ole32.CoCreateInstance.argtypes = [
 ]  # fmt: skip
 ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
 ole32.CoTaskMemFree.restype = None
+ole32.PropVariantClear.argtypes = [ctypes.POINTER(PROPVARIANT)]
 shell32.SHGetKnownFolderPath.argtypes = [
     ctypes.POINTER(GUID), wintypes.DWORD, wintypes.HANDLE, ctypes.POINTER(ctypes.c_void_p),
 ]  # fmt: skip
@@ -84,6 +110,7 @@ class LinkInfo:
     arguments: str
     icon: str
     icon_index: int
+    app_id: str = ""
 
 
 def known_folder(name: str) -> Path:
@@ -97,7 +124,14 @@ def known_folder(name: str) -> Path:
 
 
 def save_link(
-    link: Path, *, program: Path, arguments: str, folder: Path, icon: Path, description: str
+    link: Path,
+    *,
+    program: Path,
+    arguments: str,
+    folder: Path,
+    icon: Path,
+    description: str,
+    app_id: str = "",
 ) -> None:
     """Make (or replace) the shortcut ``link``. Raises ``OSError`` if Windows refuses."""
     with _com(), _shell_link() as shell_link:
@@ -106,14 +140,25 @@ def save_link(
         _call(shell_link, SET_WORKING_DIRECTORY, [wintypes.LPCWSTR], str(folder))
         _call(shell_link, SET_ICON_LOCATION, [wintypes.LPCWSTR, ctypes.c_int], str(icon), 0)
         _call(shell_link, SET_DESCRIPTION, [wintypes.LPCWSTR], description)
-        with _persist_file(shell_link) as persist:
+        if app_id:
+            with _interface(shell_link, IID_PROPERTY_STORE) as store:
+                text = ctypes.create_unicode_buffer(app_id)
+                value = PROPVARIANT(vt=VT_LPWSTR, pointer=ctypes.cast(text, ctypes.c_void_p))
+                key = _app_id_key()
+                _call(
+                    store, SET_VALUE,
+                    [ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT)],
+                    ctypes.byref(key), ctypes.byref(value),
+                )  # fmt: skip
+                _call(store, COMMIT, [])
+        with _interface(shell_link, IID_PERSIST_FILE) as persist:
             _call(persist, SAVE, [wintypes.LPCWSTR, wintypes.BOOL], str(link), True)
 
 
 def read_link(link: Path) -> LinkInfo:
-    """What the shortcut ``link`` runs, and its icon."""
+    """What the shortcut ``link`` runs, its icon and its app ID."""
     with _com(), _shell_link() as shell_link:
-        with _persist_file(shell_link) as persist:
+        with _interface(shell_link, IID_PERSIST_FILE) as persist:
             _call(persist, LOAD, [wintypes.LPCWSTR, wintypes.DWORD], str(link), STGM_READ)
         program = ctypes.create_unicode_buffer(MAX_PATH_CHARS)
         _call(
@@ -130,7 +175,19 @@ def read_link(link: Path) -> LinkInfo:
             [wintypes.LPWSTR, ctypes.c_int, ctypes.POINTER(ctypes.c_int)],
             icon, MAX_PATH_CHARS, ctypes.byref(index),
         )  # fmt: skip
-    return LinkInfo(program.value, arguments.value, icon.value, index.value)
+        app_id = ""
+        with _interface(shell_link, IID_PROPERTY_STORE) as store:
+            value = PROPVARIANT()
+            key = _app_id_key()
+            _call(
+                store, GET_VALUE,
+                [ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT)],
+                ctypes.byref(key), ctypes.byref(value),
+            )  # fmt: skip
+            if value.vt == VT_LPWSTR and value.pointer:
+                app_id = ctypes.wstring_at(value.pointer)
+            ole32.PropVariantClear(ctypes.byref(value))
+    return LinkInfo(program.value, arguments.value, icon.value, index.value, app_id)
 
 
 # --- COM plumbing --------------------------------------------------------------------------------
@@ -175,13 +232,19 @@ def _shell_link() -> Iterator[ctypes.c_void_p]:
         _release(pointer)
 
 
+def _app_id_key() -> PROPERTYKEY:
+    fmtid, pid = PKEY_APP_USER_MODEL_ID
+    return PROPERTYKEY(_guid(fmtid), pid)
+
+
 @contextmanager
-def _persist_file(shell_link: ctypes.c_void_p) -> Iterator[ctypes.c_void_p]:
+def _interface(obj: ctypes.c_void_p, iid: str) -> Iterator[ctypes.c_void_p]:
+    """The same object seen through another of its interfaces (``QueryInterface``)."""
     pointer = ctypes.c_void_p()
     _call(
-        shell_link, QUERY_INTERFACE,
+        obj, QUERY_INTERFACE,
         [ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)],
-        ctypes.byref(_guid(IID_PERSIST_FILE)), ctypes.byref(pointer),
+        ctypes.byref(_guid(iid)), ctypes.byref(pointer),
     )  # fmt: skip
     try:
         yield pointer

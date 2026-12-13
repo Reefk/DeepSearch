@@ -6,6 +6,7 @@
   messages, so a thread of its own makes a hidden one and runs its message loop.
 - :func:`single_instance`: a named mutex, so a second ``deepsearch app`` doesn't start, and
   :func:`open_running`, with which it asks the running app to open its window instead.
+- :func:`set_app_id`: the process's own app ID, so the taskbar shows DeepSearch, not Python;
 - :func:`style_window`: a taskbar button or none, rounded corners (Windows 11), and
   :func:`bring_to_front`; :func:`taskbar_has_focus`.
 
@@ -30,6 +31,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 dwmapi = ctypes.WinDLL("dwmapi")
+ole32 = ctypes.WinDLL("ole32")
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(
@@ -155,6 +157,12 @@ def _declare() -> None:
     user32.IsWindowVisible.argtypes = [h]
     user32.IsWindowVisible.restype = wintypes.BOOL
     user32.IsIconic.argtypes = [h]
+    shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [wintypes.LPCWSTR]
+    shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+    shell32.GetCurrentProcessExplicitAppUserModelID.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+    shell32.GetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoTaskMemFree.restype = None
     user32.IsIconic.restype = wintypes.BOOL
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
     user32.CreateIconFromResourceEx.argtypes = [
@@ -395,6 +403,27 @@ def open_running(message_name: str) -> bool:
         return False
     user32.AllowSetForegroundWindow(ASFW_ANY)
     return bool(user32.PostMessageW(HWND_BROADCAST, message, 0, 0))
+
+
+def set_app_id(app_id: str) -> None:
+    """Give this process its own AppUserModelID, before it makes any window. Without one, the
+    taskbar groups the windows under the program that runs them (``pythonw.exe``) and shows its
+    icon; with one, they get the window's icon, or the name and icon of a shortcut with the same
+    ID (``deepsearch desktop-icon`` makes those). Raises ``OSError`` if Windows refuses."""
+    result = shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    if result != 0:
+        raise OSError(f"SetCurrentProcessExplicitAppUserModelID failed: {result:#x}")
+
+
+def app_id() -> str:
+    """This process's AppUserModelID, or ``""`` if it has none."""
+    pointer = ctypes.c_void_p()
+    if shell32.GetCurrentProcessExplicitAppUserModelID(ctypes.byref(pointer)) != 0:
+        return ""
+    try:
+        return ctypes.wstring_at(pointer.value or 0)
+    finally:
+        ole32.CoTaskMemFree(pointer)
 
 
 def style_window(hwnd: int, *, taskbar: bool) -> None:

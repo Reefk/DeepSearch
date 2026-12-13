@@ -21,6 +21,9 @@ ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 """Windows picks the size it needs for the screen's scaling and the view (small to extra large)."""
 APP_ARGUMENTS = "-m deepsearch app"
 DESCRIPTION = "Search your files with DeepSearch"
+APP_ID = "DeepSearch.App"
+"""The app's ID for Windows (AppUserModelID): the running app and its shortcuts share it, so the
+taskbar shows DeepSearch's name and icon instead of Python's."""
 
 
 class ShortcutError(Exception):
@@ -97,6 +100,7 @@ def create_link(link: Path, target: Launch, icon_file: Path) -> Path:
             folder=target.folder,
             icon=icon_file,
             description=DESCRIPTION,
+            app_id=APP_ID,
         )
     except OSError as exc:
         raise ShortcutError(f"Windows couldn't make the shortcut {link}: {exc}") from exc

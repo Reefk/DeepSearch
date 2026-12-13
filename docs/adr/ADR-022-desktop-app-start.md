@@ -46,7 +46,7 @@ and how to open it (`desktop.start_banner`). The lock and the message are per da
 ## Consequences
 - Running from a terminal still shows errors; from the icon they go to the crash log (ADR-021).
 - The notification's header may read "Python", since Windows names it after the program; showing
-  "DeepSearch" needs an AppUserModelID, left for later.
+  "DeepSearch" needs an AppUserModelID, left for later. (Done, see the amendment below.)
 - Two data folders can run two apps at once. That's rare, and each uses its own index.
 - Moving the project or its environment means running `deepsearch desktop-icon` again.
 
@@ -62,4 +62,8 @@ at once (the window is hidden and shown, so the taskbar notices). Details:
   hasn't and the window didn't get the focus back.
 - The user minimizes and restores it from the taskbar too; pywebview reports that on threads
   of its own, out of order, so the app reads the window's real state from Windows each time.
-- Still Python's group on the taskbar (no AppUserModelID yet); pinning it pins Python.
+- The owner saw Python's logo on the button: Windows groups a window under the program that
+  runs it (`pythonw.exe`). So the app sets its own AppUserModelID, `DeepSearch.App`, before it
+  makes any window, and `deepsearch desktop-icon` writes the same ID into the shortcuts
+  (`System.AppUserModel.ID`, through the shortcut's `IPropertyStore`). The taskbar then shows
+  the shortcut's name and icon, and pinning pins DeepSearch.

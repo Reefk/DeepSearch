@@ -11,6 +11,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   taskbar with the running apps, with its own icon. Esc or a click elsewhere minimizes the window
   instead of hiding it, and the button opens it again. `desktop.taskbar` (on by default) or the
   new switch in Settings turns it off, back to a tray-only app; the switch works at once.
+- **DeepSearch's own logo and name on the taskbar**, not Python's: the app and its shortcuts
+  share an app ID (AppUserModelID `DeepSearch.App`), so Windows shows it as an app of its own,
+  and pinning it pins DeepSearch. Run `deepsearch desktop-icon` once to add the ID to existing
+  shortcuts.
 
 ### Fixed
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read

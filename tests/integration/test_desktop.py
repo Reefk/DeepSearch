@@ -4,6 +4,7 @@ message that opens a running app's window, and a real desktop shortcut file. The
 window itself (pywebview) gets the Windows smoke test of Phase 4's last task."""
 
 import socket
+import subprocess
 import sys
 import threading
 import urllib.request
@@ -187,8 +188,42 @@ def test_windows_makes_the_shortcut_whatever_the_folder_is_called(
     link = shortcut.create_link(folder / "DeepSearch.lnk", target, icon_file)
 
     assert shelllink.read_link(link) == shelllink.LinkInfo(
-        str(target.program), "-m deepsearch app", str(icon_file), 0
+        str(target.program), "-m deepsearch app", str(icon_file), 0, shortcut.APP_ID
     )
+
+
+@windows_only
+def test_a_shortcut_without_an_app_id_reads_back_without_one(tmp_path: Path) -> None:
+    assert sys.platform == "win32"
+    from deepsearch.desktop import shelllink
+
+    link = tmp_path / "plain.lnk"
+    shelllink.save_link(
+        link,
+        program=Path(sys.executable),
+        arguments="",
+        folder=tmp_path,
+        icon=Path(sys.executable),
+        description="plain",
+    )
+
+    assert shelllink.read_link(link).app_id == ""
+
+
+@windows_only
+def test_the_app_gets_its_own_id_so_the_taskbar_shows_its_icon() -> None:
+    """A process-wide setting, so in a process of its own."""
+    code = (
+        "from deepsearch.desktop import shortcut, winapi; "
+        "assert winapi.app_id() == ''; "
+        "winapi.set_app_id(shortcut.APP_ID); "
+        "print(winapi.app_id())"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True
+    )
+
+    assert done.stdout.strip() == "DeepSearch.App"
 
 
 @windows_only

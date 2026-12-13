@@ -779,7 +779,7 @@ background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`,
   taskbar button; one app at a time. Tray and shortcut use the Windows API through ctypes, no
   new library. Also (owner, 2026-12-13): a cream, Claude-like look for the page, and **Show in
   folder** on every result (Ctrl+Enter).
-- [ ] **Local service** (FastAPI), which the window talks to:
+- [x] **Local service** (FastAPI), which the window talks to:
   ```
   POST /api/search        {query, filters?, top?, rerank?} → results[]
   GET  /api/files/{id}    → metadata
@@ -795,6 +795,7 @@ background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`,
   indexing progress in `/api/status`. `rerank` waits for Phase 8.
   **Task 6 (2026-12-13):** `GET/POST /api/folders` (and remove, exclude, include), `POST
   /api/index`, `/api/index/stop`, `DELETE /api/index`; `/api/status` has the run's progress.
+  Done; `rerank` moves to Phase 8 (rerankers), as planned.
 - [x] Pydantic models for every request and response, automatic OpenAPI (`api/schemas.py`;
   served at `/api/openapi.json`, behind the token).
 - [x] **Local security:** listen on `127.0.0.1` only, CORS closed, a secret token created at every
@@ -842,7 +843,7 @@ background index run) is done (2026-12-13), and so is task 7 (`purge`, `doctor`,
   icon on the Desktop and in the Start menu (`pythonw`, no console; made through `IShellLinkW`,
   because `WScript.Shell` fails on paths outside the PC's code page). Starting the app again opens
   its window. A Windows notification says it runs (`desktop.start_banner`).
-- [ ] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
+- [x] `deepsearch serve [--port]`: a long-running local service that loads the models once and keeps
   them in memory (a cold start is ~12 s: ~9 s to import torch + ~3 s to load the model). The UI sends
   queries to it, and so does `deepsearch search` when the service is running (owner, 2026-12-06); if it
   isn't, the CLI loads the model itself.

@@ -20,6 +20,10 @@ Phase 4: desktop app and local service (in progress).
 - `deepsearch desktop-icon` (Windows): a DeepSearch icon on the Desktop and in the Start menu that
   starts the desktop app with no console window. Starting the app again (the icon, or
   `deepsearch app`) now opens the running app's window instead of only saying it already runs.
+- **Crash log**: the desktop app and `deepsearch serve` write crashes and logged errors to
+  `crash.log` in the per-user folder (capped at 1 MB, one older copy). An entry holds only the
+  time, the message template, the error's type and where in the code it happened: never the
+  error's message or any value, which can hold a file name or a search (tested).
 - **Start banner**: when the desktop app starts, a Windows notification says it runs and how to
   open it (the shortcut, or the tray icon); a click on it opens the window. `desktop.start_banner:
   false` turns it off.

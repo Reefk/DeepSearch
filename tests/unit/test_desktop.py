@@ -3,6 +3,7 @@ controller (with a fake window), where the window goes, and the `deepsearch app`
 the app itself replaced). The real window, tray and shortcut are in
 tests/integration/test_desktop.py (Windows only)."""
 
+import logging
 import struct
 import sys
 from pathlib import Path
@@ -412,3 +413,20 @@ def test_the_start_banner_points_to_the_tray_when_the_shortcut_is_taken() -> Non
 def test_the_start_banner_is_on_unless_turned_off() -> None:
     assert DesktopSettings().start_banner
     assert not DesktopSettings(start_banner=False).start_banner
+
+
+def test_app_writes_its_errors_to_the_crash_log(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """From the desktop icon there is no console: an error the app logs lands in crash.log."""
+
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        logging.getLogger("deepsearch.desktop").error("Tray failed for %s", "a private value")
+
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    runner.invoke(app, ["app"])
+
+    written = (indexed / "data" / "crash.log").read_text(encoding="utf-8")
+    assert "Tray failed for %s" in written
+    assert "a private value" not in written

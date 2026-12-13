@@ -26,7 +26,7 @@ from deepsearch import __version__
 from deepsearch.api.client import ServiceUnavailableError, find_service
 from deepsearch.api.schemas import MAX_TOP, Result
 from deepsearch.cli import output
-from deepsearch.core import paths
+from deepsearch.core import crash_log, paths
 from deepsearch.core.config import ConfigError, Settings, config_file_for_writing, load_settings
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
@@ -261,6 +261,7 @@ def serve(
     from deepsearch.api.security import new_token
     from deepsearch.api.service import SearchService
 
+    crash_log.install(paths.app_dir())  # it runs for long: keep a record of what breaks
     out, err = _consoles()
     settings = _settings(err)
     chosen = port or settings.service.port
@@ -301,6 +302,7 @@ def desktop_app(
     from deepsearch.desktop import app as desktop
     from deepsearch.desktop.hotkey import HotkeyError, parse_hotkey
 
+    crash_log.install(paths.app_dir())  # from the desktop icon there is no console to show errors
     out, err = _consoles()
     settings = _settings(err)
     try:

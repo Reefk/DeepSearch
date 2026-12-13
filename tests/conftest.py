@@ -5,9 +5,12 @@ Every test gets its level marker from the folder it lives in, so a marker can't 
 A test outside these folders is a collection error instead of being silently skipped by ``-m``.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+from deepsearch.core import crash_log
 
 _TESTS_ROOT = Path(__file__).parent
 _LEVEL_FOLDERS = ("unit", "integration", "e2e", "e2e_ui")
@@ -24,7 +27,12 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _own_app_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+def _own_app_dir(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
     """Every test gets its own per-user folder (ADR-020), so no test can read or write the
-    developer's real index or config in %LOCALAPPDATA%\\DeepSearch."""
+    developer's real index or config in %LOCALAPPDATA%\\DeepSearch. A crash log a command
+    started (``core/crash_log.py``) stops with the test."""
     monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path_factory.mktemp("app_dir")))
+    yield
+    crash_log.uninstall()

@@ -2,21 +2,121 @@
 
 [![CI](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml)
 
-Local, bilingual (Hebrew + English) file search by **content and meaning**.
+Local, bilingual (Hebrew + English) file search by **content and meaning**. It runs on your own
+computer, with no cloud and no paid APIs.
 
-> 🚧 Early development. [v0.3.0](CHANGELOG.md) (Phase 3) searches documents (TXT, Markdown, Word,
-> PDF) from the command line, entirely offline, by meaning, by exact words and by file name, and
-> measures its own quality. Next: Phase 4, a desktop app. English first; Hebrew search arrives in
-> Phase 5 ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
+![DeepSearch search page: the query "budget" shows two files that match by name, then the best matches by meaning and by words, each with its folder and a snippet with the word marked. The preview pane on the right shows the passage of the selected PDF.](docs/images/search-light.png)
+
+*The search page today, on the synthetic test corpus. File-name matches come first, then the
+best matches by meaning and by words. The preview shows the passage.*
+
+> 🚧 **Early development.** [v0.3.0](CHANGELOG.md) (Phase 3) searches documents (TXT, Markdown,
+> Word, PDF) offline, by meaning, by exact words and by file name, and measures its own quality.
+> Phase 4 (in progress) adds the local service, the search page and the desktop app shown here.
+> English first; Hebrew search arrives in Phase 5
+> ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
+
+**Contents:** [What it does](#what-it-does-today) · [How it works](#how-it-works) ·
+[Quick start](#quick-start) · [Measured](#measured-results) · [Roadmap](#roadmap-and-final-goal) ·
+[Privacy](#privacy-and-security) · [Development](#development) · [Credits](#credits)
 
 ## Goals
-- **Hybrid search** — semantic (embeddings) + lexical (BM25). English first, then Hebrew and
+- **Hybrid search**: semantic (embeddings) + lexical (BM25). English first, then Hebrew and
   cross-lingual queries.
-- **Image search by content** — a text query like "a dog running in a field" finds matching photos.
-- **Measured** — every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation table.
-- **Private by design** — everything runs locally; no paid APIs; your files never leave your machine.
+- **Image search by content**: a text query like "a dog running in a field" finds matching photos.
+- **Measured**: every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation
+  table.
+- **Private by design**: everything runs locally; no paid APIs; your files never leave your
+  machine.
 
-## Usage
+## What it does today
+- **Searches by meaning.** "washer stuck full of water" finds `washing-machine-error-codes.txt`,
+  even though the file never says "washer".
+- **Finds exact words and codes.** `INV-2024-11` finds the invoice with that number (BM25
+  keyword search).
+- **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, zips and
+  other files without text are found by name too.
+- **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
+  marked, and which searches found it (`meaning`, `words` or both).
+- **Search page and desktop app.** Names appear as you type and the best matches follow. A
+  preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
+  anywhere.
+- **Keeps the index small and up to date.** A new `index` run only reads new, changed and deleted
+  files. Copies of a file are stored once, and chunk text is compressed.
+
+| Light theme: a code and a file name | Dark theme: search by meaning | File-type filter (PDFs only) |
+|---|---|---|
+| ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-code.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first.](docs/images/search-dark.png) | ![The query "neural network training" with the PDF filter on: lecture PDFs, with the selected lecture's passage in the preview.](docs/images/search-filter.png) |
+
+The page has a warm cream design, with a matching dark theme that follows the system setting.
+
+## How it works
+
+```mermaid
+flowchart TB
+    files[("Your folders<br>TXT · MD · DOCX · PDF")]
+
+    subgraph indexing["1 · Indexing (deepsearch index)"]
+        direction LR
+        scan["Scan<br>ingest/scanner.py"] --> extract["Extract text<br>ingest/extract/"]
+        extract --> chunk["Chunk ~400 tokens<br>text/chunker.py"]
+        chunk --> embed["Embed (meaning)<br>models/onnx.py"]
+        chunk --> words["Normalize words<br>text/normalize.py"]
+        scan --> names["Clean file names<br>text/names.py"]
+    end
+
+    subgraph store["2 · Index (per-user folder)"]
+        direction LR
+        vec[("Vector index<br>store/exact.py")]
+        db[("SQLite: files, chunks (zlib),<br>FTS5 keyword + name indexes")]
+    end
+
+    subgraph search["3 · Hybrid search"]
+        direction LR
+        sem["Meaning<br>search/semantic.py"] --> fuse["Fusion, min-max<br>search/fusion.py"]
+        lex["Words, BM25<br>search/lexical.py"] --> fuse
+        byname["Names, typo-tolerant<br>search/by_name.py"] --> fuse
+    end
+
+    subgraph apps["4 · Ways to search"]
+        direction LR
+        service["Local service<br>FastAPI on 127.0.0.1 + token<br>api/"] --> page["Search page<br>Jinja2 + HTMX, ui/"]
+        page --> window["Desktop window + tray<br>Ctrl+Shift+Space, desktop/"]
+        service --> cli["CLI<br>cli/"]
+    end
+
+    files --> indexing
+    embed --> vec
+    words --> db
+    names --> db
+    vec --> sem
+    db --> lex
+    db --> byname
+    fuse --> service
+```
+
+- **Meaning search.** Each chunk of text becomes a vector (a list of numbers) with a multilingual
+  embedding model ([ADR-005](docs/adr/ADR-005-embedding-model.md): snowflake-arctic-embed-l-v2.0,
+  ONNX Runtime, int8, 512 numbers). A query finds the chunks with the closest vectors. It finds
+  paraphrases, and an English question can find a Hebrew file.
+- **Keyword search (BM25).** The same words, ranked by how rare they are. Codes such as
+  `INV-2024-11` are indexed whole and in parts. SQLite FTS5.
+- **File-name search.** Names and folders by word, plus 3-letter pieces for typos. An exact name
+  match gets a bonus.
+- **Fusion.** The three lists are scaled to 0-1 (min-max) and added with weights, so a file found
+  by several searches rises ([ADR-006](docs/adr/ADR-006-search-mode.md)).
+- **One index, one copy.** Vectors live only in their own file
+  ([ADR-003](docs/adr/ADR-003-vector-index.md)), copies of a file share one set
+  ([ADR-016](docs/adr/ADR-016-shared-duplicates.md)), and chunk text is stored compressed
+  ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
+- **Local only.** The service, the page and the window all run on your computer
+  ([ADR-019](docs/adr/ADR-019-local-service-security.md),
+  [ADR-015](docs/adr/ADR-015-desktop-window.md)).
+
+## Quick start
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12. Commands run as `uv run python -m ...`,
+which also works on Windows with Smart App Control on (it blocks the unsigned launcher `.exe`s).
+
 ```bash
 uv sync
 uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB)
@@ -29,30 +129,40 @@ uv run python -m deepsearch serve                    # keep the model loaded: se
 uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
 ```
 
-`search` combines three searches by default: by meaning (the embedding model), by words (BM25,
-so exact codes like `INV-2024-11` are found) and by file name (typos included, so `budgt` finds
-`budget_2024.xlsx`, and photos or zips are found by name). It lists files best first, each with
-the page or lines of its best passage, a snippet with your words marked, and which searches found
-it. `--mode semantic` or `--mode lexical` runs one kind alone. While `deepsearch serve` runs on
-the same index, `search` asks it instead of loading the model itself (about 2 s for the command
-instead of 16 s); `--no-service` searches without it. `serve` also prints the link to the
-**search page**: file-name matches appear as you type, the best matches follow with snippets,
-and a preview shows the passage. Arrows select, Enter opens, Ctrl+Enter shows the file in its
-folder, Esc clears. On Windows, `deepsearch app` runs it all as a desktop app: it waits in the
-tray, and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a
-few milliseconds; Esc or a click elsewhere hides it again.
-`index` again picks up only new, changed and deleted files; files OneDrive made online-only stay
-searchable, and nothing is downloaded. The index and your `config.yaml` live in a per-user
-folder (`%LOCALAPPDATA%\DeepSearch` on Windows, `~/.local/share/deepsearch` elsewhere), so every
-command finds the same index wherever it runs. A `config.yaml` in the current folder comes first,
-and `storage:` in it moves the index (see `config.yaml.example`). An index from before v0.4.0
-(in `data/`) is moved with `deepsearch move-index`. Files that usually hold secrets (keys, certificates, password
-databases, `.env` and credential files) are never indexed; the list is `index.sensitive`.
-Copies of the same file are embedded once and listed together in the results. Build output of
-code projects is skipped. A long file gets vectors for its first 200 chunks; the rest is kept for
-keyword search. Chunk text is stored compressed.
+**Search.** `search` combines three searches by default: by meaning (the embedding model), by
+words (BM25, so exact codes like `INV-2024-11` are found) and by file name (typos included, so
+`budgt` finds `budget_2024.xlsx`, and photos or zips are found by name). It lists files best
+first, each with the page or lines of its best passage, a snippet with your words marked, and
+which searches found it. `--mode semantic` or `--mode lexical` runs one kind alone.
 
-## Measured (v0.2.0)
+**Service and search page.** While `deepsearch serve` runs on the same index, `search` asks it
+instead of loading the model itself (about 2 s for the command instead of 16 s); `--no-service`
+searches without it. `serve` also prints the link to the **search page**: file-name matches
+appear as you type, the best matches follow with snippets, and a preview shows the passage.
+Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
+
+**Desktop app.** On Windows, `deepsearch app` runs it all as a desktop app: it waits in the tray,
+and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
+milliseconds; Esc or a click elsewhere hides it again.
+
+**Indexing.**
+- `index` again picks up only new, changed and deleted files. Files OneDrive made online-only
+  stay searchable, and nothing is downloaded.
+- The index and your `config.yaml` live in a per-user folder (`%LOCALAPPDATA%\DeepSearch` on
+  Windows, `~/.local/share/deepsearch` elsewhere), so every command finds the same index wherever
+  it runs ([ADR-020](docs/adr/ADR-020-index-location.md)). A `config.yaml` in the current folder
+  comes first, and `storage:` in it moves the index (see `config.yaml.example`). An index from
+  before v0.4.0 (in `data/`) is moved with `deepsearch move-index`.
+- Files that usually hold secrets (keys, certificates, password databases, `.env` and credential
+  files) are never indexed; the list is `index.sensitive`.
+- Copies of the same file are embedded once and listed together in the results. Build output of
+  code projects is skipped.
+- A long file gets vectors for its first 200 chunks; the rest is kept for keyword search. Chunk
+  text is stored compressed.
+
+## Measured results
+
+### v0.2.0: the embedding model
 `deepsearch eval` scores search quality on a set of questions with graded answers (nDCG@10,
 Recall@10, MRR@10, latency) and compares runs; CI fails a change that lowers quality by more than
 2 points. Two sets: a committed English test corpus (100 files, 56 questions) and a private one
@@ -70,7 +180,7 @@ changes, **47 minutes** after them (ONNX Runtime with int8, copies shared, long 
 with an index of 57 MB for 640 MB of files. Details: [ROADMAP.md](ROADMAP.md) Phase 2 and
 [docs/adr/](docs/adr/).
 
-## Measured (v0.3.0: hybrid search)
+### v0.3.0: hybrid search
 The private set grew to 100 questions (exact words, codes, file names, paraphrases, questions
 with no answer), and ten ways of searching were compared on one index
 ([ADR-006](docs/adr/ADR-006-search-mode.md)). nDCG@10:
@@ -85,15 +195,83 @@ with no answer), and ten ways of searching were compared on one index
 Storing chunk text compressed shrank the owner's index from 22.8 to 14.9 MB with no change in
 snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 
-## Evaluate
+### Phase 4 so far (unreleased)
+- Warm search through the local service, end to end over localhost: **p50 60.5 ms, p95 94.6 ms**
+  (target p50 ≤ 100 ms).
+- From Ctrl+Shift+Space to a visible, focused window: **2.6-10.8 ms** (target < 300 ms).
+- A fusion fix raised the private set's nDCG@10 from 0.857 to 0.874 ([CHANGELOG.md](CHANGELOG.md)).
+
+### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
 uv run python -m deepsearch eval compare old.json new.json      # the change in every metric
 ```
 
+## Roadmap and final goal
+
+```mermaid
+flowchart LR
+    subgraph done["✅ Done"]
+        direction TB
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"]
+    end
+    subgraph now["🚧 Now"]
+        P4["4 · Desktop app<br>+ local service"]
+    end
+    subgraph next["⬜ Next"]
+        direction TB
+        P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Image search"] --> P7["7 · Incremental<br>indexing"] --> P8["8 · Reranker"]
+    end
+    subgraph later["⬜ Later"]
+        direction TB
+        P9["9 · Query<br>understanding"] --> P10["10 · OCR"] --> P11["11 · Storage<br>profiles"] --> P12["12 · Polish,<br>v1.0"]
+    end
+    done --> now --> next --> later
+```
+
+| # | Phase | What it adds | Status |
+|---|---|---|---|
+| 0 | Infrastructure | repo, CI on Ubuntu + Windows, English test corpus | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
+| 1 | Semantic core | `index` + `search` by meaning | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
+| 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
+| 3 | Hybrid search | BM25 + file names + fusion | ✅ |
+| 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | 🚧 |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ⬜ |
+| 6 | Image search | a text query finds photos; thumbnails | ⬜ |
+| 7 | Incremental indexing | a watcher keeps the index up to date by itself | ⬜ |
+| 8 | Reranker | a second model re-orders the top results; its gain measured | ⬜ |
+| 9 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
+| 10 | OCR (optional) | text from scanned PDFs and images | ⬜ |
+| 11 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
+| 12 | Polish & release | demo, performance, v1.0 | ⬜ |
+
+**Where it is going.** The final product is one search box for all your files: a question in
+Hebrew or English finds documents in either language, and photos by what they show. Each step is
+measured before it becomes the default.
+
+![Concept, not a working feature: a Hebrew query for a rental contract finds a Hebrew PDF by name, an English lease summary by meaning, a Hebrew meeting summary with marked words, and a photo. A striped banner reads "CONCEPT — planned for Phase 5+ (not working yet)".](docs/images/concept-phase5.png)
+
+*⚠️ **Concept: planned for Phase 5+, not working yet.** A mock page made from the real page's
+styles, with invented names and text. It shows a Hebrew query that finds Hebrew and English files
+and a photo (Phase 6) in one list.*
+
+## Privacy and security
+- **Local only.** No cloud and no paid APIs. The model is downloaded once; after that,
+  `index` and `search` never use the network.
+- **The service listens on 127.0.0.1 only**, never on the network. A new secret token is made at
+  every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
+  rebinding ([ADR-019](docs/adr/ADR-019-local-service-security.md)).
+- **Files are opened only inside the indexed folders.** Requests name files by id, never by path.
+  Previews come from the stored text, so a preview never opens the file (and never downloads an
+  online-only OneDrive file).
+- **No file contents or query text in logs.** Request lines aren't logged, since a URL can hold a
+  query.
+- **Secret files are never indexed** (keys, certificates, password databases, `.env` files).
+
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
-pytest · GitHub Actions (Ubuntu + Windows) · planned for the app: FastAPI + Jinja2 + HTMX, Playwright
+FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) · pytest ·
+GitHub Actions (Ubuntu + Windows) · Playwright planned for the UI tests
 
 ## Development
 Requires [uv](https://docs.astral.sh/uv/). Tools run through `python -m`, which also works on
@@ -110,6 +288,14 @@ Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (deci
 [docs/design/model-choices.md](docs/design/model-choices.md) (models and architecture) ·
 [CHANGELOG.md](CHANGELOG.md)
 
+Key decisions: [ADR-001](docs/adr/ADR-001-english-first.md) English first ·
+[ADR-003](docs/adr/ADR-003-vector-index.md) vector index ·
+[ADR-004](docs/adr/ADR-004-chunking.md) chunking ·
+[ADR-005](docs/adr/ADR-005-embedding-model.md) embedding model ·
+[ADR-006](docs/adr/ADR-006-search-mode.md) hybrid search ·
+[ADR-015](docs/adr/ADR-015-desktop-window.md) desktop window ·
+[ADR-019](docs/adr/ADR-019-local-service-security.md) local service security
+
 ## Credits
 Inspired by [Mesa](https://github.com/biantsh/mesa) (MIT) — ideas such as hybrid search and per-category
 score normalization. No Mesa code is used; DeepSearch is written from scratch.
@@ -117,6 +303,8 @@ score normalization. No Mesa code is used; DeepSearch is written from scratch.
 Some plans also borrow ideas from [Kensaku](https://github.com/yjid/kensaku) (MIT), e.g. measuring
 exact search against HNSW at desktop scale, never indexing files that hold secrets, a fast
 file-name tier, and look-alike matching for OCR errors. No Kensaku code is used.
+
+Screenshots use the synthetic test corpus in `tests/fixtures/corpus/` (made-up content).
 
 ## License
 [MIT](LICENSE). Third-party dependencies and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

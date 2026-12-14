@@ -1017,6 +1017,12 @@ language finds documents in the other.
   - **Made-up names in the vectors, checked (2026-12-14):** a paragraph's file name
     (`04149 (20682)`) is embedded in front of its text. Leaving it out showed no gain: on 100
     questions and 1,000 paragraphs, hybrid NDCG@20 0.734 -> 0.724 [-0.030, +0.009]. Kept as it is.
+  - **1,024 numbers per vector against 512 (2026-12-14):** the same run with full-length vectors
+    (`eval/configs/kolzchut-arctic-onnx-int8-1024.yaml`; indexing about 2 h 25 min). NDCG@20:
+    hybrid 0.340 -> 0.344, +0.004 [+0.001, +0.007]; meaning only 0.340 -> 0.347, +0.008
+    [+0.004, +0.011]. The gain is real but very small, and hybrid's nDCG@10, Recall@5 and
+    Recall@10 don't change measurably. The vector file doubles (17.4 -> 34.5 MB here; 375 -> 742 MB
+    per GB of plain text, ADR-011). The default stays 512.
 - [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
   screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
   Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to

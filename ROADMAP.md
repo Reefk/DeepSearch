@@ -53,10 +53,10 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
 | Storage | SQLite (WAL mode, FTS5) and a vector index: exact search by default, HNSW optional (ADR-003) |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
-| Models | `sentence-transformers`, `llama-cpp-python` (Phase 11); weights pinned by revision, offline after the first download |
-| Server & UI | FastAPI, Jinja2 + HTMX (no Node build) |
+| Models | ONNX Runtime by default, `sentence-transformers` (PyTorch) optional (ADR-005); `llama-cpp-python` planned (Phase 11); weights pinned by revision, offline after the first download |
+| Server & UI | FastAPI, Jinja2 + HTMX (no Node build), `pywebview` (desktop window) |
 | E2E tests | Playwright (Python), httpx |
-| CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval |
+| CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval, Kol-Zchut benchmark before a release |
 
 ## Phase map
 
@@ -65,8 +65,8 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
 | 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
 | 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
-| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ |
-| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ v0.4.0 |
+| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
+| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | 🚧 |
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ⬜ |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ⬜ |
@@ -1043,12 +1043,16 @@ language finds documents in the other.
   compared metrics. ADR-007 re-checked: on the small Hebrew sets no prefix gap is provable; on
   Kol-Zchut, prefix rules give keyword search +0.020 nDCG@10 [+0.014, +0.027] and hybrid +0.004
   [+0.000, +0.007], so the decision stands. Kol-Zchut hybrid vs meaning-only: +0.002, noise.
-- [ ] **Docs accuracy pass** (owner, 2026-12-14, from the external review): README, ROADMAP and CHANGELOG
+- [x] **Docs accuracy pass** (owner, 2026-12-14, from the external review): README, ROADMAP and CHANGELOG
   agree. Known mismatches: README says Hebrew search "arrives in Phase 5" although Hebrew keyword
   search and the reversed-PDF fix already work; the Stack line says Playwright is "planned" although
   `tests/e2e_ui/` exists; the README phase table showed Phase 5 as not started while ROADMAP said
   in progress (fixed in the reorder); Phase 3 has no version link in ROADMAP. Each feature is
   labelled done / partial / planned.
+  Done 2026-12-14: all of the above fixed. README has a feature status table, the Phase 5 numbers
+  so far, and a caption that says which part of the concept image works. Also found and fixed:
+  the Stack here still named PyTorch as the model engine (ONNX Runtime since v0.2.0). File paths,
+  links, question counts and release versions were checked against the repository.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for Hebrew normalization: idempotence, niqqud robustness

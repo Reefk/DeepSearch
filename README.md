@@ -12,8 +12,9 @@ best matches by meaning and by words. The preview shows the passage.*
 
 > 🚧 **Early development.** [v0.4.0](CHANGELOG.md) (Phase 4) searches documents (TXT, Markdown,
 > Word, PDF) offline, by meaning, by exact words and by file name, from the desktop window shown
-> here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. English first; Hebrew search arrives in Phase 5
-> ([ADR-001](docs/adr/ADR-001-english-first.md)). See [ROADMAP.md](ROADMAP.md).
+> here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. Phase 5, Hebrew and
+> cross-language search, is in progress: most of it already works on `main` and will be released
+> as v0.5.0. See [what works today](#feature-status) and [ROADMAP.md](ROADMAP.md).
 
 **Contents:** [What it does](#what-it-does-today) · [How it works](#how-it-works) ·
 [Quick start](#quick-start) · [Measured](#measured-results) · [Roadmap](#roadmap-and-final-goal) ·
@@ -31,13 +32,14 @@ a local search by meaning, fast, and not only by the exact name.
   no account, and no file leaves the computer. It works offline.
 - **Fast.** Results appear as you type, a warm search takes about 60 ms, and
   **Ctrl+Shift+Space** opens the search window from anywhere.
-- **English first.** Hebrew and cross-language search are on the [roadmap](#roadmap-and-final-goal)
-  (Phase 5).
+- **Hebrew and English.** Built for English first ([ADR-001](docs/adr/ADR-001-english-first.md));
+  Hebrew and cross-language search are being finished and measured now (Phase 5).
 
 ## Goals
-- **Hybrid search**: semantic (embeddings) + lexical (BM25). English first, then Hebrew and
-  cross-lingual queries.
-- **Image search by content**: a text query like "a dog running in a field" finds matching photos.
+- **Hybrid search**: semantic (embeddings) + lexical (BM25), in English, in Hebrew and across the
+  two languages.
+- **Image search by content** (planned, Phase 10): a text query like "a dog running in a field"
+  finds matching photos.
 - **Measured**: every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation
   table.
 - **Private by design**: everything runs locally; no paid APIs; your files never leave your
@@ -52,6 +54,9 @@ a local search by meaning, fast, and not only by the exact name.
   other files without text are found by name too.
 - **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
   marked, and which searches found it (`meaning`, `words` or both).
+- **Searches in Hebrew** (on `main`, in v0.5.0). "בית" also finds "ובבית", with or without niqqud;
+  Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
+  in the other.
 - **Search page and desktop app.** Names appear as you type and the best matches follow. A
   preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
@@ -64,6 +69,18 @@ a local search by meaning, fast, and not only by the exact name.
 
 The page has a warm cream design, with a matching dark theme that follows the system setting.
 
+### Feature status
+| Feature | Status |
+|---|---|
+| Search by meaning, by words and by file name, combined | ✅ done (v0.3.0) |
+| Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
+| Hebrew: keyword search, backwards PDFs, right-to-left display | 🚧 works on `main`, release v0.5.0 |
+| Cross-language search (Hebrew ↔ English) | 🚧 works on `main`, still being measured (Phase 5) |
+| Keeping the index up to date | 🚧 partial: when you run an update; by itself in Phase 6 |
+| "No results found" when nothing matches | ⬜ planned (Phase 7) |
+| An installer that needs no Python | ⬜ planned (Phase 9) |
+| Photos by what they show; text inside scans | ⬜ planned (Phases 10 and 12); photos are found by name today |
+
 ## How it works
 
 ```mermaid
@@ -75,7 +92,7 @@ flowchart TB
         scan["Scan<br>ingest/scanner.py"] --> extract["Extract text<br>ingest/extract/"]
         extract --> chunk["Chunk ~400 tokens<br>text/chunker.py"]
         chunk --> embed["Embed (meaning)<br>models/onnx.py"]
-        chunk --> words["Normalize words<br>text/normalize.py"]
+        chunk --> words["Normalize words, en + he<br>text/normalize.py"]
         scan --> names["Clean file names<br>text/names.py"]
     end
 
@@ -114,7 +131,8 @@ flowchart TB
   ONNX Runtime, int8, 512 numbers). A query finds the chunks with the closest vectors. It finds
   paraphrases, and an English question can find a Hebrew file.
 - **Keyword search (BM25).** The same words, ranked by how rare they are. Codes such as
-  `INV-2024-11` are indexed whole and in parts. SQLite FTS5.
+  `INV-2024-11` are indexed whole and in parts. Hebrew words are also indexed without their
+  prefixes ([ADR-007](docs/adr/ADR-007-hebrew-keyword-analysis.md)). SQLite FTS5.
 - **File-name search.** Names and folders by word, plus 3-letter pieces for typos. An exact name
   match gets a bonus.
 - **Fusion.** The three lists are scaled to 0-1 (min-max) and added with weights, so a file found
@@ -235,6 +253,15 @@ snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 - From Ctrl+Shift+Space to a visible, focused window: **2.6-10.8 ms** (target < 300 ms).
 - A fusion fix raised the private set's nDCG@10 from 0.857 to 0.874 ([CHANGELOG.md](CHANGELOG.md)).
 
+### Phase 5 so far (Hebrew, on `main`)
+- **Hebrew test files** (28 questions, 8 of them across languages): nDCG@10 from 0.834 to
+  **0.890** with the prefix rules and the PDF repair.
+- **Kol-Zchut**, a public Hebrew benchmark (2,949 questions, 24,486 paragraphs): NDCG@20
+  **0.340**, or **0.345** counting repeated paragraphs once, as the
+  [published results](https://github.com/odedia/hebrew-embedding-benchmark) do. Those are 0.333
+  for nomic-embed-text-v2-moe, 0.371 for Qwen3-Embedding-8B and 0.465 for Nemotron-3-Embed-8B;
+  the last two are far larger models.
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -287,9 +314,9 @@ measured before it becomes the default.
 
 ![Concept, not a working feature: a Hebrew query for a rental contract finds a Hebrew PDF by name, an English lease summary by meaning, a Hebrew meeting summary with marked words, and a photo. A striped banner reads "CONCEPT — planned for Phase 5+ (not working yet)".](docs/images/concept-phase5.png)
 
-*⚠️ **Concept: planned for Phase 5+, not working yet.** A mock page made from the real page's
-styles, with invented names and text. It shows a Hebrew query that finds Hebrew and English files
-and a photo (Phase 10) in one list.*
+*⚠️ **Concept image, not a screenshot:** a mock page made from the real page's styles before Phase 5
+began, with invented names and text. A Hebrew query that finds Hebrew and English files already
+works on `main`; finding a photo by what it shows is planned for Phase 10.*
 
 ## Privacy and security
 - **Local only.** No cloud and no paid APIs. The model is downloaded once; after that,
@@ -307,7 +334,7 @@ and a photo (Phase 10) in one list.*
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
 FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) · pytest ·
-GitHub Actions (Ubuntu + Windows) · Playwright planned for the UI tests
+Playwright (UI tests) · GitHub Actions (Ubuntu + Windows)
 
 ## Development
 Requires [uv](https://docs.astral.sh/uv/). Tools run through `python -m`, which also works on
@@ -316,8 +343,9 @@ Windows with Smart App Control on.
 ```bash
 uv sync
 uv run python -m deepsearch --version
-uv run ruff check . && uv run ruff format --check . && uv run pyright
+uv run ruff check . && uv run ruff format --check . && uv run python -m pyright
 uv run python -m pytest -m "unit or integration or e2e or model"
+uv run python -m pytest -m e2e_ui                    # the search page in a real browser (Playwright)
 ```
 
 Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·
@@ -329,6 +357,7 @@ Key decisions: [ADR-001](docs/adr/ADR-001-english-first.md) English first ·
 [ADR-004](docs/adr/ADR-004-chunking.md) chunking ·
 [ADR-005](docs/adr/ADR-005-embedding-model.md) embedding model ·
 [ADR-006](docs/adr/ADR-006-search-mode.md) hybrid search ·
+[ADR-007](docs/adr/ADR-007-hebrew-keyword-analysis.md) Hebrew keyword search ·
 [ADR-015](docs/adr/ADR-015-desktop-window.md) desktop window ·
 [ADR-019](docs/adr/ADR-019-local-service-security.md) local service security
 

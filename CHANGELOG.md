@@ -36,7 +36,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   compared too.
 - **The Kol-Zchut Hebrew benchmark** (Phase 5): `scripts/kolzchut.py` downloads the public
   Kol-Zchut questions and paragraphs (evaluation only; never committed) and prepares them for
-  `deepsearch eval`, so Hebrew search can be compared with published results.
+  `deepsearch eval`, so Hebrew search can be compared with published results. With `--unique` it
+  scores a finished run as if repeated paragraphs were there once, as the published results do.
+  The `kolzchut.yml` workflow runs the benchmark on GitHub, by hand and before each release.
 - **nDCG@20 in `deepsearch eval`** next to the @10 numbers, the measure that public benchmarks
   such as Kol-Zchut publish.
 - **Reversed Hebrew in PDFs is repaired** (Phase 5): some PDF makers store Hebrew lines
@@ -53,6 +55,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   downloaded on first use). The default stays `rules` (option A).
 
 ### Changed
+- **README, ROADMAP and CHANGELOG agree again:** the README has a feature status table (done,
+  partial or planned) and says what already works in Hebrew.
 - **Roadmap reordered after an external review** (Phases 0–5 keep their numbers): incremental
   indexing and reliability (Phase 6), trust and query routing (7, new: a "No results found"
   threshold and per-query-type weights), the reranker as a measured go/no-go (8), and distribution,

@@ -977,15 +977,30 @@ language finds documents in the other.
   - Embedding ~24k paragraphs on CPU is slow, so it runs manually and in the nightly workflow,
     never on push.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
-  - **Code ready 2026-12-14, run pending:** `scripts/kolzchut.py` downloads the two files (Google
+  - **Code ready 2026-12-14:** `scripts/kolzchut.py` downloads the two files (Google
     Drive, linked from the NNLP-IL repositories) and writes one text file per paragraph
     (`corpus/<page>/<row>.txt`) and `queries.jsonl`: 2,949 questions, each answer found by its
     page *and* text (~1,000 texts repeat on many pages); 2 of 3,890 question rows have no
     paragraph. `deepsearch eval` now also reports nDCG@20 (top 20 fetched; the @10 numbers are
     unchanged). Config `eval/configs/kolzchut-arctic-onnx-int8.yaml` (name search off: the file
     names are made up), and `...-semantic.yaml` for meaning-only search, like the published
-    numbers (reuses the index). A 1,000-paragraph slice ran end to end (~7 min); the full set
-    needs ~2.7 h.
+    numbers (reuses the index).
+  - **First full run 2026-12-14** (arctic-l int8, 512-dim vectors, 2,949 questions, 24,486
+    paragraphs; indexing 2 h 43 min on the owner's laptop):
+
+    | Search | NDCG@20 | Recall@1 | Recall@5 | Recall@10 | page NDCG@20 | bpref@20 |
+    |---|---|---|---|---|---|---|
+    | Meaning only | 0.340 | 0.161 | 0.376 | 0.475 | 0.507 | 0.171 |
+    | Hybrid (shipped) | 0.340 | 0.162 | 0.377 | 0.477 | 0.506 | 0.172 |
+
+    Published, meaning only (github.com/odedia/hebrew-embedding-benchmark, 21,142 paragraphs after
+    removing repeated texts): Nemotron-3-Embed-8B 0.465, Qwen3-Embedding-8B 0.371,
+    nomic-embed-text-v2-moe 0.333 NDCG@20 (Recall@1 0.247 / 0.178 / 0.157). The 0.397 for
+    multilingual-e5-base comes from a setup that isn't documented, so it isn't a like-for-like
+    comparison. Keyword search adds nothing here: the questions are reworded, not quoted.
+    bpref is computed with every unmarked paragraph counted as wrong (the set marks only answers),
+    so it is close to Recall@1; nobody publishes it for this set. Open: the nightly workflow run
+    (~3 h of CI per night: owner's call).
 - [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
   screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
   Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to

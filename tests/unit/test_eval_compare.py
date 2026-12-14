@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from deepsearch.eval.compare import CompareError, compare, drops, latency
+from deepsearch.eval.compare import METRICS, CompareError, compare, drops, latency, paired_bootstrap
 
 QUERIES = [{"id": "en-001", "query": "q", "relevant": {"a.txt": 2}}]
 
@@ -47,7 +47,12 @@ def test_every_metric_is_listed_overall_then_per_type() -> None:
         0.85,
         0.05,
     )
-    assert [c.group for c in changes[4::4]] == ["identifier", "keyword", "paraphrase"]
+    per_group = len(METRICS)
+    assert [c.group for c in changes[per_group::per_group]] == [
+        "identifier",
+        "keyword",
+        "paraphrase",
+    ]
     keyword = next(c for c in changes if c.group == "keyword" and c.metric == "ndcg_10")
     assert keyword.delta == pytest.approx(0.1)
     only_in_b = next(c for c in changes if c.group == "identifier" and c.metric == "ndcg_10")
@@ -107,3 +112,83 @@ def test_a_file_that_isnt_a_report_is_refused() -> None:
 
 def test_latency_is_read_from_the_overall_summary() -> None:
     assert latency(run()) == (18.0, 25.0)
+
+
+# --- the paired bootstrap: is a change real? ---
+
+
+def scored_run(ndcgs: list[float], types: list[str] | None = None) -> dict[str, Any]:
+    """A report whose questions have the given nDCG@10 (the other metrics left out)."""
+    types = types or ["paraphrase"] * len(ndcgs)
+    queries = [
+        {
+            "id": f"en-{n:03d}",
+            "query": f"q{n}",
+            "relevant": {"a.txt": 2},
+            "type": kind,
+            "ndcg_10": v,
+        }
+        for n, (v, kind) in enumerate(zip(ndcgs, types, strict=True), start=1)
+    ]
+    mean = round(sum(ndcgs) / len(ndcgs), 4)
+    return {**run(mean), "queries": queries}
+
+
+def overall_ndcg(changes: list[Any]) -> Any:
+    return next(c for c in changes if c.group == "all" and c.metric == "ndcg_10")
+
+
+A_SCORES = [round(0.2 + 0.6 * ((n * 37) % 100) / 100, 4) for n in range(200)]  # spread, fixed
+
+
+def test_a_real_gain_on_every_question_gives_a_range_away_from_zero() -> None:
+    better = [v + 0.1 for v in A_SCORES]
+
+    change = overall_ndcg(compare(scored_run(A_SCORES), scored_run(better)))
+
+    assert change.interval is not None
+    assert change.interval.questions == 200
+    assert change.interval.low > 0
+    assert change.interval.low <= 0.1 <= change.interval.high
+    assert not change.interval.includes_zero
+
+
+def test_ups_and_downs_that_cancel_out_give_a_range_around_zero() -> None:
+    mixed = [v + (0.2 if n % 2 else -0.2) for n, v in enumerate(A_SCORES)]
+
+    change = overall_ndcg(compare(scored_run(A_SCORES), scored_run(mixed)))
+
+    assert change.interval is not None
+    assert change.interval.includes_zero
+    assert change.interval.low < 0 < change.interval.high
+
+
+def test_the_same_seed_gives_the_same_range_and_a_type_uses_only_its_questions() -> None:
+    types = ["keyword"] * 50 + ["paraphrase"] * 150
+    a, b = scored_run(A_SCORES, types), scored_run([v + 0.05 for v in A_SCORES], types)
+
+    first, second = compare(a, b, seed=7), compare(a, b, seed=7)
+
+    assert [c.interval for c in first] == [c.interval for c in second]
+    keyword = next(c for c in first if c.group == "keyword" and c.metric == "ndcg_10")
+    assert keyword.interval is not None and keyword.interval.questions == 50
+
+
+def test_no_change_gives_a_zero_range() -> None:
+    change = overall_ndcg(compare(scored_run(A_SCORES), scored_run(A_SCORES)))
+    assert change.interval is not None
+    assert (change.interval.low, change.interval.high) == (0.0, 0.0)
+
+
+def test_a_metric_missing_from_an_older_report_has_no_range() -> None:
+    """Reports before nDCG@20 existed have no ndcg_20: shown as missing, not an error."""
+    changes = compare(scored_run(A_SCORES), scored_run(A_SCORES))
+    ndcg_20 = next(c for c in changes if c.group == "all" and c.metric == "ndcg_20")
+    assert (ndcg_20.a, ndcg_20.b, ndcg_20.interval) == (None, None, None)
+
+
+def test_the_bootstrap_needs_two_questions() -> None:
+    assert paired_bootstrap([]) is None
+    assert paired_bootstrap([0.3]) is None
+    interval = paired_bootstrap([0.1, 0.3], resamples=1000)
+    assert interval is not None and 0.1 <= interval.low <= interval.high <= 0.3

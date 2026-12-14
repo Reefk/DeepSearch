@@ -344,3 +344,27 @@ def test_stats_count_the_files_kept_by_name_only() -> None:
     assert lines[3] == (
         "Files         3 indexed · 0 waiting · 0 with no text · 0 failed · 3,911 by name only"
     )
+
+
+# --- eval compare ---
+
+
+def test_comparison_shows_the_range_and_flags_a_change_that_may_be_noise() -> None:
+    from deepsearch.eval.compare import Change, Interval
+
+    changes = [
+        Change("all", "ndcg_10", 0.80, 0.85, Interval(0.02, 0.08, 64)),
+        Change("all", "recall_10", 0.90, 0.91, Interval(-0.01, 0.03, 64)),
+        Change("all", "mrr_10", 0.70, 0.70, Interval(0.0, 0.0, 64)),
+    ]
+
+    lines = [line.plain for line in output.comparison(changes, ("a", "b"), ((1, 2), (1, 2)))]
+
+    ndcg, recall, mrr = (
+        next(text for text in lines if label in text)
+        for label in ("nDCG@10", "Recall@10", "MRR@10")
+    )
+    assert ndcg.endswith("+0.050  [+0.020, +0.080]")  # away from 0: no note
+    assert recall.endswith("[-0.010, +0.030]  may be noise")
+    assert mrr.endswith("+0.000  [+0.000, +0.000]")  # no change: nothing to flag
+    assert any("paired bootstrap" in line for line in lines)

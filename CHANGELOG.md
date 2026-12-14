@@ -26,6 +26,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   "בית" finds "ובבית"; `search.hebrew_prefixes: none` turns that off. The keyword index is
   rebuilt once, from the stored text (seconds, no re-embedding). On the Hebrew test questions
   nDCG@10 rose from 0.834 to 0.862; the English test sets are unchanged.
+- **Is a change real? `deepsearch eval compare` shows a 95% range** for every change (paired
+  bootstrap over the questions) and says "may be noise" when the range includes 0. nDCG@20 is
+  compared too.
 - **The Kol-Zchut Hebrew benchmark** (Phase 5): `scripts/kolzchut.py` downloads the public
   Kol-Zchut questions and paragraphs (evaluation only; never committed) and prepares them for
   `deepsearch eval`, so Hebrew search can be compared with published results.

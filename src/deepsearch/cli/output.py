@@ -405,7 +405,14 @@ def comparison(
     def number(value: float | None) -> str:
         return "    -" if value is None else f"{value:.3f}"
 
-    lines = [Text(f"A = {names[0]}   B = {names[1]}", style="bold")]
+    lines = [
+        Text(f"A = {names[0]}   B = {names[1]}", style="bold"),
+        Text(
+            "Change = B - A, with its 95% range from resampling the questions (paired bootstrap). "
+            "A range that includes 0 may be noise.",
+            style="dim",
+        ),
+    ]
     group = ""
     for change in changes:
         if change.group != group:
@@ -414,10 +421,15 @@ def comparison(
         delta = change.delta
         style = "" if delta is None or abs(delta) < 0.0005 else ("green" if delta > 0 else "red")
         shown = "     -" if delta is None else f"{delta:+.3f}"
-        lines.append(
-            Text(f"  {LABELS[change.metric]:<10} {number(change.a)}  ->  {number(change.b)}  ")
-            + Text(shown, style=style)
-        )
+        line = Text(
+            f"  {LABELS[change.metric]:<10} {number(change.a)}  ->  {number(change.b)}  "
+        ) + Text(shown, style=style)
+        if change.interval is not None:
+            low, high = change.interval.low, change.interval.high
+            line += Text(f"  [{low:+.3f}, {high:+.3f}]")
+            if change.interval.includes_zero and delta:
+                line += Text("  may be noise", style="dim")
+        lines.append(line)
     (p50_a, p95_a), (p50_b, p95_b) = latencies
     lines.append(Text(f"Per query: p50 {p50_a} -> {p50_b} ms, p95 {p95_a} -> {p95_b} ms"))
     return lines

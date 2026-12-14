@@ -1020,10 +1020,15 @@ language finds documents in the other.
 - [ ] **Ablation:** Hebrew BM25 with and without prefix splitting (done: ADR-007); each fusion
   method on Hebrew queries. The decisions are recorded in ADR-007. Character 3-grams moved to
   Future additions (owner, 2026-12-14, from the external review): the trigram index is large.
-- [ ] **Paired bootstrap in `deepsearch eval compare`** (owner, 2026-12-14, from the external review): for
+- [x] **Paired bootstrap in `deepsearch eval compare`** (owner, 2026-12-14, from the external review): for
   every metric difference, a 95% confidence interval from resampling the queries (paired, same queries in both runs), and a
   note when the interval includes 0. Acceptance: unit tests on a synthetic pair of runs with a
   known difference; the Phase 5 decisions (ADR-007) re-checked with it.
+  Done 2026-12-14: every change in `eval compare` shows `[low, high]` and "may be noise" when the
+  range includes 0 (10,000 draws, fixed seed; 2.3 s on 2,949 questions); nDCG@20 joins the
+  compared metrics. ADR-007 re-checked: on the small Hebrew sets no prefix gap is provable; on
+  Kol-Zchut, prefix rules give keyword search +0.020 nDCG@10 [+0.014, +0.027] and hybrid +0.004
+  [+0.000, +0.007], so the decision stands. Kol-Zchut hybrid vs meaning-only: +0.002, noise.
 - [ ] **Docs accuracy pass** (owner, 2026-12-14, from the external review): README, ROADMAP and CHANGELOG
   agree. Known mismatches: README says Hebrew search "arrives in Phase 5" although Hebrew keyword
   search and the reversed-PDF fix already work; the Stack line says Playwright is "planned" although

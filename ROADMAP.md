@@ -1031,9 +1031,13 @@ language finds documents in the other.
   to left by themselves, so the CLI prints text as is. Turning lines for display was built,
   showed doubled reversal on screen, and was dropped (owner: the app is the target, not the
   terminal).
-- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting (done: ADR-007); each fusion
-  method on Hebrew queries. The decisions are recorded in ADR-007. Character 3-grams moved to
+- [x] **Ablation:** Hebrew BM25 with and without prefix splitting (done: ADR-007); each fusion
+  method on Hebrew queries (done: ADR-006 amendment). Character 3-grams moved to
   Future additions (owner, 2026-12-14, from the external review): the trigram index is large.
+  Done 2026-12-14: min-max with weight 0.3 stays the default. RRF is clearly worse in Hebrew
+  (Kol-Zchut NDCG@20 0.290 against 0.340). Weight 0.15 gains 0.004 on Kol-Zchut but loses codes;
+  z-score loses file names. Cross-language questions do better with less keyword weight: input
+  for Phase 7's query routing.
 - [x] **Paired bootstrap in `deepsearch eval compare`** (owner, 2026-12-14, from the external review): for
   every metric difference, a 95% confidence interval from resampling the queries (paired, same queries in both runs), and a
   note when the interval includes 0. Acceptance: unit tests on a synthetic pair of runs with a
@@ -1233,6 +1237,10 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   (digits, hyphens, capitals), quoted phrases and natural-language questions, and adjust fusion weights per type. Rules first, no
   classifier. File names need no route (name search already runs separately and is shown first).
   Grow identifier queries beyond the current 13 before tuning, to avoid fitting the set.
+  Measured 2026-12-14 (ADR-006 amendment): cross-language questions are a type of their own. With
+  keyword weight 0.15 instead of 0.3 they go from 0.656 to 0.764 nDCG@10 [+0.031, +0.195] on the
+  private Hebrew set, while codes lose as much. A possible rule to measure: less keyword weight
+  when few of the query's words are in the index.
   Acceptance: per-type nDCG@10 improves for codes with no significant drop (bootstrap) on paraphrase
   or cross-lingual.
 - [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved

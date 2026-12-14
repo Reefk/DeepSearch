@@ -93,3 +93,33 @@ Same index, same settings (private set, 100 questions, nDCG@10): **0.857 -> 0.87
 0.781 -> 0.828, codes 0.763 -> 0.803, keywords 0.912 -> 0.917; paraphrase and cross-lingual
 unchanged. CI set (e5-small): 0.961 -> 0.960 (noise), MRR 0.967 -> 0.977. The default stays the
 same; the ablation's other variants weren't re-run.
+
+## Amendment (2026-12-14, Phase 5): checked on Hebrew questions, the default stays
+Every fusion method was run on three Hebrew question sets, and on the 100 older private questions
+to catch losses elsewhere. The rule was set before the runs: a method replaces the default only if
+its 95% range (paired bootstrap) is fully above 0 on Kol-Zchut or the private Hebrew questions, and
+it loses nothing clearly elsewhere. nDCG@10, except Kol-Zchut, which has no name search:
+
+| Method (keyword and name weight) | Kol-Zchut NDCG@20 | Private Hebrew | Hebrew test files | Private, older 100 |
+|---|---|---|---|---|
+| **Min-max 0.3 (default)** | 0.340 | 0.730 | 0.890 | **0.876** |
+| Min-max 0.15 | 0.344 | 0.743 | 0.898 | 0.869 |
+| Z-score 0.3 | 0.340 | 0.754 | 0.891 | 0.773 |
+| Z-score 0.15 | **0.344** | **0.757** | 0.908 | 0.765 |
+| RRF | 0.290 | 0.612 | 0.725 | 0.853 |
+| Meaning only | 0.340 | 0.731 | **0.909** | 0.733 (2026-12-12) |
+
+Questions: 2,949 / 60 scored / 26 scored / 93 scored.
+
+- **RRF is clearly worse** on every Hebrew set: Kol-Zchut -0.050 [-0.056, -0.043], private Hebrew
+  -0.118 [-0.191, -0.051].
+- **A keyword weight of 0.15 gains a little on Kol-Zchut:** min-max +0.004 [+0.001, +0.007] NDCG@20
+  (at nDCG@10 the range touches 0). But it loses on codes: older questions 0.804 -> 0.729
+  [-0.148, -0.004], private Hebrew 0.875 -> 0.638 (4 questions). So it fails the rule.
+- **Z-score loses file names:** 0.828 -> 0.357 (weight 0.15) and 0.393 (0.3) on the older questions.
+- **Cross-language questions want less keyword weight:** on the private Hebrew set min-max gives
+  0.656 at weight 0.3 and 0.764 at 0.15 [+0.031, +0.195], the same as meaning only; the test files
+  agree (0.729 -> 0.794). The words of a question in one language are mostly noise in the other.
+
+No single weight suits both codes and cross-language questions. That is a case for weights per query
+(Phase 7), not for another fixed weight.

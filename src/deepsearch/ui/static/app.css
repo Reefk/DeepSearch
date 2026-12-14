@@ -295,6 +295,9 @@ kbd {
 
 /* --- in the desktop window: the page is the whole window (no title bar) ---------------------- */
 .in-window .bar { padding-top: 14px; }
+.window-buttons { display: flex; align-items: center; gap: 2px; margin-inline-start: 2px; }
+.window-buttons .icon-button { width: 34px; height: 34px; }
+.window-buttons .icon-button[aria-pressed="true"] { color: var(--accent); }
 
 @media (max-width: 720px) {
   .panes { grid-template-columns: 1fr; }

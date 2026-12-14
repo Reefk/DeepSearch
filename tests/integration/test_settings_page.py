@@ -53,6 +53,12 @@ class FakeWindow:
     def set_taskbar(self, on: bool) -> None:
         self.taskbar = on
 
+    full_screen = False
+
+    def toggle_full_screen(self) -> bool:
+        self.full_screen = not self.full_screen
+        return self.full_screen
+
 
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

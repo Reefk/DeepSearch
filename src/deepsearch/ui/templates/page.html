@@ -28,6 +28,17 @@
       <option value="{{ key }}">{{ label }}</option>
       {% endfor %}
     </select>
+    {% if in_window %}
+    {# The frameless window's own buttons: minimize (as Esc does) and full screen (F11). #}
+    <div class="window-buttons">
+      <button type="button" class="icon-button" hx-post="/ui/window/hide" hx-swap="none"
+              aria-label="{{ 'Minimize' if taskbar else 'Hide to the tray' }}"
+              title="{{ 'Minimize' if taskbar else 'Hide to the tray' }} (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+      {% include "_full_screen_button.html" %}
+    </div>
+    {% endif %}
   </header>
 
   <main class="panes">

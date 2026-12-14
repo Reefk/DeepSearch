@@ -130,6 +130,12 @@ class FakeWindow:
     def restore(self) -> None:
         self.calls.append("restore")
 
+    def maximize(self) -> None:
+        self.calls.append("maximize")
+
+    def toggle_fullscreen(self) -> None:
+        self.calls.append("toggle_fullscreen")
+
     def destroy(self) -> None:
         self.calls.append("destroy")
 
@@ -649,3 +655,48 @@ def test_one_folder_has_one_lock_and_message_however_it_is_written(tmp_path: Pat
 
 def test_another_folder_has_its_own_lock_and_message(tmp_path: Path) -> None:
     assert desktop.instance_names(tmp_path / "a") != desktop.instance_names(tmp_path / "b")
+
+
+# --- full screen (the page's button and F11) ----------------------------------------------------
+
+
+def test_full_screen_switches_on_and_off(
+    controller: desktop.WindowController, window: FakeWindow
+) -> None:
+    assert not controller.full_screen
+
+    assert controller.toggle_full_screen() is True
+    assert controller.full_screen
+    assert controller.toggle_full_screen() is False
+
+    assert window.calls == ["toggle_fullscreen", "toggle_fullscreen"]
+
+
+def test_a_full_screen_window_comes_back_full_screen_after_minimizing(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    """pywebview's restore goes back to the normal size; a full screen window is maximized
+    instead, which for a frameless window covers the whole screen again."""
+    on_taskbar.show()
+    on_taskbar.toggle_full_screen()
+    on_taskbar.hide()
+    on_taskbar.show()
+
+    assert window.calls[-3:] == ["minimize", "maximize", "show"]
+    assert "restore" not in window.calls
+    assert on_taskbar.full_screen
+
+
+def test_a_normal_window_is_restored_after_minimizing(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show()
+    on_taskbar.hide()
+    on_taskbar.show()
+
+    assert window.calls[-3:] == ["minimize", "restore", "show"]
+
+
+def test_full_screen_before_the_window_exists_does_nothing() -> None:
+    controller = desktop.WindowController()
+    assert controller.toggle_full_screen() is False

@@ -2,7 +2,8 @@
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
 // In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
-// another window, a file opened. The app does the hiding (POST /ui/window/hide).
+// another window, a file opened, the minimize button. The app does the hiding (POST
+// /ui/window/hide). F11, like the full screen button, switches the window to full screen and back.
 // Settings (the gear, or at once when no folder is set yet) replace the results while open; Esc
 // closes them. While they're open, a click on another window doesn't hide this one: the user may be
 // copying a folder's path from Explorer.
@@ -112,6 +113,16 @@
       }
     }
   });
+
+  // F11: full screen and back, as the button does (the answer is the button in its new state).
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "F11" || !inWindow) return;
+    event.preventDefault();
+    htmx.ajax("POST", "/ui/window/full-screen", { target: "#full-screen", swap: "outerHTML" });
+  });
+  // The window's buttons don't take the focus: typing goes on in the search box.
+  const windowButtons = document.querySelector(".window-buttons");
+  if (windowButtons) windowButtons.addEventListener("mousedown", (event) => event.preventDefault());
 
   // The window coming back (shortcut, tray): ready to type, the last search selected.
   window.addEventListener("focus", () => {

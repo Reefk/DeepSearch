@@ -417,6 +417,12 @@ class FakeWindow:
     def set_taskbar(self, on: bool) -> None:
         self.taskbar = on
 
+    full_screen = False
+
+    def toggle_full_screen(self) -> bool:
+        self.full_screen = not self.full_screen
+        return self.full_screen
+
 
 def make_window_app(settings: Settings, window: FakeWindow) -> TestClient:
     service = SearchService(settings, FakeEmbedder(64))
@@ -462,4 +468,49 @@ def test_in_a_browser_there_is_no_window_to_hide(browser: TestClient) -> None:
     page = browser.get("/").text
 
     assert "data-window" not in page
+    assert "window-buttons" not in page
+    assert browser.post("/ui/window/full-screen").status_code in (404, 405)
     assert browser.post("/ui/window/hide").status_code in (404, 405)
+
+
+def test_in_the_window_its_buttons_minimize_and_switch_full_screen(settings: Settings) -> None:
+    window = FakeWindow()
+    with make_window_app(settings, window) as client:
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        page = client.get("/").text
+        on = client.post("/ui/window/full-screen")
+        page_in_full_screen = client.get("/").text
+        off = client.post("/ui/window/full-screen")
+
+    assert 'class="window-buttons"' in page
+    assert 'hx-post="/ui/window/hide"' in page and 'title="Minimize (Esc)"' in page
+    assert 'id="full-screen"' in page and 'aria-pressed="false"' in page
+    assert on.status_code == 200
+    assert 'aria-pressed="true"' in on.text and "Exit full screen (F11)" in on.text
+    assert 'aria-pressed="true"' in page_in_full_screen  # a reload shows the real state
+    assert 'aria-pressed="false"' in off.text and not window.full_screen
+
+
+def test_without_a_taskbar_button_the_minimize_button_hides_to_the_tray(
+    settings: Settings,
+) -> None:
+    window = FakeWindow()
+    window.taskbar = False
+    with make_window_app(settings, window) as client:
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        page = client.get("/").text
+
+    assert 'title="Hide to the tray (Esc)"' in page
+
+
+def test_full_screen_needs_the_token_and_this_site(settings: Settings) -> None:
+    window = FakeWindow()
+    with make_window_app(settings, window) as client:
+        assert client.post("/ui/window/full-screen").status_code == 401
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        other_site = client.post(
+            "/ui/window/full-screen", headers={"Origin": "https://evil.example"}
+        )
+
+    assert other_site.status_code == 403
+    assert not window.full_screen

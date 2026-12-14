@@ -12,7 +12,9 @@ How it fits together:
 Every show and hide goes through :class:`WindowController`, so it always knows whether the
 window is visible: the shortcut toggles, and the page asks to hide (Esc, a click elsewhere).
 With a taskbar button (``desktop.taskbar``, on by default) "hide" means minimize, so the button
-stays while the app runs, as with other apps.
+stays while the app runs, as with other apps. The page's buttons minimize the window (as Esc does)
+and switch it to full screen and back (also F11): it then covers the whole screen, taskbar
+included, until switched back, also across hiding and showing.
 """
 
 import hashlib
@@ -75,6 +77,8 @@ class Window(Protocol):
     def hide(self) -> None: ...
     def minimize(self) -> None: ...
     def restore(self) -> None: ...
+    def maximize(self) -> None: ...
+    def toggle_fullscreen(self) -> None: ...
     def destroy(self) -> None: ...
 
 
@@ -101,6 +105,7 @@ class WindowController:
         self._lock = threading.Lock()
         self._visible = False
         self._minimized = False
+        self._full_screen = False
         self._taskbar = taskbar
         self._quitting = False
         self.bring_to_front: Callable[[], None] = lambda: None
@@ -127,13 +132,37 @@ class WindowController:
     def taskbar(self) -> bool:
         return self._taskbar
 
+    @property
+    def full_screen(self) -> bool:
+        return self._full_screen
+
+    def toggle_full_screen(self) -> bool:
+        """Cover the whole screen (taskbar included), or go back to the window's size and place.
+        Returns whether the window is now full screen."""
+        with self._lock:
+            if self._window is None or self._quitting:
+                return self._full_screen
+            self._window.toggle_fullscreen()
+            self._full_screen = not self._full_screen
+            return self._full_screen
+
+    def _unminimize(self) -> None:
+        """Bring a minimized window back as it was. pywebview's ``restore`` always goes back to
+        the normal size, which would end full screen; a frameless window maximized covers the
+        whole screen, as full screen does."""
+        assert self._window is not None
+        if self._full_screen:
+            self._window.maximize()
+        else:
+            self._window.restore()
+        self._minimized = False
+
     def show(self) -> None:
         with self._lock:
             if self._window is None or self._quitting:
                 return
             if self._minimized:
-                self._window.restore()
-                self._minimized = False
+                self._unminimize()
             self._window.show()
             self._visible = True
             self.bring_to_front()
@@ -188,8 +217,7 @@ class WindowController:
             self._taskbar = on
             window, was_visible = self._window, self._visible
             if self._minimized:
-                window.restore()
-                self._minimized = False
+                self._unminimize()
             window.hide()
             self.restyle(on)
             self._visible = False

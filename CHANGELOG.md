@@ -7,6 +7,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
+- **Minimize and full screen buttons** in the desktop app (owner, 2026-12-14): the window has no
+  title bar, so two buttons at the top right of the search bar minimize it (as Esc does) and
+  switch it to full screen and back (also F11). Full screen covers the whole screen, taskbar
+  included, and stays on when the window is hidden and shown again; the next start opens at the
+  normal size. Only in the app, not in a browser tab.
 - **A taskbar button** for the desktop app (owner, 2026-12-13; ADR-022): DeepSearch stays on the
   taskbar with the running apps, with its own icon. Esc or a click elsewhere minimizes the window
   instead of hiding it, and the button opens it again. `desktop.taskbar` (on by default) or the

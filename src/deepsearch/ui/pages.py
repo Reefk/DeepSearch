@@ -13,8 +13,10 @@ searched and skipped, updates or deletes the index, and shows the background run
 goes on). Forms are read from the URL-encoded body by hand, so no form library is needed.
 
 Inside the desktop app (``deepsearch app``) the page also asks the app to hide its window
-(``/ui/window/hide``: Esc on an empty search box, a click on another window, a file opened). That
-route exists only when the app passes its window: a page in a browser has nothing to hide.
+(``/ui/window/hide``: Esc on an empty search box, a click on another window, a file opened, or
+its minimize button) and to switch it to full screen and back (``/ui/window/full-screen``: its
+button or F11). Those routes exist only when the app passes its window: a page in a browser has
+nothing to hide.
 
 The routes answer with HTML pieces, errors included (as a message), because HTMX only swaps in
 successful answers. All user text (names, folders, snippets) is escaped by Jinja2 and marked
@@ -169,6 +171,15 @@ class WindowControl(Protocol):
 
     def set_taskbar(self, on: bool) -> None: ...
 
+    @property
+    def full_screen(self) -> bool:
+        """Whether the window covers the whole screen."""
+        ...
+
+    def toggle_full_screen(self) -> bool:
+        """Switch full screen on or off; whether it is now on."""
+        ...
+
 
 STOP_TIMEOUT = 60.0
 """Seconds to wait for indexing to stop before the index is deleted."""
@@ -194,6 +205,8 @@ def ui_router(
     def shell() -> dict[str, object]:
         return {
             "in_window": window is not None,
+            "full_screen": window is not None and window.full_screen,
+            "taskbar": window is not None and window.taskbar,
             "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
             "has_settings": library is not None,
             "first_run": library is not None and not library.roots,
@@ -294,6 +307,13 @@ def ui_router(
         async def hide_window() -> None:  # pyright: ignore[reportUnusedFunction]
             """Hide the desktop app's window; the app keeps running in the tray."""
             hide()
+
+        toggle_full_screen = window.toggle_full_screen
+
+        @router.post("/ui/window/full-screen")
+        async def full_screen() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+            """Switch the window to full screen or back; the button, showing the new state."""
+            return render("_full_screen_button.html", full_screen=toggle_full_screen())
 
     if library is not None:
         _settings_routes(router, render, service, library, window)

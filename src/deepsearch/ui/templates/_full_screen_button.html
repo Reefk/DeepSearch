@@ -1,0 +1,11 @@
+{# The desktop window's full screen switch; POST answers with this button in its new state. #}
+<button type="button" id="full-screen" class="icon-button" hx-post="/ui/window/full-screen" hx-swap="outerHTML"
+        aria-pressed="{{ 'true' if full_screen else 'false' }}"
+        aria-label="{{ 'Exit full screen' if full_screen else 'Full screen' }}"
+        title="{{ 'Exit full screen' if full_screen else 'Full screen' }} (F11)">
+  {%- if full_screen %}
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+  {%- else %}
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  {%- endif %}
+</button>

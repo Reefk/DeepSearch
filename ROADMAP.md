@@ -978,7 +978,12 @@ language finds documents in the other.
     never on push.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
 - [ ] **UI:** RTL checks for Hebrew and mixed results and snippets.
-- [ ] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255).
+- [x] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255). Done:
+  output into a pipe or a file is UTF-8 (`_utf8_output`, Phase 4, tested). Checked 2026-12-14
+  with screenshots on Windows 11: the classic console and Windows Terminal both show Hebrew right
+  to left by themselves, so the CLI prints text as is. Turning lines for display was built,
+  showed doubled reversal on screen, and was dropped (owner: the app is the target, not the
+  terminal).
 - [ ] **Ablation:** Hebrew BM25 with and without prefix splitting; character 3-grams (FTS5's `trigram`
   tokenizer: no language analysis, tolerates typos, bigger index) vs. language-aware analysis; and each
   fusion method on Hebrew queries. The decisions are recorded in ADR-007.

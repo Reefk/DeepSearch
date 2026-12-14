@@ -1,0 +1,10 @@
+# Kol-Zchut benchmark with arctic's full-size vectors (1,024 numbers, not the shipped 512): does
+# half the size cost anything on thousands of Hebrew questions? Everything else is as in
+# kolzchut-arctic-onnx-int8.yaml, so the two runs can be compared.
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+  dims: 1024
+search:
+  names: false

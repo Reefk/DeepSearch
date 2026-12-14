@@ -980,8 +980,12 @@ language finds documents in the other.
   - The questions are CC BY 4.0, but the paragraphs are **CC BY-NC-SA 2.5**: evaluation only. A
     script downloads them into `data/benchmarks/` (git-ignored); they are never committed or shipped.
     Recorded in `THIRD_PARTY.md`; re-check the license if DeepSearch ever becomes a product.
-  - Embedding ~24k paragraphs on CPU is slow, so it runs manually and in the nightly workflow,
-    never on push.
+  - Embedding ~24k paragraphs on CPU is slow, so on GitHub it runs when started by hand and before
+    each release (`/phase-done`), never on push and not at night (owner, 2026-12-14):
+    `.github/workflows/kolzchut.yml`. The index is cached under a name made from the model, its
+    version, the engine and ONNX file, the vector size and the chunk settings. GitHub deletes
+    caches not used for 7 days, so a run before a release usually indexes again; a run that is out
+    of time saves its index and the next one goes on from there.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
   - **Code ready 2026-12-14:** `scripts/kolzchut.py` downloads the two files (Google
     Drive, linked from the NNLP-IL repositories) and writes one text file per paragraph
@@ -1005,8 +1009,14 @@ language finds documents in the other.
     multilingual-e5-base comes from a setup that isn't documented, so it isn't a like-for-like
     comparison. Keyword search adds nothing here: the questions are reworded, not quoted.
     bpref is computed with every unmarked paragraph counted as wrong (the set marks only answers),
-    so it is close to Recall@1; nobody publishes it for this set. Open: the nightly workflow run
-    (~3 h of CI per night: owner's call).
+    so it is close to Recall@1; nobody publishes it for this set.
+  - **Without repeated paragraphs (2026-12-14):** `scripts/kolzchut.py --unique <report>` scores a
+    finished run as if each text were there once (21,150 paragraphs; the published numbers have
+    21,142), without searching again: copies already share one result (ADR-016). NDCG@20: hybrid
+    0.345, meaning only 0.345.
+  - **Made-up names in the vectors, checked (2026-12-14):** a paragraph's file name
+    (`04149 (20682)`) is embedded in front of its text. Leaving it out showed no gain: on 100
+    questions and 1,000 paragraphs, hybrid NDCG@20 0.734 -> 0.724 [-0.030, +0.009]. Kept as it is.
 - [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
   screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
   Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to

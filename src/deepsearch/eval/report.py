@@ -10,7 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from deepsearch.eval.runner import EvalResult, QueryResult, Summary
+from deepsearch.eval.runner import EvalResult, IndexFacts, QueryResult, Summary
 
 _MISSES_SHOWN = 10
 _NDCG_MISS = 0.5
@@ -35,6 +35,17 @@ def to_json(result: EvalResult) -> str:
 def read_json(path: Path) -> dict[str, Any]:
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return data
+
+
+def load_result(path: Path) -> EvalResult:
+    """A saved JSON report as the result it was written from."""
+    data = read_json(path)
+    for key in ("by_lang", "by_type", "by_author"):
+        data[key] = {name: Summary(**summary) for name, summary in data[key].items()}
+    data["index"] = IndexFacts(**data["index"])
+    data["overall"] = Summary(**data["overall"])
+    data["queries"] = [QueryResult(**query) for query in data["queries"]]
+    return EvalResult(**data)
 
 
 def to_markdown(result: EvalResult) -> str:

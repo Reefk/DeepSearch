@@ -1,0 +1,121 @@
+name: Kol-Zchut benchmark
+
+# The public Hebrew benchmark (ROADMAP Phase 5): 2,949 questions over 24,486 paragraphs. Started by
+# hand from the Actions tab or `gh workflow run kolzchut.yml`, and before each release
+# (/phase-done); never on push or at night: indexing takes hours on a runner.
+#
+# The index is cached under a name made from everything its vectors depend on (model, version,
+# engine file, vector size, chunk settings), so a second run only searches. GitHub deletes caches
+# not used for 7 days. If indexing doesn't finish in time, what was done is saved and the job
+# fails: start it again and it goes on from there.
+#
+# The paragraphs are CC BY-NC-SA 2.5, for evaluation only: the uploaded reports hold the questions
+# (CC BY 4.0), scores and file numbers, never the paragraphs or the index.
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "Configuration in eval/configs/, without .yaml"
+        default: "kolzchut-arctic-onnx-int8"
+
+permissions:
+  contents: read
+
+# Two runs at once would index the same paragraphs twice.
+concurrency: kolzchut
+
+env:
+  DATA: data/benchmarks/kolzchut
+  DEEPSEARCH_CONFIG: eval/configs/${{ inputs.config }}.yaml
+
+jobs:
+  eval:
+    name: eval (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 355 # GitHub stops a job at 360
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13" # keep in step with the local uv
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Name the index
+        id: index
+        run: |
+          key="$(uv run python scripts/kolzchut.py --key "$DEEPSEARCH_CONFIG")"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-kolzchut-${{ steps.index.outputs.key }}
+
+      - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      - name: Benchmark data cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.DATA }}/raw
+          key: kolzchut-data-${{ hashFiles('src/deepsearch/eval/kolzchut.py') }}
+          restore-keys: kolzchut-data-
+
+      - name: Prepare the paragraphs and the questions
+        run: uv run python scripts/kolzchut.py
+
+      # A cache entry can't be changed, so each run saves its own and the newest one is restored.
+      - name: Restore the index
+        uses: actions/cache/restore@v6
+        with:
+          path: data/benchmarks/cache/kolzchut
+          key: kolzchut-index-${{ steps.index.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: kolzchut-index-${{ steps.index.outputs.key }}-
+
+      # SIGINT is Ctrl+C: indexing saves what it did, then stops. Python is started without
+      # `uv run`, which would pass the signal on a second time.
+      - name: Index and score (hybrid search, as shipped)
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: >
+          timeout --signal=INT --kill-after=10m 310m .venv/bin/python -m deepsearch eval
+          --queries "$DATA/queries.jsonl" --corpus "$DATA/corpus" --index kolzchut
+          --config "$DEEPSEARCH_CONFIG" --name kolzchut-hybrid --out eval-kolzchut
+
+      - name: Save the index
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: data/benchmarks/cache/kolzchut
+          key: kolzchut-index-${{ steps.index.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Score meaning-only search (as the published numbers)
+        env:
+          HF_HUB_OFFLINE: "1"
+          DEEPSEARCH_SEARCH__MODE: semantic
+        run: >
+          uv run python -m deepsearch eval
+          --queries "$DATA/queries.jsonl" --corpus "$DATA/corpus" --index kolzchut
+          --config "$DEEPSEARCH_CONFIG" --name kolzchut-semantic --out eval-kolzchut
+
+      - name: Score both without repeated paragraphs
+        run: uv run python scripts/kolzchut.py --unique eval-kolzchut/*.json
+
+      - name: Show the scores on the run page
+        run: |
+          for report in eval-kolzchut/*.md; do
+            sed '/^### By query type/,$d' "$report" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kolzchut
+          path: eval-kolzchut/

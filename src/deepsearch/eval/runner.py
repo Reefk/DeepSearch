@@ -15,8 +15,8 @@ it with the top score of answerable queries shows where a minimum-score threshol
 
 import logging
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -156,6 +156,33 @@ def run_eval(
         by_type=_grouped(results, lambda result: result.type),
         by_author=_grouped(results, lambda result: result.author),
         queries=results,
+    )
+
+
+def rescored(result: QueryResult, *, found: list[str], relevant: Mapping[str, int]) -> QueryResult:
+    """``result`` with other files found or other answers, and the metrics that follow."""
+    answers = dict(relevant)
+    return replace(
+        result,
+        found=found,
+        relevant=answers,
+        recall_5=_rounded(recall_at(5, found, answers)),
+        recall_10=_rounded(recall_at(10, found, answers)),
+        mrr_10=_rounded(reciprocal_rank_at(10, found, answers)),
+        ndcg_10=_rounded(ndcg_at(10, found, answers)),
+        ndcg_20=_rounded(ndcg_at(20, found, answers)),
+    )
+
+
+def with_queries(run: EvalResult, queries: list[QueryResult]) -> EvalResult:
+    """``run`` with these query results, and the averages that follow."""
+    return replace(
+        run,
+        overall=summarize(queries),
+        by_lang=_grouped(queries, lambda result: result.lang),
+        by_type=_grouped(queries, lambda result: result.type),
+        by_author=_grouped(queries, lambda result: result.author),
+        queries=queries,
     )
 
 

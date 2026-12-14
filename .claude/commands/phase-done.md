@@ -11,6 +11,9 @@ Close **Phase $ARGUMENTS**. Follow CLAUDE.md.
    - `uv run pytest` (all markers except `slow`), plus `slow` if feasible locally.
    - From Phase 2: full eval on fixtures and (if `eval/private/` exists) on the private corpus.
      Compare to the previous phase. Add rows to `Metrics.md`.
+   - Kol-Zchut benchmark on GitHub, before the release: `gh workflow run kolzchut.yml`, then
+     `gh run watch` in the background (minutes if its index is still cached, else hours; if it ran
+     out of time, start it again and it goes on). Compare NDCG@20 with the last row in `Metrics.md`.
    - Coverage report; flag modules under targets.
 3. **Docs**
    - README: update features, usage, metrics/ablation table, screenshots if UI changed.

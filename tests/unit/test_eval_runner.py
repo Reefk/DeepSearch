@@ -103,6 +103,18 @@ def test_the_summary_averages_the_scored_queries(corpus: Path, settings: Setting
     assert result.overall.latency_p50_ms == pytest.approx(5.0)
 
 
+def test_ndcg_at_20_is_scored_next_to_the_top_10_metrics(corpus: Path, settings: Settings) -> None:
+    """For public benchmarks that publish NDCG@20 (Kol-Zchut). Four files: all are in the top 10,
+    so here it equals nDCG@10."""
+    result = evaluate(corpus, settings)
+
+    scored = [q for q in result.queries if q.ndcg_10 is not None]
+    assert scored
+    assert all(q.ndcg_20 == q.ndcg_10 for q in scored)
+    assert result.overall.ndcg_20 == result.overall.ndcg_10
+    assert "| nDCG@20 |" in to_markdown(result)
+
+
 def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -> None:
     result = evaluate(corpus, settings)
 

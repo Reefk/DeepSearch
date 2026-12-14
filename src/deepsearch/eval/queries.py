@@ -12,8 +12,9 @@ One JSON object per line (a ``.jsonl`` file), for example::
   keyword search should win on identifiers and file names, meaning search on paraphrases.
 * A ``no_answer`` query has no relevant file; it calibrates the minimum score below which a result
   isn't shown. Every other query needs at least one answer (grade 2).
-* ``author`` (``claude`` or ``owner``) records who wrote it: Claude writes queries after reading
-  the documents, so its wording may be closer to theirs than a real user's.
+* ``author`` (``claude``, ``owner`` or ``public``) records who wrote it: Claude writes queries
+  after reading the documents, so its wording may be closer to theirs than a real user's;
+  ``public`` questions come from a published benchmark (``kolzchut.py``).
 
 ``load_queries`` checks all of this and stops at the first mistake, naming its line.
 """
@@ -37,7 +38,7 @@ QueryType = Literal[
 ]
 QUERY_TYPES: tuple[str, ...] = get_args(QueryType)
 Language = Literal["en", "he"]
-Author = Literal["claude", "owner"]
+Author = Literal["claude", "owner", "public"]
 
 _KEYS = {"id", "query", "lang", "type", "author", "relevant"}
 _ID = re.compile(r"[a-z]{2}-\d{3,}")

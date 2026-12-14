@@ -125,6 +125,12 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | snowflake-arctic-embed-m-v2.0 | [Snowflake/snowflake-arctic-embed-m-v2.0](https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v2.0) @ `95c2741480856aa9666782eb4afe11959938017f` | Apache-2.0 | yes | Task 14 speed candidate (2026-12-10): arctic-l's smaller sibling, 768 dims (Matryoshka 256), 8k tokens, multilingual. ONNX files only (`onnx_only`): its PyTorch version needs model code from its repository, which wasn't reviewed. |
 | dictabert-lex | [dicta-il/dictabert-lex](https://huggingface.co/dicta-il/dictabert-lex) @ `91b97a6125732f1c0dda7b479e48050b0fd01ab4` | CC BY 4.0 (credit: Shmidman et al., "MRL Parsing Without Tears: The Case of Hebrew", 2024, DICTA) | yes | Phase 5 option B for Hebrew keyword search, ablation only (`search.hebrew_prefixes: model`): each word's lemma in context. Loaded with the standard `transformers` BERT class, so no code from the model page runs; our own decoding follows the model card. Its `use_lexicon` mode is **not** used: it needs the dicta-il/wordlist data, CC BY-NC 4.0. `src/deepsearch/models/hebrew_lemmas.py`. |
 
+## Evaluation data (downloaded, never committed or shipped)
+| Name | Source | License | Used for |
+|---|---|---|---|
+| Webiks Hebrew RAGbot KolZchut Paragraph Corpus v1.0 | [NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus](https://github.com/NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus) (Google Drive file linked there) | **CC BY-NC-SA 2.5** (non-commercial, share-alike) | Phase 5 public Hebrew benchmark: 24,487 Kol-Zchut paragraphs. **Evaluation only**: `scripts/kolzchut.py` downloads it into `data/benchmarks/kolzchut/` (git-ignored). Re-check the licence if DeepSearch ever becomes a product. `src/deepsearch/eval/kolzchut.py`. |
+| Webiks Hebrew RAGbot KolZchut QA Training DataSet v0.1 | [NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-QA-Training-DataSet](https://github.com/NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-QA-Training-DataSet) (Google Drive file linked there) | CC BY 4.0 (credit: Webiks for MAFAT / NNLP-IL) | The benchmark's 3,890 human-written questions (2,950 different), each paired with its answering paragraph. Same folder, same script. |
+
 ## Inspiration (no code used)
 - [Mesa](https://github.com/biantsh/mesa) — MIT. Ideas only (hybrid search, per-category z-score
   normalization, per-chunk locators, blended query vectors). If any implementation ends up closely

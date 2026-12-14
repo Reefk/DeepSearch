@@ -1,0 +1,9 @@
+# Kol-Zchut Hebrew benchmark (ROADMAP Phase 5; data: `scripts/kolzchut.py prepare`).
+# The shipped model and search, except names: the benchmark's file names are made up (one file
+# per paragraph, numbered), so searching them could only add noise.
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+search:
+  names: false

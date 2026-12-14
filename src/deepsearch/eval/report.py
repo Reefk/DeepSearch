@@ -82,14 +82,14 @@ def to_markdown(result: EvalResult) -> str:
 
 def _table(label: str, groups: dict[str, Summary]) -> list[str]:
     lines = [
-        f"| {label} | Queries | Recall@5 | Recall@10 | MRR@10 | nDCG@10 |",
-        "|---|---|---|---|---|---|",
+        f"| {label} | Queries | Recall@5 | Recall@10 | MRR@10 | nDCG@10 | nDCG@20 |",
+        "|---|---|---|---|---|---|---|",
     ]
     for name, summary in groups.items():
         lines.append(
             f"| {name} | {summary.queries} | {_number(summary.recall_5)} | "
             f"{_number(summary.recall_10)} | {_number(summary.mrr_10)} | "
-            f"{_number(summary.ndcg_10)} |"
+            f"{_number(summary.ndcg_10)} | {_number(summary.ndcg_20)} |"
         )
     return lines
 

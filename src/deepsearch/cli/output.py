@@ -387,7 +387,8 @@ def eval_summary(result: EvalResult, report_path: Path) -> list[Text]:
         ),
         Text(
             f"  nDCG@10 {number(overall.ndcg_10)}   Recall@10 {number(overall.recall_10)}   "
-            f"MRR@10 {number(overall.mrr_10)}   Recall@5 {number(overall.recall_5)}"
+            f"MRR@10 {number(overall.mrr_10)}   Recall@5 {number(overall.recall_5)}   "
+            f"nDCG@20 {number(overall.ndcg_20)}"
         ),
         Text(f"  Per query: p50 {overall.latency_p50_ms} ms, p95 {overall.latency_p95_ms} ms"),
         Text(f"Report: {report_path} (and .json)"),

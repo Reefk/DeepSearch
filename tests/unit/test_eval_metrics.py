@@ -128,3 +128,12 @@ def test_percentile_needs_values_and_a_valid_q() -> None:
         percentile([], 50)
     with pytest.raises(ValueError, match="between 0 and 100"):
         percentile([1.0], 101)
+
+
+def test_ndcg_at_20_counts_a_file_that_ndcg_at_10_misses() -> None:
+    """Kol-Zchut publishes NDCG@20: an answer at rank 15 counts there, not in the top 10."""
+    ranked = [f"other-{n}" for n in range(14)] + ["answer", "other-14"]
+    relevant = {"answer": 2}
+
+    assert ndcg_at(10, ranked, relevant) == 0.0
+    assert ndcg_at(20, ranked, relevant) == pytest.approx(1 / math.log2(16))

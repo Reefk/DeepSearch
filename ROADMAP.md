@@ -977,6 +977,13 @@ language finds documents in the other.
   - Embedding ~24k paragraphs on CPU is slow, so it runs manually and in the nightly workflow,
     never on push.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
+  - **Code ready 2026-12-14, run pending:** `scripts/kolzchut.py` downloads the two files (Google
+    Drive, linked from the NNLP-IL repositories) and writes one text file per paragraph
+    (`corpus/<page>/<row>.txt`) and `queries.jsonl`: 2,949 questions, each answer found by its
+    page *and* text (~1,000 texts repeat on many pages); 2 of 3,890 question rows have no
+    paragraph. `deepsearch eval` now also reports nDCG@20 (top 20 fetched; the @10 numbers are
+    unchanged). Config `eval/configs/kolzchut-arctic-onnx-int8.yaml` (name search off: the file
+    names are made up).
 - [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
   screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
   Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to

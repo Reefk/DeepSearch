@@ -3,7 +3,7 @@
 1. The corpus folder is indexed with the given model and settings, into the index folder the
    caller chose (``settings.storage``). Indexing is incremental, so a second run with the same
    settings only checks the files.
-2. Every query is searched once, top 10, and timed: the time covers what a user waits for,
+2. Every query is searched once, top 20, and timed: the time covers what a user waits for,
    embedding the query and searching. One untimed search first loads what loads lazily.
 3. Each result's path is made relative to the corpus folder, with ``/``, to compare it with the
    query's relevant files, and the metrics (``metrics.py``) are computed per query.
@@ -32,8 +32,9 @@ from deepsearch.store.db import connect
 
 log = logging.getLogger(__name__)
 
-TOP = 10
-"""Results looked at per query: every metric is cut at 10 (Recall@5 at 5)."""
+TOP = 20
+"""Results looked at per query. The project's metrics are cut at 10 (Recall@5 at 5); nDCG@20 is
+there to compare with public benchmarks that publish it (Kol-Zchut, ``kolzchut.py``)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +46,7 @@ class QueryResult:
     author: str
     relevant: dict[str, int]
     found: list[str]
-    """The top 10 files, best first, as paths under the corpus folder."""
+    """The top 20 files, best first, as paths under the corpus folder."""
     top_score: float | None
     """Similarity of the best result (None when nothing was found)."""
     recall_5: float | None
@@ -53,6 +54,8 @@ class QueryResult:
     mrr_10: float | None
     ndcg_10: float | None
     latency_ms: float
+    ndcg_20: float | None = None
+    """None in reports written before it was added."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +71,7 @@ class Summary:
     ndcg_10: float | None
     latency_p50_ms: float
     latency_p95_ms: float
+    ndcg_20: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +171,7 @@ def summarize(results: Sequence[QueryResult]) -> Summary:
         ndcg_10=_mean([result.ndcg_10 for result in scored]),
         latency_p50_ms=round(percentile(latencies, 50), 2),
         latency_p95_ms=round(percentile(latencies, 95), 2),
+        ndcg_20=_mean([result.ndcg_20 for result in scored]),
     )
 
 
@@ -201,6 +206,7 @@ def _search_all(
                 mrr_10=_rounded(reciprocal_rank_at(10, found, relevant)),
                 ndcg_10=_rounded(ndcg_at(10, found, relevant)),
                 latency_ms=round(latency_ms, 2),
+                ndcg_20=_rounded(ndcg_at(20, found, relevant)),
             )
         )
     return results

@@ -26,6 +26,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   "בית" finds "ובבית"; `search.hebrew_prefixes: none` turns that off. The keyword index is
   rebuilt once, from the stored text (seconds, no re-embedding). On the Hebrew test questions
   nDCG@10 rose from 0.834 to 0.862; the English test sets are unchanged.
+- **The Kol-Zchut Hebrew benchmark** (Phase 5): `scripts/kolzchut.py` downloads the public
+  Kol-Zchut questions and paragraphs (evaluation only; never committed) and prepares them for
+  `deepsearch eval`, so Hebrew search can be compared with published results.
+- **nDCG@20 in `deepsearch eval`** next to the @10 numbers, the measure that public benchmarks
+  such as Kol-Zchut publish.
 - **Reversed Hebrew in PDFs is repaired** (Phase 5): some PDF makers store Hebrew lines
   backwards, so "שלום" came out as "םולש" and couldn't be found. The PDF reader now spots such
   lines by their final letters (ם ן ץ ף ך at the start of a word) and turns them back, keeping

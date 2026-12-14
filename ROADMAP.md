@@ -922,7 +922,9 @@ language finds documents in the other.
   `en/`, `he/` or `mixed/`). "Before" numbers (arctic-l ONNX int8): nDCG@10 0.834, cross-lingual
   0.594, keyword 0.800 (niqqud miss); e5-small 0.754, cross-lingual 0.227.
 - [ ] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
-  in PDFs.
+  in PDFs. **Next up (2026-12-14):** some of the owner's Hebrew PDFs extract reversed or garbled, so
+  their words can't be found. In parallel, a helper takes the CLI cp1255 task below. After both,
+  the Kol-Zchut benchmark runs overnight.
 - [x] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
   `he`, `en` or `mixed`. Fills the `lang` columns. Done 2026-12-13: Hebrew share ≥ 0.8 → he, ≤ 0.2 →
   en, else mixed; no letters → en. A copy of a stored file takes that file's language. Search doesn't
@@ -931,9 +933,9 @@ language finds documents in the other.
   2026-12-13 as option A, `search.hebrew_prefixes: rules`, the default; `none` for the ablation.
   Fixture-he nDCG@10 0.834 → 0.862, R@10 0.962 → 1.000; private English set unchanged at 0.874;
   keyword index +11%, 2.84 → 3.14 MB on 472 files. Option B, `model` (DictaBERT-lex lemmas), built
-  and measured 2026-12-13 on 64 private Hebrew questions (drafts by Claude, partly edited by the
-  owner): none 0.725, A 0.747, B 0.754 nDCG@10; B costs 740 MB, 2x query time and ~6.5 min to
-  rebuild the keyword index on 472 files. Owner to choose; final record in ADR-007):
+  and measured on 64 private Hebrew questions checked by the owner: none 0.712, A 0.733, B 0.744
+  nDCG@10 (noise-level gap); B costs 740 MB, 2x query time and ~6.5 min to rebuild the keyword
+  index on 472 files. **Owner's decision 2026-12-14: A stays the default, B an option (ADR-007).**):
   - Strip niqqud and cantillation marks (U+0591–U+05C7). SQLite's `remove_diacritics` does **not** do
     this (see the Phase 0 characterization test in `tests/unit/test_sqlite_fts5.py`).
   - Normalize final letters, Hebrew maqaf, geresh and gershayim.

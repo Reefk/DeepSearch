@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-05
 - **Phase:** 0
+- **Phase numbers updated 2026-12-14 (roadmap reorder).** The order below is the one decided on 2026-12-05; since
+  the reorder, image search is Phase 10 and incremental indexing Phase 6 (`ROADMAP.md`).
 
 ## Context
 The owner's [design doc](../design/model-choices.md) for models and architecture (reviewed on

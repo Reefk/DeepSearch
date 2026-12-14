@@ -11,7 +11,7 @@ bytes in ``chunks.text_zlib``. So a database with both kinds is always readable,
 ``storage.chunk_text`` needs no migration, and the next indexing run repacks the rest
 (:func:`repack`). A chunk that zlib can't make smaller (a short one) stays as is.
 
-A third way, reading the text back from the source file, is left to Phase 11's storage profiles
+A third way, reading the text back from the source file, is left to Phase 13's storage profiles
 (owner, 2026-12-12): it would save only the other half, and it breaks snippets of moved or edited
 files and downloads OneDrive online-only files just to show one.
 """

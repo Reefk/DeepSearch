@@ -4,7 +4,8 @@
 > sources, and the outcome is in [ROADMAP.md](../../ROADMAP.md) and
 > [ADR-002](../adr/ADR-002-images-core-audio-future.md). Where this doc and the roadmap differ, the
 > roadmap wins: for example pypdfium2 instead of PyMuPDF (AGPL), SQLite FTS5 instead of bm25s or
-> Tantivy, an HNSW library chosen in ADR-003 instead of LanceDB or Chroma, and image search as Phase 6.
+> Tantivy, an HNSW library chosen in ADR-003 instead of LanceDB or Chroma, and image search as Phase 10
+> (Phase 6 until the 2026-12-14 roadmap reorder).
 
 Local semantic search over the files on a computer, in Hebrew and English. A query like "a dog running in a field" is turned into a vector and compared against vectors of the files (documents and images), returning the closest matches.
 

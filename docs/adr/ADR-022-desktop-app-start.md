@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-13
 - **Phase:** 4
+- **Phase numbers updated 2026-12-14 (roadmap reorder).**
 - **Decided by:** the owner (asked for a desktop app to start from, and a start banner; chose
   "Per data folder")
 
@@ -22,7 +23,7 @@ without blocking it or opening its window.
    that fit the PC's code page. A Hebrew folder failed on the English CI runner, and a Greek one
    on the Hebrew PC.
 3. **A packaged `.exe` (PyInstaller and similar):** one file to double-click, but unsigned, so
-   blocked by Smart App Control; left for Phase 12.
+   blocked by Smart App Control; left for Phase 14.
 
 **One app at a time**
 1. **One per data folder** (chosen): the lock and the "open your window" message are named after

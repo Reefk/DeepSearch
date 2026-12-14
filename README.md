@@ -248,16 +248,16 @@ flowchart LR
         direction TB
         P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"]
     end
-    subgraph now["⏭ Next up"]
+    subgraph now["🚧 In progress"]
         P5["5 · Hebrew +<br>cross-lingual"]
     end
     subgraph next["⬜ Next"]
         direction TB
-        P6["6 · Image search"] --> P7["7 · Incremental<br>indexing"] --> P8["8 · Reranker"]
+        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
     end
     subgraph later["⬜ Later"]
         direction TB
-        P9["9 · Query<br>understanding"] --> P10["10 · OCR"] --> P11["11 · Storage<br>profiles"] --> P12["12 · Polish,<br>v1.0"]
+        P10["10 · Image search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
     end
     done --> now --> next --> later
 ```
@@ -269,14 +269,16 @@ flowchart LR
 | 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
 | 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
-| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ⬜ |
-| 6 | Image search | a text query finds photos; thumbnails | ⬜ |
-| 7 | Incremental indexing | a watcher keeps the index up to date by itself | ⬜ |
-| 8 | Reranker | a second model re-orders the top results; its gain measured | ⬜ |
-| 9 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
-| 10 | OCR (optional) | text from scanned PDFs and images | ⬜ |
-| 11 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
-| 12 | Polish & release | demo, performance, v1.0 | ⬜ |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 🚧 |
+| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ⬜ |
+| 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ⬜ |
+| 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |
+| 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |
+| 10 | Image search + unified results | a text query finds photos, in the same result list | ⬜ |
+| 11 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
+| 12 | OCR (optional) | text from scanned PDFs and images | ⬜ |
+| 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
+| 14 | Polish & release | demo, performance, v1.0 | ⬜ |
 
 **Where it is going.** The final product is one search box for all your files: a question in
 Hebrew or English finds documents in either language, and photos by what they show. Each step is
@@ -286,7 +288,7 @@ measured before it becomes the default.
 
 *⚠️ **Concept: planned for Phase 5+, not working yet.** A mock page made from the real page's
 styles, with invented names and text. It shows a Hebrew query that finds Hebrew and English files
-and a photo (Phase 6) in one list.*
+and a photo (Phase 10) in one list.*
 
 ## Privacy and security
 - **Local only.** No cloud and no paid APIs. The model is downloaded once; after that,

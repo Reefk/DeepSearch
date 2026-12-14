@@ -14,6 +14,8 @@ Search inside recordings moved to [Future additions](#future-additions) ([ADR-00
 
 ## Principles that don't change
 - Everything runs locally: no paid APIs, and files never leave the machine.
+- Keep the architecture light: no Elasticsearch, Redis, Kubernetes, cloud services or external
+  LLM APIs unless a measured need justifies them (owner, 2026-12-14, from the external review).
 - No code copied from Mesa or Kensaku, only ideas; if code is ever copied, its MIT notice goes into
   `THIRD_PARTY.md`. Credit in the README.
 - No AGPL or GPL dependencies (e.g. no PyMuPDF). Every dependency is recorded in `THIRD_PARTY.md`.
@@ -51,7 +53,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
 | Storage | SQLite (WAL mode, FTS5) and a vector index: exact search by default, HNSW optional (ADR-003) |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
-| Models | `sentence-transformers`, `llama-cpp-python` (Phase 9); weights pinned by revision, offline after the first download |
+| Models | `sentence-transformers`, `llama-cpp-python` (Phase 11); weights pinned by revision, offline after the first download |
 | Server & UI | FastAPI, Jinja2 + HTMX (no Node build) |
 | E2E tests | Playwright (Python), httpx |
 | CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval |
@@ -66,17 +68,25 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ v0.4.0 |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | 🚧 |
-| 6 | Image search | text query → photos (shared vector space), thumbnails | 1–1.5 weeks | ⬜ |
-| 7 | Incremental indexing | worker, queue, watcher, deletions | 1 week | ⬜ |
-| 8 | Reranker | reranking + measured contribution | 1 week | ⬜ |
-| 9 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
-| 10 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
-| 11 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
-| 12 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
+| 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ⬜ |
+| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ⬜ |
+| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ⬜ |
+| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
+| 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
+| 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
+| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
+| 13 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
+| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
-Not scheduled: [Future additions](#future-additions) (search inside recordings).
+Not scheduled: [Future additions](#future-additions) (search inside recordings, and items moved
+out in the 2026-12-14 reorder).
+
+> **Reorder (owner, 2026-12-14, from the external review):** incremental indexing, reliability,
+> trust and installation come before image search: a desktop search that doesn't update itself,
+> or that nobody else can install, fails before image search matters. Phases 6+ were renumbered
+> (old 6 → 10, 7 → 6, 8 stays, 9 → 11, 10 → 12, 11 → 13, 12 → 14); `v0.<phase>.x` still holds.
 
 > Estimates assume working alongside studies. The first "something to show" point comes after
 > Phase 3 (English hybrid search), a strong demo after Phase 4, and the strongest portfolio point after
@@ -145,7 +155,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   `chunks(id, file_id, ordinal, locator_kind, locator_start, locator_end, text, lang)`
   `meta(key, value)` — including the embedding model's name, pinned revision and vector size. When
   they differ from the config, `index` rebuilds the index from scratch and `search` refuses to mix
-  old and new vectors (Phase 7 does the rebuild in the background).
+  old and new vectors (Phase 6 does the rebuild in the background).
   The `lang` columns exist from day one: every chunk stores its detected language, always `en` until
   Phase 5 adds language detection.
 - [x] **Ready for Hebrew from day one** (owner, 2026-12-06): the multilingual model stays, so Hebrew
@@ -231,7 +241,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   (`vector_index.save_every_minutes`) and once at the end, and **only if vectors were added or
   removed since the last save** (a "dirty" flag), so a run that changes nothing never rewrites the
   file. Every save rewrites the whole file (~650 MB per GB of text), which is why it isn't saved
-  after every file; Phase 7 adds a delta file for the watcher that runs all day.
+  after every file; Phase 6 adds a delta file for the watcher that runs all day.
 - [x] **CLI** with `typer`: `index`, `search`, `stats` and `models download`, with formatted output via
   `rich`. Heavy libraries (torch) are imported only by the commands that need them.
   Done (2026-12-07): `cli/app.py` + `cli/output.py`.
@@ -257,7 +267,7 @@ usearch, pypdfium2, python-docx, charset-normalizer, numpy.
   online-only file as seen, and keeps every file under an online-only folder (it can't be listed
   without a download). A file downloaded again unchanged isn't embedded again. Known limit: a
   file deleted in the cloud while its folder is online-only stays in the index until the folder is
-  downloaded again (Phase 3's name-only entries and Phase 7's reconciliation revisit it).
+  downloaded again (Phase 3's name-only entries and Phase 6's reconciliation revisit it).
 - [x] ADR-003: HNSW library and keeping the index consistent with SQLite
   (`docs/adr/ADR-003-vector-index.md`).
 - [x] ADR-004: chunking choice (`docs/adr/ADR-004-chunking.md`).
@@ -310,7 +320,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   Types: `keyword`, `paraphrase`, `identifier` (an ID such as `INV-2024-11`), `file_name` (words
   from the file's name or folder), `filter`, `no_answer` (no file is relevant; calibrates the minimum
   score threshold, which is model-specific and re-tuned after every model change), `cross_lingual`
-  (from Phase 5), `image` (from Phase 6). Identifiers and file names are where keyword search should
+  (from Phase 5), `image` (from Phase 10). Identifiers and file names are where keyword search should
   beat semantic search, so they get their own types for Phase 3's comparison. `author` (`claude` or
   `owner`) shows whether Claude's queries, written after reading the documents, score higher than
   the owner's. Grades: 2 = the answer, 1 = partly relevant, not listed = 0. A unit test checks the
@@ -349,7 +359,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   **Closed at 48 queries (owner, 2026-12-12):** growing toward 100 moves to Phase 3, where
   keyword search needs more exact-word questions anyway.
 - [x] **Embedding model comparison** on the private corpus — multilingual candidates, since Hebrew
-  follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 11
+  follows. **Matryoshka support is required for the default model** (owner, 2026-12-06: the Phase 13
   storage profiles depend on it); models without it stay in only as a Hebrew-quality yardstick. Other
   criteria: maximum input length against the chunk size, CPU speed, and Hebrew. Any model change after
   real data is indexed means a full re-index.
@@ -360,7 +370,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - Qwen3-Embedding-0.6B (Apache 2.0) and Nemotron-3-Embed-1B (OpenMDW-1.1);
   - EmbeddingGemma 2 (Apache 2.0) — dropped from this comparison (owner, 2026-12-09): it also reads
     images and video, and sentence-transformers can't load it without torchvision, a compiled
-    library we don't otherwise need. It stays the first image candidate for Phase 6, which decides
+    library we don't otherwise need. It stays the first image candidate for Phase 10, which decides
     on torchvision;
   - jina-embeddings-v5-text-small (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 32–1024);
   - granite-embedding-311m-multilingual-r2 (Apache 2.0; added by the owner, 2026-12-09, from the
@@ -382,7 +392,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   - a static model (Model2Vec "potion", multilingual; from the Kensaku review, 2026-12-07): a lookup
     table instead of a neural network, so it embeds many times faster but ignores context. Not a
     default candidate: measured (Recall@10, nDCG@10, chunks/s, size on disk, license; its
-    multilingual size checked, not assumed) as the possible fast first pass of Phase 7.
+    multilingual size checked, not assumed) as the possible fast first pass of Phase 6.
   **Two rounds** (owner, 2026-12-09): a first round on the dev laptop with the test corpus measures
   each model's download size, load time, memory, and speed (chunks per second while indexing, one
   query's time) and drops the ones too slow for a laptop; the quality numbers of that round don't
@@ -398,7 +408,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   Matryoshka truncation. Leaderboard rankings do not reliably predict Hebrew performance, so the
   decision (ADR-005) is re-checked on Hebrew in Phase 5.
   **One model or two** (text and images): Phase 2 picks the text model and prefers one that also
-  embeds images when it scores within a few points of the best; the final call is made in Phase 6 with
+  embeds images when it scores within a few points of the best; the final call is made in Phase 10 with
   image queries. Either way works: a separate image index is merged by rank.
   **Round 2 result → ADR-005** (2026-12-10, owner): **snowflake-arctic-embed-l-v2.0 is the
   default.** Private corpus, 45 graded queries, nDCG@10: arctic 0.891, bge-m3 0.869, e5-small
@@ -482,7 +492,7 @@ almost every later decision (model, chunk size, storage profiles, score threshol
   of the owner's real folders takes 1–3 hours. A count-only scan first reads the text of those folders
   without running the model, to learn how much text there really is (office files are mostly images
   and formatting); with the measured speed, it decides whether ONNX int8 is required or a bonus. The
-  same count feeds Phase 11's size estimates.
+  same count feeds Phase 13's size estimates.
   **Count-only scan (2026-12-11, `scripts/scan_text.py`, numbers only):** two of the owner's folders
   (downloads and a documents folder): 1,483 files with text (txt 497, md 447, pdf 388, docx 151), 110 MB of text,
   **80,824 chunks** (~41 MB of vectors); 71 without text, 210 unreadable (checked 2026-12-11:
@@ -562,7 +572,7 @@ Python) and adopted only if it helps.
   v0.2.0): a script or flag that measures where indexing time goes, per stage: hash, extract, chunk
   (tokenizer calls), embed, SQLite write, vector index save. Numbers only, run on the owner's two
   real folders and on the CI corpus. Done first, so it is the "before" for this phase; re-run after
-  FTS5 lands to measure the keyword index's write cost. It decides whether Phase 7's overlapped
+  FTS5 lands to measure the keyword index's write cost. It decides whether Phase 6's overlapped
   pipeline and removing the double tokenizing (the chunker counts tokens, the embedder tokenizes
   again) are worth building. Expected from the first real indexing (8,407 chunks at ~3 chunks/s ≈
   the whole 47 minutes): the model is over 90% of the time; the profile confirms or refutes it.
@@ -581,7 +591,7 @@ Python) and adopted only if it helps.
   - 600 files embedded (6,331 chunks), 69 copies, 3,913 kept by name only.
   - Embed is 97.7% (3.24 chunks/s). Chunk 1.2%, extract 0.5%, db_write (keyword and name
     indexes included) 0.3%, hash 0.2%, scan 0.1%.
-  - The model is the whole cost. Phase 7's overlapped pipeline could save at most ~2%, and
+  - The model is the whole cost. Phase 6's overlapped pipeline could save at most ~2%, and
     removing the double tokenizing ~1%. Neither is worth it for speed alone.
 - [x] **`text/normalize.py`:** a `Normalizer` interface, applied **symmetrically** — indexed text and
   queries go through the same function. First implementation in `text/english.py`: Unicode NFKC,
@@ -640,7 +650,7 @@ Python) and adopted only if it helps.
   `search/hybrid.py` and the `search:` config section (`mode`, `fusion`, `lexical_weight`
   0.15, `depth` 50; `deepsearch search --mode`). The z-score method is a weighted sum of
   per-list z-scores; Mesa's per-*category* version (max of the semantic score plus a lexical
-  bonus) only matters once there are file categories (images, Phase 9) and is not built.
+  bonus) only matters once there are file categories (images, Phase 11) and is not built.
   Default mode stays `semantic` until the ablation. Eval reports record the search, and the
   pool now includes keyword search (`words`), so files only it finds get graded.
 - [x] **Snippets:** ~250 characters around the match, with highlighting that uses the same normalization.
@@ -650,7 +660,7 @@ Python) and adopted only if it helps.
   land only on matching words and snippets stay within the limit.
 - [x] **Chunk text storage** (owner's request, 2026-12-06: keep the index small): the stored chunk text
   is the biggest part of the index (~1.1 GB per GB of plain text). Build three implementations behind
-  one chunk-text storage interface, which Phase 11's storage profiles choose from (ADR-011):
+  one chunk-text storage interface, which Phase 13's storage profiles choose from (ADR-011):
   - stored as is;
   - compressed: zlib first (built into Python 3.12); zstd needs a new library until Python 3.14, and
     short chunks compress poorly without a shared dictionary, so it's adopted only if measured worth
@@ -667,7 +677,7 @@ Python) and adopted only if it helps.
     5.8 MB, name index 0.6 MB, other 2.1 MB; vectors 3.3 MB in their own file.
   - zlib: **22.8 -> 14.9 MB**. Chunk text went from ~1.3 to ~0.6 GB per GB of plain text.
     Repacking 9k chunks took 1.3 s; reading 10 snippets, 0.39 ms with either.
-  - **Owner, 2026-12-12: "not stored, read from the source" moves to Phase 11** (Economy
+  - **Owner, 2026-12-12: "not stored, read from the source" moves to Phase 13** (Economy
     profile). It would save only the other ~6 MB here, and it breaks snippets of moved or edited
     files and downloads OneDrive online-only files.
   Additions (approved by the owner 2026-12-12; from an outside review of v0.2.0):
@@ -957,16 +967,8 @@ language finds documents in the other.
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
   ADR-005 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B
   model; Hebrew is not among the 1B model's evaluated languages, so measure, don't assume.)
-  Small, fast candidates (proposed 2026-12-12, pending owner approval; research 2026-12-12):
-  granite-embedding-97m-multilingual-r2 (Apache 2.0), bekko-embedding-v1-a25m (MIT) and
-  harrier-oss-v1-270m (MIT, only if it has an ONNX file). Hebrew and Matryoshka support are not
-  confirmed for any of them. Before any download, the Hugging Face file list is checked for an
-  ONNX file, an int8 file that runs on any CPU, an offline tokenizer, no `trust_remote_code`, a
-  revision to pin and the license. Round 1 (speed, `bench_models.py` + `bench_engines.py`, dev
-  laptop + CI runners): a model goes on only if it is at least 2x faster than arctic-l ONNX int8.
-  Round 2 (private corpus + Hebrew queries): Phase 2's pass rule (at most ~0.02 lower nDCG@10, no
-  real drop on cross-lingual). arctic-m already failed that rule, so a smaller model may only
-  qualify as a "fast indexing" or Economy option, not the default (no Matryoshka).
+  The small, fast candidates moved to Phase 9's fast-indexing choice (owner, 2026-12-14, from the
+  external review).
 - [ ] **Public Hebrew benchmark (Kol-Zchut, owner's decision 2026-12-05):** the NNLP-IL / Webiks
   Hebrew retrieval set — about 2,950 human-written questions over about 24k Kol-Zchut paragraphs —
   so the Hebrew numbers can be compared with published results (NDCG@20; the published
@@ -1015,14 +1017,19 @@ language finds documents in the other.
   to left by themselves, so the CLI prints text as is. Turning lines for display was built,
   showed doubled reversal on screen, and was dropped (owner: the app is the target, not the
   terminal).
-- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting; character 3-grams (FTS5's `trigram`
-  tokenizer: no language analysis, tolerates typos, bigger index) vs. language-aware analysis; and each
-  fusion method on Hebrew queries. The decisions are recorded in ADR-007.
-- [ ] **English analyzer choices** (moved from Phase 3, owner, 2026-12-12), measured with the Hebrew
-  ones so that one analyzer decision covers both languages:
-  - English BM25 with Snowball stemming (`snowballstemmer`, BSD-3) and with stopwords, against
-    today's analyzer (neither);
-  - the file name and folder in every chunk vs. only in the first (needs a re-embedding).
+- [ ] **Ablation:** Hebrew BM25 with and without prefix splitting (done: ADR-007); each fusion
+  method on Hebrew queries. The decisions are recorded in ADR-007. Character 3-grams moved to
+  Future additions (owner, 2026-12-14, from the external review): the trigram index is large.
+- [ ] **Paired bootstrap in `deepsearch eval compare`** (owner, 2026-12-14, from the external review): for
+  every metric difference, a 95% confidence interval from resampling the queries (paired, same queries in both runs), and a
+  note when the interval includes 0. Acceptance: unit tests on a synthetic pair of runs with a
+  known difference; the Phase 5 decisions (ADR-007) re-checked with it.
+- [ ] **Docs accuracy pass** (owner, 2026-12-14, from the external review): README, ROADMAP and CHANGELOG
+  agree. Known mismatches: README says Hebrew search "arrives in Phase 5" although Hebrew keyword
+  search and the reversed-PDF fix already work; the Stack line says Playwright is "planned" although
+  `tests/e2e_ui/` exists; the README phase table showed Phase 5 as not started while ROADMAP said
+  in progress (fixed in the reorder); Phase 3 has no version link in ROADMAP. Each feature is
+  labelled done / partial / planned.
 
 **Tests**
 - Unit + **property-based (hypothesis)** for Hebrew normalization: idempotence, niqqud robustness
@@ -1048,47 +1055,14 @@ embedding model's Hebrew quality (measure, don't assume).
 
 ---
 
-## Phase 6 — Image search
-**Goal:** a text query like "a dog running in a field" (English or Hebrew) finds matching photos, next
-to the matching documents.
-
-**Tasks**
-- [ ] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
-  present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
-  so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
-- [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
-  First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
-  loading it needs torchvision: check its license and Smart App Control before adopting);
-  fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
-  Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
-  trained on images that contain text, tables and charts, which also matters for Phase 10's scanned
-  pages). **One model or two** (text and images) is decided here with the image queries; Phase 2
-  already prefers a text model that also embeds images.
-- [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
-  scores from different models are not comparable.
-- [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
-  (the folder often carries the meaning when the file is `IMG_2034`).
-- [ ] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
-  than on English, translate the query to English with a small local model, for image search only.
-- [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
-- [ ] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
-  queries in English and Hebrew. ADR-008: image model choice.
-
-**Tests**
-- Unit: RRF merge of text and image lists, image-name cleaning, thumbnail cache.
-- Integration: the real image model on the fixture photos; a known query finds the right photo in the
-  top 3.
-- E2E (Playwright): an image query shows the right thumbnail.
-
-**Definition of Done:** image queries in English and Hebrew measured in `Metrics.md`, all tests green,
-`v0.6.0`.
-
----
-
-## Phase 7 — Incremental indexing
+## Phase 6 — Incremental indexing + reliability
 **Goal:** the index updates itself when files are added, changed, moved or deleted.
 
 **Tasks**
+
+**MVP** (owner, 2026-12-14, from the external review): the watcher, reconciliation at startup,
+deletions, the keyword-first pass, drives that come and go, and search during indexing.
+
 - [ ] **One "index this file" function** for both the initial indexing and incremental updates; only the
   trigger differs.
 - [ ] A `jobs(id, path, action, priority, attempts, last_error, created_at)` table.
@@ -1100,24 +1074,7 @@ to the matching documents.
   many times), merge duplicate events, and ignore temp files (`~$*`, `*.tmp`, `*.crdownload`, `*.part`).
 - [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
   are updated in SQLite and FTS5, and only the chunk that carries the name (the first) is re-embedded.
-  Faster signals first (from the Kensaku review, 2026-12-07):
-  - the watcher's move events give the old and the new path;
-  - in the startup scan, a path that vanished and a new one with the same volume and file ID
-    (`st_dev`, `st_ino`: two new columns in `files`), size and modification time count as a rename
-    without reading the file.
-
-  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
-  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
-  stays the fallback.
-- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, pending owner approval; from an outside
-  review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
-  boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
-  model + revision + vector size + the title prefix (the first chunk carries the file name).
-  Identical files are already shared whole (ADR-016) and renames re-embed only the first chunk, so
-  this only helps partly edited files and text repeated across different files. **No second copy of
-  the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
-  stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
-  alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
+  The watcher's move events give the old and the new path (from the Kensaku review, 2026-12-07).
 - [ ] **Reconciliation scan** at startup and once a day: compare every file's size and modification
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.
@@ -1128,6 +1085,40 @@ to the matching documents.
   drive reconnects.
 - [ ] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
   every location of a file.
+- [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
+  shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
+  modified files first, then small files before large ones, so search is useful within minutes.
+  Optional: pause on battery. From the Kensaku review (2026-12-07):
+  - **Keyword pass first:** every file is read and its text and name go into the keyword index (no
+    model, fast); embedding follows in the background, so keyword search works within minutes.
+    Additions (proposed 2026-12-12, kept by the owner 2026-12-14): the embedding pass reads the
+    chunks the keyword pass stored and never extracts a file again; "waiting for a vector" is a
+    state of its own, distinct from "keyword search only" past the per-file cap (`vector = 0` since
+    schema version 3). A static model in this pass moved to Future additions (owner, 2026-12-14,
+    from the external review).
+  - **Out of the user's way:** Windows background mode for the indexer process (lower CPU, disk and
+    memory priority, no new library; if the call fails, indexing goes on at normal priority) and
+    fewer torch threads. Pausing the embedding during searches is added only if the measurement
+    below shows a need: a batch takes seconds, so a pause would come late.
+- [ ] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
+  config, the old vectors are dropped and a new index is built from scratch in the background with
+  the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
+  Old and new vectors are never mixed in one search.
+- [ ] WAL and separate read and write connections, so search works during indexing.
+- [ ] `/api/status` shows the queue state and indexing progress; the UI shows a progress indicator
+  while search keeps working on what is already indexed.
+
+**Reliability** (owner, 2026-12-14, from the external review)
+
+- [ ] **Consistency and limits:** SQLite and the vector index stay consistent after a crash (a kill
+  test in the middle of a save); indexing and searching at the same time; large and corrupted
+  files; memory use while indexing.
+- [ ] **New metrics** (in `eval` or a bench script): indexing throughput (files/min, MB/min), peak
+  memory while indexing and while serving, cold-start time to first result, and the cost of one
+  file update (seconds, bytes written).
+
+**Then: the vector-index delta file** (every save rewrites the whole index)
+
 - [ ] **Vector index delta file** (owner, 2026-12-07, required; ADR-003 amendment). In Phase 1 every
   save rewrites the whole index (~650 MB per GB of text). A watcher that runs all day and saved every
   10 minutes after small edits would write ~31 GB per GB of text in an 8-hour day (48 saves), growing
@@ -1149,39 +1140,32 @@ to the matching documents.
     amendment), the flat part meets the same goals more simply: new vectors are appended to the
     file itself, plus a small list of removed ids. The daily-writes measurement stays required.
 - [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
-- [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
-  shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
-  modified files first, then small files before large ones, so search is useful within minutes.
-  Optional: pause on battery. From the Kensaku review (2026-12-07):
-  - **Keyword pass first:** every file is read and its text and name go into the keyword index (no
-    model, fast); embedding follows in the background, so keyword search works within minutes. A
-    static model (Phase 2) joins this pass only if it clearly beats keyword search on `paraphrase`
-    queries. Its vectors then live in their own index and are merged by rank (never by score, never
-    mixed with the main model's vectors), and a file's static vectors are dropped once its full
-    embedding is done. Additions (proposed 2026-12-12, pending owner approval): the embedding
-    pass reads the chunks the keyword pass stored and never extracts a file again; "waiting for a
-    vector" is a state of its own, distinct from "keyword search only" past the per-file cap
-    (`vector = 0` since schema version 3). The static-model measurement this relies on was
-    planned for Phase 2 but not run; it is done here, before the static model joins the pass.
-    Candidates: potion-multilingual-128M and bekko-static-embedding-v1 (2026; claims the best
-    retrieval among static models; license and Hebrew to check).
-  - **Overlapped pipeline** (proposed 2026-12-12, pending owner approval; from an outside review of
-    v0.2.0): hashing, extraction and chunking run in the background while the model embeds, with
-    a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
-    transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
-    shows those stages are a meaningful share of the time. No parallel embedding sessions on the
-    CPU: ONNX Runtime already uses every core.
-  - **Out of the user's way:** Windows background mode for the indexer process (lower CPU, disk and
-    memory priority, no new library; if the call fails, indexing goes on at normal priority) and
-    fewer torch threads. Pausing the embedding during searches is added only if the measurement
-    below shows a need: a batch takes seconds, so a pause would come late.
-- [ ] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
-  config, the old vectors are dropped and a new index is built from scratch in the background with
-  the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
-  Old and new vectors are never mixed in one search.
-- [ ] WAL and separate read and write connections, so search works during indexing.
-- [ ] `/api/status` shows the queue state and indexing progress; the UI shows a progress indicator
-  while search keeps working on what is already indexed.
+
+**Only if measured worth it** (owner, 2026-12-14, from the external review: grouped here, text
+unchanged)
+
+- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, kept by the owner 2026-12-14; from an
+  outside review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
+  boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
+  model + revision + vector size + the title prefix (the first chunk carries the file name).
+  Identical files are already shared whole (ADR-016) and renames re-embed only the first chunk, so
+  this only helps partly edited files and text repeated across different files. **No second copy of
+  the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
+  stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
+  alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
+- [ ] **Rename detection by file ID** (from the Kensaku review, 2026-12-07): in the startup scan, a
+  path that vanished and a new one with the same volume and file ID (`st_dev`, `st_ino`: two new
+  columns in `files`), size and modification time count as a rename without reading the file.
+
+  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
+  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
+  stays the fallback.
+- [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
+  review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,
+  with a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
+  transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
+  shows those stages are a meaningful share of the time. No parallel embedding sessions on the
+  CPU: ONNX Runtime already uses every core.
 
 **Tests**
 - Unit: diff (content change vs. time-only change), event merging, backoff, temp-file filtering, and a
@@ -1201,34 +1185,36 @@ to the matching documents.
   of edits (e.g. a few hundred edited files over 8 hours) at several index sizes, compared with
   saving every 10 minutes. Recorded in `Metrics.md`.
 
+**Acceptance** (owner, 2026-12-14, from the external review): a new file is searchable via the API within
+10 s (E2E); after a kill mid-indexing, `deepsearch doctor` reports no orphans and indexing resumes; search p95 while the
+initial indexing runs stays within 2x the idle p95.
+
 **Definition of Done:** all scenarios green on both operating systems, daily disk writes measured and
-recorded, `v0.7.0`.
+recorded, the acceptance criteria above met, `v0.6.0`.
 
 ---
 
-## Phase 8 — Reranker
+## Phase 7 — Trust & query routing
+**Goal:** search says "No results found" when nothing really matches, and leans on the right kind of
+search for each kind of query (owner, 2026-12-14, from the external review).
+
 **Tasks**
-- [ ] `models/reranker.py`: a multilingual reranker behind a `Reranker` interface, run on up to the top
-  50 chunks; the exact number is set by the measured CPU latency. Candidates: bge-reranker-v2-m3
-  (Apache 2.0, 568M cross-encoder — all top-3 MAFAT Hebrew solutions used it) and
-  Qwen3-Reranker-0.6B (Apache 2.0; higher multilingual scores in Qwen's own runs, but an LLM-style
-  model that may be slower on CPU — measure), and jina-reranker-v3 (CC BY-NC 4.0, allowed by ADR-014),
-  compared on our own queries rather than published scores.
-  **CPU cost first** (proposed 2026-12-12, pending owner approval; research 2026-12-12):
-  bge-reranker-v2-m3 is the same size class as arctic-l, which embeds ~3 chunks/s on the dev
-  laptop, so reranking 50 chunks could take ~15 s per query. Measure the time per query + chunk
-  pair on CPU before choosing the number of chunks; also measure reranking a shorter passage
-  around the match instead of the whole chunk. jina-reranker-v3.5 (0.6B) joins the comparison.
-- [ ] Final file score by max over chunks after reranking, and a minimum score threshold: below it,
-  show "No results found" instead of the least-bad match. Calibrated on the `no_answer` queries,
-  and re-calibrated after every model change (the threshold is model-specific).
-- [ ] Show the fast (not yet reranked) results first, and re-order when reranking finishes.
-- [ ] A `rerank` switch in the API, UI and config.
-- [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
-  including ADR-009.
-- [ ] Cache rerank results for repeated queries.
-- [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12): the
-  default hybrid gets 0.763 nDCG@10 on identifier questions, against 0.977 for keyword search alone.
+- [ ] **No-answer threshold** (owner, 2026-12-14, from the external review): below a minimum score, show
+  "No results found" instead of the least-bad match. The threshold must use raw scores (top semantic cosine and/or BM25), NOT the
+  fused score: min-max fusion is relative per query, so the top fused result always looks strong.
+  Grow `no_answer` queries to at least 30 (English + Hebrew) first. Model-specific; re-calibrated on
+  every model change (moved here from Phase 8).
+  Acceptance: no-answer precision and recall reported by `eval`; nDCG@10 on answerable queries drops
+  by no more than 0.01.
+- [ ] **Rule-based query routing** (owner, 2026-12-14, from the external review): detect identifiers/codes
+  (digits, hyphens, capitals), quoted phrases and natural-language questions, and adjust fusion weights per type. Rules first, no
+  classifier. File names need no route (name search already runs separately and is shown first).
+  Grow identifier queries beyond the current 13 before tuning, to avoid fitting the set.
+  Acceptance: per-type nDCG@10 improves for codes with no significant drop (bootstrap) on paraphrase
+  or cross-lingual.
+- [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved
+  here from Phase 8 by the owner on 2026-12-14, from the external review: routing now comes before
+  the reranker): the default hybrid gets 0.763 nDCG@10 on identifier questions, against 0.977 for keyword search alone.
   On the private set (100 queries, nDCG@10):
   - the default: 0.857;
   - a rule "a query with a code (letters and digits) leans on keywords": 0.872 (11 queries
@@ -1236,7 +1222,50 @@ recorded, `v0.7.0`.
   - the best search per question type, if the type were known: 0.909;
   - the best search per question: 0.933.
   The rule was left out (owner): check whether the reranker closes the gap; if it doesn't,
-  measure per-query weights on new questions (Phase 9's query understanding knows the type).
+  measure per-query weights on new questions (Phase 11's query understanding knows the type).
+- [ ] The simple filter rules from Phase 11 (file type, date words) may move here if they are rules
+  only; the local LLM part stays in Query understanding (owner, 2026-12-14, from the external review).
+
+**Tests**
+- Unit: the routing rules on a table of queries per type (codes, quoted phrases, questions); the
+  threshold on raw scores, including a query whose fused top score is high but whose raw scores
+  are low.
+- Integration: `eval` reports no-answer precision and recall, and per-type nDCG@10 with bootstrap
+  intervals.
+- E2E (API + Playwright): a query with no answer shows "No results found".
+
+**Definition of Done:** the acceptance criteria above met and recorded in `Metrics.md`, all tests
+green, `v0.7.0`.
+
+---
+
+## Phase 8 — Reranker (measure first)
+**Tasks**
+- [ ] **Go/no-go measurement first** (owner, 2026-12-14, from the external review): a lightweight CPU
+  reranker on the top 20–50 candidates, measured on the private Hebrew/English sets and Kol-Zchut (paragraph level: a
+  secondary signal only, the product ranks files). Add Recall@50 to `eval` here (the candidate
+  pool the reranker sees). Go only if the nDCG@10 gains are significant (bootstrap) and warm p95
+  latency stays ≤ 150 ms on the dev laptop. If no-go, record it in an ADR and skip the rest of
+  this phase.
+- [ ] `models/reranker.py`: a multilingual reranker behind a `Reranker` interface, run on up to the top
+  50 chunks; the exact number is set by the measured CPU latency. Candidates: bge-reranker-v2-m3
+  (Apache 2.0, 568M cross-encoder — all top-3 MAFAT Hebrew solutions used it) and
+  Qwen3-Reranker-0.6B (Apache 2.0; higher multilingual scores in Qwen's own runs, but an LLM-style
+  model that may be slower on CPU — measure), and jina-reranker-v3 (CC BY-NC 4.0, allowed by ADR-014),
+  compared on our own queries rather than published scores.
+  **CPU cost first** (proposed 2026-12-12, kept by the owner 2026-12-14: it feeds the go/no-go
+  measurement; research 2026-12-12):
+  bge-reranker-v2-m3 is the same size class as arctic-l, which embeds ~3 chunks/s on the dev
+  laptop, so reranking 50 chunks could take ~15 s per query. Measure the time per query + chunk
+  pair on CPU before choosing the number of chunks; also measure reranking a shorter passage
+  around the match instead of the whole chunk. jina-reranker-v3.5 (0.6B) joins the comparison.
+- [ ] Final file score by max over chunks after reranking. (The minimum score threshold moved to
+  Phase 7, owner, 2026-12-14.)
+- [ ] Show the fast (not yet reranked) results first, and re-order when reranking finishes.
+- [ ] A `rerank` switch in the API, UI and config.
+- [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
+  including ADR-009.
+- [ ] Cache rerank results for repeated queries.
 - [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
   ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
   explanation, and kept only if measured worth it. The evaluation set has no usage history, so
@@ -1251,7 +1280,86 @@ reranker fixes the order (a query with negation or complex phrasing).
 
 ---
 
-## Phase 9 — Query understanding
+## Phase 9 — Distribution, speed profile + usability
+**Goal:** someone other than the owner installs DeepSearch on an ordinary Windows PC and finds files
+with it within minutes, and we know how it does for real people (owner, 2026-12-14, from the external review).
+
+**Tasks**
+- [ ] **Portable Windows build** on GitHub Releases, moved forward from Phase 14 (owner, 2026-12-14, from the external review),
+  with instructions for the Smart App Control warning; code signing (SignPath) stays a v1.0 item.
+- [ ] **Installation** (moved here from Phase 14, owner, 2026-12-14): `uv tool install` or `pipx`,
+  and model download on first run with progress. Optional: bundle the model files for machines
+  without internet.
+- [ ] **Clean-install test** (owner, 2026-12-14, from the external review) on a fresh Windows VM/runner: download → first
+  search works.
+- [ ] **Fast-indexing choice** (owner, 2026-12-14, from the external review): a smaller embedding model as an option, so a
+  first index on an ordinary PC takes minutes. ADR-011 keeps it separate from the Economy profile
+  (all profiles use the same model), so only this choice moves forward; Economy stays in Phase 13.
+  Uses Phase 2's pass rules. Candidates (moved from Phase 5; proposed 2026-12-12, kept by the owner
+  2026-12-14; research 2026-12-12):
+  granite-embedding-97m-multilingual-r2 (Apache 2.0), bekko-embedding-v1-a25m (MIT) and
+  harrier-oss-v1-270m (MIT, only if it has an ONNX file). Hebrew and Matryoshka support are not
+  confirmed for any of them. Before any download, the Hugging Face file list is checked for an
+  ONNX file, an int8 file that runs on any CPU, an offline tokenizer, no `trust_remote_code`, a
+  revision to pin and the license. Round 1 (speed, `bench_models.py` + `bench_engines.py`, dev
+  laptop + CI runners): a model goes on only if it is at least 2x faster than arctic-l ONNX int8.
+  Round 2 (private corpus + Hebrew queries): Phase 2's pass rule (at most ~0.02 lower nDCG@10, no
+  real drop on cross-lingual). arctic-m already failed that rule, so a smaller model may only
+  qualify as a "fast indexing" or Economy option, not the default (no Matryoshka).
+- [ ] **Usability test** (owner, 2026-12-14, from the external review): 3–5 people, ~10 "find the file that…" tasks each,
+  DeepSearch vs Windows Search; record the success rate and the time per task in the vault
+  (`Metrics.md`).
+
+**Tests:** the clean-install test (CI, fresh Windows runner); unit and integration tests for any new
+install or model-download code.
+
+**Acceptance:** install-to-first-search under 10 minutes for a non-developer; the results of the
+usability test written up.
+
+**Definition of Done:** the acceptance above, all tests green, `v0.9.0`.
+
+---
+
+## Phase 10 — Image search + unified results
+**Goal:** a text query like "a dog running in a field" (English or Hebrew) finds matching photos, next
+to the matching documents.
+
+**Tasks**
+- [ ] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
+  present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
+  so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
+- [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
+  First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
+  loading it needs torchvision: check its license and Smart App Control before adopting);
+  fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
+  Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
+  trained on images that contain text, tables and charts, which also matters for Phase 12's scanned
+  pages). **One model or two** (text and images) is decided here with the image queries; Phase 2
+  already prefers a text model that also embeds images.
+- [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
+  scores from different models are not comparable.
+- [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
+  (the folder often carries the meaning when the file is `IMG_2034`).
+- [ ] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
+  than on English, translate the query to English with a small local model, for image search only.
+- [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
+- [ ] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
+  list, with thumbnails and the same "why it matched" line. Code files stay unindexed (owner's earlier decision).
+- [ ] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
+  queries in English and Hebrew. ADR-008: image model choice.
+
+**Tests**
+- Unit: RRF merge of text and image lists, image-name cleaning, thumbnail cache.
+- Integration: the real image model on the fixture photos; a known query finds the right photo in the
+  top 3.
+- E2E (Playwright): an image query shows the right thumbnail.
+
+**Definition of Done:** image queries in English and Hebrew measured in `Metrics.md`, all tests green,
+`v0.10.0`.
+
+---
+
+## Phase 11 — Query understanding
 **Goal:** a query like "PDFs from last summer about budgets" or "הסיכומים ששמרתי בחודש שעבר" ("the
 summaries I saved last month") becomes filters plus text.
 
@@ -1278,14 +1386,14 @@ summaries I saved last month") becomes filters plus text.
 - Integration: the LLM on a subset (marked `slow`).
 - E2E: a query with a date returns only files in range, and the UI shows the filter.
 
-**Definition of Done:** over 90% accuracy on the case table, `v0.9.0`.
+**Definition of Done:** over 90% accuracy on the case table, `v0.11.0`.
 
 ---
 
-## Phase 10 — OCR (optional)
+## Phase 12 — OCR (optional)
 **Goal:** scanned PDFs, and images that contain text, become searchable like any document (owner's
 plan, 2026-12-06).
-**Needs:** Phase 6 (the image model) and Phase 7 (the background queue).
+**Needs:** Phase 10 (the image model) and Phase 6 (the background queue).
 
 **Detection, per page**
 - Most PDFs (exported from Word, browsers or billing systems) have a real text layer and go through
@@ -1306,11 +1414,11 @@ plan, 2026-12-06).
    challenger is RapidOCR (PaddleOCR's models on ONNX Runtime, pip-only). ADR-012: OCR engine.
    Rendering pages uses pypdfium2 (no new PDF library); pillow (MIT-CMU) becomes a runtime
    dependency.
-2. **One image vector per page,** made with the image model Phase 6 picks (EmbeddingGemma 2,
+2. **One image vector per page,** made with the image model Phase 10 picks (EmbeddingGemma 2,
    jina-clip-v2 or SigLIP 2). Pages stay findable where OCR fails, and one vector per page adds
    negligible storage. If the text model (ADR-005) is a different model from the image model, the
    page-image vectors live in the image index and are merged with the text results by rank, as photos
-   are in Phase 6.
+   are in Phase 10.
 3. **OCR confidence** is stored per page; low-confidence pages give more weight to the page-image
    vector in search (in that merge).
 
@@ -1324,15 +1432,15 @@ reranker can't work.
 - [ ] OCR engine research + comparison on the scanned fixtures (ADR-012).
 - [ ] OCR pipeline: render, OCR, store the text and the per-page confidence **in our database**. The
   user's files are never modified (tools like OCRmyPDF write a text layer into the PDF; we only read).
-- [ ] Page-image vectors with the Phase 6 image model; confidence-weighted merging in search.
-- [ ] OCR runs in a separate low-priority queue (Phase 7), after all regular files are indexed; it is
+- [ ] Page-image vectors with the Phase 10 image model; confidence-weighted merging in search.
+- [ ] OCR runs in a separate low-priority queue (Phase 6), after all regular files are indexed; it is
   the slowest part of indexing. A page limit per file.
 - [ ] Every chunk keeps its page number in the locator, as for regular PDFs.
 - [ ] **Look-alike matching for OCR errors** (from the Kensaku review, 2026-12-07): OCR turns
   `INV-2024` into `INV-2O24`. A trigram index over OCR'd text only (so it stays small); query and
   text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
   ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
-- [ ] Rendered pages are held to the same memory budget as decoded images (Phase 6).
+- [ ] Rendered pages are held to the same memory budget as decoded images (Phase 10).
 - [ ] Images that contain text (screenshots, photos of documents) are OCR'd too.
 - [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
   Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the
@@ -1348,17 +1456,17 @@ reranker can't work.
 - OCR time per page is measured and recorded in the phase note.
 
 **Definition of Done:** scanned pages are searchable in both languages, OCR time per page recorded,
-`v0.10.0`.
+`v0.12.0`.
 
 ---
 
-## Phase 11 — Storage profiles
+## Phase 13 — Storage profiles
 **Goal:** at setup, the user picks how much disk space to trade for accuracy. Each profile is a named
 bundle of settings that already exist by then. Decision: ADR-011 (owner's request and refinements,
 2026-12-06).
 
 **Needs first:** Phase 2's measurements and a Matryoshka-capable embedding model (ADR-005), Phase 3's
-chunk-text storage implementations and keyword index, the Phase 4 UI, Phase 7's background
+chunk-text storage implementations and keyword index, the Phase 4 UI, Phase 6's background
 re-indexing and the Phase 8 reranker. That's why this phase comes just before the release.
 
 **Profiles.** The three names are fixed; every number below is a starting value, and the Phase 2 and
@@ -1419,7 +1527,7 @@ index, not the vectors.
   - a smaller vector size or precision is fast: shorten/quantize the stored vectors, re-normalize,
     rebuild the vector index, with no re-embedding;
   - a different chunk size or overlap, or a larger vector size or precision, needs a full re-index,
-    in the background with the Phase 7 initial-indexing mechanism.
+    in the background with the Phase 6 initial-indexing mechanism.
 
   The UI says which one applies at the moment of choosing.
 - [ ] **UI:** the three profiles in plain words, Balanced marked as recommended; the raw numbers
@@ -1449,29 +1557,17 @@ index, not the vectors.
 - The pre-scan estimate is within a set margin of the real size on the fixture corpus.
 
 **Definition of Done:** the profile choice works end to end on both operating systems, the
-per-profile size and accuracy table is in the README and the vault, `v0.11.0`.
+per-profile size and accuracy table is in the README and the vault, `v0.13.0`.
 
 ---
 
-## Phase 12 — Polish & release
+## Phase 14 — Polish & release
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa and Kensaku.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.
-  Additions (proposed 2026-12-12, pending owner approval; from an outside review of v0.2.0):
-  - re-run Phase 3's indexing profile on the release build;
-  - **exact-index memory and speed, later and only if needed** (ADR-003's "revisit near 1M
-    chunks"): the vectors are float32 in memory (~2 KB per chunk at 512 numbers, ~2 GB at 1M
-    chunks). Measured at 500k and 1M chunks: memory-mapped int8 converted in pieces; a SIMD int8
-    library (import-tested under Smart App Control first; plain numpy int8 was slower than float32
-    in Phase 2); binary vectors for a first pass with int8 rescoring (binary alone cost 3-4
-    points). Each library's license recorded in `THIRD_PARTY.md`. The default doesn't change
-    without a measurement;
-  - research 2026-12-12 (proposed, pending owner approval): OpenVINO as an automatic optional
-    extra, later (sentence-transformers reports up to 4.5x with static int8 on Intel CPUs;
-    import-tested under Smart App Control first). DirectML is dropped: Microsoft moved new work
-    to Windows ML.
-- [ ] **Installation:** `uv tool install` or `pipx`, and model download on first run with progress.
-  Optional: bundle the model files for machines without internet.
+  Addition (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside review of v0.2.0):
+  re-run Phase 3's indexing profile on the release build. Two more ideas moved to Future additions
+  (owner, 2026-12-14, from the external review).
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
@@ -1507,6 +1603,39 @@ second. The plan, kept from the earlier roadmap:
 - Transcription is the heaviest step: low queue priority, GPU if available, and an off switch.
 - `audio` queries in the evaluation set, transcription time per minute of audio, and an ADR on the
   speech-recognition model. Fixtures: a self-made recording or a public-domain clip with its source.
+
+### Moved here in the roadmap reorder (owner, 2026-12-14, from the external review)
+- **English analyzer choices** (moved here from Phase 5: English already scores ~0.96 nDCG@10 on the
+  fixtures, and the file-name part needs a full re-embedding; earlier moved from Phase 3, owner,
+  2026-12-12), measured with the Hebrew ones so that one analyzer decision covers both languages:
+  - English BM25 with Snowball stemming (`snowballstemmer`, BSD-3) and with stopwords, against
+    today's analyzer (neither);
+  - the file name and folder in every chunk vs. only in the first (needs a re-embedding).
+- **Character 3-grams for Hebrew keyword search** (moved here from Phase 5's ablation): FTS5's
+  `trigram` tokenizer (no language analysis, tolerates typos, bigger index) vs. language-aware
+  analysis. Moved because the trigram index is large and the index should stay small.
+- **A static model in the keyword pass** (moved here from Phase 6): a static model (Phase 2) joins
+  the keyword pass only if it clearly beats keyword search on `paraphrase` queries.
+  Its vectors then live in their own index and are merged by rank (never by score, never mixed with
+  the main model's vectors), and a file's static vectors are dropped once its full embedding is
+  done. The static-model measurement this relies on was planned for Phase 2 but not run.
+  Candidates: potion-multilingual-128M and bekko-static-embedding-v1 (2026; claims the best
+  retrieval among static models; license and Hebrew to check).
+- **Exact-index memory and speed at 500k–1M chunks** (moved here from Phase 14's performance
+  additions; only if needed; ADR-003's "revisit near 1M chunks"): the vectors are float32 in
+  memory (~2 KB per chunk at 512 numbers, ~2 GB at 1M chunks). Measured at 500k and 1M chunks: memory-mapped int8 converted in pieces; a SIMD int8
+  library (import-tested under Smart App Control first; plain numpy int8 was slower than float32
+  in Phase 2); binary vectors for a first pass with int8 rescoring (binary alone cost 3-4
+  points). Each library's license recorded in `THIRD_PARTY.md`. The default doesn't change
+  without a measurement.
+- **OpenVINO as an automatic optional extra** (moved here from Phase 14; research 2026-12-12):
+  sentence-transformers reports up to 4.5x with static int8 on Intel CPUs; import-tested under
+  Smart App Control first. DirectML is dropped: Microsoft moved new work to Windows ML.
+
+### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
+- Search history.
+- Local personalization (stays on the machine).
+- Grouping related documents.
 
 ---
 

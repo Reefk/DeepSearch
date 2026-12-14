@@ -3,7 +3,8 @@
 - **Status:** proposed — the design is agreed (owner, 2026-12-06); it becomes accepted when the
   Phase 2 and Phase 3 measurements have set the numbers; amended 2026-12-07 (owner, at the end)
 - **Date:** 2026-12-06
-- **Phase:** 11
+- **Phase:** 13
+- **Phase numbers updated 2026-12-14 (roadmap reorder).**
 
 ## Context
 The owner wants the index to take little disk space (2026-12-06), but how much space is worth how
@@ -30,13 +31,13 @@ much accuracy depends on the user and their disk. Measured so far (Phase 1, dev 
 
 ## Decision
 Option 3. Economy, Balanced (recommended, default) and Accurate, each a named bundle of settings;
-starting values and rules in ROADMAP Phase 11. A pre-scan estimates disk, RAM, accuracy and indexing
+starting values and rules in ROADMAP Phase 13. A pre-scan estimates disk, RAM, accuracy and indexing
 time per profile before the user chooses. The active profile is stored in `meta`. Lowering the vector
 size or precision later is fast (no re-embedding); every other change re-indexes in the background.
 
 ## Refinements (proposed by Claude, all accepted by the owner on 2026-12-06)
-1. **Placement:** Phase 11, before release, rather than right after Phase 2: the profiles need the
-   keyword index (Phase 3), the setup UI (Phase 4), background re-indexing (Phase 7) and the reranker
+1. **Placement:** Phase 13, before release, rather than right after Phase 2: the profiles need the
+   keyword index (Phase 3), the setup UI (Phase 4), background re-indexing (Phase 6) and the reranker
    (Phase 8).
 2. **Count the keyword index (Phase 3) in the estimate.** Not storing the text doesn't remove the
    keyword index, which is also large. Measure its size in Phase 3.
@@ -102,6 +103,6 @@ accepted.
   space.
 - Every profile must pass the full quality bar: three configurations to keep tested (Balanced in CI,
   the other two in nightly and E2E).
-- Profile changes rely on Phase 7's background re-indexing and on the vectors stored in the HNSW file
+- Profile changes rely on Phase 6's background re-indexing and on the vectors stored in the HNSW file
   (ADR-003) for the fast path.
 - Revisit when the embedding model changes: the profiles' numbers are per model.

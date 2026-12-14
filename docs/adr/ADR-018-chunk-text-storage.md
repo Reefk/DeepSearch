@@ -3,6 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-12
 - **Phase:** 3
+- **Phase numbers updated 2026-12-14 (roadmap reorder).**
 
 ## Context
 Each chunk's text is stored for two uses: the snippet shown under a result, and rebuilding the
@@ -39,7 +40,7 @@ Each row says how it is stored: `chunks.text` holds the text, or is empty with t
 setting needs no migration; the next `deepsearch index` repacks once (`meta.chunk_text`). A chunk
 that zlib can't shrink (a short one) stays as is.
 
-Option 3 moves to Phase 11's Economy profile (owner, 2026-12-12). It plugs in as a third
+Option 3 moves to Phase 13's Economy profile (owner, 2026-12-12). It plugs in as a third
 `ChunkTextStore` in `store/chunk_text.py`.
 
 ## Evidence
@@ -55,7 +56,7 @@ Measured on the same copy of the owner's index, 8,996 chunks (`store/chunk_text.
 
 - Repacking all 8,996 chunks took 1.3 s, and 8,969 of them got smaller.
 - Unpacking one chunk takes ~20 µs.
-- Not measured: option 3's size and speed. It wasn't built (moved to Phase 11).
+- Not measured: option 3's size and speed. It wasn't built (moved to Phase 13).
 
 ## Consequences
 - The index is about a third smaller, at no cost to search speed.
@@ -64,4 +65,4 @@ Measured on the same copy of the owner's index, 8,996 chunks (`store/chunk_text.
   it, because compressed bytes aren't the text's size. It runs only when the cap changes.
 - An existing index keeps its plain rows until the next `deepsearch index`. `deepsearch compact`
   then gives the space back (the index command suggests it).
-- Revisit in Phase 11, when Economy adds option 3 and its measured size and speed.
+- Revisit in Phase 13, when Economy adds option 3 and its measured size and speed.

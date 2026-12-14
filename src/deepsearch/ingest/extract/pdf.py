@@ -2,7 +2,7 @@
 
 One segment per page that has text. Hebrew lines that the PDF stores reversed (visual order) are
 put back in reading order (``text/reversed_hebrew.py``). A scanned page (only an image) has no
-text until OCR (Phase 10), so a fully scanned PDF gives no segments. The file is read into memory
+text until OCR (Phase 12), so a fully scanned PDF gives no segments. The file is read into memory
 first, so no file handle stays open, and every PDFium object is closed explicitly.
 """
 

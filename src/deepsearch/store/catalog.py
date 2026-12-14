@@ -48,7 +48,7 @@ class FileStatus(StrEnum):
     INDEXED = "indexed"
     """Searchable."""
     EMPTY = "empty"
-    """No text found, e.g. a scanned PDF (Phase 10 adds OCR)."""
+    """No text found, e.g. a scanned PDF (Phase 12 adds OCR)."""
     FAILED = "failed"
     """Couldn't be read; ``error`` says why. Tried again only when the file changes."""
     NAME_ONLY = "name_only"

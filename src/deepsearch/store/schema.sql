@@ -15,7 +15,7 @@ CREATE TABLE files (
     id           INTEGER PRIMARY KEY,
     path         TEXT    NOT NULL UNIQUE,  -- absolute path
     ext          TEXT    NOT NULL,         -- lower case, without the dot: "pdf"
-    category     TEXT    NOT NULL,         -- "document" (Phase 6 adds "image")
+    category     TEXT    NOT NULL,         -- "document" (Phase 10 adds "image")
     size         INTEGER NOT NULL,         -- bytes
     mtime_ns     INTEGER NOT NULL,         -- last modified, in nanoseconds (exact, unlike seconds)
     content_hash TEXT,                     -- sha256, computed only when size or mtime changed

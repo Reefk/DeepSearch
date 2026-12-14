@@ -2,7 +2,7 @@
 
 - **Status:** accepted (owner: HNSW from the start, 2026-12-05; D1 "vectors only in the HNSW file",
   2026-12-06, re-confirmed the same day: "keep it small"); amended 2026-12-07 (owner): when the
-  index is saved, and a delta file for Phase 7; note 2026-12-07: vectors are added on one
+  index is saved, and a delta file for Phase 6; note 2026-12-07: vectors are added on one
   thread because of a usearch bug; amendment **proposed** 2026-12-07 (owner, from the Kensaku
   review): exact search below a size threshold, decided by Phase 2's measurements (all at the end);
   note 2026-12-09 (owner): Smart App Control blocked usearch, exact search is the fallback;
@@ -10,6 +10,7 @@
   option (`kind: hnsw`)** — see the last section
 - **Date:** 2026-12-06
 - **Phase:** 1
+- **Phase numbers updated 2026-12-14 (roadmap reorder).**
 
 ## Context
 Semantic search needs the chunks whose vectors are closest to the query's vector. A whole disk holds
@@ -104,13 +105,13 @@ that the index returns, by number of candidates looked at per search (expansion_
   work; a crash costs only the files that were not saved yet.
 - Harder: a lost or damaged index file means embedding everything again (hours). Memory holds the
   index (~650 MB per GB of text) and, while saving or loading, a second copy of it. Every save
-  rewrites the whole file, so the pipeline saves in batches, and Phase 7 needs a delta file (see
+  rewrites the whole file, so the pipeline saves in batches, and Phase 6 needs a delta file (see
   the amendment below).
 - Revisit: int8 (532 bytes per chunk) or shorter vectors in the profiles (Phase 2, ADR-011);
   memory-mapped, read-only loading for the search service (Phase 4), which needs a path usearch can
   open; and saving straight to the file if usearch learns to open such paths.
 
-## Amendment (2026-12-07): when the index is saved, and a delta file for Phase 7
+## Amendment (2026-12-07): when the index is saved, and a delta file for Phase 6
 Owner's decisions.
 
 **Phase 1 (the indexing pipeline, task 8):** the index is saved every 10 minutes during a long run
@@ -129,9 +130,9 @@ average.
 The cost: after a crash, up to 10 minutes of work is redone. Those files are still `pending`, so
 nothing is lost or wrong.
 
-**Phase 7 (required): a delta file.** The folder watcher runs all day, and small edits through the
+**Phase 6 (required): a delta file.** The folder watcher runs all day, and small edits through the
 day would make most 10-minute windows dirty: 48 saves in an 8-hour day write ~31 GB per GB of text,
-and more as the index grows. So Phase 7 adds an append-only **delta file** next to the index:
+and more as the index grows. So Phase 6 adds an append-only **delta file** next to the index:
 - **Append:** each change adds a record to the delta: the vectors added (chunk id + float16 vector,
   ~0.8 KB per chunk) and the chunk ids removed. The record is synced to disk, and then its files are
   marked `indexed`. For these small changes, this replaces step 3 of the protocol above.
@@ -146,7 +147,7 @@ and more as the index grows. So Phase 7 adds an append-only **delta file** next 
   index.
 
 Expected: a few MB of delta and one full rewrite a day, ~0.65 GB per GB of text, about 50 times
-less than saving every 10 minutes. Phase 7 **measures** the daily disk writes of the index files
+less than saving every 10 minutes. Phase 6 **measures** the daily disk writes of the index files
 on a simulated day of edits, at several index sizes, and records them in `Metrics.md`.
 
 ## Note (2026-12-07): vectors are added on one thread
@@ -190,7 +191,7 @@ text-like vectors, 384 numbers, one query at a time, top 10:
   float32 (1,536 bytes per chunk in RAM, ~1.1 GB per GB of text) or int8 (384 bytes) in memory.
 - What it gains: always the true top 10; nothing to build (HNSW on one thread costs ~2 ms per
   chunk, ~24 minutes per GB of text); a file that only grows, so a changed chunk appends 768 bytes
-  instead of a full rewrite (the Phase 7 delta file becomes simpler); no graph bugs like usearch
+  instead of a full rewrite (the Phase 6 delta file becomes simpler); no graph bugs like usearch
   issue #735.
 - What it costs: each query uses every core, competing with background indexing; more RAM than
   HNSW in float32.

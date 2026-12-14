@@ -44,6 +44,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   adds each Hebrew word's base form from the DictaBERT-lex model (CC BY 4.0, about 740 MB,
   downloaded on first use). The default stays `rules` (option A).
 
+### Changed
+- **Roadmap reordered after an external review** (Phases 0–5 keep their numbers): incremental
+  indexing and reliability (Phase 6), trust and query routing (7, new: a "No results found"
+  threshold and per-query-type weights), the reranker as a measured go/no-go (8), and distribution,
+  a fast-indexing choice and a usability test (9, new) now come before image search (10). Query
+  understanding, OCR, storage profiles and the release move to Phases 11–14.
+
 ### Fixed
 - **Hebrew in the search window** (Phase 5): a Hebrew file name shows its extension last, as in
   File Explorer (`אישור-מילואים.docx`, not `docx.אישור-מילואים`); a snippet or passage reads in

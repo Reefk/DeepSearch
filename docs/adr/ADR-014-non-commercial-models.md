@@ -3,6 +3,7 @@
 - **Status:** accepted (owner's decision, 2026-12-06)
 - **Date:** 2026-12-06
 - **Phase:** 1
+- **Phase numbers updated 2026-12-14 (roadmap reorder).**
 
 ## Context
 Until now every model had to allow commercial use (ROADMAP principles, `THIRD_PARTY.md`, a registry
@@ -10,7 +11,7 @@ test), so the index would never need rebuilding for licensing reasons. That rule
 (CC BY-NC 4.0), which are strong candidates for exactly what DeepSearch needs:
 - jina-embeddings-v5-text-small: text, Matryoshka 32–1024 (Phase 2 requires Matryoshka);
 - jina-clip-v2: text and images in one space, Matryoshka 64–1024, 89 languages, trained on images
-  that contain text (Phases 6 and 10);
+  that contain text (Phases 10 and 12);
 - jina-reranker-v3: a reranker to compare with bge-reranker-v2-m3 (Phase 8).
 
 DeepSearch is a personal, non-commercial portfolio project.
@@ -33,7 +34,7 @@ the only exception.
 
 ## Evidence
 A licensing decision, not a measured one. Whether a non-commercial model is actually chosen is decided
-by the Phase 2, 6 and 8 comparisons on our own queries.
+by the Phase 2, 8 and 10 comparisons on our own queries.
 
 ## Consequences
 - If DeepSearch ever becomes commercial, every model whose `commercial_use` flag is false must be

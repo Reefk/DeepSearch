@@ -31,10 +31,10 @@ QueryType = Literal[
     "paraphrase",  # the same meaning in other words
     "identifier",  # an ID such as INV-2024-11
     "file_name",  # words from the file's name or folder
-    "filter",  # with a condition such as a file type or a date (Phase 9)
+    "filter",  # with a condition such as a file type or a date (Phase 11)
     "no_answer",  # nothing in the corpus answers it
     "cross_lingual",  # the query in one language, the answer in another (Phase 5)
-    "image",  # the answer is a picture (Phase 6)
+    "image",  # the answer is a picture (Phase 10)
 ]
 QUERY_TYPES: tuple[str, ...] = get_args(QueryType)
 Language = Literal["en", "he"]

@@ -792,6 +792,10 @@ API flow over a real socket. **Phase 4 is closed: v0.4.0, 2026-12-13.**
   taskbar button; one app at a time. Tray and shortcut use the Windows API through ctypes, no
   new library. Also (owner, 2026-12-13): a cream, Claude-like look for the page, and **Show in
   folder** on every result (Ctrl+Enter).
+  **Added after the release (owner):** a taskbar button with DeepSearch's own logo (2026-12-13,
+  ADR-022; Esc then minimizes, Settings can make it tray-only again), and **minimize and full
+  screen buttons** at the top right of the search bar (2026-12-14; full screen also F11, covers
+  the whole screen and survives hide/show).
 - [x] **Local service** (FastAPI), which the window talks to:
   ```
   POST /api/search        {query, filters?, top?, rerank?} → results[]

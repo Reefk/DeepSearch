@@ -983,7 +983,9 @@ language finds documents in the other.
     page *and* text (~1,000 texts repeat on many pages); 2 of 3,890 question rows have no
     paragraph. `deepsearch eval` now also reports nDCG@20 (top 20 fetched; the @10 numbers are
     unchanged). Config `eval/configs/kolzchut-arctic-onnx-int8.yaml` (name search off: the file
-    names are made up).
+    names are made up), and `...-semantic.yaml` for meaning-only search, like the published
+    numbers (reuses the index). A 1,000-paragraph slice ran end to end (~7 min); the full set
+    needs ~2.7 h.
 - [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
   screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
   Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to

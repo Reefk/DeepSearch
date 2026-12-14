@@ -1,0 +1,10 @@
+# Kol-Zchut benchmark, meaning only: the same kind of search as the published numbers (dense
+# retrieval). Shares the index of kolzchut-arctic-onnx-int8.yaml: run it with
+# `--index kolzchut-arctic` and only the questions are searched again (minutes, not hours).
+models:
+  embedder: Snowflake/snowflake-arctic-embed-l-v2.0
+  backend: onnx
+  onnx_file: onnx/model_int8.onnx
+search:
+  mode: semantic
+  names: false

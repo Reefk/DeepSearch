@@ -8,3 +8,5 @@ search:
   mode: hybrid
   fusion: zscore
   names: true
+  lexical_weight: 0.15
+  name_weight: 0.15

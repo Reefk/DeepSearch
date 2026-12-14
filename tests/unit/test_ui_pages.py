@@ -4,7 +4,14 @@ groups (``deepsearch.ui.pages``)."""
 import pytest
 
 from deepsearch.api.schemas import Mark
-from deepsearch.ui.pages import TYPE_GROUPS, folder_html, human_size, segments, type_group
+from deepsearch.ui.pages import (
+    TYPE_GROUPS,
+    folder_html,
+    human_size,
+    name_html,
+    segments,
+    type_group,
+)
 
 
 def marks(*spans: tuple[int, int]) -> list[Mark]:
@@ -57,6 +64,21 @@ def test_a_posix_folder_path_keeps_its_leading_slash() -> None:
     assert folder_html("/home/me") == (
         '<span class="path" dir="ltr">/<bdi>home</bdi>/<bdi>me</bdi></span>'
     )
+
+
+def test_a_hebrew_file_name_keeps_its_extension_last() -> None:
+    """The name reads left to right like File Explorer shows it; the Hebrew part is isolated, so
+    it still reads right to left inside."""
+    assert name_html("אישור-מילואים.docx") == "<bdi>אישור-מילואים</bdi>.docx"
+
+
+@pytest.mark.parametrize("name", ["README", ".gitignore"])
+def test_a_name_without_an_extension_is_isolated_whole(name: str) -> None:
+    assert name_html(name) == f"<bdi>{name}</bdi>"
+
+
+def test_a_file_name_is_escaped() -> None:
+    assert name_html("<b>&co.t<x>") == "<bdi>&lt;b&gt;&amp;co</bdi>.t&lt;x&gt;"
 
 
 def test_a_folder_name_is_escaped() -> None:

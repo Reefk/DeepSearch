@@ -4,7 +4,8 @@
 {% elif results is none %}
 <div class="hint">Type to search by meaning, words or file name.</div>
 {% elif not results %}
-<div class="hint">No files match. Try other words.</div>
+{# Files found by name are listed above, under "Names", and left out here. #}
+<div class="hint">{{ "No other files match." if named | default(false) else "No files match. Try other words." }}</div>
 {% else %}
 <h2 class="section">Best matches</h2>
 <ol class="list">

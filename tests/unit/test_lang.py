@@ -4,7 +4,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from deepsearch.text.lang import HEBREW_SHARE, LATIN_SHARE, NO_LETTERS, Language, detect
+from deepsearch.text.lang import (
+    HEBREW_SHARE,
+    LATIN_SHARE,
+    NO_LETTERS,
+    Language,
+    detect,
+    direction,
+)
 
 HEBREW = "אבגדהוזחטיכלמנסעפצקרשת"
 NIQQUD = [chr(c) for c in range(0x05B0, 0x05C8)]
@@ -66,3 +73,17 @@ def test_niqqud_never_changes_the_result(text: str, data: st.DataObject) -> None
         for char in text
     )
     assert detect(marked) == detect(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Acme מבקשים SLA של 99.9% זמינות במקום 99.5%", "rtl"),  # starts in English, mostly Hebrew
+        ("# הערה בעברית\ndef total(items):\n    return sum(items)", "ltr"),  # code, Hebrew on top
+        ("שלום abcd", "rtl"),  # 4 letters each: a tie reads right to left
+        ("12.5.2026 - 31.8.2027", "ltr"),  # no letters
+        ("", "ltr"),
+    ],
+)
+def test_direction_goes_by_most_letters_not_the_first(text: str, expected: str) -> None:
+    assert direction(text) == expected

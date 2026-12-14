@@ -41,6 +41,7 @@ from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
 from deepsearch.search.semantic import SearchError
 from deepsearch.store.db import StoreError
+from deepsearch.text.lang import direction
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -105,6 +106,19 @@ def folder_html(folder: str) -> Markup:
     return Markup('<span class="path" dir="ltr">{}</span>').format(Markup(escape(sep)).join(parts))
 
 
+def name_html(name: str) -> Markup:
+    """A file name for the page, read like File Explorer shows it: the extension last.
+
+    The name goes left to right (``dir="ltr"`` in the templates), with the part before the
+    extension isolated in ``<bdi>``, so a Hebrew name still reads right to left inside it. With
+    ``dir="auto"`` a Hebrew name became a right-to-left line, which put ``.docx`` on its left.
+    """
+    stem, dot, extension = name.rpartition(".")
+    if not stem:  # no extension, or a name like ".gitignore"
+        return Markup("<bdi>{}</bdi>").format(name)
+    return Markup("<bdi>{}</bdi>{}{}").format(stem, dot, extension)
+
+
 def type_group(extension: str) -> str:
     """The type group of ``extension`` (``pdf``, ``images``...), or ``other``; picks a colour."""
     return _GROUP_OF.get(extension.lower(), "other")
@@ -131,6 +145,8 @@ def _environment() -> Environment:
         segments=segments,
         type_group=type_group,
         folder_html=folder_html,
+        name_html=name_html,
+        text_dir=direction,
         why=WHY,
         groups=TYPE_GROUPS,
     )
@@ -223,7 +239,8 @@ def ui_router(
         except (ServiceError, SearchError, StoreError) as exc:
             return message(str(exc), "error")
         shown = [r for r in answer.results if r.file_id not in by_name][:RESULTS_SHOWN]
-        return render("_results.html", results=shown, took=answer.took_ms, query=query)
+        named = bool(by_name)  # files above, under "Names": the list below leaves them out
+        return render("_results.html", results=shown, took=answer.took_ms, query=query, named=named)
 
     @router.get("/ui/preview/{file_id}")
     async def preview(file_id: int, chunk: int | None = None, q: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

@@ -40,6 +40,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   downloaded on first use). The default stays `rules` (option A).
 
 ### Fixed
+- **Hebrew in the search window** (Phase 5): a Hebrew file name shows its extension last, as in
+  File Explorer (`אישור-מילואים.docx`, not `docx.אישור-מילואים`); a snippet or passage reads in
+  the direction of most of its letters, so Hebrew text that starts with an English word still
+  reads right to left, and code with a Hebrew comment on top left to right.
+- **"No files match"** no longer shows under a file that the Names section just found; the list
+  says "No other files match." instead.
 - **The desktop app could hang at start** (about 1 start in 35, no window, no output): it read
   the window's handle while pywebview was still creating it, and both threads waited for each
   other. It now waits until pywebview has built the window. Found by the Windows smoke test,

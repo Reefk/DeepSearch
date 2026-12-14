@@ -236,11 +236,11 @@ def test_results_show_snippets_with_the_words_marked(browser: TestClient) -> Non
     assert 'hx-swap-oob="true"' in piece  # the time taken, for the status line
 
 
-def test_user_text_is_marked_dir_auto_and_paths_keep_their_order(browser: TestClient) -> None:
+def test_user_text_gets_its_direction_and_paths_keep_their_order(browser: TestClient) -> None:
     piece = browser.get("/ui/results", params={"q": "Thursday"}).text
 
-    assert re.search(r'class="name" dir="auto">budget-notes\.txt<', piece)
-    assert re.search(r'class="snippet" dir="auto">', piece)
+    assert re.search(r'class="name" dir="ltr"><bdi>budget-notes</bdi>\.txt<', piece)
+    assert re.search(r'class="snippet" dir="ltr">', piece)  # an English snippet
     assert "<bdi>מסמכים</bdi>" in piece
 
 
@@ -260,6 +260,17 @@ def test_the_type_filter_keeps_only_that_type(browser: TestClient) -> None:
     assert "holiday.jpg" in names
     assert none == ""
     assert "No files match" in results
+
+
+def test_when_only_a_file_found_by_name_matches_the_list_says_no_other_files(
+    browser: TestClient,
+) -> None:
+    """The file is listed above, under "Names"; "No files match" would contradict it."""
+    names = browser.get("/ui/names", params={"q": "holiday", "type": "images"}).text
+    results = browser.get("/ui/results", params={"q": "holiday", "type": "images"}).text
+
+    assert "holiday.jpg" in names
+    assert "No other files match." in results
 
 
 def test_an_unknown_type_means_all_types(browser: TestClient) -> None:
@@ -287,7 +298,7 @@ def test_the_preview_shows_the_passage_with_the_words_marked(browser: TestClient
 
     piece = browser.get(f"/ui/preview/{file_id}", params={"chunk": chunk, "q": "basil"}).text
 
-    assert "tomato_soup.md" in piece
+    assert "<bdi>tomato_soup</bdi>.md" in piece
     assert "<mark>basil</mark>" in piece
     assert "Simmer tomatoes" in piece
     assert f'hx-post="/ui/open/{file_id}"' in piece
@@ -300,7 +311,7 @@ def test_a_file_found_by_name_only_has_no_passage(browser: TestClient) -> None:
 
     piece = browser.get(f"/ui/preview/{file_id}").text
 
-    assert "holiday.jpg" in piece
+    assert "<bdi>holiday</bdi>.jpg" in piece
     assert "Found by its name" in piece
 
 

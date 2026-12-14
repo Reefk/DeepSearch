@@ -1,6 +1,7 @@
 """The search page in a real browser (Playwright's Chromium) against a real server: uvicorn on its
-own thread, as in the desktop app, searching an index of the synthetic corpus (100 made-up files
-in ``tests/fixtures/corpus/en``) built with the fake model, so nothing is downloaded.
+own thread, as in the desktop app, searching an index of the synthetic corpus (made-up files in
+``tests/fixtures/corpus/``: English, Hebrew and mixed) built with the fake model, so nothing is
+downloaded.
 
 Plain Playwright, not the pytest-playwright plugin: the plugin needs python-slugify, whose
 dependency text-unidecode is offered under a GPL licence, which the project's licence check
@@ -30,6 +31,7 @@ from deepsearch.models.fake import FakeEmbedder
 from deepsearch.store.db import connect
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
+HEBREW_CORPORA = [CORPUS.parent / "he", CORPUS.parent / "mixed"]
 RESULTS = Path(__file__).parents[2] / "test-results"
 TOKEN = "e2e-ui-token"
 DIMS = 64
@@ -45,9 +47,9 @@ def free_port() -> int:
 @pytest.fixture(scope="session")
 def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     data = tmp_path_factory.mktemp("index")
-    corpus = CORPUS.resolve()
+    roots = [folder.resolve() for folder in (CORPUS, *HEBREW_CORPORA)]
     settings = Settings(
-        index=IndexSettings(roots=[corpus]),
+        index=IndexSettings(roots=roots),
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
         # By words and names: the fake model's "meaning" is noise, which would make the order of
         # results a coin toss. These tests check the page; ranking quality with the real model is
@@ -56,7 +58,7 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     )
     conn = connect(settings.storage.db_path)
     try:
-        index_folders([corpus], conn=conn, embedder=FakeEmbedder(DIMS), settings=settings)
+        index_folders(roots, conn=conn, embedder=FakeEmbedder(DIMS), settings=settings)
     finally:
         conn.close()
     return settings

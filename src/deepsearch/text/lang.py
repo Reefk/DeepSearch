@@ -39,8 +39,7 @@ def _is_latin_letter(char: str) -> bool:
 
 def detect(text: str) -> Language:
     """The language of ``text``: ``"he"``, ``"en"`` or ``"mixed"`` (see the module docstring)."""
-    hebrew = sum(1 for char in text if _is_hebrew_letter(char))
-    latin = sum(1 for char in text if _is_latin_letter(char))
+    hebrew, latin = _letters(text)
     letters = hebrew + latin
     if letters == 0:
         return NO_LETTERS
@@ -50,3 +49,22 @@ def detect(text: str) -> Language:
     if share <= LATIN_SHARE:
         return "en"
     return "mixed"
+
+
+def direction(text: str) -> Literal["rtl", "ltr"]:
+    """Which way ``text`` reads as a whole: right to left when at least half of its letters are
+    Hebrew, else left to right (also with no letters at all).
+
+    The page uses it for snippets and passages instead of the browser's ``dir="auto"``, which
+    goes by the first letter only: a Hebrew passage that starts with "Acme" would read left to
+    right, and code with a Hebrew comment on top right to left.
+    """
+    hebrew, latin = _letters(text)
+    return "rtl" if hebrew and hebrew >= latin else "ltr"
+
+
+def _letters(text: str) -> tuple[int, int]:
+    """How many Hebrew letters and how many Latin letters ``text`` has."""
+    hebrew = sum(1 for char in text if _is_hebrew_letter(char))
+    latin = sum(1 for char in text if _is_latin_letter(char))
+    return hebrew, latin

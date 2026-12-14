@@ -977,7 +977,14 @@ language finds documents in the other.
   - Embedding ~24k paragraphs on CPU is slow, so it runs manually and in the nightly workflow,
     never on push.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
-- [ ] **UI:** RTL checks for Hebrew and mixed results and snippets.
+- [x] **UI:** RTL checks for Hebrew and mixed results and snippets. Done 2026-12-14, checked on
+  screenshots of Hebrew and mixed searches: snippets, passages and marks read right to left.
+  Fixed: Hebrew file names showed their extension first (`docx.אישור-מילואים`), now left to
+  right like File Explorer with the Hebrew part isolated; snippets and passages take the
+  direction of most of their letters (`text/lang.py` `direction`), not the first letter, which
+  `dir="auto"` uses; "No files match" no longer shows when the only match is listed under Names;
+  long paths in the preview fill their lines. Browser tests now search the Hebrew and mixed
+  fixtures too (`tests/e2e_ui/test_hebrew_page.py`).
 - [x] **CLI:** correct output on Windows consoles that use the Hebrew code page (cp1255). Done:
   output into a pipe or a file is UTF-8 (`_utf8_output`, Phase 4, tested). Checked 2026-12-14
   with screenshots on Windows 11: the classic console and Windows Terminal both show Hebrew right

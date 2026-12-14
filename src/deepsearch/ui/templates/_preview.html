@@ -1,7 +1,7 @@
 <div class="preview-head">
   <span class="badge big t-{{ type_group(info.extension) }}">{{ (info.extension or "file")[:4]|upper }}</span>
   <div>
-    <div class="name" dir="auto">{{ info.name }}</div>
+    <div class="name" dir="ltr">{{ name_html(info.name) }}</div>
     <div class="folder">{{ folder_html(folder) }}</div>
   </div>
 </div>
@@ -19,7 +19,7 @@
   </button>
 </div>
 {% if passage %}
-<div class="passage" dir="auto">
+<div class="passage" dir="{{ text_dir(passage.text) }}">
   {%- for text, marked in segments(passage.text, passage.marks) -%}
     {%- if marked -%}<mark>{{ text }}</mark>{%- else -%}{{ text }}{%- endif -%}
   {%- endfor -%}

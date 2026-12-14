@@ -1,0 +1,9 @@
+# Kol-Zchut benchmark with bge-m3, the model proven on Hebrew: does it beat arctic on thousands of
+# Hebrew questions? Its only ONNX file is 32-bit, and it has no shorter vectors (1,024 numbers), so
+# the fair comparison is kolzchut-arctic-onnx-int8-1024.yaml. Everything else is the same.
+models:
+  embedder: BAAI/bge-m3
+  backend: onnx
+  onnx_file: onnx/model.onnx
+search:
+  names: false

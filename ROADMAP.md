@@ -986,6 +986,10 @@ language finds documents in the other.
     version, the engine and ONNX file, the vector size and the chunk settings. GitHub deletes
     caches not used for 7 days, so a run before a release usually indexes again; a run that is out
     of time saves its index and the next one goes on from there.
+    **First run 2026-12-14: it fits.** 4 h 32 min of the 6-hour limit, 4 h 27 min of it indexing
+    and scoring hybrid search; the index (50 MB) was saved. NDCG@20 hybrid 0.342, meaning only
+    0.340 (without repeated paragraphs 0.347 and 0.344), against 0.340 and 0.340 on the owner's
+    laptop: differences of about 0.002 come from the machine, not from a change.
   - One domain (civil-rights web text): it complements the private corpus, it doesn't replace it.
   - **Code ready 2026-12-14:** `scripts/kolzchut.py` downloads the two files (Google
     Drive, linked from the NNLP-IL repositories) and writes one text file per paragraph

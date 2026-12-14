@@ -4,12 +4,11 @@ import re
 import zipfile
 from pathlib import Path
 
+import pypdfium2 as pdfium
 import pytest
 from corpus_content import DOCUMENTS, PdfDoc, TextDoc
 from corpus_content_he import GERESH, GERSHAYIM, HEBREW, MAQAF, MIXED
 from generate_corpus import CORPORA, CORPUS_ROOT, generate
-
-from deepsearch.ingest.extract.pdf import extract_pdf
 
 REGENERATE = "uv run python tests/fixtures/generate_corpus.py"
 ALL_FILES = [(corpus, doc.name) for corpus, docs in CORPORA.items() for doc in docs]
@@ -106,13 +105,30 @@ def test_one_hebrew_text_file_is_windows_1255() -> None:
         data.decode("utf-8")
 
 
-def test_hebrew_pdfs_extract_in_reading_order_except_the_reversed_one() -> None:
+def test_hebrew_pdfs_store_text_in_reading_order_except_the_reversed_one() -> None:
+    """The PDF's own text, before the extractor repairs anything (that is tested in
+    ``test_extract_pdf.py``)."""
     pdfs = [doc for doc in HEBREW if isinstance(doc, PdfDoc)]
     assert sum(doc.reversed_hebrew for doc in pdfs) == 1
     for doc in pdfs:
-        extracted = "\n".join(s.text for s in extract_pdf(CORPUS_ROOT / "he" / doc.name))
+        raw = raw_pdf_text(CORPUS_ROOT / "he" / doc.name)
         first = doc.pages[0][0]
         if doc.reversed_hebrew:
-            assert first[::-1] in extracted, doc.name
+            assert first[::-1] in raw, doc.name
         else:
-            assert first in extracted, doc.name
+            assert first in raw, doc.name
+
+
+def raw_pdf_text(path: Path) -> str:
+    pdf = pdfium.PdfDocument(path.read_bytes())
+    try:
+        texts: list[str] = []
+        for index in range(len(pdf)):
+            page = pdf[index]
+            textpage = page.get_textpage()
+            texts.append(textpage.get_text_range())
+            textpage.close()
+            page.close()
+    finally:
+        pdf.close()
+    return "\n".join(texts).replace("\r\n", "\n")

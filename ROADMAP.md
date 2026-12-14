@@ -921,10 +921,17 @@ language finds documents in the other.
   questions (`eval/queries/fixture-he.jsonl`, run on `tests/fixtures/corpus/` so answers can be in
   `en/`, `he/` or `mixed/`). "Before" numbers (arctic-l ONNX int8): nDCG@10 0.834, cross-lingual
   0.594, keyword 0.800 (niqqud miss); e5-small 0.754, cross-lingual 0.227.
-- [ ] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
-  in PDFs. **Next up (2026-12-14):** some of the owner's Hebrew PDFs extract reversed or garbled, so
-  their words can't be found. In parallel, a helper takes the CLI cp1255 task below. After both,
-  the Kol-Zchut benchmark runs overnight.
+- [x] **Extraction:** windows-1255 detection for TXT/MD, and detection and repair of reversed Hebrew text
+  in PDFs. Done 2026-12-14. windows-1255 already worked (Phase 1's `charset-normalizer` + tie-break);
+  now tested on the fixture. Reversed PDFs: `text/reversed_hebrew.py` reads the final letters
+  (ם ן ץ ף ך start a word only in reversed text; מ נ צ פ כ end one only there; acronyms with
+  geresh/gershayim skipped), decides per line, else per page, and turns the line back with its
+  English words and numbers kept in order. Owner's PDFs: 273 of 2,033 Hebrew pages (32 files) were
+  reversed; reversed signs 9,139 → 250; 2 of 2,569 changed lines look worse (split-letter
+  fragments). Fixture-he nDCG@10 0.862 → 0.890, cross-lingual 0.640 → 0.729. Existing indexes
+  get it after `deepsearch purge` + `deepsearch index` (unchanged files are skipped otherwise).
+  Not done: in PDFs stored in reading order, PDFium misplaces commas and dashes next to numbers
+  (`הזית ,12`); words are still found, so only measured later if snippets need it.
 - [x] **Per-chunk language detection** (`text/lang.py`): ratio of Hebrew to Latin letters, with values
   `he`, `en` or `mixed`. Fills the `lang` columns. Done 2026-12-13: Hebrew share ≥ 0.8 → he, ≤ 0.2 →
   en, else mixed; no letters → en. A copy of a stored file takes that file's language. Search doesn't

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from corpus_content import DOCUMENTS, TextDoc
+from corpus_content_he import HEBREW
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -168,3 +169,12 @@ def test_upper_case_extensions_and_long_paths_work(tmp_path: Path) -> None:
     assert len(str(file)) > 260
     Path(fs.fs_path(file)).write_text("deep text", encoding="utf-8")
     assert [s.text for s in extract(file)] == ["deep text"]
+
+
+@pytest.mark.parametrize(
+    "doc", [doc for doc in HEBREW if isinstance(doc, TextDoc)], ids=lambda doc: doc.name
+)
+def test_hebrew_corpus_files_come_back_as_their_paragraphs(doc: TextDoc) -> None:
+    """Including the one saved in windows-1255."""
+    segments = extract(CORPUS.parent / "he" / doc.name)
+    assert [s.text for s in segments] == expected_paragraphs(doc.text)

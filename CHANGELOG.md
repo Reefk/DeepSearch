@@ -26,6 +26,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   "בית" finds "ובבית"; `search.hebrew_prefixes: none` turns that off. The keyword index is
   rebuilt once, from the stored text (seconds, no re-embedding). On the Hebrew test questions
   nDCG@10 rose from 0.834 to 0.862; the English test sets are unchanged.
+- **Reversed Hebrew in PDFs is repaired** (Phase 5): some PDF makers store Hebrew lines
+  backwards, so "שלום" came out as "םולש" and couldn't be found. The PDF reader now spots such
+  lines by their final letters (ם ן ץ ף ך at the start of a word) and turns them back, keeping
+  English words and numbers in order. On the Hebrew test questions nDCG@10 rose from 0.862 to
+  0.890 (across languages 0.640 → 0.729). Already-indexed PDFs change only after a fresh index:
+  `deepsearch purge`, then `deepsearch index`.
 - **Language of each file and chunk** (Phase 5): `he`, `en` or `mixed`, from the share of Hebrew
   letters, instead of "en" for everything. Used for statistics and the per-language scores;
   search results don't change. Files get it when they are next indexed.

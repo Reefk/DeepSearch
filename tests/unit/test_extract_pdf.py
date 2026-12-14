@@ -4,12 +4,14 @@ from pathlib import Path
 
 import pytest
 from corpus_content import DOCUMENTS, PdfDoc
+from corpus_content_he import HEBREW
 from reportlab.pdfgen.canvas import Canvas
 
 from deepsearch.ingest import fs
 from deepsearch.ingest.extract import ExtractionError, Locator, extract
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
+HEBREW_CORPUS = CORPUS.parent / "he"
 PDF_DOCS = [doc for doc in DOCUMENTS if isinstance(doc, PdfDoc)]
 
 
@@ -86,3 +88,16 @@ def test_long_paths_and_upper_case_extensions_work(tmp_path: Path) -> None:
     assert len(str(file)) > 260
     write_pdf(tmp_path / "short.pdf", ["deep text"]).replace(fs.fs_path(file))
     assert [s.text for s in extract(file)] == ["deep text"]
+
+
+# ---------------------------------------------------------------- Hebrew
+
+HEBREW_PDFS = [doc for doc in HEBREW if isinstance(doc, PdfDoc)]
+
+
+@pytest.mark.parametrize("doc", HEBREW_PDFS, ids=lambda doc: doc.name)
+def test_hebrew_pdfs_come_back_in_reading_order(doc: PdfDoc) -> None:
+    """Also the one the PDF stores reversed (visual order): the extractor repairs it."""
+    extracted = words(" ".join(s.text for s in extract(HEBREW_CORPUS / doc.name)))
+    assert words(doc.title) in extracted
+    assert words(doc.pages[0][0]) in extracted

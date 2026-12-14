@@ -67,3 +67,27 @@ the same quality, A is far cheaper and has no model to download.
   `use_lexicon` mode is not used: the wordlist behind it is CC BY-NC 4.0.
 - Revisit when the Kol-Zchut benchmark (thousands of Hebrew questions) is in: with that many
   questions, a 0.01 difference between A and B can be told from noise.
+
+## Re-check with the paired bootstrap (2026-12-14)
+`deepsearch eval compare` now gives each change a 95% range from a paired bootstrap (ROADMAP
+Phase 5). The runs above, re-read with it (nDCG@10, change and range):
+
+| Comparison | Owner's Hebrew set, 60 scored | Hebrew fixtures, 28 |
+|---|---|---|
+| none → A rules | +0.021 [−0.013, +0.063] | +0.028 [+0.000, +0.066] |
+| A rules → B model | +0.011 [−0.011, +0.037] | −0.015 [−0.043, +0.000] |
+
+So the small sets could not prove "A and B clearly beat no prefixes" (Reading, above): every
+range reaches 0. They do confirm that A and B are a tie, so the decision (A, the cheaper) stands.
+
+The Kol-Zchut benchmark (2,949 Hebrew questions; vectors reused, only the keyword index rebuilt)
+settles the first question:
+
+| none → A rules, Kol-Zchut | nDCG@10 | Recall@10 |
+|---|---|---|
+| Keyword search only | +0.020 [+0.014, +0.027] (0.125 → 0.145) | +0.034 [+0.023, +0.046] |
+| Hybrid, as shipped | +0.004 [+0.000, +0.007] (0.314 → 0.318) | +0.004 [−0.002, +0.009] |
+
+Prefix rules clearly help Hebrew keyword search; in hybrid search the gain is small (its questions
+are reworded, so meaning search does most of the work) but not below zero. B was not run on
+Kol-Zchut: its model would take hours on 24k paragraphs, and A vs B is already a tie.

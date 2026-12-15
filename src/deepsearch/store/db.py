@@ -4,7 +4,8 @@ The schema is ``schema.sql`` (version 1) and the migrations after it (``migratio
 with the same content share their chunks, ADR-016; ``migration_3.sql``: chunks kept without a
 vector, ADR-004 amendment; migration 4: the keyword index, :mod:`deepsearch.store.keywords`;
 migration 5: files kept by name only, ``migration_5.sql``, and the name index,
-:mod:`deepsearch.store.name_index`). A
+:mod:`deepsearch.store.name_index`; migration 6: chunk text stored compressed, ADR-018;
+``migration_7.sql``: the indexing queue, :mod:`deepsearch.store.jobs`, ADR-023). A
 later change is added as a new migration, never by editing a released one;
 ``meta.schema_version`` records how far a database has been upgraded. A migration is SQL, or a
 Python function when it needs more than SQL (migration 4 normalizes the stored text).
@@ -64,6 +65,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # 6: chunk text can be stored compressed (store/chunk_text.py, ADR-018). A row with text_zlib
     # holds an empty text; old rows stay readable as they are.
     "ALTER TABLE chunks ADD COLUMN text_zlib BLOB;",
+    _read_sql("migration_7.sql"),  # the indexing queue (store/jobs.py, ADR-023)
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 

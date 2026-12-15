@@ -227,7 +227,7 @@ def write_atomically(path: Path, parts: Iterable[bytes | memoryview]) -> int:
     """Write ``parts`` to ``path`` so that a crash leaves the old file or the new one. Returns the
     number of bytes written."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
+    temporary = temporary_of(path)
     written = 0
     try:
         with temporary.open("wb") as file:
@@ -241,6 +241,13 @@ def write_atomically(path: Path, parts: Iterable[bytes | memoryview]) -> int:
         temporary.unlink(missing_ok=True)
         raise
     return written
+
+
+def temporary_of(path: Path) -> Path:
+    """Where ``write_atomically`` writes ``path`` before putting it in place. A crash in between
+    (or a kill: no clean-up runs) leaves it, as big as the whole index; the next indexing run
+    deletes it (``ingest/pipeline.py``), as nothing else writes there."""
+    return path.with_name(path.name + ".tmp")
 
 
 def _replace(temporary: Path, path: Path) -> None:

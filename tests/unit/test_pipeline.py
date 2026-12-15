@@ -1814,3 +1814,17 @@ def test_a_new_model_drops_the_changes_of_the_old_one(
     assert (report.embedded, report.merges) == (4, 1)
     assert not changes_file(settings).exists()
     assert_in_step(conn, settings)
+
+
+def test_a_temporary_index_file_left_by_a_crash_is_deleted(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """Found by the kill tests: a crash in the middle of writing the whole index leaves its
+    temporary file, as big as the index, and a later run that only appends never replaced it."""
+    run(root, conn, settings)
+    leftover = vectors.temporary_of(settings.storage.vectors_path)
+    leftover.write_bytes(b"half of a whole index")
+
+    run(root, conn, settings)
+
+    assert not leftover.exists()

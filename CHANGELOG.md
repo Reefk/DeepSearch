@@ -51,6 +51,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   index`) with the files left, and its Stop button stops that run too.
 
 ### Fixed
+- A crash or a kill while the whole vector index was being written left a temporary file as big
+  as the index, which stayed for good; the next indexing run now deletes it. Found by the new kill
+  tests, which kill indexing at every risky moment and check that the next run leaves the index
+  whole.
 - A search at the moment indexing removed a file (renamed or deleted a moment ago) answered
   "not found" instead of results. The file is now left out of that answer.
 

@@ -101,4 +101,29 @@ jobs:
       - name: Slow tests (offline)
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run python -m pytest -m slow
+        run: uv run python -m pytest -m "slow and model"
+
+  # Slow tests without a model: today the random-kill test (Phase 6, owner's choice: nightly, the
+  # kills at each exact moment run on every push). 30 indexing runs killed from outside at random
+  # moments, then one to the end: the index must be whole. Both systems: file locking differs.
+  random-kills:
+    name: random kills (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Slow tests without a model
+        run: uv run python -m pytest -m "slow and not model"

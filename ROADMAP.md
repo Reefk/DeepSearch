@@ -1151,8 +1151,11 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   `revision`; the pipeline is now a check scan that queues jobs, a keyword pass that runs
   "index this file" on each (no model), and an embedding pass over the `pending` files. Keyword
   and name search find `pending` files; a locked file is tried again after 3 s, 30 s, 5 min.
-- [ ] **Diff:** first filter by size and modification time; if those changed, confirm with the content
+- [x] **Diff:** first filter by size and modification time; if those changed, confirm with the content
   hash (sha256, as in Phase 1).
+  Done (since Phase 1, checked 2026-12-15): a file with the same size and time is `unchanged` and
+  not opened; a new time with the same hash is `touched`, not embedded again
+  (`test_a_touched_file_is_not_embedded_again`, `test_a_run_with_nothing_changed_...`).
 - [x] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking
   `failed` after 3 attempts.
   Done (2026-12-15, ADR-023 amendment): `python -m deepsearch.ingest.worker`, at below-normal CPU
@@ -1192,8 +1195,10 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   Done (2026-12-15): whether a folder can be reached is asked when it matters (owner's choice: no
   database change), kept 5 s, with a 2 s limit so a dead network share can't hold up search.
   Results show "Drive not connected" greyed out, opening one says why, Settings marks the folder.
-- [ ] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
+- [x] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
   every location of a file.
+  Done (since Phase 2, checked 2026-12-15): copies share one content and are one result with
+  `also_at` (`test_copies_are_one_result_...` in the semantic and the keyword tests).
 - [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
   shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
   modified files first, then small files before large ones, so search is useful within minutes.
@@ -1213,15 +1218,32 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
   Old and new vectors are never mixed in one search.
-- [ ] WAL and separate read and write connections, so search works during indexing.
-- [ ] `/api/status` shows the queue state and indexing progress; the UI shows a progress indicator
+- [x] WAL and separate read and write connections, so search works during indexing.
+  Done (checked 2026-12-15): the database runs in WAL mode (`store/db.py`); the worker writes from
+  its own process while the app reads. `tests/integration/test_search_while_indexing.py`: every
+  search mode answers while another process indexes, saves and merges, and answers as a fresh
+  search afterwards.
+- [x] `/api/status` shows the queue state and indexing progress; the UI shows a progress indicator
   while search keeps working on what is already indexed.
+  Done (steps 3-4, checked 2026-12-15): `indexing` in `/api/status` (checked, read, embedded,
+  failed, files left for another process's run) and files by status; the search page shows
+  "Indexing · N files checked" (`_progress.html`) while results keep coming.
 
 **Reliability** (owner, 2026-12-14, from the external review)
 
-- [ ] **Consistency and limits:** SQLite and the vector index stay consistent after a crash (a kill
+- [x] **Consistency and limits:** SQLite and the vector index stay consistent after a crash (a kill
   test in the middle of a save); indexing and searching at the same time; large and corrupted
   files; memory use while indexing.
+  Done (2026-12-15, step 8): `tests/integration/test_crash.py` kills a run in its own process at
+  each risky moment (keyword pass, embedding, half-written changes, changes saved but files not
+  marked, mid-merge, after the merge before the changes file goes), on a first and a later run,
+  and twice in a row: the next run finishes, `doctor` finds no orphans, and search answers exactly
+  as on a clean index. Every push. 30 kills at random moments (owner's choice: nightly, both
+  systems). The real worker killed while embedding resumes (`test_worker_indexing.py`). Found and
+  fixed: a kill mid-merge left the index-sized temporary file for good. Damaged and huge files:
+  covered since Phases 1-3 (damaged PDF/DOCX tests, "a file that can't be read is recorded and the
+  run goes on", the text and size caps). Memory: measured in step 3 (worker 1.8 GB peak, service
+  1.2 GB).
 - [ ] **New metrics** (in `eval` or a bench script): indexing throughput (files/min, MB/min), peak
   memory while indexing and while serving, cold-start time to first result, and the cost of one
   file update (seconds, bytes written).

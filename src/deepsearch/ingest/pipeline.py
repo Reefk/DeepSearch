@@ -88,7 +88,13 @@ from deepsearch.store.catalog import (
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.jobs import Action, Job, NewJob, Priority
 from deepsearch.store.run_lock import RunLockedError, run_lock, stop_path
-from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
+from deepsearch.store.vectors import (
+    VectorIndex,
+    VectorIndexError,
+    load_index,
+    new_index,
+    temporary_of,
+)
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.lang import detect
 from deepsearch.text.names import name_and_folder
@@ -389,6 +395,9 @@ class _Run:
 
     def _open_index(self) -> VectorIndex:
         """The saved index, or a new empty one when the settings changed or the file is unusable."""
+        # A whole-index save cut short by a crash leaves its temporary file; this run holds the
+        # run lock, so no other save is writing it.
+        temporary_of(self._path).unlink(missing_ok=True)
         dims = self._embedder.dims
         wanted = _vector_settings(self._embedder, self._settings)
         stored = {key: get_meta(self._conn, key) for key in wanted}

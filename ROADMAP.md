@@ -1132,6 +1132,12 @@ embedding model's Hebrew quality (measure, don't assume).
 - Research radar (vault, 2026-12-15): Python 3.12.8 bundles SQLite 3.45.3, which has the WAL-reset
   bug fixed in 3.51.3. One writer connection and no manual checkpoints keep the exposure low;
   `doctor` warns on an affected version; check whether a newer Python build carries a fixed SQLite.
+  Checked (owner, 2026-12-15): uv's Python 3.12.16 bundles SQLite 3.54.1, so the project moved to
+  it (`.python-version`); `doctor` warns on an affected SQLite (ADR-023).
+- **Design: ADR-023** (owner, 2026-12-15): a job means "look at this path"; two passes,
+  `index_file` (keyword, no model) and `embed_pending` (stored chunks → vectors); `pending` now
+  means "keyword-searchable, waiting for a vector", and the pending files are the embedding queue;
+  the worker runs the check scan at its start; the service only watches and adds jobs.
 
 **Tasks**
 

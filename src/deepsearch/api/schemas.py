@@ -73,12 +73,18 @@ class Preview(_Model):
 class Indexing(_Model):
     """The background indexing run (Settings page, ``POST /api/index``)."""
 
-    state: Literal["idle", "running", "stopping", "done", "stopped", "failed"]
+    state: Literal["idle", "running", "background", "stopping", "done", "stopped", "failed"]
+    """``background``: a run of another process (a worker left to finish, or ``deepsearch
+    index``); only ``left`` is known of it."""
     checked: int
     """Files looked at so far."""
+    read: int
+    """New or changed files read so far: keyword search finds them already."""
     embedded: int
-    """New or changed files read and embedded so far."""
+    """Files embedded so far: meaning search finds them too."""
     failed: int
+    left: int | None
+    """A run of another process: files still to do, if known."""
     message: str
     """After a run: what it did, or why it failed."""
 

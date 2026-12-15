@@ -16,12 +16,18 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   is never read twice. Before, search found nothing new until the first vector save.
 - A file another program has locked is tried again after 3 s, 30 s and 5 min instead of failing at
   once; `deepsearch index` says how many files wait in the queue.
+- **The app indexes in a separate process** (ADR-023): a worker at below-normal CPU priority, which
+  loads its own model and exits when the work is done, so its memory is given back. If it crashes,
+  search keeps running. Quitting the app during indexing asks whether to let it finish in the
+  background or stop it. Settings shows files read and files embedded.
 
 ### Added
 - The indexing queue: a `jobs` table (schema version 7) that keeps the files still to do across
   runs and crashes.
 - `deepsearch doctor` warns when Python's SQLite has the WAL-reset bug, and says how to get a
   fixed one.
+- Settings shows an indexing run of another process (a worker left to finish, or `deepsearch
+  index`) with the files left, and its Stop button stops that run too.
 
 ## [0.5.0] - 2026-12-15
 Phase 5: Hebrew and cross-language search. Hebrew words are found with or without their

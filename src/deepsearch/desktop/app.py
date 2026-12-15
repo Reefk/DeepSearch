@@ -352,6 +352,27 @@ def open_running() -> bool:
     return True
 
 
+QUIT_QUESTION = (
+    "Indexing is still running.\n\n"
+    "Yes: let it finish in the background. It closes by itself when it's done.\n"
+    "No: stop it now. The files done so far are saved.\n"
+    "Cancel: don't quit."
+)
+
+
+def may_quit(library: Library | None, ask: Callable[[str, str], bool | None]) -> bool:
+    """Quit from the tray (owner, 2026-12-15): during a run of the app's, ask whether to let it
+    finish in the background (it goes on alone) or stop it. Returns whether to quit."""
+    if library is None or not library.indexer.own_run:
+        return True
+    answer = ask(APP_NAME, QUIT_QUESTION)
+    if answer is None:
+        return False
+    if answer:
+        library.indexer.detach()  # if it ended meanwhile, there's nothing to let go on
+    return True
+
+
 def run(
     settings: Settings,
     embedder: Embedder | None,
@@ -403,7 +424,17 @@ def run(
         server.start()
         service_file.write(port, token)
         url = f"http://127.0.0.1:{port}/?token={token}"
-        _run_window(webview, winapi, settings, controller, hotkey, url, start_hidden, on_started)
+        _run_window(
+            webview,
+            winapi,
+            settings,
+            controller,
+            hotkey,
+            url,
+            start_hidden,
+            on_started,
+            may_quit=lambda: may_quit(library, winapi.ask),
+        )
     finally:
         service_file.remove()
         server.stop()
@@ -419,6 +450,7 @@ def _run_window(
     url: str,
     start_hidden: bool,
     on_started: Callable[[Started], None],
+    may_quit: Callable[[], bool],
 ) -> None:
     # Only the bar's own background drags the window; its search box stays a search box.
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
@@ -454,7 +486,7 @@ def _run_window(
         hotkey=hotkey,
         on_hotkey=controller.toggle,
         on_open=controller.show,
-        on_quit=controller.quit,
+        on_quit=lambda: controller.quit() if may_quit() else None,
         open_message=instance_names(paths.app_dir())[1],
     )
 

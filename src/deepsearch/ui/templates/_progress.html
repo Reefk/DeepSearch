@@ -6,6 +6,9 @@
       {%- if progress.active %} hx-get="/ui/progress" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
   {%- if progress.state == "running" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing · {{ "{:,}".format(progress.checked) }} files checked
+  {%- elif progress.state == "background" -%}
+    <span class="spinner" aria-hidden="true"></span>Indexing in the background
+    {%- if progress.left is not none %} · {{ "{:,}".format(progress.left) }} files left{% endif %}
   {%- elif progress.state == "stopping" -%}
     <span class="spinner" aria-hidden="true"></span>Stopping…
   {%- elif progress.state == "failed" -%}

@@ -4,6 +4,7 @@ Runs are made slow or stoppable with a ``GatedEmbedder`` that waits for the test
 nothing here depends on how fast the machine is.
 """
 
+import queue
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from deepsearch.api.indexer import Indexer, Progress, summary
+from deepsearch.api.indexer import UNEXPECTED, Indexer, Progress
 from deepsearch.core.config import (
     ChunkingSettings,
     IndexSettings,
@@ -20,6 +21,7 @@ from deepsearch.core.config import (
     VectorIndexSettings,
 )
 from deepsearch.ingest.pipeline import IndexReport
+from deepsearch.ingest.worker import DETACH, STOP, STOPPED_MESSAGE, Message, summary
 from deepsearch.models.embedder import Embedder, Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelError
@@ -284,7 +286,7 @@ def test_an_unexpected_error_gives_a_failed_state_with_a_plain_message(
     progress = wait_for_end(indexer)
 
     assert progress.state == "failed"
-    assert progress.message == "Indexing failed unexpectedly; see the log."
+    assert progress.message == "Indexing failed unexpectedly; see the crash log."
     assert indexer.start() is True  # and it can run again
 
 
@@ -301,21 +303,37 @@ def test_a_folder_that_does_not_exist_is_reported_not_fatal(
     assert "couldn't be reached" in progress.message
 
 
-def test_a_run_holding_the_index_lock_makes_a_new_run_fail_plainly(
+def test_a_run_of_another_process_shows_in_the_background_and_one_more_run_follows(
     make_indexer: Callable[..., Indexer], settings: Settings
 ) -> None:
     from deepsearch.store.run_lock import run_lock
 
     indexer = make_indexer()
-    with run_lock(settings.storage.db_path):
-        indexer.start()
-        progress = wait_for_end(indexer)
+    with run_lock(settings.storage.db_path):  # `deepsearch index`, or a worker left to finish
+        assert indexer.start() is False
+        assert indexer.progress().state == "background"
+        assert indexer.progress().active
+        assert indexer.running
+    # It ended: the folders may have changed meanwhile, so the indexer runs once itself.
+    progress = wait_for_end(indexer)
 
-    assert progress.state == "failed"
-    assert progress.message.startswith("Indexing failed:")
-    assert "wait for it to finish" in progress.message
-    assert indexer.start() is True  # the lock is free now
-    assert wait_for_end(indexer).state == "done"
+    assert progress.state == "done"
+    assert progress.checked == 3
+
+
+def test_stop_asks_a_run_of_another_process_to_stop_with_the_stop_file(
+    make_indexer: Callable[..., Indexer], settings: Settings
+) -> None:
+    from deepsearch.store.run_lock import run_lock, stop_requested
+
+    indexer = make_indexer()
+    db_path = settings.storage.db_path
+    with run_lock(db_path):
+        assert indexer.stop() is False  # don't wait
+        assert stop_requested(db_path)
+        assert indexer.progress().state == "stopping"
+    assert indexer.progress().state == "stopped"
+    assert not indexer.progress().active
 
 
 def test_each_run_reads_the_current_settings(
@@ -357,3 +375,160 @@ def test_summary_lists_what_happened() -> None:
         "Up to date: 10 files checked, 4 new or changed, 2 removed, 1 couldn't be read, "
         "1 folder(s) couldn't be reached."
     )
+
+
+# --- the worker, as the indexer sees it ----------------------------------------------------------
+
+
+class ScriptedWorker:
+    """A worker that says what the test tells it and ends when the test says so."""
+
+    def __init__(self) -> None:
+        self.said: queue.Queue[Message | None] = queue.Queue()
+        self.heard: list[str] = []
+        self.killed = False
+        self.stops_when_asked = True
+
+    def messages(self) -> Iterator[Message]:
+        while (message := self.said.get(timeout=DEADLINE)) is not None:
+            yield message
+
+    def send(self, command: str) -> None:
+        self.heard.append(command)
+        if command == STOP and self.stops_when_asked:
+            self.said.put({"type": "stopped"})
+            self.said.put(None)
+
+    def wait(self, timeout: float | None) -> bool:
+        return True
+
+    def kill(self) -> None:
+        self.killed = True
+        self.said.put(None)  # a killed process says nothing more
+
+
+def scripted(settings: Settings, made: list[Indexer]) -> tuple[Indexer, list[ScriptedWorker]]:
+    workers: list[ScriptedWorker] = []
+
+    def start() -> ScriptedWorker:
+        workers.append(ScriptedWorker())
+        return workers[-1]
+
+    indexer = Indexer(settings=lambda: settings, start_worker=start)
+    made.append(indexer)
+    return indexer, workers
+
+
+def test_progress_comes_through_the_pipe(settings: Settings, made: list[Indexer]) -> None:
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    workers[0].said.put(
+        {
+            "type": "progress",
+            "checked": 5,
+            "read": 3,
+            "embedded": 1,
+            "failed": 0,
+            "current": "א.txt",
+        }
+    )
+    wait_until(lambda: indexer.progress().checked == 5, "the progress")
+
+    assert indexer.progress() == Progress(
+        state="running", checked=5, read=3, embedded=1, current="א.txt"
+    )
+    workers[0].said.put({"type": "done", "summary": "Up to date.", "checked": 5, "read": 3,
+                         "embedded": 3, "failed": 0})  # fmt: skip
+    workers[0].said.put(None)
+    done = wait_for_end(indexer)
+    assert (done.state, done.message, done.embedded) == ("done", "Up to date.", 3)
+
+
+def test_a_worker_that_ends_without_a_word_is_a_plain_failure(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    """A crash in the worker: search goes on, and the page says what happened."""
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    workers[0].said.put(None)
+    progress = wait_for_end(indexer)
+
+    assert progress.state == "failed"
+    assert progress.message == UNEXPECTED
+
+
+def test_a_worker_that_does_not_stop_in_time_is_ended(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    workers[0].stops_when_asked = False  # stuck in one huge file
+
+    assert indexer.stop(0.2) is True
+
+    assert workers[0].heard == [STOP]
+    assert workers[0].killed
+    progress = indexer.progress()
+    assert (progress.state, progress.message) == ("stopped", STOPPED_MESSAGE)
+
+
+def test_a_detached_worker_is_let_be(settings: Settings, made: list[Indexer]) -> None:
+    """Quit, and let it finish: the app's last stop doesn't stop it, and no new run starts."""
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    assert indexer.detach() is True
+    assert indexer.stop(1) is True
+
+    wait_until(lambda: workers[0].heard == [DETACH], "the worker to hear it")
+    assert not workers[0].killed
+    assert indexer.start() is False
+    workers[0].said.put(None)
+
+
+def test_a_worker_let_go_while_it_starts_hears_it_first(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    started = threading.Event()
+    go_on = threading.Event()
+    workers: list[ScriptedWorker] = []
+
+    def slow_start() -> ScriptedWorker:
+        started.set()
+        go_on.wait(DEADLINE)
+        workers.append(ScriptedWorker())
+        return workers[-1]
+
+    indexer = Indexer(settings=lambda: settings, start_worker=slow_start)
+    made.append(indexer)
+    indexer.start()
+    started.wait(DEADLINE)
+
+    assert indexer.detach() is True  # the user quits while the worker starts
+    go_on.set()
+    wait_until(lambda: bool(workers) and workers[0].heard == [DETACH], "the worker to hear it")
+    workers[0].said.put(None)
+
+
+def test_detach_without_a_run_does_nothing(make_indexer: Callable[..., Indexer]) -> None:
+    assert make_indexer().detach() is False
+
+
+def test_a_worker_that_cannot_start_is_a_plain_failure(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    def cannot() -> ScriptedWorker:
+        raise OSError("no python")
+
+    indexer = Indexer(settings=lambda: settings, start_worker=cannot)
+    made.append(indexer)
+    indexer.start()
+    progress = wait_for_end(indexer)
+
+    assert (progress.state, progress.message) == ("failed", "Indexing couldn't start: no python")

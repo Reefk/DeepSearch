@@ -95,3 +95,45 @@ race between a checkpoint and another connection's write can drop pages; fixed i
 - A crash during embedding costs only the embedding of the unsaved files, not their reading.
 - Other PCs with an older SQLite still work; `doctor` tells them how to get a fixed one.
 - The vector file is still rewritten at every save. The delta file (later in Phase 6) fixes that.
+
+## Amendment (2026-12-15): how the app runs the worker
+
+Decided by the owner when step 3 was planned. Four changes to the Decision above:
+
+- **Progress goes through a pipe, not only through counts** (owner's choice). The worker writes one
+  JSON line per message to its standard output: progress (files checked, read, embedded, failed,
+  and the current file's name), then `done` with a summary, `stopped` or `failed`. The app writes
+  `stop` or `detach` to its standard input. Messages are ASCII-only JSON, so no code page can
+  garble a Hebrew file name. File names travel only between the two processes; they're never
+  logged. Counts from the database are still used for a worker that this app didn't start.
+- **Quit asks** (owner's choice, over "always stop" and "always finish"). Quitting the app during
+  a run asks whether to let indexing finish in the background or stop it now. Closing the window
+  only hides it, so this is about Quit alone. If the user lets it finish, the app sends `detach`:
+  the worker stops writing and goes on alone, then ends when the queue is empty. If the app goes
+  away without `detach` (a crash), the worker's input ends and it stops after the current file.
+- **A worker that no app follows is still visible and stoppable.**
+  - The worker holds a second lock, `<db>.worker`, for its whole life, including the wait for a
+    locked file's next try. An app started later sees that lock, or the run lock of a
+    `deepsearch index`. The Settings page then says "Indexing runs in the background: N files
+    left" (jobs plus pending files).
+  - Stop creates the stop file `<db>.stop`. Every run checks it after each file, in whichever
+    process the run is.
+  - If folders change meanwhile, the app runs once more after that run ends.
+  - Taking a lock retries for up to 0.5 s, because checking whether a lock is held takes it for a
+    moment.
+- **Priority: below normal, not background mode.**
+  - Measured on the owner's PC, 2026-12-15, with e5-small: in background mode
+    (`PROCESS_MODE_BACKGROUND_BEGIN`) the worker hadn't loaded the model after 200 s. At normal
+    priority the load took 18 s, and at below normal 20 s. Background mode lowers disk and memory
+    priority to "very low" too.
+  - So only the CPU priority is lowered: `BELOW_NORMAL_PRIORITY_CLASS` on Windows, `nice +10`
+    elsewhere. If the system refuses, indexing runs at normal priority.
+
+Also:
+- The worker is `python -m deepsearch.ingest.worker`. The app starts it with its own Python, the
+  console `python.exe` even when the app runs on `pythonw.exe`, with no window.
+- It reads the same config file the app saves to.
+- If a stop takes longer than 60 s, the app ends the whole process tree: a virtual environment's
+  `python.exe` starts the real Python as its child, so both have to go. Each file is saved in one
+  step, and the next run repairs the rest.
+- Tests run the same worker code on a thread with a fake model (`WorkerThread`).

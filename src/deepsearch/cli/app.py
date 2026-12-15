@@ -11,7 +11,6 @@ saves only the results.
 import io
 import sqlite3
 import sys
-import threading
 import time
 from enum import StrEnum
 from pathlib import Path
@@ -49,9 +48,10 @@ from deepsearch.eval.report import read_json, safe_name, write_report
 from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
-from deepsearch.models.onnx import OnnxEmbedder, download_onnx_model
+from deepsearch.models.loader import load_embedder
+from deepsearch.models.onnx import download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
-from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder, download_model
+from deepsearch.models.sentence_transformer import download_model
 from deepsearch.search import factory
 from deepsearch.search.semantic import SearchError
 from deepsearch.store import catalog, maintenance
@@ -268,7 +268,7 @@ def serve(
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     token = new_token()
     service = SearchService(settings, embedder)
-    library = _library(service, embedder)
+    library = _library(service)
     api = create_app(service, token=token, port=chosen, library=library)
     service_file.write(chosen, token)
     _print(
@@ -334,7 +334,7 @@ def desktop_app(
             hotkey=hotkey,
             start_hidden=hidden,
             on_started=started,
-            make_library=lambda service: _library(service, embedder),
+            make_library=_library,
         )
     except desktop.AppError as exc:
         _fail(err, str(exc))
@@ -548,38 +548,26 @@ def _settings(err: Console, *, old_index_hint: bool = True) -> Settings:
 def _load_embedder(settings: Settings) -> Embedder:
     """The configured model, from the local cache (``deepsearch models download`` puts it there).
     Tests replace this function with one that returns a fake model."""
-    models = settings.models
-    spec = get_model(models.embedder)
-    if models.backend == "onnx":
-        return OnnxEmbedder.load(
-            spec, onnx_file=models.onnx_path, dims=models.dims, threads=models.threads
-        )
-    return SentenceTransformerEmbedder.load(
-        spec, dims=models.dims, device=models.device, threads=models.threads
-    )
+    return load_embedder(settings)
 
 
 STOP_TIMEOUT = 60.0
 """Seconds a stopping service waits for a run to save its last file."""
 
 
-def _library(service: "SearchService", embedder: Embedder | None) -> "Library":
-    """Folder settings and background indexing for ``serve`` and ``app``. Indexing uses the
-    loaded model, or loads it on the first run if search runs without one (lexical mode)."""
+def _library(service: "SearchService") -> "Library":
+    """Folder settings and background indexing for ``serve`` and ``app``. Indexing runs in a
+    worker process (ADR-023) that loads the model itself and reads the settings the app saves."""
     from deepsearch.api.indexer import Indexer
     from deepsearch.api.library import Library
+    from deepsearch.ingest.worker import WorkerProcess, worker_env
 
-    loaded: list[Embedder] = [embedder] if embedder is not None else []
-    lock = threading.Lock()
-
-    def model() -> Embedder:
-        with lock:
-            if not loaded:
-                loaded.append(_load_embedder(service.settings))
-            return loaded[0]
-
-    indexer = Indexer(settings=lambda: service.settings, embedder=model)
-    return Library(service, indexer, config_file_for_writing())
+    config_file = config_file_for_writing()
+    indexer = Indexer(
+        settings=lambda: service.settings,
+        start_worker=lambda: WorkerProcess(worker_env(config_file)),
+    )
+    return Library(service, indexer, config_file)
 
 
 def _load_model(err: Console, settings: Settings) -> Embedder:

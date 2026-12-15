@@ -1153,8 +1153,12 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   and name search find `pending` files; a locked file is tried again after 3 s, 30 s, 5 min.
 - [ ] **Diff:** first filter by size and modification time; if those changed, confirm with the content
   hash (sha256, as in Phase 1).
-- [ ] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking
+- [x] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking
   `failed` after 3 attempts.
+  Done (2026-12-15, ADR-023 amendment): `python -m deepsearch.ingest.worker`, at below-normal CPU
+  priority (background mode starved the model load), reports to the app through a pipe and exits
+  when the queue is empty. Quit asks whether to let it finish in the background; an app started
+  later shows such a worker and can stop it.
 - [ ] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable (debounce: apps like Word save
   many times), merge duplicate events, and ignore temp files (`~$*`, `*.tmp`, `*.crdownload`, `*.part`).
 - [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name

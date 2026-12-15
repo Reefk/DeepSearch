@@ -194,8 +194,10 @@ def indexing_status(library: Library) -> schemas.Indexing:
     return schemas.Indexing(
         state=progress.state,
         checked=progress.checked,
+        read=progress.read,
         embedded=progress.embedded,
         failed=progress.failed,
+        left=progress.left,
         message=progress.message,
     )
 

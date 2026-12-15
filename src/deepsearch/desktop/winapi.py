@@ -8,7 +8,8 @@
   :func:`open_running`, with which it asks the running app to open its window instead.
 - :func:`set_app_id`: the process's own app ID, so the taskbar shows DeepSearch, not Python;
 - :func:`style_window`: a taskbar button or none, rounded corners (Windows 11), and
-  :func:`bring_to_front`; :func:`taskbar_has_focus`.
+  :func:`bring_to_front`; :func:`taskbar_has_focus`;
+- :func:`ask`: a Yes / No / Cancel question (Quit during indexing).
 
 Windows only: importing this module elsewhere raises ``OSError`` (no ``WinDLL``).
 """
@@ -66,6 +67,8 @@ HOTKEY_ID = 1
 HWND_BROADCAST = 0xFFFF
 ASFW_ANY = 0xFFFFFFFF  # any process may take the foreground (as DWORD -1)
 MENU_OPEN, MENU_QUIT = 1, 2
+MB_YESNOCANCEL, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST = 0x3, 0x20, 0x10000, 0x40000
+IDYES, IDNO = 6, 7
 
 
 class WNDCLASSW(ctypes.Structure):
@@ -133,6 +136,8 @@ def _declare() -> None:
     user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
     user32.DispatchMessageW.restype = LRESULT
     user32.PostMessageW.argtypes = [h, u, w, lp]
+    user32.MessageBoxW.argtypes = [h, wintypes.LPCWSTR, wintypes.LPCWSTR, u]
+    user32.MessageBoxW.restype = ctypes.c_int
     user32.PostQuitMessage.argtypes = [ctypes.c_int]
     user32.RegisterHotKey.argtypes = [h, ctypes.c_int, u, u]
     user32.RegisterHotKey.restype = wintypes.BOOL
@@ -473,3 +478,15 @@ def taskbar_has_focus() -> bool:
     name = ctypes.create_unicode_buffer(64)
     user32.GetClassNameW(hwnd, name, len(name))
     return name.value in TASKBAR_CLASSES
+
+
+def ask(title: str, text: str) -> bool | None:
+    """Ask a Yes / No / Cancel question in a window of its own, in front of the others; waits for
+    the answer: ``True`` (Yes), ``False`` (No), or ``None`` (Cancel, or the window closed)."""
+    flags = MB_YESNOCANCEL | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST
+    answer = user32.MessageBoxW(None, text, title, flags)
+    if answer == IDYES:
+        return True
+    if answer == IDNO:
+        return False
+    return None

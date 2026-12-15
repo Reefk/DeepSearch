@@ -700,3 +700,63 @@ def test_a_normal_window_is_restored_after_minimizing(
 def test_full_screen_before_the_window_exists_does_nothing() -> None:
     controller = desktop.WindowController()
     assert controller.toggle_full_screen() is False
+
+
+# --- Quit during indexing (owner, 2026-12-15: ask) ----------------------------------------------
+
+
+class QuitIndexer:
+    def __init__(self, own_run: bool) -> None:
+        self.own_run = own_run
+        self.detached = False
+
+    def detach(self) -> bool:
+        self.detached = True
+        return True
+
+
+def quit_with(own_run: bool, answer: bool | None) -> tuple[bool, QuitIndexer, list[str]]:
+    indexer = QuitIndexer(own_run)
+    asked: list[str] = []
+
+    def ask(title: str, text: str) -> bool | None:
+        asked.append(text)
+        return answer
+
+    library: Any = SimpleNamespace(indexer=indexer)
+    return desktop.may_quit(library, ask), indexer, asked
+
+
+def test_quit_without_a_run_asks_nothing() -> None:
+    quits, indexer, asked = quit_with(own_run=False, answer=None)
+
+    assert quits
+    assert asked == []
+    assert not indexer.detached
+
+
+def test_quit_during_a_run_asks_and_yes_lets_it_finish() -> None:
+    quits, indexer, asked = quit_with(own_run=True, answer=True)
+
+    assert quits
+    assert asked == [desktop.QUIT_QUESTION]
+    assert indexer.detached
+
+
+def test_quit_during_a_run_and_no_stops_it() -> None:
+    """The app's usual end stops the run: the files done so far are saved."""
+    quits, indexer, _ = quit_with(own_run=True, answer=False)
+
+    assert quits
+    assert not indexer.detached
+
+
+def test_quit_during_a_run_and_cancel_keeps_the_app() -> None:
+    quits, indexer, _ = quit_with(own_run=True, answer=None)
+
+    assert not quits
+    assert not indexer.detached
+
+
+def test_quit_without_the_settings_panel_asks_nothing() -> None:
+    assert desktop.may_quit(None, lambda title, text: None)

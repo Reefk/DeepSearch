@@ -5,9 +5,13 @@
   <div class="run-state{% if progress.state == 'failed' %} bad{% endif %}" dir="auto">
     {%- if progress.state == "running" -%}
       <span class="spinner" aria-hidden="true"></span>
-      Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.embedded) }} read
+      Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.read) }} read, {{ "{:,}".format(progress.embedded) }} embedded
       {%- if progress.failed %}, {{ progress.failed }} couldn't be read{% endif %}.
       {%- if progress.current %}<div class="current">Now: <bdi>{{ progress.current }}</bdi></div>{% endif %}
+    {%- elif progress.state == "background" -%}
+      <span class="spinner" aria-hidden="true"></span>
+      Indexing runs in the background
+      {%- if progress.left is not none %}: {{ "{:,}".format(progress.left) }} files left{% endif %}.
     {%- elif progress.state == "stopping" -%}
       <span class="spinner" aria-hidden="true"></span> Stopping after the current file…
     {%- elif progress.message -%}

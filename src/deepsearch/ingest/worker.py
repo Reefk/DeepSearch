@@ -171,6 +171,7 @@ def _work(
     clock: Callable[[], float],
     sleep: Callable[[float], None],
 ) -> int:
+    _make_database(settings())
     try:
         model = embedder()
     except (ModelError, OSError) as exc:
@@ -197,6 +198,13 @@ def _work(
         if not _wait(max(wait, 0.0), should_stop, sleep):
             reporter.send({"type": "stopped"})
             return 0
+
+
+def _make_database(settings: Settings) -> None:
+    """Make the database before the model loads (that takes up to a minute), so search finds an
+    empty index meanwhile, not none. Errors here come back in the run."""
+    with contextlib.suppress(StoreError, sqlite3.Error, OSError):
+        connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes).close()
 
 
 def _run_once(

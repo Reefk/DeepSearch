@@ -207,6 +207,19 @@ def test_a_model_that_cannot_load_ends_the_worker_with_a_plain_message(
     }
 
 
+def test_the_database_is_made_before_the_model_loads(settings: Settings) -> None:
+    """Loading the model takes up to a minute: search meanwhile finds an empty index, not none."""
+    seen: list[bool] = []
+
+    def model() -> Embedder:
+        seen.append(settings.storage.db_path.exists())
+        return FakeEmbedder(DIMS)
+
+    work(lambda: settings, model, Control(), Pipe().write)
+
+    assert seen == [True]
+
+
 def test_only_one_worker_per_index(settings: Settings) -> None:
     pipe = Pipe()
 

@@ -68,3 +68,37 @@ jobs:
         with:
           name: nightly-${{ matrix.os }}-${{ matrix.index }}
           path: eval-nightly/
+
+  # Tests marked `slow`: they need the model DeepSearch ships with (ADR-005, arctic-l int8 ONNX,
+  # a 544 MB download), too heavy for every push. Today: search across languages, a Hebrew
+  # question finding an English file and the reverse (Phase 5).
+  slow-tests:
+    name: slow tests (shipped model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEEPSEARCH_MODELS__EMBEDDER: Snowflake/snowflake-arctic-embed-l-v2.0
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and locked dependencies
+        run: uv sync --locked
+
+      - name: Hugging Face model cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-shipped-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Download the model (deepsearch models download)
+        run: uv run python -m deepsearch models download
+
+      - name: Slow tests (offline)
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: uv run python -m pytest -m slow

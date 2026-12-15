@@ -344,7 +344,7 @@ Windows with Smart App Control on.
 uv sync
 uv run python -m deepsearch --version
 uv run ruff check . && uv run ruff format --check . && uv run python -m pyright
-uv run python -m pytest -m "unit or integration or e2e or model"
+uv run python -m pytest -m "unit or integration or e2e or model"  # `slow` ones get the 544 MB shipped model
 uv run python -m pytest -m e2e_ui                    # the search page in a real browser (Playwright)
 ```
 

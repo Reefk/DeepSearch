@@ -155,10 +155,11 @@ jobs:
 
       # Offline from here on: a test that tried to reach the network would fail.
       # `model`: the CLI end to end (index the corpus, then search), as separate processes.
+      # `slow` tests need the shipped model and run in the nightly workflow.
       - name: Tests (integration + CLI end to end, offline)
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run python -m pytest -m "integration or model"
+        run: uv run python -m pytest -m "(integration or model) and not slow"
 
   # Search quality must not fall: evaluate the test corpus with the real model and compare with
   # eval/baseline.json (English) and eval/baseline-he.json (Hebrew and cross-language). More than

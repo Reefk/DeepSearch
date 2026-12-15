@@ -1083,7 +1083,11 @@ language finds documents in the other.
 - Unit: the Kol-Zchut loader and NDCG@20 on a tiny synthetic sample in the same format (the real
   data is never in the repo).
 - E2E: Hebrew queries and cross-lingual queries (Hebrew query → English document and vice versa) return
-  the right file in the top 3.
+  the right file in the top 3. Done 2026-12-15: `tests/e2e/test_cli_search_hebrew.py` (4 Hebrew
+  questions: meaning, prefixes in a PDF, a mixed code, a file name; CI model, every push) and
+  `tests/e2e/test_cli_search_cross_lingual.py` (2 each way, marked `slow`). The cross-language one
+  uses the shipped model: e5-small puts at most 2 of the 8 cross-language questions in the top 3,
+  arctic 7. It runs in the nightly workflow (owner's decision: arctic is a 544 MB download).
 - E2E (Playwright): search in Hebrew, correct RTL direction, highlighted Hebrew snippet.
 
 **CI:** the quality gate covers Hebrew and cross-lingual queries; the baseline is updated in a separate

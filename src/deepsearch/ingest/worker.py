@@ -1,0 +1,441 @@
+"""The indexing worker: indexing in a process of its own (ADR-023 and its amendment of 2026-12-15).
+
+The app starts ``python -m deepsearch.ingest.worker``. The worker lowers its priority
+(:mod:`deepsearch.core.priority`), then runs the two-pass indexing over the folders in the
+settings: the app's list, so files of folders taken off it leave the index. While a locked file
+waits for another try, it waits and runs again. When nothing is left it exits, and its model's
+memory goes with it. A crash here can't take search down: search runs in the app's process.
+
+**The pipe.** The worker writes to its standard output one JSON object per line (ASCII only, so
+no code page can garble a file name), each with a ``type``:
+
+- ``progress``: ``checked``, ``read``, ``embedded``, ``failed`` so far, and ``current``, the name
+  of the file just done (shown only to the user, never logged);
+- at the end, one of ``done`` (with ``summary``), ``stopped``, or ``failed`` (with ``message``).
+
+The app writes commands to the worker's standard input, one per line: ``stop`` (stop after the
+current file; the work so far is saved) or ``detach`` (the user quit the app and let indexing
+finish: the worker stops writing and goes on alone). If the input ends without ``detach``, the
+app is gone without a word, a crash say: the worker stops.
+
+**Locks and the stop file.** The worker holds the index's worker lock for its whole life, so a
+later app can tell it is still at work (:func:`deepsearch.store.run_lock.busy`); having no pipe
+to it, that app stops it with the stop file (:func:`deepsearch.store.run_lock.request_stop`).
+
+:class:`WorkerProcess` starts the worker from the app; :class:`WorkerThread` runs the same code on
+a thread with a given model (tests).
+"""
+
+import contextlib
+import json
+import logging
+import os
+import queue
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+from deepsearch.core.config import Settings
+from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
+from deepsearch.models.embedder import Embedder
+from deepsearch.models.registry import ModelError
+from deepsearch.store import jobs, run_lock
+from deepsearch.store.db import StoreError, connect
+
+log = logging.getLogger(__name__)
+
+MODULE = "deepsearch.ingest.worker"
+STOP = "stop"
+DETACH = "detach"
+PROGRESS_EVERY = 0.25
+"""Seconds between two progress messages (the page asks once a second)."""
+LONGEST_RETRY_WAIT = 6 * 60.0
+"""A worker waits for a locked file's next try only if it is due within this many seconds (the
+longest wait between tries is 5 minutes); later ones wait for the next run."""
+WAIT_STEP = 0.5
+"""While waiting for a retry, a stop request is checked this often (seconds)."""
+STOPPED_MESSAGE = "Stopped. The files done so far are saved."
+
+Message = dict[str, Any]
+
+
+def summary(report: IndexReport) -> str:
+    """One line on what a run did, for the Settings page."""
+    parts = [f"{report.found:,} files checked"]
+    if report.embedded:
+        parts.append(f"{report.embedded:,} new or changed")
+    if report.deleted:
+        parts.append(f"{report.deleted:,} removed")
+    if report.failed:
+        parts.append(f"{report.failed:,} couldn't be read")
+    if report.missing_roots:
+        parts.append(f"{len(report.missing_roots)} folder(s) couldn't be reached")
+    return "Up to date: " + ", ".join(parts) + "."
+
+
+# --- the worker's side ---------------------------------------------------------------------------
+
+
+class Control:
+    """What the app asked, as the worker hears it."""
+
+    def __init__(self) -> None:
+        self.stop = threading.Event()
+        self.detached = threading.Event()
+
+    def heard(self, line: str | None) -> None:
+        """A line from the app, or ``None`` when its input ended."""
+        if line is None:
+            if not self.detached.is_set():  # the app is gone without a word
+                self.stop.set()
+            return
+        command = line.strip()
+        if command == STOP:
+            self.stop.set()
+        elif command == DETACH:
+            self.detached.set()
+
+
+class Reporter:
+    """Sends messages to the app: progress at most every :data:`PROGRESS_EVERY` seconds, nothing
+    once detached, and never an error if the app is gone."""
+
+    def __init__(
+        self,
+        write: Callable[[str], None],
+        control: Control,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._write = write
+        self._control = control
+        self._clock = clock
+        self._last: float | None = None
+
+    def progress(self, report: IndexReport, current: str) -> None:
+        now = self._clock()
+        if self._last is not None and now - self._last < PROGRESS_EVERY:
+            return
+        self._last = now
+        self.send(
+            {
+                "type": "progress",
+                "checked": report.found,
+                "read": report.read,
+                "embedded": report.embedded,
+                "failed": report.failed,
+                "current": current,
+            }
+        )
+
+    def send(self, message: Message) -> None:
+        if self._control.detached.is_set():
+            return
+        with contextlib.suppress(OSError, ValueError):  # a closed pipe: the app is gone
+            self._write(json.dumps(message, ensure_ascii=True))
+
+
+def work(
+    settings: Callable[[], Settings],
+    embedder: Callable[[], Embedder],
+    control: Control,
+    write: Callable[[str], None],
+    *,
+    clock: Callable[[], float] = time.time,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Index until nothing is left to do; returns the exit code (0: done or stopped)."""
+    reporter = Reporter(write, control)
+    db_path = settings().storage.db_path
+
+    def should_stop() -> bool:  # a run checks the stop file itself; a wait between runs can't
+        return control.stop.is_set() or run_lock.stop_requested(db_path)
+
+    try:
+        with run_lock.worker_lock(db_path):
+            return _work(settings, embedder, reporter, should_stop, clock, sleep)
+    except run_lock.RunLockedError:
+        reporter.send({"type": "failed", "message": "Another indexing worker is running."})
+        return 1
+
+
+def _work(
+    settings: Callable[[], Settings],
+    embedder: Callable[[], Embedder],
+    reporter: Reporter,
+    should_stop: Callable[[], bool],
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> int:
+    try:
+        model = embedder()
+    except (ModelError, OSError) as exc:
+        reporter.send({"type": "failed", "message": f"Indexing couldn't start: {exc}"})
+        return 1
+    while True:
+        outcome = _run_once(settings(), model, reporter, should_stop)
+        if isinstance(outcome, int):
+            return outcome
+        report, retry_at = outcome
+        wait = None if retry_at is None else retry_at - clock()
+        if wait is None or wait > LONGEST_RETRY_WAIT:
+            reporter.send(
+                {
+                    "type": "done",
+                    "summary": summary(report),
+                    "checked": report.found,
+                    "read": report.read,
+                    "embedded": report.embedded,
+                    "failed": report.failed,
+                }
+            )
+            return 0
+        if not _wait(max(wait, 0.0), should_stop, sleep):
+            reporter.send({"type": "stopped"})
+            return 0
+
+
+def _run_once(
+    settings: Settings,
+    model: Embedder,
+    reporter: Reporter,
+    should_stop: Callable[[], bool],
+) -> int | tuple[IndexReport, float | None]:
+    """One indexing run: its report and when a locked file is due again, or the exit code once
+    the end was sent."""
+    roots = [Path(root).expanduser().resolve() for root in settings.index.roots]
+    try:
+        conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
+    except (StoreError, sqlite3.Error, OSError) as exc:
+        reporter.send({"type": "failed", "message": f"Indexing couldn't start: {exc}"})
+        return 1
+    try:
+        report = index_folders(
+            roots,
+            conn=conn,
+            embedder=model,
+            settings=settings,
+            on_file=lambda found, report: reporter.progress(report, found.path.name),
+            on_embedded=lambda path, report: reporter.progress(report, path.name),
+            should_stop=should_stop,
+            prune_outside_roots=True,
+        )
+        return report, jobs.next_retry_at(conn)
+    except IndexingStopped:
+        reporter.send({"type": "stopped"})
+        return 0
+    except (IndexingError, StoreError, sqlite3.Error, OSError) as exc:
+        reporter.send({"type": "failed", "message": f"Indexing failed: {exc}"})
+        return 1
+    except Exception:
+        log.exception("Indexing failed")
+        reporter.send(
+            {"type": "failed", "message": "Indexing failed unexpectedly; see the crash log."}
+        )
+        return 1
+    finally:
+        conn.close()
+
+
+def _wait(seconds: float, should_stop: Callable[[], bool], sleep: Callable[[float], None]) -> bool:
+    """Wait, checking for a stop request. Returns ``False`` if asked to stop."""
+    waited = 0.0
+    while waited < seconds:
+        if should_stop():
+            return False
+        step = min(WAIT_STEP, seconds - waited)
+        sleep(step)
+        waited += step
+    return not should_stop()
+
+
+def _listen(lines: Iterable[str], control: Control) -> None:
+    for line in lines:
+        control.heard(line)
+    control.heard(None)
+
+
+def main() -> int:
+    """``python -m deepsearch.ingest.worker``: started by the app, never by hand."""
+    from deepsearch.core import crash_log, paths
+    from deepsearch.core.config import ConfigError, load_settings
+    from deepsearch.core.priority import lower_priority
+    from deepsearch.models.loader import load_embedder
+
+    pipe = sys.stdout
+    sys.stdout = sys.stderr  # a library's print() must not break the messages to the app
+    crash_log.install(paths.app_dir())
+    lower_priority()
+    control = Control()
+    threading.Thread(target=_listen, args=(sys.stdin, control), daemon=True).start()
+
+    def write(line: str) -> None:
+        pipe.write(line + "\n")
+        pipe.flush()
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        Reporter(write, control).send({"type": "failed", "message": f"Settings: {exc}"})
+        return 1
+    return work(lambda: settings, lambda: load_embedder(settings), control, write)
+
+
+# --- the app's side ------------------------------------------------------------------------------
+
+
+class Worker(Protocol):
+    """A running worker, as the app sees it."""
+
+    def messages(self) -> Iterator[Message]:
+        """The worker's messages, until it ends (or is detached)."""
+        ...
+
+    def send(self, command: str) -> None: ...
+
+    def wait(self, timeout: float | None) -> bool:
+        """Wait for the end; returns whether it ended."""
+        ...
+
+    def kill(self) -> None: ...
+
+
+class WorkerProcess:
+    """The worker in a process of its own (the app). ``env``: the environment it starts with
+    (the app's, by default), so it reads the same settings. ``command``: what to run instead of
+    the worker (tests)."""
+
+    def __init__(
+        self, env: Mapping[str, str] | None = None, command: Sequence[str] | None = None
+    ) -> None:
+        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        self._process = subprocess.Popen(  # our own module, run by our own Python
+            list(command) if command is not None else [console_python(), "-m", MODULE],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=dict(env) if env is not None else None,
+            text=True,
+            encoding="ascii",
+            errors="replace",
+            creationflags=flags,
+        )
+
+    def messages(self) -> Iterator[Message]:
+        stdout = self._process.stdout
+        if stdout is None:
+            return
+        try:
+            for line in stdout:
+                message = _parse(line)
+                if message is not None:
+                    yield message
+        except (OSError, ValueError):  # closed: detached
+            return
+
+    def send(self, command: str) -> None:
+        stdin = self._process.stdin
+        if stdin is None:
+            return
+        with contextlib.suppress(OSError, ValueError):  # it has ended
+            stdin.write(command + "\n")
+            stdin.flush()
+
+    def wait(self, timeout: float | None) -> bool:
+        try:
+            self._process.wait(timeout)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
+    def kill(self) -> None:
+        """End it now. On Windows the whole tree: a virtual environment's ``python.exe`` only
+        starts the real Python as its child."""
+        if sys.platform == "win32" and self._process.poll() is None:
+            done = subprocess.run(  # taskkill is part of Windows
+                ["taskkill", "/T", "/F", "/PID", str(self._process.pid)],
+                capture_output=True,
+                check=False,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            if done.returncode == 0:
+                return
+        with contextlib.suppress(OSError):
+            self._process.kill()
+
+
+class WorkerThread:
+    """The worker's code on a thread of this process, with the given model: same messages, same
+    commands (tests, and anything that already holds a model)."""
+
+    def __init__(self, settings: Callable[[], Settings], embedder: Callable[[], Embedder]) -> None:
+        self._control = Control()
+        self._out: queue.Queue[str | None] = queue.Queue()
+        self._thread = threading.Thread(
+            target=self._run, args=(settings, embedder), name="deepsearch-worker", daemon=True
+        )
+        self._thread.start()
+
+    def _run(self, settings: Callable[[], Settings], embedder: Callable[[], Embedder]) -> None:
+        try:
+            work(settings, embedder, self._control, self._out.put)
+        except Exception:
+            log.exception("Indexing failed")
+        finally:
+            self._out.put(None)
+
+    def messages(self) -> Iterator[Message]:
+        while (line := self._out.get()) is not None:
+            message = _parse(line)
+            if message is not None:
+                yield message
+
+    def send(self, command: str) -> None:
+        self._control.heard(command)
+
+    def wait(self, timeout: float | None) -> bool:
+        self._thread.join(timeout)
+        return not self._thread.is_alive()
+
+    def kill(self) -> None:
+        self._control.stop.set()  # a thread can't be killed: it stops after the current file
+
+
+def _parse(line: str) -> Message | None:
+    """A message from the worker, or ``None`` for anything else on its output."""
+    try:
+        parsed: object = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    message: Message = {str(key): value for key, value in parsed.items()}  # pyright: ignore[reportUnknownVariableType]
+    return message if "type" in message else None
+
+
+def console_python(executable: str = sys.executable) -> str:
+    """The Python to start the worker with: ``python.exe`` next to ``pythonw.exe`` if the app
+    runs on the latter (the desktop icon), as a windowless Python may get no standard streams."""
+    path = Path(executable)
+    if path.stem.lower() == "pythonw":
+        console = path.with_name("python" + path.suffix)
+        if console.exists():
+            return str(console)
+    return executable
+
+
+def worker_env(config_file: Path | None) -> dict[str, str]:
+    """The app's environment, naming the config file the app saves to, so the worker reads the
+    same settings, folder changes included."""
+    env = dict(os.environ)
+    if config_file is not None and config_file.exists():
+        env["DEEPSEARCH_CONFIG"] = str(config_file)
+    return env
+
+
+if __name__ == "__main__":
+    sys.exit(main())

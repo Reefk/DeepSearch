@@ -5,14 +5,25 @@ vector index file, so one would lose the other's work).
 The lock is an operating-system lock on a small file next to the database
 (``deepsearch.db.indexing``). The system frees it when the process ends, even after a crash, so a
 stale lock can't block the next run. The file itself may stay; it holds nothing.
+
+The indexing worker (``ingest/worker.py``) also holds a lock of its own (``deepsearch.db.worker``)
+for its whole life, waits between runs included, so an app can tell that a worker it didn't start
+is still at work. Such a run is asked to stop with a *stop file* (``deepsearch.db.stop``): every
+run looks for it after each file (ADR-023, amended 2026-12-15).
 """
 
 import sys
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 LOCK_SUFFIX = ".indexing"
+WORKER_SUFFIX = ".worker"
+STOP_SUFFIX = ".stop"
+TAKE_WAIT = 0.5
+"""Seconds a run tries to take its lock: :func:`busy` may hold it for a moment."""
+TAKE_STEP = 0.02
 
 
 class RunLockedError(Exception):
@@ -23,19 +34,69 @@ def lock_path(db_path: Path) -> Path:
     return db_path.with_name(db_path.name + LOCK_SUFFIX)
 
 
+def worker_lock_path(db_path: Path) -> Path:
+    return db_path.with_name(db_path.name + WORKER_SUFFIX)
+
+
+def stop_path(db_path: Path) -> Path:
+    """The file that asks the index's run to stop, whichever process runs it."""
+    return db_path.with_name(db_path.name + STOP_SUFFIX)
+
+
+def request_stop(db_path: Path) -> None:
+    path = stop_path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+
+
+def stop_requested(db_path: Path) -> bool:
+    return stop_path(db_path).exists()
+
+
+def busy(db_path: Path) -> bool:
+    """Whether a run or a worker holds this index (in any process). It takes each lock for a
+    moment to find out; a run that starts in that moment waits for it (:data:`TAKE_WAIT`)."""
+    for path in (lock_path(db_path), worker_lock_path(db_path)):
+        if path.exists():
+            try:
+                with _locked(path, wait=0.0):
+                    pass
+            except RunLockedError:
+                return True
+    return False
+
+
 @contextmanager
 def run_lock(db_path: Path) -> Generator[None]:
-    """Hold the index's run lock while the block runs; raise :class:`RunLockedError` at once if
-    another run (this process or another) holds it."""
-    path = lock_path(db_path)
+    """Hold the index's run lock while the block runs; raise :class:`RunLockedError` if another
+    run (this process or another) holds it."""
+    with _locked(lock_path(db_path), f"Another indexing run is using {db_path}."):
+        yield
+
+
+@contextmanager
+def worker_lock(db_path: Path) -> Generator[None]:
+    """Hold the index's worker lock (see the module docstring); raise :class:`RunLockedError` if
+    another worker holds it."""
+    with _locked(worker_lock_path(db_path), f"Another indexing worker is using {db_path}."):
+        yield
+
+
+@contextmanager
+def _locked(path: Path, message: str = "", wait: float = TAKE_WAIT) -> Generator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = path.open("a+b")
     try:
-        handle.seek(0)
-        try:
-            _lock(handle.fileno())
-        except OSError as exc:
-            raise RunLockedError(f"Another indexing run is using {db_path}.") from exc
+        deadline = time.monotonic() + wait
+        while True:
+            handle.seek(0)
+            try:
+                _lock(handle.fileno())
+                break
+            except OSError as exc:
+                if time.monotonic() >= deadline:
+                    raise RunLockedError(message) from exc
+                time.sleep(TAKE_STEP)
         try:
             yield
         finally:

@@ -85,7 +85,7 @@ from deepsearch.store.catalog import (
 )
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.jobs import Action, Job, NewJob, Priority
-from deepsearch.store.run_lock import RunLockedError, run_lock
+from deepsearch.store.run_lock import RunLockedError, run_lock, stop_path
 from deepsearch.store.vectors import VectorIndex, VectorIndexError, load_index, new_index
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.lang import detect
@@ -219,16 +219,25 @@ def index_folders(
     files, which the queue keeps across runs.
 
     ``should_stop`` is asked after each file read and each file embedded; when it says yes, the
-    work so far is saved and :class:`IndexingStopped` is raised. ``prune_outside_roots``: ``roots``
-    are all the folders the index should hold (the app's folder list), so files outside them leave
-    the index (a folder was removed). Without it, other folders' files are kept, so ``deepsearch
-    index <one folder>`` doesn't drop the rest.
+    work so far is saved and :class:`IndexingStopped` is raised. A stop file
+    (:func:`deepsearch.store.run_lock.request_stop`) stops a run the same way, from any process.
+
+    ``prune_outside_roots``: ``roots`` are all the folders the index should hold (the app's
+    folder list), so files outside them leave the index (a folder was removed). Without it, other
+    folders' files are kept, so ``deepsearch index <one folder>`` doesn't drop the rest.
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
     """
+    db_path = settings.storage.db_path
+    asked = stop_path(db_path)
+
+    def stop() -> bool:
+        return asked.exists() or (should_stop is not None and should_stop())
+
     try:
-        with run_lock(settings.storage.db_path):
+        with run_lock(db_path):
+            asked.unlink(missing_ok=True)  # asked of an earlier run
             run = _Run(
                 conn,
                 embedder,
@@ -236,7 +245,7 @@ def index_folders(
                 clock,
                 on_file,
                 timer,
-                should_stop,
+                stop,
                 on_embedded=on_embedded,
                 wall_clock=wall_clock,
             )

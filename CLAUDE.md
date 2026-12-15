@@ -96,7 +96,8 @@ DEFAULT_BRANCH: main
   `FakeEmbedder`, `FakeReranker` etc. — no model downloads, no network.
 - **Never** delete, skip, `xfail`, or loosen a failing test to get green. If a test is wrong, explain why
   to the owner and fix it in a separate `test:` commit.
-- **Quality gate** (from Phase 2): `eval/baseline.json` is only updated deliberately, in its own commit,
+- **Quality gate** (from Phase 2): `eval/baseline.json` (and `eval/baseline-he.json`, from Phase 5) is
+  only updated deliberately, in its own commit,
   with the before/after numbers in the message.
 - CI must stay fast on push (target < 10 min). Heavy models go to the nightly workflow; use
   `actions/cache` for the HuggingFace cache.

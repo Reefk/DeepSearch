@@ -1087,7 +1087,9 @@ language finds documents in the other.
 - E2E (Playwright): search in Hebrew, correct RTL direction, highlighted Hebrew snippet.
 
 **CI:** the quality gate covers Hebrew and cross-lingual queries; the baseline is updated in a separate
-commit.
+commit. Done 2026-12-15: the 28 fixture-he questions run on the whole test corpus with their own
+baseline, `eval/baseline-he.json` (e5-small: nDCG@10 0.754, Recall@10 0.827; Hebrew 0.844,
+cross-lingual 0.227), so a drop shows which language fell. About 20 s more per run.
 
 **Definition of Done:** Hebrew and cross-lingual metrics, and NDCG@20 on the Kol-Zchut benchmark, in
 `Metrics.md` and the README, all tests green, `v0.5.0`.

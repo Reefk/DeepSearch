@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 # Tests and the quality gate run on the small model, not the default (ADR-005): it is cached here
-# and ~10x faster. eval/baseline.json is this model's.
+# and ~10x faster. eval/baseline.json and eval/baseline-he.json are this model's.
 env:
   DEEPSEARCH_MODELS__EMBEDDER: intfloat/multilingual-e5-small
 
@@ -161,8 +161,9 @@ jobs:
         run: uv run python -m pytest -m "integration or model"
 
   # Search quality must not fall: evaluate the test corpus with the real model and compare with
-  # eval/baseline.json. More than 2 points down on nDCG@10 or Recall@10 fails the run. The
-  # baseline changes only deliberately, in its own commit with before/after numbers (CLAUDE.md §4).
+  # eval/baseline.json (English) and eval/baseline-he.json (Hebrew and cross-language). More than
+  # 2 points down on nDCG@10 or Recall@10 fails the run. A baseline changes only deliberately, in
+  # its own commit with before/after numbers (CLAUDE.md §4).
   quality-gate:
     name: quality gate (real model)
     runs-on: ubuntu-latest
@@ -198,6 +199,23 @@ jobs:
       - name: Compare with the baseline
         shell: bash
         run: uv run python -m deepsearch eval compare eval/baseline.json eval-ci/*-ci.json --max-drop 0.02
+
+      # Hebrew and cross-language questions (Phase 5). They run on the whole test corpus, since
+      # their answers can be in en/, he/ or mixed/; their own baseline keeps each language's
+      # failure separate. Runs even when the English check failed, to see both.
+      - name: Evaluate the Hebrew questions (offline)
+        if: ${{ !cancelled() }}
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: >
+          uv run python -m deepsearch eval
+          --queries eval/queries/fixture-he.jsonl --corpus tests/fixtures/corpus
+          --name ci-he --out eval-ci
+
+      - name: Compare with the Hebrew baseline
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run python -m deepsearch eval compare eval/baseline-he.json eval-ci/*-ci-he.json --max-drop 0.02
 
       - name: Keep the report
         if: always()

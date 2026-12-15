@@ -13,6 +13,7 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
+from deepsearch.api.checks import START_DELAY, Checks
 from deepsearch.api.indexer import Indexer
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.core.config import ConfigError
@@ -31,6 +32,7 @@ class Library:
         self._service = service
         self._indexer = indexer
         self.config_file = config_file
+        self._checks: Checks | None = None
 
     @property
     def indexer(self) -> Indexer:
@@ -106,7 +108,24 @@ class Library:
             return "Indexing: new and changed files are read; unchanged ones are skipped."
         return "Indexing is already running; it will run once more when it finishes."
 
+    def check(self) -> bool:
+        """A scheduled check of the folders (:mod:`deepsearch.api.checks`): starts a run if there
+        are folders and none goes on. Returns whether it started one."""
+        if not self.roots:
+            return False
+        return self._indexer.start(again=False)
+
+    def start_checks(self, first_after: float = START_DELAY) -> None:
+        """Check the folders shortly after the app starts, then every few hours (settings)."""
+        if self._checks is None:
+            self._checks = Checks(
+                self.check, lambda: self._service.settings.index, first_after=first_after
+            )
+            self._checks.start()
+
     def stop(self, timeout: float | None = None) -> bool:
+        if self._checks is not None:
+            self._checks.stop()
         return self._indexer.stop(timeout)
 
     def delete_index(self) -> str:

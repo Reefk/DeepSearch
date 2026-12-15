@@ -20,12 +20,17 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   loads its own model and exits when the work is done, so its memory is given back. If it crashes,
   search keeps running. Quitting the app during indexing asks whether to let it finish in the
   background or stop it. Settings shows files read and files embedded.
+- The indexing worker loads the model's network only when there is something to embed: new files
+  reach keyword search sooner, and a check that finds nothing new needs no model at all.
 
 ### Added
 - The indexing queue: a `jobs` table (schema version 7) that keeps the files still to do across
   runs and crashes.
 - `deepsearch doctor` warns when Python's SQLite has the WAL-reset bug, and says how to get a
   fixed one.
+- **A check of the folders when the app starts and once a day** (`index.check_on_start`,
+  `index.check_every_hours`): files added, changed or deleted while the app was closed are found
+  without pressing Update.
 - Settings shows an indexing run of another process (a worker left to finish, or `deepsearch
   index`) with the files left, and its Stop button stops that run too.
 

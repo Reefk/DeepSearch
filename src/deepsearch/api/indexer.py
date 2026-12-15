@@ -118,24 +118,25 @@ class Indexer:
             now = self._progress
         return self._look_elsewhere(now)
 
-    def start(self) -> bool:
-        """Start a run. If one is running, another follows it (the folders may have changed);
+    def start(self, *, again: bool = True) -> bool:
+        """Start a run. If one is running, another follows it (the folders may have changed),
+        unless ``again`` is false (a scheduled check: the run going on checks everything);
         returns ``False`` then."""
         with self._lock:
             if self._detached:
                 return False
             if self._own:
-                self._again = True
+                self._again = self._again or again
                 return False
-        if run_lock.busy(self._db_path()):  # a run of another process: this one follows it
+        if run_lock.busy(self._db_path()):  # a run of another process: this one may follow it
             left = self._files_left()
             with self._lock:
-                self._again = True
+                self._again = self._again or again
                 self._progress = Progress(state="background", left=left)
             return False
         with self._lock:
             if self._own:  # started on another thread meanwhile
-                self._again = True
+                self._again = self._again or again
                 return False
             self._own = True
             self._stopping = False

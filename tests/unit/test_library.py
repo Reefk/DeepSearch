@@ -4,6 +4,7 @@ The indexer is a small fake that records calls: Library only starts, stops and a
 runs. The service and the config file are real.
 """
 
+import time
 from pathlib import Path
 from typing import cast
 
@@ -20,10 +21,12 @@ class FakeIndexer:
     def __init__(self) -> None:
         self.starts = 0
         self.stops: list[float | None] = []
+        self.agains: list[bool] = []
         self.running = False
 
-    def start(self) -> bool:
+    def start(self, *, again: bool = True) -> bool:
         self.starts += 1
+        self.agains.append(again)
         return not self.running
 
     def stop(self, timeout: float | None = None) -> bool:
@@ -368,3 +371,32 @@ def test_a_config_file_that_cannot_be_changed_is_reported_in_plain_words(setup: 
 
     assert setup.library.roots == []
     assert setup.indexer.starts == 0
+
+
+# --- scheduled checks (ADR-023, step 4) -----------------------------------------------------------
+
+
+def test_a_check_without_folders_starts_nothing(setup: Setup) -> None:
+    assert setup.library.check() is False
+    assert setup.indexer.starts == 0
+
+
+def test_a_check_starts_a_run_that_queues_nothing_behind_another(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    assert setup.library.check() is True
+    assert setup.indexer.agains == [False]
+
+
+def test_the_checks_start_and_stop_with_the_library(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+
+    setup.library.start_checks(first_after=0.01)
+    deadline = time.monotonic() + 10
+    while setup.indexer.starts == 0:
+        assert time.monotonic() < deadline, "no check ran"
+        time.sleep(0.01)
+    setup.library.stop()
+
+    assert setup.indexer.agains[0] is False
+    assert setup.indexer.stops == [None]

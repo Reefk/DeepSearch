@@ -128,6 +128,12 @@ class IndexSettings(_Section):
     """File types to index (lower case, without the dot)."""
     max_file_size_mb: float = Field(default=50, gt=0)
     """Larger files are skipped."""
+    check_on_start: bool = True
+    """The app checks the folders for changes shortly after it starts: files added, changed or
+    deleted while it was closed (ADR-023). Cheap when little changed: the model loads only if
+    there is something to embed."""
+    check_every_hours: float = Field(default=24, ge=0)
+    """And again every this many hours while it runs; 0: only at the start."""
 
 
 class ChunkingSettings(_Section):

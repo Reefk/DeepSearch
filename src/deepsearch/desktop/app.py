@@ -423,6 +423,8 @@ def run(
     try:
         server.start()
         service_file.write(port, token)
+        if library is not None:
+            library.start_checks()  # files changed while the app was closed, then once a day
         url = f"http://127.0.0.1:{port}/?token={token}"
         _run_window(
             webview,

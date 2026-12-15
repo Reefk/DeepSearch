@@ -50,6 +50,11 @@ index:
   extensions: [txt, md, docx, pdf]
   # Larger files are skipped.
   max_file_size_mb: 50
+  # The app checks the folders for changes shortly after it starts (files added, changed or
+  # deleted while it was closed), and again every check_every_hours while it runs (0: only at
+  # the start). Cheap when little changed: the model loads only if there is something to embed.
+  check_on_start: true
+  check_every_hours: 24
 
 chunking:
   # Largest chunk, in the embedding model's tokens (32-8192).

@@ -1164,10 +1164,16 @@ deletions, the keyword-first pass, drives that come and go, and search during in
 - [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
   are updated in SQLite and FTS5, and only the chunk that carries the name (the first) is re-embedded.
   The watcher's move events give the old and the new path (from the Kensaku review, 2026-12-07).
-- [ ] **Reconciliation scan** at startup and once a day: compare every file's size and modification
+- [x] **Reconciliation scan** at startup and once a day: compare every file's size and modification
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.
-- [ ] **Deletions:** remove the chunks, vectors and FTS rows.
+  Done (2026-12-15, ADR-023 step 4): the app (and `serve`) runs a check 10 s after it starts and
+  every `index.check_every_hours` (24) while it runs; `index.check_on_start` turns the first off.
+  The worker loads the model's network only for vectors, so a check that finds nothing new costs
+  no model. A check never queues a run behind another.
+- [x] **Deletions:** remove the chunks, vectors and FTS rows.
+  Done since Phase 1 (the check scan removes files that are gone; the rows, the vectors and the
+  keyword index follow): `test_a_deleted_file_loses_its_rows_and_vectors`.
 - [ ] **Drives that come and go** (owner, 2026-12-06): availability is tracked per indexed folder.
   When a USB or network drive is missing, the reconciliation scan skips it: its files stay in the
   index marked offline (shown greyed out), nothing is deleted or written, and they are back when the

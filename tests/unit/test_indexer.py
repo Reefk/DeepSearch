@@ -532,3 +532,33 @@ def test_a_worker_that_cannot_start_is_a_plain_failure(
     progress = wait_for_end(indexer)
 
     assert (progress.state, progress.message) == ("failed", "Indexing couldn't start: no python")
+
+
+def test_a_check_during_a_run_queues_no_second_run(settings: Settings, made: list[Indexer]) -> None:
+    """A scheduled check while a run goes on: that run checks everything already."""
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    assert indexer.start(again=False) is False
+    workers[0].said.put({"type": "done", "summary": "Up to date."})
+    workers[0].said.put(None)
+    wait_for_end(indexer)
+
+    assert len(workers) == 1
+
+
+def test_a_folder_change_during_a_check_still_queues_a_run(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer, workers = scripted(settings, made)
+    indexer.start(again=False)  # the check
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    assert indexer.start() is False  # a folder added meanwhile
+    workers[0].said.put({"type": "done", "summary": "Up to date."})
+    workers[0].said.put(None)
+    wait_until(lambda: len(workers) == 2, "the run that follows")
+    workers[1].said.put({"type": "done", "summary": "Up to date."})
+    workers[1].said.put(None)
+    wait_for_end(indexer)

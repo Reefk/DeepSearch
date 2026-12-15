@@ -179,6 +179,9 @@ class IndexReport:
     empty: int = 0
     failed: int = 0
     deleted: int = 0
+    retitled: int = 0
+    """Files renamed or moved (or a copy's original deleted): only their first chunk was embedded
+    again, with the new name (ADR-023 step 6)."""
     saves: int = 0
     """Times the vector index file was written."""
     stale_vectors: int = 0
@@ -301,6 +304,12 @@ class _Run:
         """The chunk sizes changed: every stored content is read again."""
         self._found: dict[str, FoundFile] = {}
         """The files this run's scan found, by path: the only ones the keyword pass reads."""
+        self._gone: list[int] = []
+        """Files the scan didn't find any more: removed after the keyword pass, so a renamed
+        file found under its new name shares their stored content first (ADR-023 step 6)."""
+        self._titles: dict[int, str] = {}
+        """Contents whose first chunk was embedded in this run, and with which file's name:
+        recorded once the vectors are saved."""
         self._left: set[int] = set()
         """Jobs this run leaves in the queue: their drive isn't plugged in, or their folder isn't
         one of this run's."""
@@ -332,6 +341,7 @@ class _Run:
             if not only_queued:
                 self._scan(roots, prune_outside_roots=prune_outside_roots)
             self._keyword_pass()
+            self._delete_gone()
             self._embedding_pass()
         except (KeyboardInterrupt, IndexingStopped):
             log.warning("Stopped: saving the work done so far")
@@ -517,7 +527,7 @@ class _Run:
                 scanned.append(root)
             else:
                 self._missing(root)
-        self._delete_missing(records, seen, scanned, online_only_folders)
+        self._gone = self._missing_files(records, seen, scanned, online_only_folders)
         if prune_outside_roots:
             self._delete_outside(records, roots)
 
@@ -554,27 +564,33 @@ class _Run:
         self._forget(written.removed_chunk_ids)  # its text was indexed before: no longer
         self.report.name_only += 1
 
-    def _delete_missing(
+    def _missing_files(
         self,
         records: dict[str, FileRecord],
         seen: set[str],
         scanned: list[Path],
         online_only_folders: list[Path],
-    ) -> None:
-        """Remove the files that are gone from the folders scanned to the end. Files inside an
+    ) -> list[int]:
+        """The files that are gone from the folders scanned to the end. Files inside an
         online-only folder stay: listing the folder would download it, so we can't tell."""
-        gone = [
+        return [
             record.id
             for path, record in records.items()
             if path not in seen
             and any(is_within(Path(path), root) for root in scanned)
             and not any(is_within(Path(path), folder) for folder in online_only_folders)
         ]
-        if gone:
-            with self._timed("db_write"):
-                removed = catalog.delete_files(self._conn, gone)
-            self._forget(removed)
-            self.report.deleted = len(gone)
+
+    def _delete_gone(self) -> None:
+        """Remove the files the scan didn't find (a job may have removed some already)."""
+        if not self._gone:
+            return
+        with self._timed("db_write"):
+            gone = catalog.existing_files(self._conn, self._gone)
+            removed = catalog.delete_files(self._conn, gone)
+        self._forget(removed)
+        self.report.deleted += len(gone)
+        self._gone = []
 
     def _delete_outside(self, records: dict[str, FileRecord], roots: Sequence[Path]) -> None:
         """Remove the files under none of ``roots``: their folder was taken off the list."""
@@ -811,6 +827,33 @@ class _Run:
             self._stop_if_asked()
             if self._save_due():
                 self._save()
+        self._retitle(done=embedded)
+
+    def _retitle(self, done: set[int]) -> None:
+        """Embed again the first chunk of each content whose vector carries the name of a file
+        that is gone (renamed, moved, or a copy's original deleted), with a remaining file's
+        name: the rest of the file keeps its vectors. ``done``: contents embedded whole in this
+        run."""
+        for stale in catalog.stale_titles(self._conn):
+            if stale.content_id in done or stale.content_id in self._titles:
+                continue
+            path = Path(stale.path)
+            root = self._root_of(path)
+            if root is None:
+                continue
+            with self._timed("chunk"):  # the tokenizer
+                title = _fit_title(name_and_folder(path, root), stale.text, self._embedder)
+            self._forget([stale.chunk_id])
+            with self._timed("embed"):
+                vectors = self._embedder.embed_documents([Passage(stale.text, title)])
+            with self._timed("vector_save"):
+                self._index.add([stale.chunk_id], vectors)
+            self._mark_dirty()
+            self._titles[stale.content_id] = stale.path
+            self.report.retitled += 1
+            self._stop_if_asked()
+            if self._save_due():
+                self._save()
 
     def _embed(self, pending: PendingFile, root: Path) -> None:
         with self._timed("db_write"):
@@ -832,6 +875,7 @@ class _Run:
             self._index.add(ids, vectors)
         self._mark_dirty()
         self._unsaved.append(pending.id)
+        self._titles[pending.content_id] = pending.path
         self.report.embedded += 1
         self.report.chunks += len(chunks)
 
@@ -869,6 +913,10 @@ class _Run:
             with self._timed("db_write"):
                 catalog.mark_indexed(self._conn, self._unsaved, self._embedder.spec.name)
             self._unsaved = []
+        if self._titles:
+            with self._timed("db_write"):
+                catalog.set_title_paths(self._conn, list(self._titles.items()))
+            self._titles = {}
 
 
 def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:

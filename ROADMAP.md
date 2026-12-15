@@ -1167,9 +1167,14 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   system drops start a full check. After a run the worker waits `index.worker_idle_minutes` (2) with
   its model loaded (owner's choice), so the next save doesn't load the model again. A move the
   watcher sees is one job: the new path shares the stored content, then the old path leaves.
-- [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
+- [x] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
   are updated in SQLite and FTS5, and only the chunk that carries the name (the first) is re-embedded.
   The watcher's move events give the old and the new path (from the Kensaku review, 2026-12-07).
+  Done (2026-12-15, ADR-023 step 6): `contents.title_path` (schema 8, owner's choice) records whose
+  name the first chunk's vector carries; when that file is gone and another holds the content
+  (renamed, moved, or a copy's original deleted), only that chunk is embedded again. The check
+  scan removes missing files after the keyword pass, so a file renamed while the app was closed
+  shares its stored content too. Tested: a rename reads 0 files and embeds 1 passage.
 - [x] **Reconciliation scan** at startup and once a day: compare every file's size and modification
   time with SQLite and queue the mismatches. No embedding during the scan, so it takes seconds to
   minutes. It catches changes made while the app was closed and events the watcher dropped.

@@ -486,6 +486,61 @@ def update_stat(conn: sqlite3.Connection, file_id: int, size: int, mtime_ns: int
     conn.execute("UPDATE files SET size = ?, mtime_ns = ? WHERE id = ?", (size, mtime_ns, file_id))
 
 
+@dataclass(frozen=True, slots=True)
+class StaleTitle:
+    """A content whose first chunk's vector carries the name of a file that holds it no more
+    (renamed, moved or deleted), while another file still does (ADR-023 step 6)."""
+
+    content_id: int
+    chunk_id: int
+    text: str
+    """The first chunk's text."""
+    path: str
+    """The file whose name it should carry now."""
+
+
+def stale_titles(conn: sqlite3.Connection) -> list[StaleTitle]:
+    """The contents whose first chunk needs embedding again with another file's name. Only
+    searchable contents count: a ``pending`` one is embedded whole anyway."""
+    rows = conn.execute(
+        "SELECT contents.id, chunks.id, chunks.text, chunks.text_zlib,"
+        "  (SELECT path FROM files WHERE files.content_id = contents.id"
+        "   AND files.status = 'indexed' ORDER BY files.id LIMIT 1) AS now_path"
+        " FROM contents JOIN chunks ON chunks.content_id = contents.id"
+        "  AND chunks.ordinal = 0 AND chunks.vector = 1"
+        " WHERE contents.title_path IS NOT NULL"
+        "  AND NOT EXISTS (SELECT 1 FROM files WHERE files.content_id = contents.id"
+        "   AND files.path = contents.title_path)"
+        "  AND now_path IS NOT NULL"
+        " ORDER BY contents.id"
+    )
+    return [
+        StaleTitle(int(row[0]), int(row[1]), chunk_text.unpack(row[2], row[3]), str(row[4]))
+        for row in rows
+    ]
+
+
+def set_title_paths(conn: sqlite3.Connection, titles: Sequence[tuple[int, str]]) -> None:
+    """Record whose name each content's first chunk now carries: call it only after the vector
+    index holding those vectors is saved."""
+    with transaction(conn):
+        conn.executemany(
+            "UPDATE contents SET title_path = ? WHERE id = ?",
+            [(path, content_id) for content_id, path in titles],
+        )
+
+
+def existing_files(conn: sqlite3.Connection, file_ids: Sequence[int]) -> list[int]:
+    """Those of ``file_ids`` still in the index."""
+    found: list[int] = []
+    for start in range(0, len(file_ids), 500):  # SQLite's limit on parameters
+        batch = file_ids[start : start + 500]
+        marks = ",".join("?" * len(batch))
+        rows = conn.execute(f"SELECT id FROM files WHERE id IN ({marks})", batch)
+        found.extend(int(row[0]) for row in rows)
+    return found
+
+
 def mark_indexed(
     conn: sqlite3.Connection,
     file_ids: Sequence[int],

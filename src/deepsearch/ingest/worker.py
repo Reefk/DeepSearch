@@ -78,8 +78,11 @@ def summary(report: IndexReport) -> str:
     parts = [f"{report.found:,} files checked"]
     if report.embedded:
         parts.append(f"{report.embedded:,} new or changed")
-    if report.deleted:
-        parts.append(f"{report.deleted:,} removed")
+    if report.retitled:
+        parts.append(f"{report.retitled:,} renamed or moved")
+    # A renamed file leaves its old path: counted above, not as removed.
+    if removed := max(report.deleted - report.retitled, 0):
+        parts.append(f"{removed:,} removed")
     if report.failed:
         parts.append(f"{report.failed:,} couldn't be read")
     if report.missing_roots:

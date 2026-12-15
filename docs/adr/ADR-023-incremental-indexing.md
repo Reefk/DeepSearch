@@ -166,3 +166,22 @@ Approved by the owner with the step 5 plan, including the worker's wait between 
   read again), then the old path leaves the index if nothing is there.
 - Measured (e2e, fake model, default 3 s settle): a new file is found by search **4.3 s** after it
   is saved; the acceptance bound is 10 s.
+
+## Amendment (2026-12-15): renames and moves (step 6)
+
+Owner's choice, over re-embedding a renamed file whole: the database records which file's name
+the first chunk's vector carries.
+
+- **Schema 8:** `contents.title_path`. The first chunk is embedded with its file's name and folder
+  as a title (ADR-016 and the title prefix); `title_path` is that file's path, recorded once the
+  vector is saved. The migration fills it for an existing index with the first indexed file of
+  each content (the one the embedding pass used); a content not embedded yet stays NULL.
+- **The name pass:** at the end of the embedding pass, each content whose `title_path` file no
+  longer holds it, while another indexed file does, gets only its first chunk embedded again with
+  that file's name. This covers a rename, a move to another folder, and the deletion of a copy's
+  original. About one passage, whatever the file's size.
+- **Renames while the app was closed:** the check scan now removes the files it didn't find after
+  the keyword pass, not before. A file found under a new name is hashed (not read as text), finds
+  its stored content by the hash and shares it before the old path's record goes.
+- Tested with the recording fake model: a rename, with the watcher or after the app was closed,
+  reads 0 files and embeds exactly 1 passage, whose title carries the new name.

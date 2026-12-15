@@ -32,6 +32,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   a few seconds, without pressing Update (`index.watch`, `index.settle_seconds`). Temporary files
   are ignored. After a run the indexing worker keeps its model loaded for 2 minutes
   (`index.worker_idle_minutes`), so saving again soon after is quick.
+- **Renamed and moved files aren't indexed again:** the file keeps its stored text and vectors; only
+  the passage that carries its name is redone with the new name (about a second, even for a big
+  PDF). Also when it was renamed while the app was closed. The index database goes to schema 8.
 - **A check of the folders when the app starts and once a day** (`index.check_on_start`,
   `index.check_every_hours`): files added, changed or deleted while the app was closed are found
   without pressing Update.

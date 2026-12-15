@@ -387,6 +387,13 @@ def test_summary_lists_what_happened() -> None:
     )
 
 
+def test_summary_counts_a_rename_once() -> None:
+    """A rename removes the old path: it says "renamed", not also "removed"."""
+    report = IndexReport(found=10, deleted=3, retitled=1)
+
+    assert summary(report) == "Up to date: 10 files checked, 1 renamed or moved, 2 removed."
+
+
 # --- the worker, as the indexer sees it ----------------------------------------------------------
 
 

@@ -1557,3 +1557,130 @@ def test_a_renamed_file_is_not_read_again(
     assert found["study/renamed_notes.txt"] == "indexed"
     assert "study/long_notes.txt" not in found
     assert_in_step(conn, settings)
+
+
+# --- renames and moves: the stored content is kept, only the name chunk is embedded again --------
+# (ADR-023 step 6)
+
+
+def title_path(conn: sqlite3.Connection, path: Path) -> str | None:
+    """Whose name the first chunk of ``path``'s content carries."""
+    row = conn.execute(
+        "SELECT contents.title_path FROM contents JOIN files ON files.content_id = contents.id"
+        " WHERE files.path = ?",
+        (str(path),),
+    ).fetchone()
+    return None if row is None else row[0]
+
+
+def test_an_embedded_file_records_whose_name_its_first_chunk_carries(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+
+    path = root / "home" / "tomato_soup.md"
+    assert title_path(conn, path) == str(path)
+
+
+@pytest.mark.parametrize("watched", [True, False], ids=["watcher", "app-closed"])
+def test_a_renamed_file_embeds_only_its_name_chunk_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings, watched: bool
+) -> None:
+    run(root, conn, settings)
+    old = root / "study" / "long_notes.txt"
+    new = root / "study" / "lecture_notes.txt"
+    shared = chunk_ids_of(conn, old)
+    assert len(shared) > 1  # a long file: the rest keeps its vectors
+    old.rename(new)
+    embedder = RecordingEmbedder()
+
+    if watched:  # the watcher saw the move: one job
+        jobs.add(conn, [NewJob(str(new), Priority.WATCHER, new.stat().st_size, from_path=str(old))])
+        report = run(root, conn, settings, embedder, only_queued=True)
+    else:  # renamed while the app was closed: the next check finds it
+        report = run(root, conn, settings, embedder)
+
+    assert (report.read, report.embedded, report.retitled) == (0, 0, 1)
+    assert [len(call) for call in embedder.calls] == [1]
+    passage = embedder.calls[0][0]
+    assert passage.title is not None and "lecture notes" in passage.title
+    assert chunk_ids_of(conn, new) == shared
+    assert title_path(conn, new) == str(new)
+    found = statuses(conn, root)
+    assert found["study/lecture_notes.txt"] == "indexed"
+    assert "study/long_notes.txt" not in found
+    assert_in_step(conn, settings)
+
+
+def test_a_file_moved_to_another_folder_carries_the_new_folder(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    old = root / "work" / "invoice_INV-7.txt"
+    new = root / "archive" / "2026" / "invoice_INV-7.txt"
+    new.parent.mkdir(parents=True)
+    old.rename(new)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.read, report.retitled) == (0, 1)
+    title = embedder.calls[0][0].title
+    assert title is not None and "archive" in title and "work" not in title
+
+
+def test_deleting_the_original_gives_its_copy_s_name_to_the_vector(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    copy = write(root / "yard" / "soup_backup.md", SOUP)  # embedded after the original
+    run(root, conn, settings)
+    original = root / "home" / "tomato_soup.md"
+    assert title_path(conn, copy) == str(original)
+    original.unlink()
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.deleted, report.embedded, report.retitled) == (1, 0, 1)
+    title = embedder.calls[0][0].title
+    assert title is not None and "soup backup" in title
+    assert title_path(conn, copy) == str(copy)
+    assert_in_step(conn, settings)
+
+
+def test_a_new_copy_changes_no_vector(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    write(root / "backup" / "tomato_soup.md", SOUP)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert (report.copies, report.retitled) == (1, 0)
+    assert embedder.calls == []
+
+
+def test_a_stop_right_after_the_name_chunk_keeps_it(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """A stop saves the vectors, then records the new name: the next run has nothing to do."""
+    run(root, conn, settings)
+    old = root / "study" / "long_notes.txt"
+    old.rename(root / "study" / "lecture_notes.txt")
+
+    def stop_after_the_name() -> bool:
+        return bool(embedder.calls)
+
+    embedder = RecordingEmbedder()
+    with pytest.raises(IndexingStopped):
+        index_folders(
+            [root], conn=conn, embedder=embedder, settings=settings, should_stop=stop_after_the_name
+        )
+    report = run(root, conn, settings)
+
+    assert report.retitled == 0  # the stop saved the vector and recorded the name
+    assert title_path(conn, root / "study" / "lecture_notes.txt") == str(
+        root / "study" / "lecture_notes.txt"
+    )
+    assert_in_step(conn, settings)

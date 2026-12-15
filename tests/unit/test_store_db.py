@@ -245,6 +245,27 @@ def test_version_2_chunks_all_keep_their_vectors(tmp_path: Path) -> None:
     conn.close()
 
 
+def test_version_8_records_whose_name_each_first_chunk_carries(tmp_path: Path) -> None:
+    """The existing index: a content was embedded with its first indexed file's name."""
+    conn = raw_connection(tmp_path / "index.db")
+    assert migrate(conn, MIGRATIONS[:7]) == 7
+    shared = add_content(conn, "1" * 64)
+    waiting = add_content(conn, "2" * 64)
+    for path, content_id, status in [
+        ("C:/docs/a.txt", shared, "indexed"),
+        ("C:/backup/a.txt", shared, "indexed"),
+        ("C:/docs/new.txt", waiting, "pending"),
+    ]:
+        file_id = add_file(conn, path, status)
+        conn.execute("UPDATE files SET content_id = ? WHERE id = ?", (content_id, file_id))
+
+    assert migrate(conn, MIGRATIONS[:8]) == 8
+
+    titles = dict(conn.execute("SELECT id, title_path FROM contents").fetchall())
+    assert titles == {shared: "C:/docs/a.txt", waiting: None}
+    conn.close()
+
+
 # ---------------------------------------------------------------- constraints
 
 

@@ -112,3 +112,25 @@ thread measurement: nothing to measure or store on each machine.
   would cut the install by ~1 GB; that is a separate decision.
 - Indexing all of the owner's folders still needs shared duplicates (ADR-016) and a rule for very
   long files to reach the 1-3 hour target (ROADMAP task 14).
+
+## Amendment (2026-12-15): re-checked on Hebrew (Phase 5); arctic stays
+The Phase 5 rule (owner, 2026-12-13): keep arctic unless it clearly loses on Hebrew. bge-m3 was
+run through its only ONNX file (32-bit, 1,024 numbers; `eval/configs/bge-m3-onnx.yaml`), search
+as shipped. Change = bge-m3 − arctic, with the paired bootstrap's 95% range:
+
+| Question set | arctic | bge-m3 | Change (nDCG@10 unless noted) |
+|---|---|---|---|
+| Kol-Zchut, 2,949 Hebrew questions (NDCG@20, hybrid) | 0.340 | 0.340 | −0.001 [−0.008, +0.006] |
+| Test corpus, 28 Hebrew questions | 0.890 | 0.931 | +0.042 [+0.001, +0.095] |
+| of which cross-language (8) | 0.729 | 0.865 | +0.136 [+0.025, +0.277] |
+| Owner's files, 64 Hebrew questions | 0.730 | 0.753 | +0.024 [−0.036, +0.088], may be noise |
+| of which cross-language (16) | 0.656 | 0.792 | +0.137 [−0.016, +0.309], may be noise |
+
+**Decision: arctic stays the default.** It doesn't clearly lose: Hebrew questions in Hebrew files
+tie, and bge-m3 costs about 2x the indexing time and the vector file (no shorter vectors), a
+2.3 GB model instead of 544 MB, and 2.3x the time per query.
+
+**Known weakness:** questions in one language for files in the other. bge-m3 gains about +0.14
+on both sets that have them, the same size each time, proven on one. Kol-Zchut can't show it (no
+cross-language questions). Phase 7's query routing (cross-language questions want less keyword
+weight, ADR-006) is the first, cheaper answer; the model question returns if that isn't enough.

@@ -1,0 +1,7 @@
+# Evaluation variant: bge-m3 through its only ONNX file (32-bit, 1,024 numbers), the engine the app
+# uses; search as shipped (name search on). For the Hebrew fixture questions, next to
+# arctic-onnx-int8.yaml (Phase 5). On Kol-Zchut use kolzchut-bge-m3-onnx.yaml (made-up names).
+models:
+  embedder: BAAI/bge-m3
+  backend: onnx
+  onnx_file: onnx/model.onnx

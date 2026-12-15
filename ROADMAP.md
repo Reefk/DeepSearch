@@ -967,13 +967,18 @@ language finds documents in the other.
 - [x] **Mixed text:** handle mixed Hebrew/English text such as "דוח Q3 של INV-2024-11". Owner's
   decision (2026-12-13): per word, by script. One normalizer serves every chunk and query, so a
   wrong or missing language tag can't make the two sides disagree.
-- [ ] **Evaluation:** 20 Hebrew and 8 cross-lingual fixture queries; Hebrew queries in the private
+- [x] **Evaluation:** 20 Hebrew and 8 cross-lingual fixture queries; Hebrew queries in the private
   corpus; all metrics broken down by language. Re-run the embedding model comparison on Hebrew; if the
   ADR-005 choice changes, record it in a new ADR. (Nemotron's Hebrew lead was measured on its 8B
   model; Hebrew is not among the 1B model's evaluated languages, so measure, don't assume.)
   The small, fast candidates moved to Phase 9's fast-indexing choice (owner, 2026-12-14, from the
   external review).
-- [ ] **Public Hebrew benchmark (Kol-Zchut, owner's decision 2026-12-05):** the NNLP-IL / Webiks
+  Done 2026-12-15: reports break every metric down by language and query type; 64 private Hebrew
+  questions (owner-checked). bge-m3 against arctic on three sets: Kol-Zchut a tie; fixture-he
+  0.931 vs 0.890; the owner's files 0.753 vs 0.730, may be noise. The choice doesn't change, so
+  no new ADR: an amendment to ADR-005 records it. Known weakness: cross-language questions, where
+  bge-m3 gains about +0.14 on both sets that have them (input for Phase 7).
+- [x] **Public Hebrew benchmark (Kol-Zchut, owner's decision 2026-12-05):** the NNLP-IL / Webiks
   Hebrew retrieval set — about 2,950 human-written questions over about 24k Kol-Zchut paragraphs —
   so the Hebrew numbers can be compared with published results (NDCG@20; the published
   multilingual-e5-base baseline is 0.397) and rest on thousands of queries, not dozens.
@@ -1269,6 +1274,9 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   keyword weight 0.15 instead of 0.3 they go from 0.656 to 0.764 nDCG@10 [+0.031, +0.195] on the
   private Hebrew set, while codes lose as much. A possible rule to measure: less keyword weight
   when few of the query's words are in the index.
+  The model matters too (ADR-005 amendment, 2026-12-15): bge-m3 takes the same questions from
+  0.656 to 0.792 with the shipped weights. Measure routing first; if cross-language stays well
+  behind, compare bge-m3 again on top of the routing.
   Acceptance: per-type nDCG@10 improves for codes with no significant drop (bootstrap) on paraphrase
   or cross-lingual.
 - [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved

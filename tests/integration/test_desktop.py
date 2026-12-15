@@ -3,6 +3,7 @@ Windows the tray icon, the global shortcut, the single-instance lock, the icon h
 message that opens a running app's window, and a real desktop shortcut file. The
 window itself (pywebview) gets the Windows smoke test of Phase 4's last task."""
 
+import os
 import socket
 import subprocess
 import sys
@@ -187,8 +188,12 @@ def test_windows_makes_the_shortcut_whatever_the_folder_is_called(
 
     link = shortcut.create_link(folder / "DeepSearch.lnk", target, icon_file)
 
-    assert shelllink.read_link(link) == shelllink.LinkInfo(
-        str(target.program), "-m deepsearch app", str(icon_file), 0, shortcut.APP_ID
+    info = shelllink.read_link(link)
+    # Windows stores the drive letter upper case ("C:"), while some Pythons report their own path
+    # with "c:": the same file, since Windows paths ignore case.
+    assert os.path.normcase(info.program) == os.path.normcase(target.program)
+    assert info == shelllink.LinkInfo(
+        info.program, "-m deepsearch app", str(icon_file), 0, shortcut.APP_ID
     )
 
 

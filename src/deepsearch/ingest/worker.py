@@ -236,7 +236,8 @@ def _run_once(
     except IndexingStopped:
         reporter.send({"type": "stopped"})
         return 0
-    except (IndexingError, StoreError, sqlite3.Error, OSError) as exc:
+    except (IndexingError, ModelError, StoreError, sqlite3.Error, OSError) as exc:
+        # ModelError: the network loads at the first vector, in the middle of the run.
         reporter.send({"type": "failed", "message": f"Indexing failed: {exc}"})
         return 1
     except Exception:
@@ -290,7 +291,7 @@ def main() -> int:
     except ConfigError as exc:
         Reporter(write, control).send({"type": "failed", "message": f"Settings: {exc}"})
         return 1
-    return work(lambda: settings, lambda: load_embedder(settings), control, write)
+    return work(lambda: settings, lambda: load_embedder(settings, lazy=True), control, write)
 
 
 # --- the app's side ------------------------------------------------------------------------------

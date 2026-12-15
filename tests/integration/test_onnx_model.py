@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from deepsearch.models.embedder import Passage
-from deepsearch.models.onnx import OnnxEmbedder
+from deepsearch.models.onnx import OnnxEmbedder, load_token_counter
 from deepsearch.models.registry import get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 
@@ -74,3 +74,12 @@ def test_search_by_meaning_without_shared_words(onnx_e5: OnnxEmbedder) -> None:
     query = onnx_e5.embed_queries(["how do I fix my car"])
     scores = onnx_e5.embed_documents([Passage(text) for text in documents]) @ query[0]
     assert int(np.argmax(scores)) == 0, scores
+
+
+def test_the_tokenizer_alone_counts_as_the_loaded_model(onnx_e5: OnnxEmbedder) -> None:
+    """The indexing worker cuts chunks with the tokenizer before the network loads (ADR-023):
+    the chunks must come out the same as with the whole model."""
+    count = load_token_counter(E5, "onnx/model.onnx")
+
+    for text in [*TEXTS, "word " * 1000]:
+        assert count(text) == onnx_e5.count_tokens(text)

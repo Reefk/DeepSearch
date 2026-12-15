@@ -28,6 +28,7 @@ from deepsearch.ingest.worker import (
 )
 from deepsearch.models.embedder import Embedder, Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.lazy import LazyEmbedder
 from deepsearch.models.registry import ModelError
 from deepsearch.store import run_lock
 
@@ -218,6 +219,26 @@ def test_the_database_is_made_before_the_model_loads(settings: Settings) -> None
     work(lambda: settings, model, Control(), Pipe().write)
 
     assert seen == [True]
+
+
+def test_a_run_that_finds_nothing_new_never_loads_the_model(settings: Settings) -> None:
+    """With a lazy model (ADR-023, step 4) the check at app start costs no model at all."""
+    work(lambda: settings, fake_model, Control(), Pipe().write)  # the first indexing
+    loads: list[int] = []
+    model = FakeEmbedder(DIMS)
+
+    def load() -> Embedder:
+        loads.append(1)
+        return model
+
+    def lazy_model() -> Embedder:
+        return LazyEmbedder(model.spec, DIMS, model.count_tokens, load)
+
+    pipe = Pipe()
+    work(lambda: settings, lazy_model, Control(), pipe.write)
+
+    assert pipe.end["type"] == "done"
+    assert loads == []
 
 
 def test_only_one_worker_per_index(settings: Settings) -> None:

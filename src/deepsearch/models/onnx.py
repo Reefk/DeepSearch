@@ -143,8 +143,7 @@ class OnnxEmbedder:
     def count_tokens(self, text: str) -> int:
         """Tokens the model sees for ``text`` itself, without its start and end markers or the
         prompt, counted in full even beyond the model's limit (the chunker's ruler)."""
-        encoded = self._tokenizer(text, add_special_tokens=False, verbose=False)
-        return len(encoded["input_ids"])
+        return _count_tokens(self._tokenizer, text)
 
     def embed_queries(self, queries: Sequence[str]) -> Vectors:
         return self._embed([self._spec.format_query(query) for query in queries])
@@ -178,6 +177,18 @@ class OnnxEmbedder:
             feed["token_type_ids"] = np.zeros_like(ids)
         per_token = np.asarray(self._session.run([self._output], feed)[0], dtype=np.float32)
         return pool(per_token, mask, self._pooling)
+
+
+def load_token_counter(spec: ModelSpec, onnx_file: str) -> Callable[[str], int]:
+    """The model's ruler alone (:meth:`OnnxEmbedder.count_tokens`): its tokenizer from the local
+    cache, without the network, which takes seconds to load and most of the memory."""
+    tokenizer = _tokenizer(spec, local_folder(spec, onnx_file))
+    return lambda text: _count_tokens(tokenizer, text)
+
+
+def _count_tokens(tokenizer: Tokenizer, text: str) -> int:
+    encoded = tokenizer(text, add_special_tokens=False, verbose=False)
+    return len(encoded["input_ids"])
 
 
 def pool(

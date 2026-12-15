@@ -67,6 +67,7 @@ def run_checks(
         where = str(found) if found is not None else "the defaults (no config.yaml)"
         checks.append(Check("Settings", Status.OK, f"read from {where}"))
     checks.append(fts5())
+    checks.append(sqlite_version())
     if settings is None:
         names = ("Model", "Database", AGREE, "Disk space")
         checks.extend(Check(name, Status.SKIPPED, "the settings can't be read") for name in names)
@@ -89,11 +90,42 @@ def fts5() -> Check:
             name,
             Status.PROBLEM,
             f"SQLite {sqlite3.sqlite_version} here has no FTS5.",
-            "Use the Python from python.org (3.12), whose SQLite has it.",
+            "Use uv's Python 3.12, whose SQLite has it: `uv python install 3.12`, then `uv sync`.",
         )
     finally:
         conn.close()
     return Check(name, Status.OK, f"SQLite {sqlite3.sqlite_version}")
+
+
+WAL_RESET_FIXED = (3, 51, 3)
+"""The first SQLite release with the WAL-reset fix: a rare race between a checkpoint and a write
+from another connection could drop pages (present since 3.7.0, found in 2026)."""
+WAL_RESET_BACKPORTS = ((3, 50, 7), (3, 44, 6))
+"""Older release lines that got the fix too, from these patch releases on."""
+
+
+def has_wal_reset_bug(version: str) -> bool:
+    """Whether this SQLite version (``"3.45.3"``) has the WAL-reset bug."""
+    parts = tuple(int(part) for part in version.split(".")[:3])
+    if parts >= WAL_RESET_FIXED:
+        return False
+    return not any(parts[:2] == fixed[:2] and parts >= fixed for fixed in WAL_RESET_BACKPORTS)
+
+
+def sqlite_version(version: str = sqlite3.sqlite_version) -> Check:
+    """SQLite's version: the app and the indexing worker write to the database at the same time
+    (ADR-023), which the WAL-reset bug of older versions can turn into a damaged index."""
+    name = "SQLite version"
+    if has_wal_reset_bug(version):
+        return Check(
+            name,
+            Status.WARNING,
+            f"SQLite {version} has a rare bug that can damage the index while indexing runs "
+            f"(fixed in {'.'.join(map(str, WAL_RESET_FIXED))}).",
+            "Use uv's Python 3.12, which has a newer SQLite: `uv python install 3.12`, "
+            "then `uv sync`.",
+        )
+    return Check(name, Status.OK, f"SQLite {version}")
 
 
 def model(settings: Settings, problem_of: Callable[[Settings], str | None]) -> Check:

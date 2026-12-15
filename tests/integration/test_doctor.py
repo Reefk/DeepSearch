@@ -50,7 +50,7 @@ def indexed(home: Path, tmp_path: Path) -> Path:
 def test_a_healthy_index_passes_every_check(indexed: Path) -> None:
     checks = doctor.run_checks(model_check=downloaded)
 
-    assert [check.status for check in checks] == [Status.OK] * 7, checks
+    assert [check.status for check in checks] == [Status.OK] * 8, checks
     assert "one for each indexed chunk" in by_name(checks)["Index parts agree"].detail
 
 

@@ -6,6 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- **Python 3.12.16 from uv** (ADR-023): it bundles SQLite 3.54.1, which fixes the 2026 WAL-reset
+  bug of the SQLite in python.org's 3.12.8 (3.45.3). It matters once indexing runs in its own
+  process next to search.
+
+### Added
+- `deepsearch doctor` warns when Python's SQLite has the WAL-reset bug, and says how to get a
+  fixed one.
+
 ## [0.5.0] - 2026-12-15
 Phase 5: Hebrew and cross-language search. Hebrew words are found with or without their
 prefixes (ו ה ב כ ל מ ש) and niqqud, Hebrew that a PDF stored backwards is repaired, results read

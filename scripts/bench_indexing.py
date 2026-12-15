@@ -5,8 +5,10 @@ On a copy of a corpus, in a fresh app folder (``DEEPSEARCH_HOME``), with the con
 1. **First indexing inside the service**, as the app does it: ``deepsearch serve`` on an empty
    index, ``POST /api/index``, and searches sent the whole time. Measures files and MB per minute,
    search time while indexing and afterwards (p50 / p95), and the service's memory (the largest
-   sample while indexing and while only searching). Early searches find an index that is still
-   empty, so they are quick: the 2x rule below uses the second half of the indexing time only.
+   sample while indexing and while only searching). Since ADR-023 the service indexes in a worker
+   process of its own: its memory (with its venv launcher's) is measured apart. Early searches
+   find an index that is still empty, so they are quick: the 2x rule below uses the second half
+   of the indexing time only.
 2. **Cold start:** ``deepsearch search`` from a new process (Python, model and index all loaded),
    until its results are printed. The median of 3.
 3. **A check with nothing changed** and **one edited file** (a line added to one text file):
@@ -85,6 +87,8 @@ class Result:
     idle: Latency = field(default_factory=Latency)
     memory_indexing_mb: float = 0.0
     memory_idle_mb: float = 0.0
+    worker_memory_mb: float = 0.0
+    """The indexing worker's largest memory (ADR-023: a process of the service's own)."""
     cold_start_seconds: float = 0.0
     check_unchanged: Run = field(default_factory=Run)
     one_file_update: Run = field(default_factory=Run)
@@ -162,6 +166,62 @@ def memory_of(pid: int) -> int:
     except OSError:
         return 0
     return _status_kb(status, "VmRSS") * 1024
+
+
+class _ProcessEntry(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", ctypes.c_ulong),
+        ("cntUsage", ctypes.c_ulong),
+        ("th32ProcessID", ctypes.c_ulong),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", ctypes.c_ulong),
+        ("cntThreads", ctypes.c_ulong),
+        ("th32ParentProcessID", ctypes.c_ulong),
+        ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", ctypes.c_ulong),
+        ("szExeFile", ctypes.c_wchar * 260),
+    ]
+
+
+def _parents() -> dict[int, int]:
+    """Every running process's parent: {pid: parent pid}."""
+    parents: dict[int, int] = {}
+    if sys.platform == "win32":
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+        snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+        if not snapshot or snapshot == ctypes.c_void_p(-1).value:
+            return parents
+        try:
+            entry = _ProcessEntry()
+            entry.dwSize = ctypes.sizeof(_ProcessEntry)
+            more = kernel32.Process32FirstW(ctypes.c_void_p(snapshot), ctypes.byref(entry))
+            while more:
+                parents[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+                more = kernel32.Process32NextW(ctypes.c_void_p(snapshot), ctypes.byref(entry))
+        finally:
+            kernel32.CloseHandle(ctypes.c_void_p(snapshot))
+        return parents
+    for status in Path("/proc").glob("[0-9]*/status"):
+        try:
+            text = status.read_text(encoding="ascii")
+        except OSError:
+            continue
+        parents[int(status.parent.name)] = _status_kb(text, "PPid")
+    return parents
+
+
+def descendants(pid: int) -> list[int]:
+    """The processes ``pid`` started, and the ones they started (a venv's launcher and its
+    Python), now."""
+    parents = _parents()
+    found, todo = [], [pid]
+    while todo:
+        parent = todo.pop()
+        children = [child for child, of in parents.items() if of == parent and child != parent]
+        found += children
+        todo += children
+    return found
 
 
 def own_peak_memory() -> int:
@@ -303,6 +363,8 @@ class Service:
         while not self._stop.wait(SAMPLE_SECONDS):
             used = memory_of(self.pid)
             self.peaks[self.phase] = max(self.peaks.get(self.phase, 0), used)
+            worker = sum(memory_of(child) for child in descendants(self.pid))
+            self.peaks["worker"] = max(self.peaks.get("worker", 0), worker)
 
 
 def index_through_service(result: Result, queries: Sequence[str]) -> None:
@@ -333,6 +395,7 @@ def index_through_service(result: Result, queries: Sequence[str]) -> None:
         result.idle = latency(idle)
         result.memory_indexing_mb = _mb(service.peaks.get("indexing", 0))
         result.memory_idle_mb = _mb(service.peaks.get("idle", 0))
+        result.worker_memory_mb = _mb(service.peaks.get("worker", 0))
     finally:
         service.close()
 
@@ -424,6 +487,7 @@ def markdown(result: Result) -> str:
             "Service memory, indexing / idle",
             f"{result.memory_indexing_mb} / {result.memory_idle_mb} MB",
         ),
+        ("Indexing worker memory, largest", f"{result.worker_memory_mb} MB"),
         ("Cold start to first result (CLI)", f"{result.cold_start_seconds} s"),
         (
             "Check, nothing changed (CLI)",

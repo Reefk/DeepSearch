@@ -6,6 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+Phase 5: Hebrew and cross-language search. Hebrew words are found with or without their
+prefixes (ו ה ב כ ל מ ש) and niqqud, Hebrew that a PDF stored backwards is repaired, results read
+right to left, and a question in one language can find a file in the other. Measured on three
+Hebrew sets: test files nDCG@10 0.834 → 0.890; the owner's 64 Hebrew questions 0.730; the public
+Kol-Zchut benchmark (2,949 questions) NDCG@20 0.342 on GitHub (0.347 counting repeated paragraphs
+once; published: 0.333–0.465). English is unchanged (private set 0.874 → 0.876, noise).
+Every change in `eval compare` now carries a 95% range.
+
 ### Added
 - **Minimize and full screen buttons** in the desktop app (owner, 2026-12-14): the window has no
   title bar, so two buttons at the top right of the search bar minimize it (as Esc does) and
@@ -434,7 +443,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0

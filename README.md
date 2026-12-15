@@ -10,11 +10,11 @@ computer, with no cloud and no paid APIs.
 *The search page today, on the synthetic test corpus. File-name matches come first, then the
 best matches by meaning and by words. The preview shows the passage.*
 
-> 🚧 **Early development.** [v0.4.0](CHANGELOG.md) (Phase 4) searches documents (TXT, Markdown,
-> Word, PDF) offline, by meaning, by exact words and by file name, from the desktop window shown
-> here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. Phase 5, Hebrew and
-> cross-language search, is in progress: most of it already works on `main` and will be released
-> as v0.5.0. See [what works today](#feature-status) and [ROADMAP.md](ROADMAP.md).
+> 🚧 **Early development.** [v0.5.0](CHANGELOG.md) (Phase 5) searches documents (TXT, Markdown,
+> Word, PDF) offline, in English and Hebrew, by meaning, by exact words and by file name, from the
+> desktop window shown here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. A
+> question in one language can find a file in the other. Next: keeping the index up to date by
+> itself (Phase 6). See [what works today](#feature-status) and [ROADMAP.md](ROADMAP.md).
 
 **Contents:** [What it does](#what-it-does-today) · [How it works](#how-it-works) ·
 [Quick start](#quick-start) · [Measured](#measured-results) · [Roadmap](#roadmap-and-final-goal) ·
@@ -33,7 +33,7 @@ a local search by meaning, fast, and not only by the exact name.
 - **Fast.** Results appear as you type, a warm search takes about 60 ms, and
   **Ctrl+Shift+Space** opens the search window from anywhere.
 - **Hebrew and English.** Built for English first ([ADR-001](docs/adr/ADR-001-english-first.md));
-  Hebrew and cross-language search are being finished and measured now (Phase 5).
+  Hebrew and cross-language search added and measured in Phase 5 (v0.5.0).
 
 ## Goals
 - **Hybrid search**: semantic (embeddings) + lexical (BM25), in English, in Hebrew and across the
@@ -54,7 +54,7 @@ a local search by meaning, fast, and not only by the exact name.
   other files without text are found by name too.
 - **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
   marked, and which searches found it (`meaning`, `words` or both).
-- **Searches in Hebrew** (on `main`, in v0.5.0). "בית" also finds "ובבית", with or without niqqud;
+- **Searches in Hebrew** (v0.5.0). "בית" also finds "ובבית", with or without niqqud;
   Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
   in the other.
 - **Search page and desktop app.** Names appear as you type and the best matches follow. A
@@ -74,8 +74,8 @@ The page has a warm cream design, with a matching dark theme that follows the sy
 |---|---|
 | Search by meaning, by words and by file name, combined | ✅ done (v0.3.0) |
 | Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
-| Hebrew: keyword search, backwards PDFs, right-to-left display | 🚧 works on `main`, release v0.5.0 |
-| Cross-language search (Hebrew ↔ English) | 🚧 works on `main`, release v0.5.0; weakest query type, improved in Phase 7 |
+| Hebrew: keyword search, backwards PDFs, right-to-left display | ✅ done (v0.5.0) |
+| Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, improved in Phase 7 |
 | Keeping the index up to date | 🚧 partial: when you run an update; by itself in Phase 6 |
 | "No results found" when nothing matches | ⬜ planned (Phase 7) |
 | An installer that needs no Python | ⬜ planned (Phase 9) |
@@ -253,7 +253,7 @@ snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 - From Ctrl+Shift+Space to a visible, focused window: **2.6-10.8 ms** (target < 300 ms).
 - A fusion fix raised the private set's nDCG@10 from 0.857 to 0.874 ([CHANGELOG.md](CHANGELOG.md)).
 
-### Phase 5: Hebrew and cross-language search (on `main`, release v0.5.0)
+### v0.5.0: Hebrew and cross-language search
 Three Hebrew question sets, each answering a different question: committed test files (anyone can
 re-run them), the owner's own files (real documents, private), and a public benchmark (volume,
 and comparable with published results). Changes carry a 95% range from a paired bootstrap, and
@@ -263,7 +263,7 @@ and comparable with published results). Changes carry a 95% range from a paired 
 |---|---|---|---|---|
 | Hebrew test files | 28 (8 across languages) | **0.890** (start of phase: 0.834) | 1.000 | 0.729 (0.594) |
 | Owner's files, Hebrew questions | 64 (16 across languages) | 0.730 | 0.849 | 0.656 |
-| Kol-Zchut (NDCG@20) | 2,949 | 0.340 | 0.477 | — |
+| Kol-Zchut (NDCG@20) | 2,949 | 0.342 | 0.473 | — |
 
 - **Prefix rules** ("ובבית" finds "בית"): on Kol-Zchut, keyword search +0.020 nDCG@10
   [+0.014, +0.027]; on the smaller sets the gain is within noise. A model that finds the base word
@@ -319,7 +319,7 @@ flowchart LR
 | 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
 | 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
 | 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
-| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 🚧 |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ⬜ |
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ⬜ |
 | 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |

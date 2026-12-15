@@ -20,6 +20,8 @@ from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
 from deepsearch.desktop.app import BackgroundServer
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.store import delta
+from deepsearch.store.vectors import load_index
 
 TOKEN = "watcher-token"
 DIMS = 64
@@ -56,6 +58,7 @@ def run_index(client: httpx.Client) -> str:
 class Running:
     client: httpx.Client
     docs: Path
+    vectors: Path
 
 
 @pytest.fixture
@@ -90,7 +93,7 @@ def running(tmp_path: Path) -> Iterator[Running]:
         assert run_index(client) == "done"
         library.keep_up_to_date(first_check_after=FAR_AWAY)
         time.sleep(0.5)  # the system needs a moment before it reports changes
-        yield Running(client, docs)
+        yield Running(client, docs, settings.storage.vectors_path)
     finally:
         client.close()
         server.stop()
@@ -150,3 +153,21 @@ def test_a_temporary_file_is_never_found(running: Running) -> None:
 
     seconds_until(client, "quince", True, "kept.txt")
     assert "~$lockfile.txt" not in names(client, "quince")
+
+
+def test_a_saved_file_leaves_the_big_vector_file_alone(running: Running) -> None:
+    """ADR-023 step 7: the watcher's runs append their vectors to the small changes file; the
+    whole index file is written again only at a merge (5% of its size, or once a day)."""
+    client, docs, vectors = running.client, running.docs, running.vectors
+    index_file = vectors.read_bytes()
+    before = len(load_index(vectors, dims=DIMS))
+
+    write(docs / "garden" / "plan.md", "# Garden\n\nPlant the zucchini in April.")
+    seconds_until(client, "zucchini", True, "plan.md")  # found by its words first
+    start = time.monotonic()
+    while len(delta.open_index(vectors, dims=DIMS)[0]) == before:  # then its vectors are saved
+        assert time.monotonic() - start < WITHIN, "the new file's vectors were never saved"
+        time.sleep(0.1)
+
+    assert vectors.read_bytes() == index_file
+    assert delta.delta_path(vectors).exists()  # the vectors went here instead

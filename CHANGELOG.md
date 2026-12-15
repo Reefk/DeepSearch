@@ -35,6 +35,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Renamed and moved files aren't indexed again:** the file keeps its stored text and vectors; only
   the passage that carries its name is redone with the new name (about a second, even for a big
   PDF). Also when it was renamed while the app was closed. The index database goes to schema 8.
+- **Saving the index writes only what changed:** a save appends the new vectors to a small changes
+  file beside the index, and the whole index file is written only when the changes pass 5% of it
+  or once a day (`vector_index.delta_merge_percent`, `vector_index.delta_merge_hours`). With the
+  watcher saving through the day, that is about 72x fewer bytes written to the disk (0.25 GB a day
+  instead of 18 GB at 1 GB of indexed text). Search picks up the changes without reloading the
+  index.
 - **A check of the folders when the app starts and once a day** (`index.check_on_start`,
   `index.check_every_hours`): files added, changed or deleted while the app was closed are found
   without pressing Update.

@@ -1228,7 +1228,7 @@ deletions, the keyword-first pass, drives that come and go, and search during in
 
 **Then: the vector-index delta file** (every save rewrites the whole index)
 
-- [ ] **Vector index delta file** (owner, 2026-12-07, required; ADR-003 amendment). In Phase 1 every
+- [x] **Vector index delta file** (owner, 2026-12-07, required; ADR-003 amendment). In Phase 1 every
   save rewrites the whole index (~650 MB per GB of text). A watcher that runs all day and saved every
   10 minutes after small edits would write ~31 GB per GB of text in an 8-hour day (48 saves), growing
   with the index. Instead:
@@ -1248,6 +1248,10 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   - If Phase 2 makes a flat vector file the default below a size threshold (ADR-003, proposed
     amendment), the flat part meets the same goals more simply: new vectors are appended to the
     file itself, plus a small list of removed ids. The daily-writes measurement stays required.
+  - **Done (2026-12-15):** `store/delta.py`. Merge at 5% of the index or after 24 h (owner's
+    choice); ~0.53 KB per changed chunk (int8). Measured (`scripts/bench_delta.py`): at 1 GB of
+    text, 18.0 GB/day of writes became 0.25 GB/day, 72x less; the changes file stayed under 0.7 MB.
+    Search reads only the new records. ADR-003 amendment of 2026-12-15.
 - [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
 
 **Only if measured worth it** (owner, 2026-12-14, from the external review: grouped here, text

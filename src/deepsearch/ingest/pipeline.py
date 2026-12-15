@@ -75,7 +75,7 @@ from deepsearch.ingest.scanner import (
     scan,
 )
 from deepsearch.models.embedder import Embedder, Passage
-from deepsearch.store import catalog, chunk_text, jobs
+from deepsearch.store import catalog, chunk_text, delta, jobs
 from deepsearch.store.catalog import (
     LEGACY_ENGINE,
     FileFacts,
@@ -183,7 +183,10 @@ class IndexReport:
     """Files renamed or moved (or a copy's original deleted): only their first chunk was embedded
     again, with the new name (ADR-023 step 6)."""
     saves: int = 0
-    """Times the vector index file was written."""
+    """Times the vectors were saved: their changes appended to the changes file, or the whole
+    index file written (step 7 of ADR-023)."""
+    merges: int = 0
+    """Of the saves, times the whole index file was written, with the changes in it."""
     stale_vectors: int = 0
     """Vectors removed because the database no longer knows their chunk (left from a crash)."""
     repaired: int = 0
@@ -298,6 +301,13 @@ class _Run:
         """Files whose vectors are in memory but not yet in the saved index file."""
         self._dirty_since: float | None = None
         """When the index in memory first differed from the saved file; ``None``: no difference."""
+        self._delta = delta.delta_path(self._path)
+        self._added: set[int] = set()
+        self._removed: set[int] = set()
+        """Chunk ids whose vectors were added or removed since the last save: what the next save
+        appends to the changes file."""
+        self._merge_next = False
+        """The next save writes the whole index: it is new, or its changes file was unusable."""
         self._fresh_reason: str | None = None
         """Why the run started from an empty index, if it did."""
         self._read_all = False
@@ -351,7 +361,8 @@ class _Run:
         self.report.waiting = jobs.count(self._conn)
         log.info(
             "Indexing done: %d files found, %d read, %d embedded (%d chunks), %d copies, "
-            "%d unchanged, %d touched, %d empty, %d failed, %d deleted, %d saves, %d jobs waiting",
+            "%d unchanged, %d touched, %d empty, %d failed, %d deleted, %d saves (%d merged), "
+            "%d jobs waiting",
             self.report.found,
             self.report.read,
             self.report.embedded,
@@ -363,6 +374,7 @@ class _Run:
             self.report.failed,
             self.report.deleted,
             self.report.saves,
+            self.report.merges,
             self.report.waiting,
         )
         log.debug(
@@ -390,22 +402,44 @@ class _Run:
             # The old vectors leave the disk before the new settings are recorded, so a crash in
             # between can't pair old vectors with the new model.
             self._path.unlink(missing_ok=True)
+            delta.discard(self._delta)
         if stored != wanted:
             with transaction(self._conn):
                 for key, value in wanted.items():
                     set_meta(self._conn, key, value)
         if self._fresh_reason is None:
             try:
-                return load_index(self._path, dims=dims, settings=self._settings.vector_index)
+                index = load_index(self._path, dims=dims, settings=self._settings.vector_index)
             except VectorIndexError as exc:
                 if self._path.exists():
                     self._fresh_reason = f"the vector index file can't be used: {exc}"
                     log.warning("Starting a new vector index: %s", self._fresh_reason)
                 else:
                     self._fresh_reason = f"the vector index file is missing: {self._path}"
+            else:
+                self._replay(index)
+                return index
+        # Changes made to the old index must never be replayed on the new one.
+        delta.discard(self._delta)
         index = new_index(dims, self._settings.vector_index)
+        self._merge_next = True
         self._mark_dirty()  # write the new file even if nothing is added to it
         return index
+
+    def _replay(self, index: VectorIndex) -> None:
+        """Apply the changes file to the index just loaded. If it can't be read, the index is
+        used without it: the files whose vectors it held then have none, and ``_repair`` marks
+        them to be embedded again."""
+        try:
+            replayed = delta.replay(self._delta, index)
+        except VectorIndexError as exc:
+            log.warning("The vector changes file can't be used, so it is dropped: %s", exc)
+            self._merge_next = True  # the next save writes the whole index and deletes the file
+            self._mark_dirty()
+            return
+        if replayed.end < replayed.size:
+            # Cut short by a crash; the next append cuts it off. Its files are still pending.
+            log.warning("The vector changes file ends with a save cut short; it is ignored")
 
     def _repair(self) -> None:
         """Make the index and the database agree after a crash or a lost file (ADR-003)."""
@@ -848,7 +882,7 @@ class _Run:
                 vectors = self._embedder.embed_documents([Passage(stale.text, title)])
             with self._timed("vector_save"):
                 self._index.add([stale.chunk_id], vectors)
-            self._mark_dirty()
+            self._note_added([stale.chunk_id])
             self._titles[stale.content_id] = stale.path
             self.report.retitled += 1
             self._stop_if_asked()
@@ -873,7 +907,7 @@ class _Run:
             vectors = self._embedder.embed_documents(passages)
         with self._timed("vector_save"):
             self._index.add(ids, vectors)
-        self._mark_dirty()
+        self._note_added(ids)
         self._unsaved.append(pending.id)
         self._titles[pending.content_id] = pending.path
         self.report.embedded += 1
@@ -890,8 +924,15 @@ class _Run:
         with self._timed("vector_save"):
             removed = self._index.remove(chunk_ids) if chunk_ids else 0
         if removed:
+            self._added.difference_update(chunk_ids)
+            self._removed.update(chunk_ids)
             self._mark_dirty()
         return removed
+
+    def _note_added(self, chunk_ids: Sequence[int]) -> None:
+        self._added.update(chunk_ids)
+        self._removed.difference_update(chunk_ids)  # an added vector replaces the old one anyway
+        self._mark_dirty()
 
     def _mark_dirty(self) -> None:
         if self._dirty_since is None:
@@ -903,10 +944,23 @@ class _Run:
         )
 
     def _save(self) -> None:
-        """Write the index file if it changed, then mark the files it now holds ``indexed``."""
+        """Save the vectors if they changed, then mark the files they now hold ``indexed``.
+
+        A save appends the changes to the changes file (``store/delta.py``). The whole index is
+        written instead when it is new or a merge is due; the changes file is then deleted, after
+        the index is on the disk (replaying changes the index already holds changes nothing)."""
         if self._dirty_since is not None:
             with self._timed("vector_save"):
-                self._index.save(self._path)
+                if self._merge_next or not self._path.exists() or self._merge_due():
+                    self._index.save(self._path)
+                    delta.discard(self._delta)
+                    self._merge_next = False
+                    self.report.merges += 1
+                else:
+                    added, removed = sorted(self._added), sorted(self._removed)
+                    delta.append(self._delta, self._index, added, removed, clock=self._wall_clock)
+            self._added.clear()
+            self._removed.clear()
             self._dirty_since = None
             self.report.saves += 1
         if self._unsaved:
@@ -917,6 +971,9 @@ class _Run:
             with self._timed("db_write"):
                 catalog.set_title_paths(self._conn, list(self._titles.items()))
             self._titles = {}
+
+    def _merge_due(self) -> bool:
+        return delta.merge_due(self._path, self._settings.vector_index, clock=self._wall_clock)
 
 
 def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:

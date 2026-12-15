@@ -4,11 +4,12 @@ Most tests place vectors by hand, so every chunk's score is known: in 8 dimensio
 the first axis, and a chunk with score ``s`` is ``s`` along it plus the rest on another axis.
 """
 
+import logging
 import math
 import sqlite3
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -20,12 +21,13 @@ from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
+from deepsearch.search import semantic
 from deepsearch.search.results import FileHit
 from deepsearch.search.semantic import SearchError, SemanticSearch
-from deepsearch.store import catalog
+from deepsearch.store import catalog, delta
 from deepsearch.store.catalog import FileFacts, NewChunk
 from deepsearch.store.db import connect
-from deepsearch.store.vectors import VectorIndex, new_index
+from deepsearch.store.vectors import VectorIndex, load_index, new_index
 
 DIMS = 8
 QUERY = "where is the answer"
@@ -346,3 +348,97 @@ def test_a_pending_copy_is_listed_with_its_content(
     hits = search.search(QUERY)
 
     assert len(hits) == 1  # one result: copies share their chunks (ADR-016)
+
+
+# --- Keeping up with the indexer's saved changes (store/delta.py, ADR-023 step 7) ---
+
+
+def merging(settings: Settings, percent: float) -> Settings:
+    """``settings`` with this merge share. The test index is tiny: one new file is already more
+    than the default 5% of it."""
+    rules = settings.vector_index.model_copy(update={"delta_merge_percent": percent})
+    return settings.model_copy(update={"vector_index": rules})
+
+
+class CountingLoads:
+    """Stands in for ``load_index`` in the search module and counts the whole-index loads."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.count = 0
+        self._real = load_index
+        monkeypatch.setattr(semantic, "load_index", self)
+
+    def __call__(self, *args: Any, **kwargs: Any) -> VectorIndex:
+        self.count += 1
+        return self._real(*args, **kwargs)
+
+
+def index_again(tmp_path: Path, conn: sqlite3.Connection, settings: Settings) -> None:
+    index_folders([tmp_path / "מסמכים"], conn=conn, embedder=FakeEmbedder(256), settings=settings)
+
+
+def test_search_reads_only_the_changes_saved_after_it_opened(
+    tmp_path: Path, indexed: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+    loads = CountingLoads(monkeypatch)
+    settings = merging(settings, percent=1000)
+    (tmp_path / "מסמכים" / "lentils.txt").write_text("Red lentils with cumin.", encoding="utf-8")
+    index_again(tmp_path, indexed, settings)
+
+    assert names(search.search("red lentils with cumin"))[0] == "lentils.txt"
+
+    (tmp_path / "מסמכים" / "notes.txt").unlink()
+    index_again(tmp_path, indexed, settings)
+
+    assert "notes.txt" not in names(search.search("the budget review moved to thursday"))
+    assert loads.count == 0  # only the changes file was read
+    assert delta.delta_path(settings.storage.vectors_path).exists()
+
+
+def test_after_a_merge_search_loads_the_whole_index_again(
+    tmp_path: Path, indexed: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+    (tmp_path / "מסמכים" / "lentils.txt").write_text("Red lentils with cumin.", encoding="utf-8")
+    index_again(tmp_path, indexed, merging(settings, percent=1000))
+    search.search("anything")  # caught up with the changes file
+    loads = CountingLoads(monkeypatch)
+    (tmp_path / "מסמכים" / "jam.txt").write_text("Apricot jam on toast.", encoding="utf-8")
+
+    index_again(tmp_path, indexed, merging(settings, percent=1e-6))  # this save is a merge
+
+    assert not delta.delta_path(settings.storage.vectors_path).exists()
+    assert names(search.search("apricot jam on toast"))[0] == "jam.txt"
+    assert names(search.search("red lentils with cumin"))[0] == "lentils.txt"
+    assert loads.count == 1
+
+
+def test_after_a_merge_search_returns_exactly_what_it_returned_before(
+    tmp_path: Path, indexed: sqlite3.Connection, settings: Settings
+) -> None:
+    (tmp_path / "מסמכים" / "lentils.txt").write_text("Red lentils with cumin.", encoding="utf-8")
+    (tmp_path / "מסמכים" / "notes.txt").unlink()
+    index_again(tmp_path, indexed, merging(settings, percent=1000))
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+    queries = ["red lentils with cumin", "tomato basil garlic", "budget review"]
+    before = [search.search(query) for query in queries]
+    path = settings.storage.vectors_path
+
+    merged, _ = delta.open_index(path, dims=256, settings=settings.vector_index)
+    merged.save(path)  # what a merge does: the whole index, with the changes in it ...
+    delta.discard(delta.delta_path(path))  # ... then the changes file goes
+
+    assert [search.search(query) for query in queries] == before
+    fresh = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+    assert [fresh.search(query) for query in queries] == before
+
+
+def test_before_anything_is_saved_search_waits_quietly(
+    conn: sqlite3.Connection, settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    search = SemanticSearch.open(conn, FakeEmbedder(256), settings)
+
+    assert search.search("anything") == []
+    assert search.search("anything else") == []
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]

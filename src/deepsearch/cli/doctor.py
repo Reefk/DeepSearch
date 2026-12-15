@@ -23,9 +23,9 @@ from deepsearch.core import crash_log, paths
 from deepsearch.core.config import ConfigError, Settings, find_config_file, load_settings
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.search import factory
-from deepsearch.store import catalog
+from deepsearch.store import catalog, delta
 from deepsearch.store.run_lock import RunLockedError, run_lock
-from deepsearch.store.vectors import VectorIndexError, load_index
+from deepsearch.store.vectors import VectorIndexError
 
 MIN_FREE_BYTES = 1_000_000_000
 """Below this much free space a warning: indexing grows the database, and saving the vector index
@@ -217,7 +217,7 @@ def _compare(conn: sqlite3.Connection, vectors_path: Path) -> Check:
         return Check(AGREE, Status.SKIPPED, "no file has been embedded yet")
     if not vectors_path.is_file():
         return Check(AGREE, Status.PROBLEM, f"the vector index is missing: {vectors_path}", REINDEX)
-    index = load_index(vectors_path, dims=stored.dims)
+    index, _ = delta.open_index(vectors_path, dims=stored.dims)  # with its saved changes
     in_index = np.asarray(index.chunk_ids(), dtype=np.int64)
     leftovers = np.setdiff1d(in_index, catalog.chunk_ids(conn)).size
     needed, _ = catalog.indexed_chunks(conn)

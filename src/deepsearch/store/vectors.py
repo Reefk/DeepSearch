@@ -28,6 +28,8 @@ Shared rules (ADR-003):
   the embedding model.
 * **Saving is atomic** (``write_atomically``): the index goes to a temporary file that then
   replaces the old one, so a crash leaves the old file or the new one, never half of one.
+* **Between whole saves, only the changes are written** (``store/delta.py``, Phase 6): appended to
+  a small file beside the index, folded into it now and then.
 * **Python reads and writes the files**: usearch's own file functions can't open a path with
   non-English letters on Windows (the project folder has Hebrew letters).
 """
@@ -90,6 +92,12 @@ class VectorIndex(Protocol):
 
     def add(self, chunk_ids: Sequence[int], vectors: Vectors) -> None:
         """Store one vector (length 1) per chunk id. A chunk that has a vector gets the new one."""
+        ...
+
+    def restore(self, chunk_ids: Sequence[int], vectors: Vectors) -> None:
+        """Put back vectors this index held before, read from the changes file (store/delta.py):
+        as ``add``, without the length check. Rounding to the stored precision moves a vector's
+        length a little (up to 0.003 at 64 numbers in int8), and these are already rounded."""
         ...
 
     def remove(self, chunk_ids: Sequence[int]) -> int:
@@ -177,8 +185,11 @@ def load_index(
 # --- Helpers shared by both kinds ---
 
 
-def checked_rows(keys: npt.NDArray[np.uint64], vectors: Vectors, dims: int) -> Vectors:
-    """``vectors`` as float32 rows, after the checks every ``add`` makes."""
+def checked_rows(
+    keys: npt.NDArray[np.uint64], vectors: Vectors, dims: int, *, normalized: bool = True
+) -> Vectors:
+    """``vectors`` as float32 rows, after the checks every ``add`` makes (``restore``: all but
+    the length check, ``normalized=False``)."""
     rows = np.asarray(vectors, dtype=np.float32)
     if rows.ndim != 2 or rows.shape[1] != dims:
         raise ValueError(f"vectors must have shape (n, {dims}), got {rows.shape}")
@@ -188,7 +199,7 @@ def checked_rows(keys: npt.NDArray[np.uint64], vectors: Vectors, dims: int) -> V
         raise ValueError("the same chunk id appears twice")
     if not np.isfinite(rows).all():
         raise ValueError("vectors contain NaN or infinity")
-    if not np.allclose(np.linalg.norm(rows, axis=1), 1, atol=1e-3):
+    if normalized and not np.allclose(np.linalg.norm(rows, axis=1), 1, atol=1e-3):
         # Inner product ranks long vectors first: only length-1 vectors give cosine order.
         raise ValueError("vectors must have length 1 (normalized)")
     return rows

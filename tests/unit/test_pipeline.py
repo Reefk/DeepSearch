@@ -39,12 +39,12 @@ from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.lexical import LexicalSearch
-from deepsearch.store import catalog, chunk_text, jobs, vectors
+from deepsearch.store import catalog, chunk_text, delta, jobs, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
 from deepsearch.store.jobs import RETRY_WAITS, NewJob, Priority
 from deepsearch.store.run_lock import run_lock
-from deepsearch.store.vectors import VectorIndex, load_index
+from deepsearch.store.vectors import VectorIndex
 from deepsearch.text.chunker import Chunk, chunk_segments
 from deepsearch.text.names import name_and_folder
 
@@ -203,7 +203,8 @@ def chunk_ids_of(conn: sqlite3.Connection, path: Path) -> list[int]:
 
 
 def saved_index(settings: Settings, dims: int = DIMS) -> VectorIndex:
-    return load_index(settings.storage.vectors_path, dims=dims)
+    """What is saved on the disk: the index file with its changes file replayed."""
+    return delta.open_index(settings.storage.vectors_path, dims=dims)[0]
 
 
 def assert_in_step(conn: sqlite3.Connection, settings: Settings, dims: int = DIMS) -> None:
@@ -1683,4 +1684,133 @@ def test_a_stop_right_after_the_name_chunk_keeps_it(
     assert title_path(conn, root / "study" / "lecture_notes.txt") == str(
         root / "study" / "lecture_notes.txt"
     )
+    assert_in_step(conn, settings)
+
+
+# --- the changes file: a save appends, the whole index is written rarely (step 7) ---------------
+
+
+def changes_file(settings: Settings) -> Path:
+    return delta.delta_path(settings.storage.vectors_path)
+
+
+def merging(settings: Settings, *, percent: float = 1000, hours: float = 24) -> Settings:
+    """``settings`` with these merge rules. The test index is tiny: one changed file is already
+    more than the default 5% of it, so most tests here allow far more."""
+    rules = {"delta_merge_percent": percent, "delta_merge_hours": hours}
+    return settings.model_copy(
+        update={"vector_index": settings.vector_index.model_copy(update=rules)}
+    )
+
+
+def test_the_first_run_writes_the_whole_index_and_no_changes_file(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = run(root, conn, settings)
+
+    assert (report.saves, report.merges) == (1, 1)
+    assert not changes_file(settings).exists()
+
+
+def test_a_later_run_appends_its_changes_and_leaves_the_index_file_alone(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    index_file = settings.storage.vectors_path.read_bytes()
+    write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
+    (root / "notes.txt").unlink()
+
+    report = run(root, conn, settings)
+
+    assert (report.embedded, report.deleted, report.saves, report.merges) == (1, 1, 1, 0)
+    assert settings.storage.vectors_path.read_bytes() == index_file
+    assert changes_file(settings).stat().st_size < len(index_file)
+    assert best_file(conn, settings, "red lentils with cumin and onion") == "tomato_soup.md"
+    assert_in_step(conn, settings)
+
+
+def test_the_whole_index_is_written_once_the_changes_pass_their_share(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
+    run(root, conn, settings)
+    assert changes_file(settings).exists()
+    write(root / "notes.txt", "A new line about apricot jam.")
+
+    report = run(root, conn, merging(settings, percent=1e-6))
+
+    assert (report.saves, report.merges) == (1, 1)
+    assert not changes_file(settings).exists()
+    assert best_file(conn, settings, "red lentils with cumin and onion") == "tomato_soup.md"
+    assert_in_step(conn, settings)
+
+
+def test_the_whole_index_is_written_once_the_changes_file_is_a_day_old(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    settings = merging(settings)
+    run(root, conn, settings, wall_clock=lambda: 0.0)
+    write(root / "notes.txt", "A new line about apricot jam.")
+    first = run(root, conn, settings, wall_clock=lambda: 3600.0)
+    write(root / "notes.txt", "Another line about plum jam.")
+    later = run(root, conn, settings, wall_clock=lambda: 3600.0 + 23 * 3600)
+    write(root / "notes.txt", "A third line about fig jam.")
+
+    next_day = run(root, conn, settings, wall_clock=lambda: 3600.0 + 25 * 3600)
+
+    assert (first.merges, later.merges, next_day.merges) == (0, 0, 1)
+    assert not changes_file(settings).exists()
+    assert_in_step(conn, settings)
+
+
+def test_a_save_cut_short_by_a_crash_is_done_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """The power went off while a save was appending: the record cut short is ignored, the file
+    whose vectors it held is embedded again, and the next append cuts the broken end off."""
+    settings = merging(settings)
+    run(root, conn, settings)
+    write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
+    run(root, conn, settings)
+    with changes_file(settings).open("r+b") as file:
+        file.truncate(changes_file(settings).stat().st_size - 10)
+
+    report = run(root, conn, settings)
+
+    assert (report.repaired, report.embedded, report.merges) == (1, 1, 0)
+    replayed = delta.open_index(settings.storage.vectors_path, dims=DIMS)[1]
+    assert replayed.end == replayed.size  # the broken end is gone
+    assert best_file(conn, settings, "red lentils with cumin and onion") == "tomato_soup.md"
+    assert_in_step(conn, settings)
+
+
+def test_a_changes_file_that_cant_be_read_is_dropped_and_its_files_embedded_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
+    run(root, conn, settings)
+    changes_file(settings).write_bytes(b"not a changes file at all, but long enough to look")
+
+    report = run(root, conn, settings)
+
+    assert (report.repaired, report.embedded, report.merges) == (1, 1, 1)
+    assert not changes_file(settings).exists()
+    assert_in_step(conn, settings)
+
+
+def test_a_new_model_drops_the_changes_of_the_old_one(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """Old vectors must never be replayed on top of the new model's."""
+    run(root, conn, settings)
+    write(root / "notes.txt", "A new line about apricot jam.")
+    run(root, conn, settings)
+    assert changes_file(settings).exists()
+
+    report = run(root, conn, settings, RecordingEmbedder(revision="another"))
+
+    assert (report.embedded, report.merges) == (4, 1)
+    assert not changes_file(settings).exists()
     assert_in_step(conn, settings)

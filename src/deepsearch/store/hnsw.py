@@ -126,7 +126,13 @@ class HnswIndex:
 
     def add(self, chunk_ids: Sequence[int], vectors: Vectors) -> None:
         keys = keys_of(chunk_ids)
-        rows = checked_rows(keys, vectors, self._dims)
+        self._put(keys, checked_rows(keys, vectors, self._dims))
+
+    def restore(self, chunk_ids: Sequence[int], vectors: Vectors) -> None:
+        keys = keys_of(chunk_ids)
+        self._put(keys, checked_rows(keys, vectors, self._dims, normalized=False))
+
+    def _put(self, keys: npt.NDArray[np.uint64], rows: Vectors) -> None:
         if len(keys) == 0:
             return
         # After a crash, a file is embedded again while the saved index may hold its vectors.

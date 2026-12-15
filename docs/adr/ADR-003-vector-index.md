@@ -277,3 +277,44 @@ with 3x faster indexing (Phase 2 task 14) it is ~200k. There exact answers in 2-
 **Consequences:** the default install doesn't need usearch's compiled file at all, so Smart App
 Control can't break search. Memory grows linearly (1.6 GB at 1M chunks); search time too (~50 ms
 per 1M chunks on 4 cores).
+
+## Amendment (2026-12-15): the changes file, as built (Phase 6, ADR-023 step 7)
+
+The delta file planned on 2026-12-07 is built (`store/delta.py`), with these choices and
+differences from the plan:
+
+- **Name and place:** `vectors.index.delta` next to the index file (any index kind). It is deleted
+  with the index and moved with it.
+- **Smaller records:** the vectors are stored as the index stores them, so int8 by default: an
+  added chunk costs its id, its scale and its codes, ~0.53 KB at 512 numbers (not ~0.8 KB). Replayed
+  vectors are exactly the index's numbers: a new `restore` method on `VectorIndex` puts them back
+  without the length check, since int8 rounding moves a short vector's length by up to 0.003.
+- **When the whole file is written (owner's choice):** when the changes file passes **5%** of the
+  index file's size, or is **24 hours** old, whichever comes first (`vector_index.delta_merge_percent`,
+  `vector_index.delta_merge_hours`). A new index, or a changes file that can't be read, is written
+  whole at once. The changes file is then deleted, not emptied: a reader that finds another file
+  start time knows a merge happened and loads the whole index again.
+- **Saves:** the pipeline keeps the chunk ids added and removed since the last save, and each save
+  (every `save_every_minutes` and at the end of a run) appends them as two records, synced to the
+  disk, before its files are marked `indexed`.
+- **After a crash:** a record cut short is ignored and cut off by the next append; its files are
+  still `pending`, or `_repair` marks them so. A changes file that can't be read at all (another
+  vector size, damaged header) is dropped, and the files whose vectors it held are embedded again.
+  When the model changes, the changes file goes with the old index file, before the new settings
+  are recorded, so old vectors are never replayed onto new ones.
+- **Search:** before each search, two quick looks at the disk (the index file's time, the changes
+  file's size) tell whether anything was saved; only the new records are read. Searches take turns
+  while that happens (a lock), because catching up changes the index in place.
+
+**Measured** (`scripts/bench_delta.py`, the real code on real files; a day of 300 edited files of
+4 passages over 8 hours, a save every 10 minutes, 512 numbers in int8, 3 days averaged):
+
+| Index | Before: whole file every save | Now: changes file + merges | Times less |
+|---|---|---|---|
+| 10,000 passages (5 MB) | 252 MB/day | 11 MB/day | 23x |
+| 100,000 passages (52 MB) | 2.5 GB/day | 36 MB/day | 71x |
+| 350,000 passages (183 MB, ~0.5 GB of text) | 8.8 GB/day | 123 MB/day | 72x |
+| 715,000 passages (375 MB, ~1 GB of text) | 18.0 GB/day | 250 MB/day | 72x |
+
+The changes file never passed 0.65 MB. Nearly all of what is still written is the once-a-day merge;
+a small index merges more often (5% of 5 MB is soon reached), but writes little either way.

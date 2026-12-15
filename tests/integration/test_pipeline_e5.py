@@ -16,9 +16,9 @@ from deepsearch.ingest.pipeline import IndexReport, index_folders
 from deepsearch.models.registry import get_model
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 from deepsearch.search.semantic import SemanticSearch
-from deepsearch.store import catalog
+from deepsearch.store import catalog, delta
 from deepsearch.store.db import connect
-from deepsearch.store.vectors import VectorIndex, load_index
+from deepsearch.store.vectors import VectorIndex
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
 
@@ -31,7 +31,7 @@ class Indexed:
     report: IndexReport
 
     def index(self) -> VectorIndex:
-        return load_index(self.settings.storage.vectors_path, dims=self.e5.dims)
+        return delta.open_index(self.settings.storage.vectors_path, dims=self.e5.dims)[0]
 
 
 @pytest.fixture(scope="module")

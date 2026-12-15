@@ -185,3 +185,10 @@ the first chunk's vector carries.
   its stored content by the hash and shares it before the old path's record goes.
 - Tested with the recording fake model: a rename, with the watcher or after the app was closed,
   reads 0 files and embeds exactly 1 passage, whose title carries the new name.
+
+## Amendment (2026-12-15): the vector changes file (step 7)
+
+The watcher's runs no longer rewrite the whole vector index at each save: they append the changes
+to a small file beside it, and the whole file is written only when the changes pass 5% of it or
+are a day old (owner's choice). Design, crash handling and the measured daily writes (72x less at
+1 GB of text) are in ADR-003, amendment of 2026-12-15.

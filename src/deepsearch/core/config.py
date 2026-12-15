@@ -250,10 +250,16 @@ class VectorIndexSettings(_Section):
     amendment, 2026-12-10). ``float16``: 2 bytes. A saved index keeps the precision it was made
     with. HNSW always uses float16: its int8 fails the >= 0.99 recall rule (``store/hnsw.py``)."""
     save_every_minutes: float = Field(default=10, gt=0)
-    """During a long indexing run, save the index this often (and always at the end), but only if
-    vectors were added or removed since the last save. Every save rewrites the whole file (~650 MB
-    per GB of text), so saving after every file would wear the disk; a crash loses at most this
-    much work, which is redone (ADR-003 amendment)."""
+    """During a long indexing run, save the vectors this often (and always at the end), but only
+    if some were added or removed since the last save. A crash loses at most this much work,
+    which is redone (ADR-003 amendment). A save appends the changes to a small file
+    (``store/delta.py``); the whole index is rewritten only when a merge is due (below)."""
+    delta_merge_percent: float = Field(default=5, gt=0)
+    """Rewrite the whole index with its changes in it (a merge) once the changes file passes this
+    share of the index file's size (owner's choice, 2026-12-15). Keeps the changes file small, so
+    loading stays fast, while the writes stay in step with what changed."""
+    delta_merge_hours: float = Field(default=24, gt=0)
+    """... or once the changes file is this many hours old, whichever comes first."""
 
 
 class ServiceSettings(_Section):

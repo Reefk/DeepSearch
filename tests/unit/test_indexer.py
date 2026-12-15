@@ -21,7 +21,15 @@ from deepsearch.core.config import (
     VectorIndexSettings,
 )
 from deepsearch.ingest.pipeline import IndexReport
-from deepsearch.ingest.worker import DETACH, STOP, STOPPED_MESSAGE, Message, summary
+from deepsearch.ingest.worker import (
+    CHECK,
+    DETACH,
+    JOBS,
+    STOP,
+    STOPPED_MESSAGE,
+    Message,
+    summary,
+)
 from deepsearch.models.embedder import Embedder, Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelError
@@ -73,7 +81,9 @@ def docs(tmp_path: Path) -> Path:
 def settings(tmp_path: Path, docs: Path) -> Settings:
     data = tmp_path / "data"
     return Settings(
-        index=IndexSettings(roots=[docs]),
+        # A worker ends after its run, as before ADR-023 step 5; the wait for the next run has
+        # tests of its own (with worker_idle_minutes set).
+        index=IndexSettings(roots=[docs], worker_idle_minutes=0),
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
         chunking=ChunkingSettings(max_tokens=64, overlap_tokens=8),
         vector_index=VectorIndexSettings(kind="exact"),
@@ -471,7 +481,7 @@ def test_a_worker_that_does_not_stop_in_time_is_ended(
 
     assert indexer.stop(0.2) is True
 
-    assert workers[0].heard == [STOP]
+    assert workers[0].heard == [CHECK, STOP]
     assert workers[0].killed
     progress = indexer.progress()
     assert (progress.state, progress.message) == ("stopped", STOPPED_MESSAGE)
@@ -486,7 +496,7 @@ def test_a_detached_worker_is_let_be(settings: Settings, made: list[Indexer]) ->
     assert indexer.detach() is True
     assert indexer.stop(1) is True
 
-    wait_until(lambda: workers[0].heard == [DETACH], "the worker to hear it")
+    wait_until(lambda: workers[0].heard == [CHECK, DETACH], "the worker to hear it")
     assert not workers[0].killed
     assert indexer.start() is False
     workers[0].said.put(None)
@@ -512,7 +522,9 @@ def test_a_worker_let_go_while_it_starts_hears_it_first(
 
     assert indexer.detach() is True  # the user quits while the worker starts
     go_on.set()
-    wait_until(lambda: bool(workers) and workers[0].heard == [DETACH], "the worker to hear it")
+    wait_until(
+        lambda: bool(workers) and workers[0].heard == [CHECK, DETACH], "the worker to hear it"
+    )
     workers[0].said.put(None)
 
 
@@ -562,3 +574,135 @@ def test_a_folder_change_during_a_check_still_queues_a_run(
     workers[1].said.put({"type": "done", "summary": "Up to date."})
     workers[1].said.put(None)
     wait_for_end(indexer)
+
+
+# --- the worker waits between runs (ADR-023 step 5) ----------------------------------------------
+
+
+class WaitingWorker(ScriptedWorker):
+    """A worker that stays after its run until it is told to stop (or ``end`` is called)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ended = threading.Event()
+
+    def send(self, command: str) -> None:
+        super().send(command)
+        if command == STOP:
+            self.ended.set()
+
+    def end(self) -> None:
+        self.ended.set()
+        self.said.put(None)
+
+    def wait(self, timeout: float | None) -> bool:
+        return self.ended.wait(timeout)
+
+
+def waiting(settings: Settings, made: list[Indexer]) -> tuple[Indexer, list[WaitingWorker]]:
+    workers: list[WaitingWorker] = []
+
+    def start() -> WaitingWorker:
+        workers.append(WaitingWorker())
+        return workers[-1]
+
+    indexer = Indexer(settings=lambda: settings, start_worker=start)
+    made.append(indexer)
+    return indexer, workers
+
+
+def finish_run(indexer: Indexer, worker: ScriptedWorker, runs: int) -> None:
+    wait_until(lambda: worker.heard.count(CHECK) + worker.heard.count(JOBS) == runs, "the run")
+    worker.said.put({"type": "done", "summary": "Up to date."})
+    wait_for_end(indexer)
+
+
+def test_a_worker_done_with_its_run_does_the_next_one(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer, workers = waiting(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    finish_run(indexer, workers[0], 1)
+
+    assert not indexer.running  # its waiting worker is no run
+    assert indexer.progress().state == "done"
+    indexer.start(only_queued=True)
+    finish_run(indexer, workers[0], 2)
+
+    assert len(workers) == 1
+    assert workers[0].heard == [CHECK, JOBS]
+
+
+def test_a_worker_that_ended_while_waiting_is_replaced(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer, workers = waiting(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    finish_run(indexer, workers[0], 1)
+    workers[0].end()  # its idle time is over
+
+    indexer.start()
+    wait_until(lambda: len(workers) == 2, "a new worker")
+    finish_run(indexer, workers[1], 1)
+
+    assert workers[1].heard == [CHECK]
+
+
+def test_stop_ends_a_waiting_worker(settings: Settings, made: list[Indexer]) -> None:
+    indexer, workers = waiting(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    finish_run(indexer, workers[0], 1)
+
+    assert indexer.stop(5)
+
+    assert workers[0].heard == [CHECK, STOP]
+
+
+@pytest.mark.parametrize(
+    ("asked", "next_run"),
+    [((True,), JOBS), ((True, False), CHECK), ((False, True), CHECK)],
+)
+def test_a_check_asked_during_a_run_covers_the_queued_files(
+    settings: Settings, made: list[Indexer], asked: tuple[bool, ...], next_run: str
+) -> None:
+    """Runs asked for during a run make one run after it: a check if any was a check."""
+    indexer, workers = waiting(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    for only_queued in asked:
+        indexer.start(only_queued=only_queued)
+    workers[0].said.put({"type": "done", "summary": "Up to date."})
+
+    finish_run(indexer, workers[0], 2)
+
+    assert workers[0].heard == [CHECK, next_run]
+
+
+def test_the_indexer_s_own_waiting_worker_is_not_another_run(
+    make_indexer: Callable[..., Indexer], settings: Settings, docs: Path
+) -> None:
+    """The waiting worker holds the worker lock; the page still says done, not "background",
+    and the next run reuses it, model and all."""
+    index = settings.index.model_copy(update={"worker_idle_minutes": 1})
+    waits = settings.model_copy(update={"index": index})
+    loads: list[int] = []
+
+    def counted() -> Embedder:
+        loads.append(1)
+        return FakeEmbedder(DIMS)
+
+    indexer = make_indexer(counted, waits)
+    indexer.start()
+    assert wait_for_end(indexer).state == "done"
+
+    assert not indexer.running
+    assert indexer.progress().state == "done"
+    (docs / "later.txt").write_text("Saved again a minute later.", encoding="utf-8")
+    assert indexer.start() is True
+    progress = wait_for_end(indexer)
+
+    assert (progress.state, progress.read) == ("done", 1)
+    assert loads == [1]

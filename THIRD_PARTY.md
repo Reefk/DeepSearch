@@ -71,6 +71,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | annotated-doc | 0.0.7 | MIT | (via fastapi) |
 | uvicorn | 0.56.0 | BSD-3-Clause | Runs the local service. Plain `uvicorn`, without the `[standard]` extras (httptools, uvloop, watchfiles are compiled, a Smart App Control risk, and not needed for one local user). |
 | Jinja2 | 3.1.6 | BSD-3-Clause | HTML templates for the search page (Phase 4) |
+| watchdog | 7.1.1 | Apache-2.0 | The folder watcher (Phase 6 step 5, ADR-023): the system's file events (ReadDirectoryChangesW on Windows, inotify on Linux, FSEvents on macOS), so a saved file is searchable within seconds. Reports dropped events (`EventsLostEvent`), which start a full check. Pure Python with ctypes on Windows; import-tested under Smart App Control (2026-12-15). |
 | pywebview | 6.2.1 | BSD-3-Clause | The desktop app's window (`deepsearch app`, ADR-015): shows the search page in Windows' built-in WebView2. Passed the Smart App Control test (2026-12-12). |
 | pythonnet | 3.2.1 | MIT | (via pywebview, Windows only) runs .NET (WinForms, WebView2) from Python |
 | clr-loader | 0.3.1 | MIT | (via pythonnet) loads the .NET runtime |

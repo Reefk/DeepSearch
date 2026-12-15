@@ -137,3 +137,32 @@ Also:
   `python.exe` starts the real Python as its child, so both have to go. Each file is saved in one
   step, and the next run repairs the rest.
 - Tests run the same worker code on a thread with a fake model (`WorkerThread`).
+
+## Amendment (2026-12-15): the watcher (step 5)
+
+Approved by the owner with the step 5 plan, including the worker's wait between runs.
+
+- **A run is asked for by a command.** The worker starts, loads the tokenizer and waits. `check`
+  runs the two passes over every folder (as before); `jobs` does only the queued jobs. Each run
+  ends with `done`, `stopped` or `failed`.
+- **The watcher queues, the worker checks.** The app's watcher (`api/watcher.py`, watchdog) hands
+  on a file once it has been quiet for `index.settle_seconds` (3). The app queues it as a job with
+  the watcher's priority and asks for a `jobs` run. A job the scan didn't list is checked on its
+  own with the scan's rules (`scanner.check_file`: the file and every folder on its way), so a
+  file the scan leaves out (secret, hidden, excluded) is never read through the watcher. A test
+  checks that `check_file` gives the scan's answer for every file of a tree.
+- **What the watcher can't follow file by file starts a full check:** a folder created, deleted or
+  renamed (a folder moved in reports no event for its files), dropped events (watchdog 7's
+  `EventsLostEvent`, on a buffer overflow), and a folder that can be watched again (a drive that
+  is back). Temporary files, hidden and excluded names, and the index's own files are left out
+  before anything is queued.
+- **The worker waits between runs** (owner's choice: 2 minutes, `index.worker_idle_minutes`, 0 to
+  end at once). A file saved again soon after is done in about a second instead of reloading the
+  model (~20 s with the default model). The cost: the model's memory stays in use up to 2 minutes
+  after the last run. The waiting worker holds the worker lock but not the run lock; the app that
+  owns it doesn't count it as another program's run. It reads the settings again before each run
+  and ends if the model setting changed.
+- **A move is one job.** The new path is done first (it shares the stored content, so nothing is
+  read again), then the old path leaves the index if nothing is there.
+- Measured (e2e, fake model, default 3 s settle): a new file is found by search **4.3 s** after it
+  is saved; the acceptance bound is 10 s.

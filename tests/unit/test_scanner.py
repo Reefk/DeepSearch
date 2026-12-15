@@ -15,6 +15,7 @@ from deepsearch.ingest.scanner import (
     ScanRules,
     SkippedEntry,
     SkipReason,
+    check_file,
     scan,
     skip_reason,
 )
@@ -395,3 +396,89 @@ def test_fs_path_is_absolute(tmp_path: Path) -> None:
     result = fs.fs_path(tmp_path / "x" / ".." / "a.txt")
     assert result.endswith(str(tmp_path / "a.txt"))
     assert result.startswith("\\\\?\\") == (sys.platform == "win32")
+
+
+# ---------------------------------------------------------------- one file at a time (the watcher)
+
+
+def every_path(root: Path) -> list[Path]:
+    """Every file under ``root``, links not followed: what the watcher can report."""
+    paths: list[Path] = []
+    for folder, _, files in os.walk(root):
+        paths.extend(Path(folder) / name for name in files)
+    return paths
+
+
+def test_check_file_agrees_with_the_scan_on_every_file(tmp_path: Path) -> None:
+    """The watcher's jobs are checked one file at a time: each file gets the scan's answer, so a
+    file the scan leaves out (secret, hidden, excluded...) is never read through the watcher."""
+    root = (tmp_path / "מסמכים").resolve()
+    make(
+        root,
+        "notes.txt",
+        "deep/er/report.md",
+        "photo.jpg",  # kept by name only
+        ".hidden/inside.txt",
+        "id_rsa",
+        "secrets/.env",
+        "node_modules/pkg/readme.md",
+        "app/pyproject.toml",
+        "app/build/out.txt",  # build output inside a project
+        "not-a-project/build/kept.txt",
+        "skipped/inside.txt",
+        "big.txt",
+    )
+    (root / "big.txt").write_bytes(b"x" * 2048)
+    rules = ScanRules.from_settings(
+        IndexSettings(exclude_folders=[root / "skipped"], max_file_size_mb=0.001)
+    )
+    skipped: list[SkippedEntry] = []
+    by_scan = {str(f.path): f for f in scan([root], rules, on_skip=skipped.append)}
+    skipped_files = {str(entry.path): entry.reason for entry in skipped if not entry.is_dir}
+
+    for path in every_path(root):
+        checked = check_file(path, root, rules)
+        if str(path) in by_scan:
+            assert checked == by_scan[str(path)], path
+        elif str(path) in skipped_files:
+            assert isinstance(checked, SkippedEntry), path
+            assert (checked.reason, checked.is_dir) == (skipped_files[str(path)], False), path
+        else:  # left out with a folder on its way
+            assert isinstance(checked, SkippedEntry), path
+            assert checked.is_dir, path
+    assert set(by_scan) == {
+        str(root / "notes.txt"),
+        str(root / "deep/er/report.md"),
+        str(root / "not-a-project/build/kept.txt"),
+    }
+
+
+def test_check_file_of_a_missing_file_or_a_folder_is_none(tmp_path: Path) -> None:
+    make(tmp_path, "folder/a.txt")
+
+    assert check_file(tmp_path / "gone.txt", tmp_path, RULES) is None
+    assert check_file(tmp_path / "folder", tmp_path, RULES) is None
+    assert check_file(tmp_path / "gone" / "a.txt", tmp_path, RULES) is None
+    assert check_file(tmp_path / "folder" / "a.txt", tmp_path / "other", RULES) is None
+
+
+def test_check_file_skips_a_file_behind_a_link(tmp_path: Path) -> None:
+    make(tmp_path, "real/a.txt")
+    (tmp_path / "root").mkdir()
+    make_folder_link(tmp_path / "root" / "link", tmp_path / "real")
+
+    checked = check_file(tmp_path / "root" / "link" / "a.txt", tmp_path / "root", RULES)
+
+    assert isinstance(checked, SkippedEntry)
+    assert checked.reason is SkipReason.LINK
+
+
+@windows_only
+def test_check_file_skips_a_file_in_a_windows_hidden_folder(tmp_path: Path) -> None:
+    make(tmp_path, "hidden folder/inside.txt")
+    set_windows_attributes(tmp_path / "hidden folder", fs.FILE_ATTRIBUTE_HIDDEN | 0x10)
+
+    checked = check_file(tmp_path / "hidden folder" / "inside.txt", tmp_path, RULES)
+
+    assert isinstance(checked, SkippedEntry)
+    assert checked.reason is SkipReason.HIDDEN

@@ -424,7 +424,7 @@ def run(
         server.start()
         service_file.write(port, token)
         if library is not None:
-            library.start_checks()  # files changed while the app was closed, then once a day
+            library.keep_up_to_date()  # a check at the start and daily, and the watcher
         url = f"http://127.0.0.1:{port}/?token={token}"
         _run_window(
             webview,

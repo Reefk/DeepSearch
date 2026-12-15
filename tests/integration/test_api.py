@@ -15,6 +15,7 @@ from deepsearch.api.service import SearchService
 from deepsearch.core.config import IndexSettings, SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.search.results import FileHit
 from deepsearch.store.db import connect
 
 PORT = 47615
@@ -326,3 +327,22 @@ def test_the_query_is_never_logged(client: TestClient, caplog: pytest.LogCapture
         search(client, secret)
 
     assert secret not in caplog.text
+
+
+def test_a_file_removed_during_a_search_is_left_out(settings: Settings, opened: Opened) -> None:
+    """The worker can remove a file between the search and the lookup of its record (the
+    watcher saw it renamed): the search still answers, without it."""
+    service = SearchService(settings, FakeEmbedder(64), opener=opened)
+
+    class Gone:
+        def search(self, query: str, top: int) -> list[FileHit]:
+            return [
+                FileHit("C:/Users/me/Documents/renamed-a-moment-ago.txt", 1.0, 1, "line", 1, 1, "")
+            ]
+
+    try:
+        found = service._filtered(Gone(), "anything", 10, ())  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    finally:
+        service.close()
+
+    assert found == []

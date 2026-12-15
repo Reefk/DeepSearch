@@ -167,6 +167,7 @@ def run(
     timer: Callable[[], float] | None = None,
     wall_clock: Callable[[], float] | None = None,
     on_embedded: Callable[[Path, IndexReport], None] | None = None,
+    only_queued: bool = False,
 ) -> IndexReport:
     return index_folders(
         roots if isinstance(roots, list) else [roots],
@@ -178,6 +179,7 @@ def run(
         timer=timer if timer is not None else time.perf_counter,
         wall_clock=wall_clock if wall_clock is not None else time.time,
         on_embedded=on_embedded,
+        only_queued=only_queued,
     )
 
 
@@ -1441,4 +1443,117 @@ def test_a_change_of_chunk_text_storage_repacks_on_the_next_run(
     assert report.embedded == 0  # nothing read or embedded again
     assert [row.text for row in catalog.searchable_chunk_rows(conn, ids).values()] == before
     assert run(root, conn, with_chunk_text(settings, "zlib")).text_repacked == 0
+    assert_in_step(conn, settings)
+
+
+# --- the watcher's jobs: only the queued files, each checked on its own (ADR-023 step 5) -------
+
+
+def queue(conn: sqlite3.Connection, *paths: Path) -> None:
+    jobs.add(
+        conn,
+        [NewJob(str(p), Priority.WATCHER, p.stat().st_size if p.exists() else 0) for p in paths],
+    )
+
+
+def test_a_queued_run_reads_only_the_queued_files(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    saved = root / "saved_now.txt"
+    saved.write_text("Minutes of the garden committee.", encoding="utf-8")
+    unseen = root / "not_queued.txt"
+    unseen.write_text("Nobody told the indexer about this one.", encoding="utf-8")
+    queue(conn, saved)
+
+    report = run(root, conn, settings, only_queued=True)
+
+    assert (report.found, report.read) == (1, 1)
+    found = statuses(conn, root)
+    assert found["saved_now.txt"] == "indexed"
+    assert "not_queued.txt" not in found
+    assert_in_step(conn, settings)
+
+
+@pytest.mark.parametrize("name", ["id_rsa", ".env", "~$draft.docx.txt"])
+def test_a_queued_file_the_scan_leaves_out_is_never_read(
+    root: Path, conn: sqlite3.Connection, settings: Settings, name: str
+) -> None:
+    secret = root / name
+    secret.write_text("password = hunter2", encoding="utf-8")
+    queue(conn, secret)
+
+    report = run(root, conn, settings, only_queued=True)
+
+    assert report.read == 0
+    assert name not in statuses(conn, root)
+    assert jobs.count(conn) == 0
+
+
+def test_a_queued_file_that_is_gone_leaves_the_index(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "study" / "long_notes.txt"
+    old_ids = chunk_ids_of(conn, path)
+    path.unlink()
+    queue(conn, path)
+
+    report = run(root, conn, settings, only_queued=True)
+
+    assert report.deleted == 1
+    assert "study/long_notes.txt" not in statuses(conn, root)
+    assert not any(chunk_id in saved_index(settings) for chunk_id in old_ids)
+    assert_in_step(conn, settings)
+
+
+def test_a_queued_file_in_a_folder_skipped_since_leaves_the_index(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "study" / "long_notes.txt"
+    skipping = settings.model_copy(
+        update={"index": settings.index.model_copy(update={"exclude_folders": [root / "study"]})}
+    )
+    queue(conn, path)
+
+    run(root, conn, skipping, only_queued=True)
+
+    assert "study/long_notes.txt" not in statuses(conn, root)
+
+
+def test_a_queued_file_of_an_unplugged_drive_waits_for_it(
+    root: Path, conn: sqlite3.Connection, settings: Settings, tmp_path: Path
+) -> None:
+    run(root, conn, settings)
+    away = tmp_path / "unplugged"
+    root.rename(away)
+    try:
+        queue(conn, root / "study" / "long_notes.txt")
+        report = run(root, conn, settings, only_queued=True)
+    finally:
+        away.rename(root)
+
+    assert report.missing_roots == [root]
+    assert jobs.count(conn) == 1  # done when the drive is back
+    assert statuses(conn, root)["study/long_notes.txt"] == "indexed"
+
+
+def test_a_renamed_file_is_not_read_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """The watcher queues a move as one job: the new path shares the stored content, then the
+    old path leaves."""
+    run(root, conn, settings)
+    old = root / "study" / "long_notes.txt"
+    new = root / "study" / "renamed_notes.txt"
+    old.rename(new)
+    jobs.add(conn, [NewJob(str(new), Priority.WATCHER, new.stat().st_size, from_path=str(old))])
+
+    report = run(root, conn, settings, only_queued=True)
+
+    assert (report.read, report.copies, report.deleted) == (0, 1, 1)
+    found = statuses(conn, root)
+    assert found["study/renamed_notes.txt"] == "indexed"
+    assert "study/long_notes.txt" not in found
     assert_in_step(conn, settings)

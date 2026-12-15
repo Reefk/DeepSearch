@@ -271,7 +271,7 @@ def serve(
     library = _library(service)
     api = create_app(service, token=token, port=chosen, library=library)
     service_file.write(chosen, token)
-    library.start_checks()  # files changed while nothing ran, then once a day (ADR-023)
+    library.keep_up_to_date()  # a check at the start and daily, and the watcher (ADR-023)
     _print(
         out,
         [

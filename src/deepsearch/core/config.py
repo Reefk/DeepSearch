@@ -134,6 +134,15 @@ class IndexSettings(_Section):
     there is something to embed."""
     check_every_hours: float = Field(default=24, ge=0)
     """And again every this many hours while it runs; 0: only at the start."""
+    watch: bool = True
+    """The app watches the folders: a file saved, added, renamed or deleted is searchable again
+    within seconds (ADR-023 step 5)."""
+    settle_seconds: float = Field(default=3, ge=0)
+    """A changed file is indexed once it has been quiet this long: a program saving a file often
+    writes it several times in a row."""
+    worker_idle_minutes: float = Field(default=2, ge=0)
+    """After a run, the indexing worker waits this long for the next one with its model loaded
+    (a file saved again soon after needs no new model load); 0: it ends at once."""
 
 
 class ChunkingSettings(_Section):

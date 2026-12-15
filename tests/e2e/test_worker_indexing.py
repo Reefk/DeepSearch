@@ -14,8 +14,10 @@ from cli_process import TEST_MODEL
 from deepsearch.api.indexer import Indexer
 from deepsearch.core.config import load_settings
 from deepsearch.ingest.worker import WorkerProcess
+from deepsearch.store import jobs, run_lock
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
+from deepsearch.store.jobs import NewJob, Priority
 
 pytestmark = pytest.mark.model
 
@@ -56,3 +58,24 @@ def test_a_worker_process_indexes_a_folder_and_reports_through_the_pipe(tmp_path
     finally:
         conn.close()
     assert statuses == [FileStatus.INDEXED] * 3
+
+    # The watcher's run: the same process, waiting with its model loaded, does the queued file.
+    saved = folder / "garden.txt"
+    saved.write_text("Plant the zucchini in April.", encoding="utf-8")
+    conn = connect(settings.storage.db_path)
+    try:
+        jobs.add(conn, [NewJob(str(saved), Priority.WATCHER, saved.stat().st_size)])
+    finally:
+        conn.close()
+    started = time.monotonic()
+    assert indexer.start(only_queued=True)
+    while indexer.progress().active:
+        assert time.monotonic() < deadline, "the second run didn't finish"
+        time.sleep(0.05)
+    took = time.monotonic() - started
+
+    progress = indexer.progress()
+    assert (progress.state, progress.checked, progress.embedded) == ("done", 1, 1)
+    assert took < 5, f"{took:.1f} s: the model was loaded again?"
+    assert indexer.stop(10)  # the waiting worker ends
+    assert not run_lock.busy(settings.storage.db_path)

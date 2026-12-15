@@ -28,6 +28,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   runs and crashes.
 - `deepsearch doctor` warns when Python's SQLite has the WAL-reset bug, and says how to get a
   fixed one.
+- **The app watches your folders:** a file you save, add, rename or delete is searchable again in
+  a few seconds, without pressing Update (`index.watch`, `index.settle_seconds`). Temporary files
+  are ignored. After a run the indexing worker keeps its model loaded for 2 minutes
+  (`index.worker_idle_minutes`), so saving again soon after is quick.
 - **A check of the folders when the app starts and once a day** (`index.check_on_start`,
   `index.check_every_hours`): files added, changed or deleted while the app was closed are found
   without pressing Update.
@@ -36,6 +40,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   They are back as soon as the drive is.
 - Settings shows an indexing run of another process (a worker left to finish, or `deepsearch
   index`) with the files left, and its Stop button stops that run too.
+
+### Fixed
+- A search at the moment indexing removed a file (renamed or deleted a moment ago) answered
+  "not found" instead of results. The file is now left out of that answer.
 
 ## [0.5.0] - 2026-12-15
 Phase 5: Hebrew and cross-language search. Hebrew words are found with or without their

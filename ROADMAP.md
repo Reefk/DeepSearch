@@ -1159,8 +1159,14 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   priority (background mode starved the model load), reports to the app through a pipe and exits
   when the queue is empty. Quit asks whether to let it finish in the background; an app started
   later shows such a worker and can stop it.
-- [ ] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable (debounce: apps like Word save
+- [x] **Watcher** (`watchdog`): wait ~3 seconds until the file is stable (debounce: apps like Word save
   many times), merge duplicate events, and ignore temp files (`~$*`, `*.tmp`, `*.crdownload`, `*.part`).
+  Done (2026-12-15, ADR-023 step 5): a saved file is found in ~4 s (e2e, 10 s bound). Changed files
+  are queued as jobs and the worker does only those (`jobs` runs), each checked with the scan's own
+  rules (`check_file`, tested to agree with the scan file by file). Folder changes and events the
+  system drops start a full check. After a run the worker waits `index.worker_idle_minutes` (2) with
+  its model loaded (owner's choice), so the next save doesn't load the model again. A move the
+  watcher sees is one job: the new path shares the stored content, then the old path leaves.
 - [ ] **Renames and moves:** detected by content hash. The file is not re-extracted: the path and name
   are updated in SQLite and FTS5, and only the chunk that carries the name (the first) is re-embedded.
   The watcher's move events give the old and the new path (from the Kensaku review, 2026-12-07).

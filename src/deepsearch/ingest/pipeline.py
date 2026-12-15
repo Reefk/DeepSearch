@@ -50,6 +50,7 @@ the file's fault, and recording every file as failed would hide it.
 
 import hashlib
 import logging
+import os
 import sqlite3
 import time
 from collections import Counter
@@ -68,6 +69,7 @@ from deepsearch.ingest.scanner import (
     ScanRules,
     SkippedEntry,
     SkipReason,
+    check_file,
     is_within,
     outermost_roots,
     scan,
@@ -209,6 +211,7 @@ def index_folders(
     should_stop: Callable[[], bool] | None = None,
     prune_outside_roots: bool = False,
     wall_clock: Callable[[], float] = time.time,
+    only_queued: bool = False,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
@@ -225,6 +228,9 @@ def index_folders(
     ``prune_outside_roots``: ``roots`` are all the folders the index should hold (the app's
     folder list), so files outside them leave the index (a folder was removed). Without it, other
     folders' files are kept, so ``deepsearch index <one folder>`` doesn't drop the rest.
+
+    ``only_queued``: no check scan; only the queued jobs are done (the watcher queued them), each
+    file checked against the scan's rules on its own (:func:`check_file`).
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
@@ -249,7 +255,7 @@ def index_folders(
                 on_embedded=on_embedded,
                 wall_clock=wall_clock,
             )
-            return run.run(roots, prune_outside_roots=prune_outside_roots)
+            return run.run(roots, prune_outside_roots=prune_outside_roots, only_queued=only_queued)
     except RunLockedError as exc:
         raise IndexingError(
             f"{exc} Another `deepsearch index` or the DeepSearch app is indexing; "
@@ -309,7 +315,9 @@ class _Run:
         finally:
             self.report.stage_seconds[stage] += self._timer() - start
 
-    def run(self, roots: Sequence[Path], *, prune_outside_roots: bool = False) -> IndexReport:
+    def run(
+        self, roots: Sequence[Path], *, prune_outside_roots: bool = False, only_queued: bool = False
+    ) -> IndexReport:
         _check_chunk_size(self._embedder, self._settings)
         self._roots = outermost_roots(roots)
         self._index = self._open_index()
@@ -321,7 +329,8 @@ class _Run:
         with self._timed("db_write"):
             self.report.text_repacked = chunk_text.ensure_packed(self._conn, self._text_store)
         try:
-            self._scan(roots, prune_outside_roots=prune_outside_roots)
+            if not only_queued:
+                self._scan(roots, prune_outside_roots=prune_outside_roots)
             self._keyword_pass()
             self._embedding_pass()
         except (KeyboardInterrupt, IndexingStopped):
@@ -594,6 +603,8 @@ class _Run:
             if job is None:
                 return
             if self._do_job(job):
+                if job.from_path is not None:
+                    self._moved_from(job.from_path)
                 jobs.done(self._conn, job)
             self._stop_if_asked()
 
@@ -601,17 +612,15 @@ class _Run:
         """Bring one path up to date. Returns ``False`` if the job stays in the queue: it waits
         for another try, or for its drive, or for a run over its folder.
 
-        Only a file this run's scan found is read: the scan applies every rule (sensitive,
-        hidden, excluded...), and a job queued earlier may name a file excluded since. A path the
-        scan didn't find under a folder it listed is gone or left out, and the scan has already
-        removed it from the index."""
+        A file is read only if the scan's rules let it (sensitive, hidden, excluded...): a job
+        queued earlier may name a file excluded since. A file this run's scan didn't find (the
+        watcher queued it, maybe after its folder was listed) is checked on its own."""
         found = self._found.get(job.path)
         if found is None:
-            root = self._root_of(Path(job.path))
-            if root is None or root in self.report.missing_roots:
-                self._left.add(job.id)  # another run's folder, or an unplugged drive
-                return False
-            return True
+            checked = self._check_one(job)
+            if not isinstance(checked, FoundFile):
+                return checked
+            found = checked
         try:
             if job.action is Action.READ:
                 self._read(found, self._hash(found))
@@ -621,6 +630,44 @@ class _Run:
             self._remove(job.path)
         except _Locked as exc:
             return self._try_later(job, _facts(found, None), exc.error)
+        return True
+
+    def _moved_from(self, old_path: str) -> None:
+        """The watcher saw a file move: its new path is done (sharing the stored content, so
+        nothing is read again), and now the old path leaves the index, if nothing is there."""
+        if not os.path.lexists(fs_path(Path(old_path))):
+            self._remove(old_path)
+
+    def _check_one(self, job: Job) -> FoundFile | bool:
+        """The file of a job the scan didn't find, checked with the scan's rules
+        (:func:`check_file`): the file to bring up to date, or else whether the job is finished
+        (``False``: it waits for its drive, or for a run over its folder)."""
+        path = Path(job.path)
+        root = self._root_of(path)
+        if root is None or root in self.report.missing_roots:
+            self._left.add(job.id)  # another run's folder, or an unplugged drive
+            return False
+        if not _is_folder(root):
+            self._missing(root)
+            self._left.add(job.id)
+            return False
+        checked = check_file(path, root, self._rules)
+        if isinstance(checked, FoundFile):
+            self.report.found += 1
+            if self._on_file is not None:
+                self._on_file(checked, self.report)
+            return checked
+        if checked is None:
+            self._remove(job.path)  # gone
+        elif checked.is_dir:
+            # In an online-only folder it stays as it was (listing it would download it); in a
+            # folder left out (hidden, excluded...) it leaves the index, as the scan does.
+            if checked.reason is not SkipReason.CLOUD_ONLY:
+                self._remove(job.path)
+        elif checked.reason in NAME_ONLY_REASONS:
+            self._keep_name(checked, catalog.file_record_at(self._conn, job.path))
+        else:
+            self._remove(job.path)  # left out: may hold secrets, hidden, excluded...
         return True
 
     def _try_later(self, job: Job, facts: FileFacts, error: str) -> bool:

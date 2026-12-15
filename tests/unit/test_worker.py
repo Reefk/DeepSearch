@@ -18,7 +18,9 @@ from deepsearch.core.config import (
 from deepsearch.ingest import worker
 from deepsearch.ingest.pipeline import IndexReport
 from deepsearch.ingest.worker import (
+    CHECK,
     DETACH,
+    JOBS,
     STOP,
     Control,
     Reporter,
@@ -30,7 +32,9 @@ from deepsearch.models.embedder import Embedder, Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.lazy import LazyEmbedder
 from deepsearch.models.registry import ModelError
-from deepsearch.store import run_lock
+from deepsearch.store import jobs, run_lock
+from deepsearch.store.db import connect
+from deepsearch.store.jobs import NewJob, Priority
 
 DIMS = 64
 
@@ -314,8 +318,16 @@ def test_the_stop_file_stops_a_run(settings: Settings) -> None:
     assert pipe.end["type"] == "done"  # a run forgets a request made before it started
 
 
+def no_idle(settings: Settings) -> Settings:
+    """The worker ends right after its run, instead of waiting for the next one."""
+    index = settings.index.model_copy(update={"worker_idle_minutes": 0})
+    return settings.model_copy(update={"index": index})
+
+
 def test_a_worker_thread_speaks_like_a_process(settings: Settings) -> None:
+    settings = no_idle(settings)
     thread = WorkerThread(lambda: settings, fake_model)
+    thread.send(CHECK)
 
     messages = list(thread.messages())
 
@@ -332,6 +344,7 @@ def test_a_worker_thread_hears_stop(settings: Settings) -> None:
             return super().embed_documents(passages)
 
     thread = WorkerThread(lambda: settings, lambda: Slow(DIMS))
+    thread.send(CHECK)
     thread.send(STOP)
     gate.set()
 
@@ -381,3 +394,101 @@ def test_the_worker_reads_the_config_file_the_app_saves_to(
 
     config.write_text("index:\n  roots: []\n", encoding="utf-8")
     assert worker.worker_env(config)["DEEPSEARCH_CONFIG"] == str(config)
+
+
+# --- commands and the wait after a run (ADR-023 step 5) ------------------------------------------
+
+
+class Follower:
+    """The app's side of a worker thread: reads its messages one run at a time."""
+
+    def __init__(self, thread: WorkerThread) -> None:
+        self.thread = thread
+        self._messages = thread.messages()
+
+    def run(self, command: str) -> list[dict[str, object]]:
+        self.thread.send(command)
+        said: list[dict[str, object]] = []
+        for message in self._messages:
+            said.append(message)
+            if message["type"] in ("done", "stopped", "failed"):
+                break
+        return said
+
+
+def test_the_worker_waits_for_a_command_before_its_first_run(settings: Settings) -> None:
+    thread = WorkerThread(lambda: settings, fake_model)
+
+    assert not thread.wait(0.3)
+    assert not settings.storage.vectors_path.exists()  # nothing indexed yet
+    thread.send(STOP)
+    assert thread.wait(10)
+
+
+def test_a_waiting_worker_does_the_next_run_with_the_same_model(settings: Settings) -> None:
+    loads: list[int] = []
+
+    def counted() -> Embedder:
+        loads.append(1)
+        return FakeEmbedder(DIMS)
+
+    follower = Follower(WorkerThread(lambda: settings, counted))
+    first = follower.run(CHECK)
+    new = settings.index.roots[0] / "new.txt"
+    new.write_text("Saved a minute later.", encoding="utf-8")
+    second = follower.run(CHECK)
+
+    assert first[-1]["type"] == second[-1]["type"] == "done"
+    assert second[-1]["read"] == 1
+    assert loads == [1]
+    follower.thread.send(STOP)
+    assert follower.thread.wait(10)
+
+
+def test_jobs_does_only_the_queued_files(settings: Settings) -> None:
+    follower = Follower(WorkerThread(lambda: settings, fake_model))
+    follower.run(CHECK)
+    folder = settings.index.roots[0]
+    saved, unseen = folder / "saved.txt", folder / "unseen.txt"
+    saved.write_text("The watcher saw this one.", encoding="utf-8")
+    unseen.write_text("Nobody saw this one.", encoding="utf-8")
+    conn = connect(settings.storage.db_path)
+    jobs.add(conn, [NewJob(str(saved), Priority.WATCHER, saved.stat().st_size)])
+    conn.close()
+
+    end = follower.run(JOBS)[-1]
+
+    assert (end["checked"], end["read"]) == (1, 1)
+    follower.thread.send(STOP)
+    assert follower.thread.wait(10)
+
+
+def test_a_waiting_worker_ends_after_the_idle_time(settings: Settings) -> None:
+    index = settings.index.model_copy(update={"worker_idle_minutes": 0.3 / 60})
+    settings = settings.model_copy(update={"index": index})
+    follower = Follower(WorkerThread(lambda: settings, fake_model))
+
+    follower.run(CHECK)
+
+    assert follower.thread.wait(10)
+
+
+def test_a_waiting_worker_ends_when_asked(settings: Settings) -> None:
+    follower = Follower(WorkerThread(lambda: settings, fake_model))
+    follower.run(CHECK)
+
+    follower.thread.send(STOP)
+
+    assert follower.thread.wait(10)
+
+
+def test_a_waiting_worker_ends_when_the_model_setting_changed(settings: Settings) -> None:
+    now = [settings]
+    follower = Follower(WorkerThread(lambda: now[0], fake_model))
+    follower.run(CHECK)
+    models = settings.models.model_copy(update={"dims": 32})
+    now[0] = settings.model_copy(update={"models": models})
+
+    follower.thread.send(CHECK)
+
+    assert follower.thread.wait(10)  # the app starts a worker with the new model

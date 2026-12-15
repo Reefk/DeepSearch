@@ -56,13 +56,22 @@ def stop_requested(db_path: Path) -> bool:
 def busy(db_path: Path) -> bool:
     """Whether a run or a worker holds this index (in any process). It takes each lock for a
     moment to find out; a run that starts in that moment waits for it (:data:`TAKE_WAIT`)."""
-    for path in (lock_path(db_path), worker_lock_path(db_path)):
-        if path.exists():
-            try:
-                with _locked(path, wait=0.0):
-                    pass
-            except RunLockedError:
-                return True
+    return _held(lock_path(db_path)) or _held(worker_lock_path(db_path))
+
+
+def running(db_path: Path) -> bool:
+    """Whether a run holds this index: :func:`busy` without a worker waiting for work."""
+    return _held(lock_path(db_path))
+
+
+def _held(path: Path) -> bool:
+    if not path.exists():
+        return False
+    try:
+        with _locked(path, wait=0.0):
+            pass
+    except RunLockedError:
+        return True
     return False
 
 

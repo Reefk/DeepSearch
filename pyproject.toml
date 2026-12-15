@@ -24,6 +24,7 @@ dependencies = [
     "typer>=0.29.3",
     "usearch>=2.26.6",
     "uvicorn>=0.56.0",
+    "watchdog>=7.1.1",
 ]
 
 [project.scripts]

@@ -5,6 +5,9 @@ Since ADR-023 (amended 2026-12-15) a run is an indexing *worker* (``ingest/worke
 app a process of its own, at background priority, which frees its model's memory when it ends; a
 crash there can't take search down. The :class:`Indexer` starts it, follows its progress through
 the pipe, and asks it to stop. If the folders change during a run, one more run follows it.
+A run is either a check of every folder or, for the watcher, the queued files only (ADR-023
+step 5). A worker that is done waits a little for the next run with its model loaded
+(``index.worker_idle_minutes``); this indexer gives it the next run if it is still there.
 
 When the user quits the app during a run, the app asks whether to stop it or let it finish:
 :meth:`Indexer.detach` lets it go on alone. An app started later sees that worker (or a
@@ -19,14 +22,16 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
 from deepsearch.core.config import Settings
 from deepsearch.ingest.worker import (
+    CHECK,
     DETACH,
+    JOBS,
     STOP,
     STOPPED_MESSAGE,
     Message,
@@ -94,7 +99,10 @@ class Indexer:
         """A run of this indexer goes on (its thread may be between two workers)."""
         self._stopping = False
         self._detached = False
-        self._again = False
+        self._again: str | None = None
+        """The run to do once this one ends (:data:`CHECK` or :data:`JOBS`), if any."""
+        self._idle: _Idle | None = None
+        """This indexer's worker between runs, waiting for the next (ADR-023 step 5)."""
         self._progress = Progress()
 
     @property
@@ -103,7 +111,7 @@ class Indexer:
         with self._lock:
             if self._own:
                 return True
-        return run_lock.busy(self._db_path())
+        return self._busy_elsewhere()
 
     @property
     def own_run(self) -> bool:
@@ -118,49 +126,61 @@ class Indexer:
             now = self._progress
         return self._look_elsewhere(now)
 
-    def start(self, *, again: bool = True) -> bool:
-        """Start a run. If one is running, another follows it (the folders may have changed),
-        unless ``again`` is false (a scheduled check: the run going on checks everything);
-        returns ``False`` then."""
+    def start(self, *, again: bool = True, only_queued: bool = False) -> bool:
+        """Start a run: of every folder, or with ``only_queued`` of the queued jobs only (the
+        watcher's). If one is running, another follows it (the folders may have changed), unless
+        ``again`` is false (a scheduled check: the run going on checks everything); returns
+        ``False`` then."""
+        run = JOBS if only_queued else CHECK
         with self._lock:
             if self._detached:
                 return False
             if self._own:
-                self._again = self._again or again
+                self._queue_again(run, again)
                 return False
-        if run_lock.busy(self._db_path()):  # a run of another process: this one may follow it
+        if self._busy_elsewhere():  # a run of another process: this one may follow it
             left = self._files_left()
             with self._lock:
-                self._again = self._again or again
+                self._queue_again(run, again)
                 self._progress = Progress(state="background", left=left)
             return False
         with self._lock:
             if self._own:  # started on another thread meanwhile
-                self._again = self._again or again
+                self._queue_again(run, again)
                 return False
             self._own = True
             self._stopping = False
-            self._again = False
+            self._again = None
             self._progress = Progress(state="running")
             self._thread = threading.Thread(
-                target=self._run, name="deepsearch-indexer", daemon=True
+                target=self._run, args=(run,), name="deepsearch-indexer", daemon=True
             )
             self._thread.start()
             return True
+
+    def _queue_again(self, run: str, again: bool) -> None:
+        """Remember a run to do after this one (the lock is held): a check covers the jobs."""
+        if again and self._again != CHECK:
+            self._again = run
 
     def stop(self, timeout: float | None = None) -> bool:
         """Ask the run to stop after the current file; wait up to ``timeout`` seconds (``None``:
         don't wait). A worker of this indexer still at work then is ended: the files it has done
         are saved, and the next run repairs the rest. Returns whether no run goes on any more."""
         with self._lock:
-            self._again = False
+            self._again = None
             if self._detached:  # the user let it finish (Quit): leave it be
                 return True
             thread = self._thread if self._own else None
             worker = self._worker
+            idle = None
+            if thread is None:  # its worker waits between runs: it ends now
+                idle, self._idle = self._idle, None
             if thread is not None:
                 self._stopping = True
                 self._progress = replace(self._progress, state="stopping")
+        if idle is not None:
+            idle.end(timeout)
         if thread is None:
             return self._stop_elsewhere(timeout)
         if worker is not None:
@@ -181,7 +201,7 @@ class Indexer:
             if not self._own:
                 return False
             self._detached = True
-            self._again = False
+            self._again = None
             worker = self._worker
         if worker is not None:  # else the worker starting now hears it first (_follow)
             worker.send(DETACH)
@@ -189,50 +209,75 @@ class Indexer:
 
     # --- the indexer's thread --------------------------------------------------------------------
 
-    def _run(self) -> None:
+    def _run(self, run: str) -> None:
         while True:
-            final = self._follow()
+            final = self._follow(run)
             with self._lock:
                 self._worker = None
                 if self._detached:
                     return
-                if self._again and not self._stopping:
-                    self._again = False
+                if self._again is not None and not self._stopping:
+                    run, self._again = self._again, None
                     self._progress = Progress(state="running")
                     continue
                 self._progress = replace(final, finished_at=time.time())
                 self._own = False
                 return
 
-    def _follow(self) -> Progress:
-        """Start a worker and follow it to its end: the run's last progress."""
-        try:
-            if self._start_worker is not None:
-                worker = self._start_worker()
-            else:
-                assert self._embedder is not None
-                worker = WorkerThread(self._settings, self._embedder)
-        except OSError as exc:
-            return Progress(state="failed", message=f"Indexing couldn't start: {exc}")
+    def _follow(self, run: str) -> Progress:
+        """Have a worker do ``run`` and follow it to the run's end: the run's last progress. The
+        worker waiting since the last run does it if it is still there; else a new one starts.
+        A worker that is done stays, waiting for the next run (``index.worker_idle_minutes``)."""
         with self._lock:
-            self._worker = worker
+            idle, self._idle = self._idle, None
+        if idle is not None and idle.worker.wait(0):  # it has ended meanwhile
+            idle = None
+        if idle is None:
+            try:
+                started = self._new_worker()
+            except OSError as exc:
+                return Progress(state="failed", message=f"Indexing couldn't start: {exc}")
+        else:
+            started = idle
+        with self._lock:
+            self._worker = started.worker
             stopping, detached = self._stopping, self._detached
-        if detached:  # let go while the worker started
-            worker.send(DETACH)
-        elif stopping:  # asked while the worker started
-            worker.send(STOP)
+        if stopping:  # asked while the worker started
+            started.worker.send(STOP)
+        else:
+            started.worker.send(run)
+            if detached:  # let go while the worker started
+                started.worker.send(DETACH)
         end: Message | None = None
-        for message in worker.messages():
+        heard = False
+        for message in started.messages:
+            heard = True
             kind = message.get("type")
             if kind == "progress":
                 self._on_progress(message)
             elif kind in ("done", "stopped", "failed"):
                 end = message
+                break
+        if not heard and idle is not None:  # it ended just as the run was asked: a new one
+            started.worker.wait(KILL_WAIT)  # lets go of the worker lock
+            return self._follow(run)
         with self._lock:
             if self._detached:
                 return self._progress
-        worker.wait(KILL_WAIT)
+        if end is not None and end.get("type") == "done" and not started.worker.wait(0):
+            with self._lock:
+                self._idle = started
+        else:
+            started.worker.wait(KILL_WAIT)
         return self._ending(end)
+
+    def _new_worker(self) -> "_Idle":
+        if self._start_worker is not None:
+            worker = self._start_worker()
+        else:
+            assert self._embedder is not None
+            worker = WorkerThread(self._settings, self._embedder)
+        return _Idle(worker, worker.messages())
 
     def _on_progress(self, message: Message) -> None:
         with self._lock:
@@ -271,9 +316,18 @@ class Indexer:
 
     # --- runs of other processes -----------------------------------------------------------------
 
+    def _busy_elsewhere(self) -> bool:
+        """Whether a run of another process holds this index. This indexer's own worker, waiting
+        between runs, holds the worker lock: then only a run counts."""
+        with self._lock:
+            idle = self._idle
+        if idle is not None and not idle.worker.wait(0):
+            return run_lock.running(self._db_path())
+        return run_lock.busy(self._db_path())
+
     def _look_elsewhere(self, now: Progress) -> Progress:
         """``now``, or what a run of another process does on this index."""
-        if run_lock.busy(self._db_path()):
+        if self._busy_elsewhere():
             state: State = "stopping" if now.state == "stopping" else "background"
             seen = Progress(state=state, left=self._files_left())
         elif now.state == "background":
@@ -286,15 +340,17 @@ class Indexer:
             if self._own:  # a run of this indexer started meanwhile
                 return self._progress
             self._progress = seen
-            follow = self._again and not seen.active
+            follow = self._again is not None and not seen.active
         if follow:  # the folders changed while the other run went on
-            self.start()
+            with self._lock:
+                run, self._again = self._again, None
+            self.start(only_queued=run == JOBS)
             return self.progress()
         return seen
 
     def _stop_elsewhere(self, timeout: float | None) -> bool:
         db_path = self._db_path()
-        if not run_lock.busy(db_path):
+        if not self._busy_elsewhere():
             return True
         run_lock.request_stop(db_path)
         with self._lock:
@@ -330,6 +386,20 @@ class Indexer:
 
     def _db_path(self) -> Path:
         return self._settings().storage.db_path
+
+
+@dataclass
+class _Idle:
+    """A worker and its messages, read one run at a time."""
+
+    worker: Worker
+    messages: Iterator[Message]
+
+    def end(self, timeout: float | None) -> None:
+        """Ask it to end; wait up to ``timeout`` seconds (``None``: don't wait), then end it."""
+        self.worker.send(STOP)
+        if timeout is not None and not self.worker.wait(timeout):
+            self.worker.kill()
 
 
 def _number(message: Message, key: str) -> int:

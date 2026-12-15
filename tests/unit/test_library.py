@@ -391,7 +391,7 @@ def test_a_check_starts_a_run_that_queues_nothing_behind_another(setup: Setup) -
 def test_the_checks_start_and_stop_with_the_library(setup: Setup) -> None:
     with_roots(setup, setup.folder("a"))
 
-    setup.library.start_checks(first_after=0.01)
+    setup.library.keep_up_to_date(first_check_after=0.01)
     deadline = time.monotonic() + 10
     while setup.indexer.starts == 0:
         assert time.monotonic() < deadline, "no check ran"

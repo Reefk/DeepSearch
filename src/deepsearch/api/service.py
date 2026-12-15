@@ -138,7 +138,9 @@ class SearchService:
             hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
         hits = hits[:top]
         ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
-        return [self._result(hit, ids[hit.path], query) for hit in hits]
+        # A file the worker removed between the search and this lookup (renamed or deleted a
+        # moment ago) is left out: it isn't there any more.
+        return [self._result(hit, ids[hit.path], query) for hit in hits if hit.path in ids]
 
     def _searcher(self, mode: str) -> Searcher:
         """The open search for ``mode``, opened again if the vector index changed on disk."""

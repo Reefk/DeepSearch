@@ -9,16 +9,24 @@ Folders are given as text (pasted in a browser, or picked in the desktop app's f
 so each is checked: a full path, an existing folder, not already covered.
 """
 
+import logging
 import os
+import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
 
 from deepsearch.api.checks import START_DELAY, Checks
 from deepsearch.api.indexer import Indexer
 from deepsearch.api.service import SearchService, ServiceError
+from deepsearch.api.watcher import Change, Watcher
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_folders
 from deepsearch.ingest.scanner import is_within
+from deepsearch.store import jobs
+from deepsearch.store.db import StoreError, connect
+from deepsearch.store.jobs import NewJob, Priority
+
+log = logging.getLogger(__name__)
 
 MAX_PATH_CHARS = 1000
 
@@ -33,6 +41,7 @@ class Library:
         self._indexer = indexer
         self.config_file = config_file
         self._checks: Checks | None = None
+        self._watcher: Watcher | None = None
 
     @property
     def indexer(self) -> Indexer:
@@ -119,17 +128,57 @@ class Library:
             return False
         return self._indexer.start(again=False)
 
-    def start_checks(self, first_after: float = START_DELAY) -> None:
-        """Check the folders shortly after the app starts, then every few hours (settings)."""
+    def keep_up_to_date(self, first_check_after: float = START_DELAY) -> None:
+        """Keep the index up to date while the app runs (ADR-023): check the folders shortly
+        after it starts and every few hours, and watch them for changes (settings)."""
         if self._checks is None:
             self._checks = Checks(
-                self.check, lambda: self._service.settings.index, first_after=first_after
+                self.check, lambda: self._service.settings.index, first_after=first_check_after
             )
             self._checks.start()
+        if self._watcher is None and self._service.settings.index.watch:
+            self._watcher = Watcher(lambda: self._service.settings, self.changed, self._check_all)
+            self._watcher.start()
+
+    def changed(self, changes: Sequence[Change]) -> None:
+        """Files the watcher saw change: queued first in line, and a run of the queued files
+        starts (or follows the run going on)."""
+        settings = self._service.settings
+        queued = [
+            NewJob(
+                str(change.path),
+                Priority.WATCHER,
+                _size(change.path),
+                from_path=None if change.from_path is None else str(change.from_path),
+            )
+            for change in changes
+        ]
+        try:
+            conn = connect(
+                settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes
+            )
+            try:
+                jobs.add(conn, queued)
+            finally:
+                conn.close()
+        except (StoreError, sqlite3.Error, OSError) as exc:
+            log.warning("Couldn't queue the changed files (%s); checking every folder", exc)
+            self._indexer.start()
+            return
+        self._indexer.start(only_queued=True)
+
+    def _check_all(self) -> None:
+        """The watcher saw a folder change: check every folder, after the run going on too (it
+        may have listed that folder already)."""
+        if self.roots:
+            self._indexer.start()
 
     def stop(self, timeout: float | None = None) -> bool:
         if self._checks is not None:
             self._checks.stop()
+        if self._watcher is not None:
+            self._watcher.stop()
+            self._watcher = None
         return self._indexer.stop(timeout)
 
     def delete_index(self) -> str:
@@ -151,6 +200,8 @@ class Library:
         self._service.update_index_settings(
             current.model_copy(update={"roots": list(roots), "exclude_folders": list(excluded)})
         )
+        if self._watcher is not None:
+            self._watcher.refresh()
         if roots or current.roots:
             self._indexer.start()
 
@@ -183,6 +234,14 @@ def _known(text: str, folders: Sequence[Path], missing: str) -> Path:
         if _same(Path(cleaned), folder):
             return folder
     raise FolderError(f"{cleaned} {missing}.")
+
+
+def _size(path: Path) -> int:
+    """Bytes, for the queue's order (smallest first); 0 for a file that is gone."""
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
 
 
 def _same(a: Path, b: Path) -> bool:

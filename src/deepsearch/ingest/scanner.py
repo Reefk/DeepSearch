@@ -17,6 +17,7 @@ logged and skipped, and the scan goes on.
 import fnmatch
 import logging
 import os
+import stat
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -230,6 +231,73 @@ def _walk(
                 yield FoundFile(path, root, _extension(entry.name), st.st_size, st.st_mtime_ns)
 
         folders.extend(reversed(subfolders))  # popped in name order
+
+
+def check_file(path: Path, root: Path, rules: ScanRules) -> FoundFile | SkippedEntry | None:
+    """What :func:`scan` of ``root`` would make of the file at ``path``, without listing the
+    folders: the same rules, applied to the file and to each folder between it and ``root``
+    (the watcher's jobs, ADR-023). ``None``: no file is there (gone, a folder now, or not under
+    ``root``). A :class:`SkippedEntry` for a folder: a folder on the way is left out, and with it
+    everything inside."""
+    try:
+        parts = path.relative_to(root).parts  # case-insensitive on Windows
+    except ValueError:
+        return None
+    if not parts:
+        return None
+    folder = root
+    for name in parts[:-1]:
+        entry = folder / name
+        try:
+            st = os.lstat(fs_path(entry))
+        except OSError:
+            return None
+        is_link = stat.S_ISLNK(st.st_mode) or entry.is_junction()
+        if not is_link and not stat.S_ISDIR(st.st_mode):
+            return None
+        reason = skip_reason(
+            name,
+            attributes=file_attributes(st),
+            size=st.st_size,
+            is_dir=True,
+            is_link=is_link,
+            at_drive_root=folder.parent == folder,
+            rules=rules,
+            in_project=name.lower() in rules.build_folders and _in_project(folder, rules),
+        )
+        if reason is None and rules.is_excluded_folder(entry):
+            reason = SkipReason.EXCLUDED_FOLDER
+        if reason is not None:
+            return SkippedEntry(entry, reason, True, st.st_size, st.st_mtime_ns)
+        folder = entry
+    try:
+        st = os.lstat(fs_path(path))
+    except OSError:
+        return None
+    is_link = stat.S_ISLNK(st.st_mode) or path.is_junction()
+    if not is_link and stat.S_ISDIR(st.st_mode):
+        return None
+    reason = skip_reason(
+        path.name,
+        attributes=file_attributes(st),
+        size=st.st_size,
+        is_dir=False,
+        is_link=is_link,
+        at_drive_root=folder.parent == folder,
+        rules=rules,
+    )
+    if reason is not None:
+        return SkippedEntry(path, reason, False, st.st_size, st.st_mtime_ns)
+    return FoundFile(path, root, _extension(path.name), st.st_size, st.st_mtime_ns)
+
+
+def _in_project(folder: Path, rules: ScanRules) -> bool:
+    """Whether ``folder`` is a code project's folder, from its listing."""
+    try:
+        with os.scandir(fs_path(folder)) as listing:
+            return rules.is_project(entry.name for entry in listing)
+    except OSError:
+        return False
 
 
 def _extension(name: str) -> str:

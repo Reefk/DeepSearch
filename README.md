@@ -75,7 +75,7 @@ The page has a warm cream design, with a matching dark theme that follows the sy
 | Search by meaning, by words and by file name, combined | ✅ done (v0.3.0) |
 | Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
 | Hebrew: keyword search, backwards PDFs, right-to-left display | 🚧 works on `main`, release v0.5.0 |
-| Cross-language search (Hebrew ↔ English) | 🚧 works on `main`, still being measured (Phase 5) |
+| Cross-language search (Hebrew ↔ English) | 🚧 works on `main`, release v0.5.0; weakest query type, improved in Phase 7 |
 | Keeping the index up to date | 🚧 partial: when you run an update; by itself in Phase 6 |
 | "No results found" when nothing matches | ⬜ planned (Phase 7) |
 | An installer that needs no Python | ⬜ planned (Phase 9) |
@@ -253,18 +253,40 @@ snippet speed ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
 - From Ctrl+Shift+Space to a visible, focused window: **2.6-10.8 ms** (target < 300 ms).
 - A fusion fix raised the private set's nDCG@10 from 0.857 to 0.874 ([CHANGELOG.md](CHANGELOG.md)).
 
-### Phase 5 so far (Hebrew, on `main`)
-- **Hebrew test files** (28 questions, 8 of them across languages): nDCG@10 from 0.834 to
-  **0.890** with the prefix rules and the PDF repair.
-- **Kol-Zchut**, a public Hebrew benchmark (2,949 questions, 24,486 paragraphs): NDCG@20
-  **0.340**, or **0.345** counting repeated paragraphs once, as the
+### Phase 5: Hebrew and cross-language search (on `main`, release v0.5.0)
+Three Hebrew question sets, each answering a different question: committed test files (anyone can
+re-run them), the owner's own files (real documents, private), and a public benchmark (volume,
+and comparable with published results). Changes carry a 95% range from a paired bootstrap, and
+"may be noise" when the range includes 0.
+
+| Set (hybrid search, arctic) | Questions | nDCG@10 | Recall@10 | Across languages |
+|---|---|---|---|---|
+| Hebrew test files | 28 (8 across languages) | **0.890** (start of phase: 0.834) | 1.000 | 0.729 (0.594) |
+| Owner's files, Hebrew questions | 64 (16 across languages) | 0.730 | 0.849 | 0.656 |
+| Kol-Zchut (NDCG@20) | 2,949 | 0.340 | 0.477 | — |
+
+- **Prefix rules** ("ובבית" finds "בית"): on Kol-Zchut, keyword search +0.020 nDCG@10
+  [+0.014, +0.027]; on the smaller sets the gain is within noise. A model that finds the base word
+  (DictaBERT-lex) scored the same on the owner's files at 740 MB and twice the query time, so the
+  light rules are the default ([ADR-007](docs/adr/ADR-007-hebrew-keyword-analysis.md)).
+- **Backwards Hebrew in PDFs**: 273 of 2,033 Hebrew pages in the owner's PDFs were stored
+  backwards; repairing them raised the test files' score from 0.862 to 0.890.
+- **Kol-Zchut**, a public Hebrew benchmark (24,486 paragraphs): NDCG@20 **0.340**, or **0.345**
+  counting repeated paragraphs once, as the
   [published results](https://github.com/odedia/hebrew-embedding-benchmark) do. Those are 0.333
   for nomic-embed-text-v2-moe, 0.371 for Qwen3-Embedding-8B and 0.465 for Nemotron-3-Embed-8B;
   the last two are far larger models.
+- **Model and vector size re-checked on Hebrew:** bge-m3 ties arctic on Kol-Zchut and is within
+  noise on the owner's files (0.753 vs 0.730) at twice the indexing time and index size, so arctic
+  stays ([ADR-005](docs/adr/ADR-005-embedding-model.md)). Questions across languages are arctic's
+  weak spot (bge-m3 +0.14 on both sets that have them): next in Phase 7. Vectors of 1,024 numbers
+  gain +0.004 on Kol-Zchut for twice the size, 256 lose 2-3 points on the owner's files: 512 stays.
+- **CI** checks the Hebrew test questions on every push, like the English ones.
 
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
+uv run python -m deepsearch eval --queries eval/queries/fixture-he.jsonl --corpus tests/fixtures/corpus
 uv run python -m deepsearch eval compare old.json new.json      # the change in every metric
 ```
 

@@ -53,8 +53,17 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Option B for Hebrew keyword search, for measuring only**: `search.hebrew_prefixes: model`
   adds each Hebrew word's base form from the DictaBERT-lex model (CC BY 4.0, about 740 MB,
   downloaded on first use). The default stays `rules` (option A).
+- **The quality gate covers Hebrew** (Phase 5): CI also scores the 28 Hebrew test questions and
+  fails a drop of more than 2 points against their own baseline, `eval/baseline-he.json`.
+- **End-to-end tests in Hebrew and across languages** (Phase 5): Hebrew questions find their file
+  in the top 3 on every push; a Hebrew question finding an English file, and the reverse, is
+  tested every night with the shipped model (`slow` tests, a new nightly job).
 
 ### Changed
+- **The embedding model and vector size re-checked on Hebrew** (Phase 5): arctic stays (bge-m3
+  ties on Kol-Zchut and is within noise on the owner's files at twice the cost), and so do
+  vectors of 512 numbers (1,024: +0.004 on Kol-Zchut for twice the size; 256: −2 to −3 points on
+  the owner's files). ADR-005 and ADR-011 amended.
 - **README, ROADMAP and CHANGELOG agree again:** the README has a feature status table (done,
   partial or planned) and says what already works in Hebrew.
 - **Roadmap reordered after an external review** (Phases 0–5 keep their numbers): incremental

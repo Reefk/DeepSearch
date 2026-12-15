@@ -197,7 +197,7 @@ def test_stop_ends_a_run_with_the_stopped_state(
 
     assert progress.state == "stopped"
     assert progress.message.startswith("Stopped")
-    assert progress.checked < 3
+    assert progress.embedded < progress.checked  # stopped during the embedding pass
     assert progress.current == ""
 
 

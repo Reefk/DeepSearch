@@ -230,14 +230,24 @@ def test_top_must_be_at_least_1(search: SemanticSearch) -> None:
         search.search(QUERY, top=0)
 
 
-def test_only_files_marked_indexed_are_returned(
+def test_leftover_vectors_are_skipped(
     conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
-    add_file(conn, index, "being-indexed.txt", [0.99], indexed=False)  # vectors not saved yet
     index.add([999], np.stack([at(0.98)]))  # a leftover: no such chunk in the database
     add_file(conn, index, "done.txt", [0.5])
 
     assert names(search.search(QUERY)) == ["done.txt"]
+
+
+def test_a_saved_vector_of_a_file_not_marked_yet_is_used(
+    conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
+) -> None:
+    """A crash between the save and the marking leaves a pending file with saved vectors: they
+    are its chunks' own (chunk ids are never reused), so the file is found (ADR-023)."""
+    add_file(conn, index, "saved-not-marked.txt", [0.99], indexed=False)
+    add_file(conn, index, "done.txt", [0.5])
+
+    assert names(search.search(QUERY)) == ["saved-not-marked.txt", "done.txt"]
 
 
 def test_the_query_is_embedded_with_the_query_prompt(
@@ -327,10 +337,12 @@ def test_copies_are_one_result_that_lists_every_location(
     assert hits[1].also_at == ()
 
 
-def test_a_copy_waiting_for_its_vectors_is_not_listed_yet(
+def test_a_pending_copy_is_listed_with_its_content(
     conn: sqlite3.Connection, index: VectorIndex, search: SemanticSearch
 ) -> None:
     add_file(conn, index, "report.txt", [0.9], indexed=False)
     add_copy(conn, "backup.txt", of="report.txt")  # pending, like its content
 
-    assert search.search(QUERY) == []
+    hits = search.search(QUERY)
+
+    assert len(hits) == 1  # one result: copies share their chunks (ADR-016)

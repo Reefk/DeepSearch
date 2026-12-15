@@ -81,10 +81,10 @@ def test_the_progress_line_escapes_and_shortens_the_file_name() -> None:
     bracketed = FoundFile(Path("C:/docs/report [final].pdf"), Path("C:/docs"), "pdf", 1, 1)
     long = FoundFile(Path("C:/docs/" + "n" * 80 + ".txt"), Path("C:/docs"), "txt", 1, 1)
 
-    assert output.progress(bracketed, report) == (
-        "1,234 files checked · 56 embedded · 2 failed   [dim]report \\[final].pdf[/]"
+    assert output.progress(bracketed.path, report) == (
+        "1,234 files checked · 0 read · 56 embedded · 2 failed   [dim]report \\[final].pdf[/]"
     )
-    assert "n" * 49 + "…[/]" in output.progress(long, report)
+    assert "n" * 49 + "…[/]" in output.progress(long.path, report)
 
 
 def test_the_index_report_shows_only_what_happened() -> None:
@@ -116,7 +116,7 @@ def test_the_index_report_says_how_much_of_long_files_waits_for_keyword_search()
     assert lines[2:] == [
         "1 long file: only the first chunks are searched by meaning; 19,157 more chunks are kept "
         "for keyword search (`chunking.max_chunks_per_file`).",
-        "The cap on chunks per file changed: 3 long files were embedded again.",
+        "The cap on chunks per file changed: 3 long files were read again.",
     ]
 
 

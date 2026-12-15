@@ -198,7 +198,7 @@ class SearchService:
         """A whole passage of the file, from the stored text, with ``query``'s words marked. The
         file itself is never opened, so an online-only OneDrive file is never downloaded."""
         record = self._record(file_id)
-        row = catalog.indexed_chunk_rows(self._db(), [chunk_id]).get(chunk_id)
+        row = catalog.searchable_chunk_rows(self._db(), [chunk_id]).get(chunk_id)
         if row is None or record.path not in row.paths:
             raise LookupError(f"No passage {chunk_id} in file {file_id}.")
         marked = mark_words(row.text, query)

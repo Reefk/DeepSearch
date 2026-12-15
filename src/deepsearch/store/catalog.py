@@ -43,8 +43,8 @@ PyTorch."""
 
 class FileStatus(StrEnum):
     PENDING = "pending"
-    """Chunks stored, but their vectors are not in a saved vector index file yet. Redone after a
-    crash."""
+    """Text read and chunks stored, so keyword and name search find it; its vectors are not in a
+    saved vector index file yet. After a crash only the embedding is redone (ADR-023)."""
     INDEXED = "indexed"
     """Searchable."""
     EMPTY = "empty"
@@ -226,10 +226,12 @@ def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary
     )
 
 
-def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> dict[int, ChunkRow]:
-    """The chunks with these ids that belong to ``indexed`` files, by id, each with the paths of
-    all its files. Other ids are left out: leftovers of a crash, or files whose vectors aren't
-    saved yet."""
+def searchable_chunk_rows(
+    conn: sqlite3.Connection, chunk_ids: Sequence[int]
+) -> dict[int, ChunkRow]:
+    """The chunks with these ids that belong to searchable files, by id, each with the paths of
+    all its files: ``indexed`` files, and ``pending`` ones, which keyword search finds before their
+    vectors are saved (ADR-023). Other ids are left out: leftovers of a crash."""
     found: dict[int, tuple[Any, ...]] = {}
     paths: dict[int, list[str]] = {}
     for start in range(0, len(chunk_ids), _BATCH):
@@ -238,7 +240,8 @@ def indexed_chunk_rows(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> di
             "SELECT chunks.id, chunks.content_id, files.path, chunks.locator_kind,"
             " chunks.locator_start, chunks.locator_end, chunks.text, chunks.text_zlib"
             " FROM chunks JOIN files ON files.content_id = chunks.content_id"
-            f" WHERE files.status = 'indexed' AND chunks.id IN ({', '.join('?' * len(batch))})"
+            " WHERE files.status IN ('indexed', 'pending')"
+            f" AND chunks.id IN ({', '.join('?' * len(batch))})"
             " ORDER BY chunks.id, files.path",
             tuple(batch),
         )
@@ -269,6 +272,81 @@ def file_record(conn: sqlite3.Connection, file_id: int) -> FileRecord | None:
         content_hash=row["content_hash"],
         status=FileStatus(row["status"]),
     )
+
+
+def file_record_at(conn: sqlite3.Connection, path: str) -> FileRecord | None:
+    """The file at this path, or ``None``."""
+    row = conn.execute("SELECT id FROM files WHERE path = ?", (path,)).fetchone()
+    return None if row is None else file_record(conn, int(row[0]))
+
+
+@dataclass(frozen=True, slots=True)
+class PendingFile:
+    """A file whose content waits for its vectors (ADR-023)."""
+
+    id: int
+    content_id: int
+    path: str
+
+
+def pending_files(conn: sqlite3.Connection) -> list[PendingFile]:
+    """The ``pending`` files, smallest first: the embedding pass's queue. Copies are all listed;
+    the caller embeds each content once."""
+    rows = conn.execute(
+        "SELECT id, content_id, path FROM files"
+        " WHERE status = 'pending' AND content_id IS NOT NULL ORDER BY size, path"
+    )
+    return [PendingFile(int(row[0]), int(row[1]), str(row[2])) for row in rows]
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkToEmbed:
+    id: int
+    ordinal: int
+    text: str
+
+
+def chunks_to_embed(conn: sqlite3.Connection, content_id: int) -> list[ChunkToEmbed]:
+    """The chunks of a content that get a vector, in order (a long file's chunks past the cap
+    don't, ADR-004 amendment)."""
+    rows = conn.execute(
+        "SELECT id, ordinal, text, text_zlib FROM chunks"
+        " WHERE content_id = ? AND vector = 1 ORDER BY ordinal",
+        (content_id,),
+    )
+    return [
+        ChunkToEmbed(int(row[0]), int(row[1]), chunk_text.unpack(row[2], row[3])) for row in rows
+    ]
+
+
+def paths_of_contents(
+    conn: sqlite3.Connection, content_ids: Sequence[int]
+) -> list[tuple[str, int]]:
+    """One file per content, as ``(path, size)``: reading it again redoes the content for every
+    copy."""
+    found: list[tuple[str, int]] = []
+    for start in range(0, len(content_ids), _BATCH):
+        batch = content_ids[start : start + _BATCH]
+        cursor = conn.execute(
+            "SELECT path, size FROM files WHERE id IN (SELECT MIN(id) FROM files"
+            f" WHERE content_id IN ({', '.join('?' * len(batch))}) GROUP BY content_id)",
+            tuple(batch),
+        )
+        found.extend((str(row[0]), int(row[1])) for row in cursor)
+    return sorted(found)
+
+
+def files_holding(conn: sqlite3.Connection, content_ids: Sequence[int]) -> int:
+    """How many files hold these contents (copies count)."""
+    total = 0
+    for start in range(0, len(content_ids), _BATCH):
+        batch = content_ids[start : start + _BATCH]
+        row = conn.execute(
+            f"SELECT COUNT(*) FROM files WHERE content_id IN ({', '.join('?' * len(batch))})",
+            tuple(batch),
+        ).fetchone()
+        total += int(row[0])
+    return total
 
 
 def file_ids(conn: sqlite3.Connection, paths: Sequence[str]) -> dict[str, int]:

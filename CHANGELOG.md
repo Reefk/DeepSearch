@@ -11,7 +11,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   bug of the SQLite in python.org's 3.12.8 (3.45.3). It matters once indexing runs in its own
   process next to search.
 
+- **Indexing in two passes** (ADR-023): every new or changed file is read and stored first, and
+  keyword and name search find it at once; the embedding follows from the stored text, so a file
+  is never read twice. Before, search found nothing new until the first vector save.
+- A file another program has locked is tried again after 3 s, 30 s and 5 min instead of failing at
+  once; `deepsearch index` says how many files wait in the queue.
+
 ### Added
+- The indexing queue: a `jobs` table (schema version 7) that keeps the files still to do across
+  runs and crashes.
 - `deepsearch doctor` warns when Python's SQLite has the WAL-reset bug, and says how to get a
   fixed one.
 

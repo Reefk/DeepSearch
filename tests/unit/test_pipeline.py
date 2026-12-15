@@ -38,9 +38,11 @@ from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelSpec
 from deepsearch.search.by_name import NameSearch
-from deepsearch.store import catalog, chunk_text, vectors
+from deepsearch.search.lexical import LexicalSearch
+from deepsearch.store import catalog, chunk_text, jobs, vectors
 from deepsearch.store.db import connect, get_meta
 from deepsearch.store.exact import ExactIndex
+from deepsearch.store.jobs import RETRY_WAITS, NewJob, Priority
 from deepsearch.store.run_lock import run_lock
 from deepsearch.store.vectors import VectorIndex, load_index
 from deepsearch.text.chunker import Chunk, chunk_segments
@@ -163,6 +165,8 @@ def run(
     clock: Callable[[], float] | None = None,
     on_file: Callable[[FoundFile, IndexReport], None] | None = None,
     timer: Callable[[], float] | None = None,
+    wall_clock: Callable[[], float] | None = None,
+    on_embedded: Callable[[Path, IndexReport], None] | None = None,
 ) -> IndexReport:
     return index_folders(
         roots if isinstance(roots, list) else [roots],
@@ -172,6 +176,8 @@ def run(
         clock=clock if clock is not None else FakeClock(),
         on_file=on_file,
         timer=timer if timer is not None else time.perf_counter,
+        wall_clock=wall_clock if wall_clock is not None else time.time,
+        on_embedded=on_embedded,
     )
 
 
@@ -203,6 +209,15 @@ def assert_in_step(conn: sqlite3.Connection, settings: Settings, dims: int = DIM
     pending = conn.execute("SELECT COUNT(*) FROM files WHERE status = 'pending'").fetchone()[0]
     assert pending == 0
     assert sorted(saved_index(settings, dims).chunk_ids()) == catalog.chunk_ids(conn).tolist()
+
+
+def assert_consistent(conn: sqlite3.Connection, settings: Settings) -> None:
+    """After a stopped run: no vector without its chunk, and every indexed file has all its
+    vectors. Files read but not embedded yet stay ``pending`` (ADR-023)."""
+    saved = set(saved_index(settings).chunk_ids())
+    assert saved <= set(catalog.chunk_ids(conn).tolist())
+    indexed_ids, _ = catalog.indexed_chunks(conn)
+    assert set(indexed_ids.tolist()) <= saved
 
 
 def best_file(conn: sqlite3.Connection, settings: Settings, query: str) -> str:
@@ -330,6 +345,26 @@ def test_a_file_that_is_now_excluded_is_removed(
     assert_in_step(conn, settings)
 
 
+def test_a_job_queued_before_a_file_was_excluded_never_reads_it(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """The queue outlives a run (ADR-023): a job queued earlier must not read a file the rules
+    now leave out."""
+    run(root, conn, settings)
+    notes = root / "notes.txt"
+    write(notes, "Meeting notes, changed: the password is in the safe.")
+    jobs.add(conn, [NewJob(str(notes), Priority.WATCHER, 10)])
+    excluding = settings.model_copy(
+        update={"index": IndexSettings(exclude=[*IndexSettings().exclude, "notes.txt"])}
+    )
+
+    report = run(root, conn, excluding)
+
+    assert (report.read, report.deleted, report.waiting) == (0, 1, 0)
+    assert "notes.txt" not in statuses(conn, root)
+    assert LexicalSearch(conn).search("password safe") == []
+
+
 def test_a_file_indexed_before_it_counted_as_sensitive_is_removed(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
@@ -381,9 +416,11 @@ def test_a_failed_file_is_tried_again_only_when_it_changes(
     assert statuses(conn, root)["work/broken.docx"] == "failed"
 
 
-def test_a_file_that_cant_be_opened_is_recorded(
+def test_a_file_that_cant_be_opened_is_tried_again_later_then_recorded(
     root: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Another program has it locked: the job waits and tries again (ADR-023); after the last
+    try the file is recorded as failed."""
     real_sha256 = pipeline._sha256  # pyright: ignore[reportPrivateUsage]
 
     def locked(path: Path) -> str:
@@ -393,10 +430,21 @@ def test_a_file_that_cant_be_opened_is_recorded(
 
     monkeypatch.setattr(pipeline, "_sha256", locked)
 
-    report = run(root, conn, settings)
+    wall = FakeClock()
+    report = run(root, conn, settings, wall_clock=wall)
 
-    assert (report.embedded, report.failed) == (3, 1)
-    row = conn.execute("SELECT status, error, content_hash FROM files WHERE path LIKE '%notes.txt'")
+    assert (report.embedded, report.failed, report.waiting) == (3, 0, 1)
+    for wait in RETRY_WAITS[:-1]:
+        wall.now += wait
+        report = run(root, conn, settings, wall_clock=wall)
+        assert (report.failed, report.waiting) == (0, 1)
+    wall.now += RETRY_WAITS[-1]
+    report = run(root, conn, settings, wall_clock=wall)
+
+    assert (report.failed, report.waiting) == (1, 0)
+    row = conn.execute(
+        "SELECT status, error, content_hash FROM files WHERE path = ?", (str(root / "notes.txt"),)
+    )
     assert tuple(row.fetchone()) == ("failed", "Can't read the file: Permission denied", None)
 
 
@@ -484,12 +532,13 @@ def test_saves_every_few_minutes_during_a_long_run_and_marks_files_after_each_sa
     clock = FakeClock()
     indexed_before_each_save: list[int] = []
 
-    def one_minute_per_file(found: FoundFile, report: IndexReport) -> None:
+    def one_minute_per_file(path: Path, report: IndexReport) -> None:
         rows = conn.execute("SELECT COUNT(*) FROM files WHERE status = 'indexed'")
         indexed_before_each_save.append(rows.fetchone()[0])
         clock.now += 61
 
-    report = run(root, conn, every_minute, clock=clock, on_file=one_minute_per_file)
+    # The saves come in the embedding pass (ADR-023): one minute per file embedded.
+    report = run(root, conn, every_minute, clock=clock, on_embedded=one_minute_per_file)
 
     assert report.saves == 4  # after each file; none at the end, since nothing changed after
     assert indexed_before_each_save == [0, 1, 2, 3]
@@ -516,6 +565,7 @@ def test_after_a_crash_the_next_run_finishes_the_work(
     run(root, conn, settings)
     soup = root / "home" / "tomato_soup.md"
     old_soup_ids = chunk_ids_of(conn, soup)
+    old_invoice_ids = chunk_ids_of(conn, root / "work" / "invoice_INV-7.txt")
     write(soup, "# Lentil stew\n\nCook red lentils with cumin and onion.")
     corrected = "Invoice INV-7, corrected: seven office chairs, delivered on Tuesday, 1,050 euros."
     write(root / "work" / "invoice_INV-7.txt", corrected)
@@ -529,8 +579,10 @@ def test_after_a_crash_the_next_run_finishes_the_work(
 
     report = run(root, conn, settings)
 
-    assert report.stale_vectors == len(old_soup_ids)
-    assert report.embedded == 2  # the unfinished soup and the changed invoice
+    # The keyword pass stored both files' new text before the model broke (ADR-023): both old
+    # vectors are left over, and nothing is read again.
+    assert report.stale_vectors == len(old_soup_ids) + len(old_invoice_ids)
+    assert (report.read, report.embedded) == (0, 2)  # the soup and the invoice, from their chunks
     assert_in_step(conn, settings)
     assert best_file(conn, settings, "cook red lentils with cumin and onion") == "tomato_soup.md"
 
@@ -551,10 +603,12 @@ def test_ctrl_c_saves_the_work_done_first(
         "notes.txt": "indexed",
         "home/tomato_soup.md": "indexed",
         "work/invoice_INV-7.txt": "indexed",
+        "study/long_notes.txt": "pending",  # read: keyword search finds it (ADR-023)
     }
-    assert_in_step(conn, settings)
+    assert_consistent(conn, settings)
     embedder = RecordingEmbedder()
-    assert run(root, conn, settings, embedder).embedded == 1
+    report = run(root, conn, settings, embedder)
+    assert (report.read, report.embedded) == (0, 1)  # embedded from its stored chunks
     assert len(embedder.calls) == 1
 
 
@@ -577,9 +631,40 @@ def test_a_stop_request_saves_the_work_done_first(
             should_stop=stop_after_two,
         )
 
-    assert list(statuses(conn, root).values()) == ["indexed", "indexed"]
+    # Asked after each file read: two read, keyword-searchable, waiting for vectors (ADR-023).
+    assert list(statuses(conn, root).values()) == ["pending", "pending"]
+    assert_consistent(conn, settings)
+    report = run(root, conn, settings)
+    assert (report.read, report.embedded) == (2, 4)  # reads only the rest, embeds all
     assert_in_step(conn, settings)
-    assert run(root, conn, settings).embedded == 2  # the next run does only the rest
+
+
+def test_keyword_search_finds_files_before_their_vectors_exist(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """The first indexing: every file is read before any is embedded, so keyword search works
+    while the model is still busy (ADR-023; search was blank until the first save before)."""
+    with pytest.raises(RuntimeError, match="the model broke"):
+        run(root, conn, settings, RecordingEmbedder(fail_on="Meeting notes"))
+
+    assert set(statuses(conn, root).values()) == {"pending"}
+    hits = LexicalSearch(conn).search("tomatoes basil")
+    assert [Path(hit.path).name for hit in hits] == ["tomato_soup.md"]
+
+
+def test_a_job_on_a_drive_that_is_unplugged_waits_in_the_queue(
+    root: Path, tmp_path: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    usb = tmp_path / "usb"
+    trip = write(usb / "trip.txt", "Train times for the trip.")
+    run([root, usb], conn, settings)
+    jobs.add(conn, [NewJob(str(trip), Priority.WATCHER, 10)])  # saved just before unplugging
+    shutil.rmtree(usb)
+
+    report = run([root, usb], conn, settings)
+
+    assert report.waiting == 1
+    assert statuses(conn, usb) == {"trip.txt": "indexed"}  # nothing deleted
 
 
 def test_the_app_s_folder_list_drops_files_of_removed_folders(
@@ -654,8 +739,8 @@ def test_a_title_is_dropped_when_not_even_one_word_fits() -> None:
 
     fit = pipeline._fit_title  # pyright: ignore[reportPrivateUsage]
 
-    assert fit("short", chunk, small_model) == "short"
-    assert fit("?!?!?!?!?! notes", chunk, small_model) is None  # 10 punctuation tokens
+    assert fit("short", chunk.text, small_model) == "short"
+    assert fit("?!?!?!?!?! notes", chunk.text, small_model) is None  # 10 punctuation tokens
 
 
 def test_a_damaged_index_file_is_replaced(
@@ -968,10 +1053,10 @@ def test_unfinished_copies_from_a_crash_are_embedded_once(
     (root / "zzz" / "last.txt").unlink()
     embedder = RecordingEmbedder()
 
-    report = run(root, conn, settings, embedder)
+    run(root, conn, settings, embedder)
 
     assert sum("Simmer tomatoes" in call[0].text for call in embedder.calls) == 1
-    assert report.copies == 1
+    assert statuses(conn, root)["backup/tomato_soup.md"] == "indexed"  # linked in the first run
     assert_in_step(conn, settings)
 
 
@@ -1348,12 +1433,12 @@ def test_a_change_of_chunk_text_storage_repacks_on_the_next_run(
     plain = with_chunk_text(settings, "plain")
     run(root, conn, plain)
     ids = chunk_ids_of(conn, root / "notes.txt")
-    before = [row.text for row in catalog.indexed_chunk_rows(conn, ids).values()]
+    before = [row.text for row in catalog.searchable_chunk_rows(conn, ids).values()]
 
     report = run(root, conn, with_chunk_text(settings, "zlib"))
 
     assert report.text_repacked > 0
     assert report.embedded == 0  # nothing read or embedded again
-    assert [row.text for row in catalog.indexed_chunk_rows(conn, ids).values()] == before
+    assert [row.text for row in catalog.searchable_chunk_rows(conn, ids).values()] == before
     assert run(root, conn, with_chunk_text(settings, "zlib")).text_repacked == 0
     assert_in_step(conn, settings)

@@ -15,7 +15,6 @@ from deepsearch.api.schemas import Result
 from deepsearch.eval.compare import LABELS, Change
 from deepsearch.eval.runner import EvalResult
 from deepsearch.ingest.pipeline import IndexReport
-from deepsearch.ingest.scanner import FoundFile
 from deepsearch.search.results import FileHit, place
 from deepsearch.store.catalog import FileStatus, IndexModel, IndexSummary
 from deepsearch.store.maintenance import Compacted
@@ -69,13 +68,14 @@ def duration(seconds: float) -> str:
     return f"{hours} h {minutes} min"
 
 
-def progress(found: FoundFile, report: IndexReport) -> str:
-    """The live line while indexing (rich markup, so the file name is escaped)."""
-    name = found.path.name
+def progress(path: Path, report: IndexReport) -> str:
+    """The live line while indexing (rich markup, so the file name is escaped): the file just
+    checked or embedded."""
+    name = path.name
     if len(name) > _NAME_CHARS:
         name = name[: _NAME_CHARS - 1] + "…"
     return (
-        f"{report.found:,} files checked · {report.embedded:,} embedded · "
+        f"{report.found:,} files checked · {report.read:,} read · {report.embedded:,} embedded · "
         f"{report.failed:,} failed   [dim]{escape(name)}[/]"
     )
 
@@ -84,6 +84,7 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     """The summary after ``deepsearch index``: counts, then anything that needs attention."""
     lines = [Text(f"Done in {duration(seconds)}: {report.found:,} files found.", style="bold")]
     counts = [
+        (report.read, "read and stored (searchable by keyword at once)"),
         (report.embedded, f"embedded ({report.chunks:,} chunks)"),
         (report.copies, "copies of other files (they share their chunks: nothing embedded)"),
         (report.unchanged, "unchanged"),
@@ -133,7 +134,7 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
         lines.append(
             Text(
                 f"The cap on chunks per file changed: {report.recapped:,} long files were "
-                "embedded again.",
+                "read again.",
                 style="yellow",
             )
         )
@@ -151,6 +152,15 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
         Text(f"Couldn't reach {root}: its files were left in the index as they were.", "yellow")
         for root in report.missing_roots
     ]
+    if report.waiting:
+        lines.append(
+            Text(
+                f"{report.waiting:,} {'file waits' if report.waiting == 1 else 'files wait'} in "
+                "the queue (locked by another program, on a drive that isn't plugged in, or in "
+                "another folder); the next run tries again.",
+                style="yellow",
+            )
+        )
     return lines
 
 

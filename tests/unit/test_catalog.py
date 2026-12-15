@@ -26,11 +26,11 @@ from deepsearch.store.catalog import (
     file_records,
     find_content,
     index_model,
-    indexed_chunk_rows,
     indexed_chunks,
     link_file,
     mark_indexed,
     mark_pending,
+    searchable_chunk_rows,
     status_counts,
     summary,
     update_stat,
@@ -370,29 +370,36 @@ def test_summary_counts_files_chunks_sizes_and_lists_failures(db: sqlite3.Connec
     ]
 
 
-def test_indexed_chunk_rows_skip_unknown_ids_and_unfinished_files(db: sqlite3.Connection) -> None:
+def test_searchable_chunk_rows_include_pending_files_and_skip_unknown_ids(
+    db: sqlite3.Connection,
+) -> None:
+    """A pending file's chunks are stored: keyword search finds them before its vectors are saved
+    (ADR-023)."""
     a = write_file(db, facts("C:/a.txt"), chunks("first", "second"))
     mark_indexed(db, [a.file_id], MODEL)
     b = write_file(db, facts("C:/b.txt"), chunks("still pending"))
 
-    rows = indexed_chunk_rows(db, [*a.chunk_ids, *b.chunk_ids, 999])
-    content = a.content_id
-    assert content is not None
+    rows = searchable_chunk_rows(db, [*a.chunk_ids, *b.chunk_ids, 999])
+    content, pending = a.content_id, b.content_id
+    assert content is not None and pending is not None
 
     assert rows == {
         a.chunk_ids[0]: ChunkRow(a.chunk_ids[0], content, ("C:/a.txt",), "page", 1, 1, "first"),
         a.chunk_ids[1]: ChunkRow(a.chunk_ids[1], content, ("C:/a.txt",), "page", 2, 2, "second"),
+        b.chunk_ids[0]: ChunkRow(
+            b.chunk_ids[0], pending, ("C:/b.txt",), "page", 1, 1, "still pending"
+        ),
     }
 
 
-def test_indexed_chunk_rows_read_many_ids_in_batches(db: sqlite3.Connection) -> None:
+def test_searchable_chunk_rows_read_many_ids_in_batches(db: sqlite3.Connection) -> None:
     written = write_file(db, facts(), chunks(*(f"chunk {n}" for n in range(1200))))
     mark_indexed(db, [written.file_id], MODEL)
 
-    rows = indexed_chunk_rows(db, written.chunk_ids)
+    rows = searchable_chunk_rows(db, written.chunk_ids)
 
     assert sorted(rows) == written.chunk_ids
-    assert indexed_chunk_rows(db, []) == {}
+    assert searchable_chunk_rows(db, []) == {}
 
 
 def test_times_are_stored_in_utc(db: sqlite3.Connection) -> None:
@@ -442,7 +449,7 @@ def test_a_content_is_found_only_through_another_file(db: sqlite3.Connection) ->
 def test_search_rows_list_every_copy_by_path(db: sqlite3.Connection) -> None:
     original, _ = indexed_with_copy(db)
 
-    rows = indexed_chunk_rows(db, original.chunk_ids)
+    rows = searchable_chunk_rows(db, original.chunk_ids)
 
     assert [row.paths for row in rows.values()] == [(COPY, A), (COPY, A)]  # by path
 

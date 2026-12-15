@@ -78,7 +78,7 @@ def best_chunk_per_file(
     """Files ranked by their best chunk, from ``(chunk_id, score)`` pairs in any order."""
     # Between equal scores, the first chunk of a file stands for it: the earliest passage.
     ranked = sorted(scored_chunks, key=lambda pair: (-pair[1], pair[0]))
-    rows = catalog.indexed_chunk_rows(conn, [chunk_id for chunk_id, _ in ranked])
+    rows = catalog.searchable_chunk_rows(conn, [chunk_id for chunk_id, _ in ranked])
     best: dict[int, FileHit] = {}  # by content id, in the order first seen: best first
     for chunk_id, score in ranked:
         row = rows.get(chunk_id)

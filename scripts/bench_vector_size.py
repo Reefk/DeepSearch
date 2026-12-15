@@ -190,7 +190,7 @@ def read_index(index: Path, corpus: Path) -> tuple[str, Matrix, list[str]]:
             raise SystemExit(f"{index} holds no indexed files")
         vectors = ExactIndex.load(index / "vectors.index", dims=model.dims)
         ids = vectors.chunk_ids()
-        rows = catalog.indexed_chunk_rows(conn, ids)
+        rows = catalog.searchable_chunk_rows(conn, ids)
     finally:
         conn.close()
     # Copies share a chunk (ADR-016): its vector is repeated for each, as search's results are

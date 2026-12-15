@@ -48,7 +48,6 @@ from deepsearch.eval.queries import QueryFileError, load_queries
 from deepsearch.eval.report import read_json, safe_name, write_report
 from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
-from deepsearch.ingest.scanner import FoundFile
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.onnx import OnnxEmbedder, download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
@@ -621,10 +620,17 @@ def _index_with_progress(
     with Progress(*columns, console=err, transient=True, disable=not live) as progress:
         task = progress.add_task("Looking for files...", total=None)
 
-        def show(found: FoundFile, report: IndexReport) -> None:
-            progress.update(task, description=output.progress(found, report))
+        def show(path: Path, report: IndexReport) -> None:
+            progress.update(task, description=output.progress(path, report))
 
-        return index_folders(roots, conn=conn, embedder=embedder, settings=settings, on_file=show)
+        return index_folders(
+            roots,
+            conn=conn,
+            embedder=embedder,
+            settings=settings,
+            on_file=lambda found, report: show(found.path, report),
+            on_embedded=show,
+        )
 
 
 def _size(path: Path) -> int:

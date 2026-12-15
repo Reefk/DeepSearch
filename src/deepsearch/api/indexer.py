@@ -139,6 +139,7 @@ class Indexer:
                 embedder=embedder,
                 settings=settings,
                 on_file=self._on_file,
+                on_embedded=self._on_embedded,
                 should_stop=self._stop.is_set,
                 prune_outside_roots=True,
             )
@@ -168,6 +169,12 @@ class Indexer:
                 embedded=report.embedded,
                 failed=report.failed,
                 current=found.path.name,
+            )
+
+    def _on_embedded(self, path: Path, report: IndexReport) -> None:
+        with self._lock:
+            self._progress = replace(
+                self._progress, embedded=report.embedded, failed=report.failed, current=path.name
             )
 
 

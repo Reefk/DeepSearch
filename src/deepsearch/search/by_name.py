@@ -10,7 +10,7 @@
    different words. A bonus is added when the cleaned name *is* the query (:data:`EXACT_BONUS`)
    or starts with it (:data:`PREFIX_BONUS`). Below :data:`MIN_SCORE` (half the words) a file is
    left out.
-3. A file whose text is indexed points at its first chunk, so copies become one result as in the
+3. A file whose text is stored points at its first chunk, so copies become one result as in the
    other searches; any other file (name only, no text, failed) is a result without a chunk.
 
 Examples: ``budgt`` is ``budget`` with a letter missing, so it finds ``budget_2024.xlsx`` (1.0);
@@ -34,6 +34,9 @@ MIN_TYPO_WORD = 4
 """Shorter query words must match exactly or as a start: ``cv`` with one typo is anything."""
 LONG_WORD = 8
 """Query words this long may have 2 typos; shorter ones 1."""
+TEXT_STORED = frozenset({FileStatus.INDEXED, FileStatus.PENDING})
+"""Files whose chunks are stored: a result points at the first one (``pending``: its vectors are
+still to come, ADR-023)."""
 
 
 class NameSearch:
@@ -55,12 +58,10 @@ class NameSearch:
         by_chunk: list[tuple[int, float]] = []
         by_name: list[FileHit] = []
         for path, status, content_id in self._files(ids):
-            if status == FileStatus.PENDING:  # unfinished: shown once it is indexed
-                continue
             score = name_score(path, wanted, wanted_terms)
             if score < MIN_SCORE:
                 continue
-            first = self._first_chunk(content_id) if status == FileStatus.INDEXED else None
+            first = self._first_chunk(content_id) if status in TEXT_STORED else None
             if first is not None:
                 by_chunk.append((first, score))
             else:

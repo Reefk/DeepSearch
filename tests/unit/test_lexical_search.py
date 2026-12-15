@@ -68,11 +68,12 @@ def test_copies_are_one_result_with_every_location(db: sqlite3.Connection) -> No
     assert hit.paths == ("C:/a/budget.txt", "C:/b/budget.txt")
 
 
-def test_only_indexed_files_are_returned(db: sqlite3.Connection) -> None:
+def test_files_waiting_for_their_vectors_are_found_by_keyword(db: sqlite3.Connection) -> None:
+    """A pending file's text is stored: keyword search finds it at once (ADR-023)."""
     store(db, "C:/done.txt", "harbour map")
     store(db, "C:/pending.txt", "harbour map again", indexed=False)
 
-    assert paths(LexicalSearch(db).search("harbour")) == ["C:/done.txt"]
+    assert sorted(paths(LexicalSearch(db).search("harbour"))) == ["C:/done.txt", "C:/pending.txt"]
 
 
 def test_equal_scores_are_ordered_by_path_and_top_is_kept(db: sqlite3.Connection) -> None:

@@ -97,10 +97,13 @@ def test_an_indexed_file_points_at_its_first_chunk_and_copies_are_one_result(
     assert hit.paths == ("C:/a/plan.txt", "C:/b/plan.txt")
 
 
-def test_files_still_being_indexed_are_left_out(db: sqlite3.Connection) -> None:
-    catalog.write_file(db, facts("C:/a/draft.txt"), [NewChunk("x", "page", 1, 1, "en")])
+def test_files_waiting_for_their_vectors_are_found_by_name(db: sqlite3.Connection) -> None:
+    """A pending file's text is stored: its result points at its first chunk (ADR-023)."""
+    written = catalog.write_file(db, facts("C:/a/draft.txt"), [NewChunk("x", "page", 1, 1, "en")])
 
-    assert NameSearch(db).search("draft") == []
+    hits = NameSearch(db).search("draft")
+
+    assert [(hit.path, hit.chunk_id) for hit in hits] == [("C:/a/draft.txt", written.chunk_ids[0])]
 
 
 def test_top_is_kept_and_checked(db: sqlite3.Connection) -> None:

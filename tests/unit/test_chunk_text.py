@@ -36,7 +36,7 @@ def stored(conn: sqlite3.Connection) -> list[tuple[str, bytes | None]]:
 
 
 def read_back(conn: sqlite3.Connection, ids: list[int]) -> list[str]:
-    rows = catalog.indexed_chunk_rows(conn, ids)
+    rows = catalog.searchable_chunk_rows(conn, ids)
     return [rows[i].text for i in ids]
 
 

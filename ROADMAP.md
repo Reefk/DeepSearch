@@ -1144,9 +1144,13 @@ embedding model's Hebrew quality (measure, don't assume).
 **MVP** (owner, 2026-12-14, from the external review): the watcher, reconciliation at startup,
 deletions, the keyword-first pass, drives that come and go, and search during indexing.
 
-- [ ] **One "index this file" function** for both the initial indexing and incremental updates; only the
+- [x] **One "index this file" function** for both the initial indexing and incremental updates; only the
   trigger differs.
-- [ ] A `jobs(id, path, action, priority, attempts, last_error, created_at)` table.
+- [x] A `jobs(id, path, action, priority, attempts, last_error, created_at)` table.
+  Done (2026-12-15, ADR-023): schema version 7 adds `from_path`, `size`, `not_before` and
+  `revision`; the pipeline is now a check scan that queues jobs, a keyword pass that runs
+  "index this file" on each (no model), and an embedding pass over the `pending` files. Keyword
+  and name search find `pending` files; a locked file is tried again after 3 s, 30 s, 5 min.
 - [ ] **Diff:** first filter by size and modification time; if those changed, confirm with the content
   hash (sha256, as in Phase 1).
 - [ ] **Worker:** a separate process that pulls jobs from the queue, with retries and backoff, marking

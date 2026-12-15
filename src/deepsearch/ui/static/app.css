@@ -133,6 +133,12 @@ body { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
   overflow: hidden;
 }
 .copies { margin-top: 2px; font-size: 12px; color: var(--faint); }
+/* A file whose drive is unplugged: still found, greyed out, not openable until it is back. */
+.hit.offline .badge, .hit.offline .hit-body { opacity: 0.55; }
+.offline-note {
+  font-size: 11px; padding: 1px 7px; border-radius: 999px; color: var(--muted);
+  border: 1px dashed var(--line);
+}
 
 /* Show in folder, on each result: faint until the row is hovered or selected. */
 .reveal {

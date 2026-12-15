@@ -42,6 +42,10 @@ class Library:
     def roots(self) -> list[Path]:
         return list(self._service.settings.index.roots)
 
+    def offline_roots(self) -> list[Path]:
+        """The folders that can't be reached right now (an unplugged drive)."""
+        return self._service.offline_roots()
+
     @property
     def excluded(self) -> list[Path]:
         return list(self._service.settings.index.exclude_folders)

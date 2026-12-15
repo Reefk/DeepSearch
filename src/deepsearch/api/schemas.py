@@ -44,6 +44,9 @@ class Result(_Model):
     matched_by: list[str]
     also_at: list[str]
     score: float
+    offline: bool = False
+    """Its folder can't be reached right now (an unplugged drive): kept in the index, not
+    openable until it is back."""
 
 
 class SearchResponse(_Model):

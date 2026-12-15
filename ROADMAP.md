@@ -1174,10 +1174,13 @@ deletions, the keyword-first pass, drives that come and go, and search during in
 - [x] **Deletions:** remove the chunks, vectors and FTS rows.
   Done since Phase 1 (the check scan removes files that are gone; the rows, the vectors and the
   keyword index follow): `test_a_deleted_file_loses_its_rows_and_vectors`.
-- [ ] **Drives that come and go** (owner, 2026-12-06): availability is tracked per indexed folder.
+- [x] **Drives that come and go** (owner, 2026-12-06): availability is tracked per indexed folder.
   When a USB or network drive is missing, the reconciliation scan skips it: its files stay in the
   index marked offline (shown greyed out), nothing is deleted or written, and they are back when the
   drive reconnects.
+  Done (2026-12-15): whether a folder can be reached is asked when it matters (owner's choice: no
+  database change), kept 5 s, with a 2 s limit so a dead network share can't hold up search.
+  Results show "Drive not connected" greyed out, opening one says why, Settings marks the folder.
 - [ ] **Duplicate files:** if Phase 2 decided to share content between identical files, results list
   every location of a file.
 - [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a

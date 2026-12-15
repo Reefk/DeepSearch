@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from deepsearch.api.app import create_app
 from deepsearch.api.indexer import Indexer
 from deepsearch.api.library import Library
+from deepsearch.api.reachable import Reachability
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
@@ -82,7 +83,9 @@ def make_world(tmp_path: Path, docs: Path, window: FakeWindow | None = None) -> 
         ),
         search=SearchSettings(mode="hybrid"),
     )
-    service = SearchService(settings, FakeEmbedder(64), opener=lambda _: None)
+    # ttl=0: a folder unplugged in a test counts at once (the app keeps an answer 5 s).
+    reach = Reachability(ttl=0)
+    service = SearchService(settings, FakeEmbedder(64), opener=lambda _: None, reachability=reach)
     indexer = Indexer(settings=lambda: service.settings, embedder=lambda: FakeEmbedder(64))
     config_file = tmp_path / "config" / "config.yaml"
     library = Library(service, indexer, config_file)
@@ -408,3 +411,46 @@ def test_without_a_library_there_is_no_settings_panel(tmp_path: Path) -> None:
         assert 'id="gear"' not in client.get("/").text
         assert client.get("/ui/settings").status_code == 404
         assert client.get("/api/folders", headers={TOKEN_HEADER: TOKEN}).status_code == 404
+
+
+# --- drives that come and go (owner, 2026-12-06; ADR-023 step 4) ---------------------------------
+
+
+def results_of(world: World, query: str) -> dict[str, dict[str, object]]:
+    response = world.client.post(
+        "/api/search", json={"query": query, "top": 20}, headers={TOKEN_HEADER: TOKEN}
+    )
+    assert response.status_code == 200, response.text
+    return {result["name"]: result for result in response.json()["results"]}
+
+
+def test_an_unplugged_drive_keeps_its_files_greyed_out_until_it_is_back(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    away = world.docs.with_name("unplugged")
+    world.docs.rename(away)  # the drive is unplugged
+    try:
+        world.client.post("/ui/index/update")  # a check while it is away
+        assert wait_until_done(world) == "done"
+
+        soup = results_of(world, "tomato soup")["tomato_soup.md"]
+        assert soup["offline"] is True  # still found: nothing was deleted
+        opened = world.client.post(
+            f"/api/files/{soup['file_id']}/open", headers={TOKEN_HEADER: TOKEN}
+        )
+        assert opened.status_code == 409
+        assert "isn't connected" in opened.json()["detail"]
+        page = text(world.client.get("/ui/results", params={"q": "tomato soup"}).text)
+        assert 'class="hit offline"' in page
+        assert "Drive not connected" in page
+        assert "Can't be reached right now" in text(world.client.get("/ui/settings").text)
+    finally:
+        away.rename(world.docs)  # plugged in again
+
+    world.client.post("/ui/index/update")
+    assert wait_until_done(world) == "done"
+    soup = results_of(world, "tomato soup")["tomato_soup.md"]
+    assert soup["offline"] is False
+    opened = world.client.post(f"/api/files/{soup['file_id']}/open", headers={TOKEN_HEADER: TOKEN})
+    assert opened.status_code == 204
+    assert "Can't be reached right now" not in text(world.client.get("/ui/settings").text)

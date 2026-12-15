@@ -338,6 +338,7 @@ def _settings_routes(
             note=note,
             kind=kind,
             roots=library.roots,
+            offline=library.offline_roots(),
             excluded=library.excluded,
             always_skipped=library.always_skipped,
             progress=index.progress(),

@@ -1,9 +1,10 @@
-<li class="hit" id="hit-{{ r.file_id }}" role="option" aria-selected="false" tabindex="-1"
+<li class="hit{% if r.offline %} offline{% endif %}" id="hit-{{ r.file_id }}" role="option" aria-selected="false" tabindex="-1"
     data-file="{{ r.file_id }}" data-chunk="{{ r.chunk_id if r.chunk_id is not none else '' }}">
   <span class="badge t-{{ type_group(r.extension) }}">{{ (r.extension or "file")[:4]|upper }}</span>
   <div class="hit-body">
     <div class="hit-head">
       <span class="name" dir="ltr">{{ name_html(r.name) }}</span>
+      {% if r.offline %}<span class="offline-note">Drive not connected</span>{% endif %}
       {% if not compact %}
       <span class="place">{{ r.place }}</span>
       {% for m in r.matched_by %}<span class="why why-{{ m }}">{{ why.get(m, m) }}</span>{% endfor %}

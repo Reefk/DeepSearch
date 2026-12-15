@@ -18,6 +18,7 @@
       <li>
         <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         {{ folder_html(root | string) }}
+        {% if root in offline %}<span class="offline-note">Can't be reached right now: its files stay in the index</span>{% endif %}
         <button type="button" class="link-button" hx-post="/ui/settings/folders/remove"
                 hx-vals='{{ {"path": root | string} | tojson }}' title="Stop searching this folder">Remove</button>
       </li>

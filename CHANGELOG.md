@@ -31,6 +31,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **A check of the folders when the app starts and once a day** (`index.check_on_start`,
   `index.check_every_hours`): files added, changed or deleted while the app was closed are found
   without pressing Update.
+- **Drives that come and go:** files on an unplugged USB drive or an offline network folder stay
+  in the index and in search, greyed out with "Drive not connected"; Settings marks the folder.
+  They are back as soon as the drive is.
 - Settings shows an indexing run of another process (a worker left to finish, or `deepsearch
   index`) with the files left, and its Stop button stops that run too.
 

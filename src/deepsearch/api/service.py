@@ -18,6 +18,7 @@ from pathlib import Path
 
 from deepsearch import __version__
 from deepsearch.api import schemas
+from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.models.embedder import Embedder
@@ -72,6 +73,7 @@ class SearchService:
         *,
         opener: Callable[[Path], None] = open_with_default_app,
         revealer: Callable[[Path], None] = show_in_folder,
+        reachability: Reachability | None = None,
     ) -> None:
         self._settings = settings
         self._embedder = embedder
@@ -79,6 +81,7 @@ class SearchService:
         self._revealer = revealer
         self._conn: sqlite3.Connection | None = None
         self._searchers: dict[str, tuple[Searcher, float]] = {}
+        self._reach = reachability or Reachability()
 
     @property
     def settings(self) -> Settings:
@@ -177,7 +180,16 @@ class SearchService:
             matched_by=list(hit.matched_by),
             also_at=list(hit.also_at),
             score=round(hit.score, 4),
+            offline=self._offline(path),
         )
+
+    def offline_roots(self) -> list[Path]:
+        """The indexed folders that can't be reached right now (an unplugged drive)."""
+        return [root for root in self._settings.index.roots if not self._reach.reachable(root)]
+
+    def _offline(self, path: Path) -> bool:
+        root = root_of(path, self._settings.index.roots)
+        return root is not None and not self._reach.reachable(root)
 
     # --- files ----------------------------------------------------------------------------------
 
@@ -224,6 +236,10 @@ class SearchService:
         path = Path(self._record(file_id).path)
         if not inside_roots(path, self._settings.index.roots):
             raise ServiceError("This file isn't inside an indexed folder (index.roots).")
+        if self._offline(path):
+            raise ServiceError(
+                "This file's drive or network folder isn't connected. Connect it and try again."
+            )
         if not path.is_file():
             raise ServiceError("This file isn't there anymore: it was moved or deleted.")
         return path

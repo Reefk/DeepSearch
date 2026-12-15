@@ -320,7 +320,7 @@ flowchart LR
 | 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
 | 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
-| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ⬜ |
+| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | 🚧 |
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ⬜ |
 | 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |
 | 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |

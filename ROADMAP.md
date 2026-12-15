@@ -68,7 +68,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
-| 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ⬜ |
+| 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | 🚧 |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ⬜ |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ⬜ |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
@@ -1117,6 +1117,21 @@ embedding model's Hebrew quality (measure, don't assume).
 
 ## Phase 6 — Incremental indexing + reliability
 **Goal:** the index updates itself when files are added, changed, moved or deleted.
+
+**Owner's decisions at the start (2026-12-15):**
+- **The worker is a separate process**, not a thread in the app: Windows background mode
+  (`PROCESS_MODE_BACKGROUND_BEGIN`) then covers ONNX Runtime's own threads too, and an indexing
+  crash can't take search down. Cost: a second copy of the model in memory while indexing runs;
+  the worker exits when the queue is empty.
+- **Watcher: watchdog 7.x** (Apache-2.0; ctypes on Windows, no compiled code, so Smart App Control
+  allows it; reports lost events, which start a check scan). Not watchfiles (compiled Rust). The
+  watcher is only the fast path: the check scan stays the source of truth. The NTFS change
+  journal (USN) is noted for later: stronger, but needs admin rights and NTFS.
+- **Order:** measure first (bench script), then the steps below; the "only if measured" items stay
+  for later.
+- Research radar (vault, 2026-12-15): Python 3.12.8 bundles SQLite 3.45.3, which has the WAL-reset
+  bug fixed in 3.51.3. One writer connection and no manual checkpoints keep the exposure low;
+  `doctor` warns on an affected version; check whether a newer Python build carries a fixed SQLite.
 
 **Tasks**
 

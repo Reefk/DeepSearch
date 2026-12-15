@@ -1027,6 +1027,12 @@ language finds documents in the other.
     [+0.004, +0.011]. The gain is real but very small, and hybrid's nDCG@10, Recall@5 and
     Recall@10 don't change measurably. The vector file doubles (17.4 -> 34.5 MB here; 375 -> 742 MB
     per GB of plain text, ADR-011). The default stays 512.
+  - **256 numbers per vector (2026-12-15, owner's question):** `scripts/bench_vector_size.py`
+    shortens the vectors of the 1,024 index, so nothing is indexed again (meaning only, questions
+    embedded by PyTorch, nDCG@10). Kol-Zchut: 1,024 0.324, 512 0.317, 256 0.317, a tie with 512
+    at half the size (192 MB per GB). The owner's files disagree: 512 -> 256 loses 0.744 -> 0.715
+    on 60 Hebrew questions (Recall@10 0.860 -> 0.818) and 0.733 -> 0.716 on 93 English ones,
+    like Phase 2's -2.5 to -4 points. The default stays 512; 256 stays the Economy size (ADR-011).
   - **bge-m3 against arctic (2026-12-15):** the model proven on Hebrew, through its only ONNX file
     (32-bit; `eval/configs/kolzchut-bge-m3-onnx.yaml`), 1,024 numbers. Indexing 5 h 37 min, about
     2.3x arctic int8. NDCG@20: hybrid 0.340 (arctic 512: 0.340, -0.001 [-0.008, +0.006]; arctic

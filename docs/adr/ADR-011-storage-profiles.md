@@ -90,6 +90,9 @@ Owner's decision: **512 numbers in int8 are the default** (4× smaller, no measu
 not on arctic's model card (trained for 256) but is registered as a size it keeps quality at, from
 this measurement. int8 rounds each vector with its own scale (stored as 4 bytes per vector).
 256 (−2.5 to −4 points) is the natural Economy size when the profiles arrive; binary is not offered.
+Re-checked on Hebrew (2026-12-15, meaning only, nDCG@10): 512 → 256 loses 0.029 on 60 private
+Hebrew questions and 0.017 on 93 private English ones, and nothing on the Kol-Zchut benchmark
+(0.317 both; 1024: 0.324). The default stays 512.
 HNSW keeps float16: usearch's int8 uses one fixed scale for all vectors, which alone kept only
 96.4% of the true top-10 chunks at 512 numbers, below this ADR's ≥ 0.99 rule for HNSW.
 

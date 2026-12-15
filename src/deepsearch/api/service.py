@@ -5,6 +5,10 @@ service: a warm search takes milliseconds instead of the seconds a fresh ``deeps
 spends loading the model. When ``deepsearch index`` (another process) changes the vector index,
 the next search opens the new one.
 
+After the model changes, search keeps working: until the new model's vectors are saved, results
+come from words and names, and meaning search then covers the files embedded so far
+(:meth:`rebuild` says how many; ADR-023 step 9).
+
 All calls come from one thread (the service's event loop), which SQLite connections require.
 """
 
@@ -26,7 +30,9 @@ from deepsearch.search import factory
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.hybrid import Searcher
 from deepsearch.search.results import FileHit, place
+from deepsearch.search.semantic import model_of
 from deepsearch.store import catalog, maintenance
+from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
 from deepsearch.text.snippets import make_snippet, mark_words
 
@@ -63,6 +69,27 @@ def show_in_folder(path: Path) -> None:
         subprocess.Popen(["open", "-R", str(path)])
     else:
         subprocess.Popen(["xdg-open", str(path.parent)])
+
+
+def rebuild_of(
+    conn: sqlite3.Connection, settings: Settings, embedder: Embedder | None
+) -> schemas.Rebuild | None:
+    """How far embedding every file again has come: after the configured model changed (until
+    the worker starts, no file has the new vectors) or after the indexer recorded the change
+    (``catalog.REBUILD_KEY``). ``None`` when no rebuild goes on."""
+    counts = catalog.status_counts(conn)
+    total = counts[FileStatus.INDEXED] + counts[FileStatus.PENDING]
+    stored = catalog.index_model(conn)
+    if embedder is not None and stored is not None and stored != model_of(embedder, settings):
+        return schemas.Rebuild(reason="model", covered=0, total=total)
+    reason = catalog.rebuild_reason(conn)
+    if reason is None:
+        return None
+    return schemas.Rebuild(
+        reason="chunks" if reason == "chunks" else "model",
+        covered=counts[FileStatus.INDEXED],
+        total=total,
+    )
 
 
 class SearchService:
@@ -153,7 +180,9 @@ class SearchService:
         )
         if factory.needs_model(settings.search) and self._embedder is None:
             raise ServiceError(f"{mode} search needs the model, and this service runs without it.")
-        searcher = factory.open_search(self._db(), settings, self._embedder)
+        # Not strict: an index of another model leaves meaning search out until the worker has
+        # saved the new model's vectors, instead of failing every search.
+        searcher = factory.open_search(self._db(), settings, self._embedder, strict=False)
         self._searchers[mode] = (searcher, stamp)
         return searcher
 
@@ -276,7 +305,27 @@ class SearchService:
             model=model.name if model is not None else None,
             search_mode=self._settings.search.mode,
             db_path=str(self._settings.storage.db_path.resolve()),
+            rebuild=self.rebuild(),
         )
+
+    def rebuild(self) -> schemas.Rebuild | None:
+        """How far embedding every file again has come, while it goes on (:func:`rebuild_of`);
+        ``None`` otherwise, or with no index."""
+        if self._conn is None and not self._settings.storage.db_path.exists():
+            return None
+        return rebuild_of(self._db(), self._settings, self._embedder)
+
+    def needs_rebuild(self) -> bool:
+        """Whether every file must be embedded again (or such a run was cut short). For another
+        thread than the service's: it opens a connection of its own."""
+        path = self._settings.storage.db_path
+        if not path.exists():
+            return False
+        conn = connect(path, hebrew_prefixes=self._settings.search.hebrew_prefixes)
+        try:
+            return rebuild_of(conn, self._settings, self._embedder) is not None
+        finally:
+            conn.close()
 
     def _db(self) -> sqlite3.Connection:
         """The database, opened on first use (in the thread that serves requests)."""

@@ -17,13 +17,17 @@ from deepsearch.models.embedder import Passage, Vectors, normalize
 from deepsearch.models.registry import ModelSpec
 
 _WORD = re.compile(r"\w+")
+DEFAULT_NAME = "fake-embedder"
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 
 
 class FakeEmbedder:
-    def __init__(self, dims: int = 64, max_tokens: int = 512) -> None:
+    def __init__(self, dims: int = 64, max_tokens: int = 512, *, name: str = DEFAULT_NAME) -> None:
+        """``name``: another name makes another model, with other vectors of the same size (to
+        test a model change)."""
+        self._salt = b"" if name == DEFAULT_NAME else name.encode("utf-8") + b"\0"
         self._spec = ModelSpec(
-            name="fake-embedder",
+            name=name,
             revision="0" * 40,
             dims=dims,
             max_tokens=max_tokens,
@@ -62,6 +66,6 @@ class FakeEmbedder:
 
     def _bucket(self, word: str) -> tuple[int, float]:
         """A stable position and sign for a word; the sign keeps unrelated words from piling up."""
-        digest = hashlib.blake2b(word.encode("utf-8"), digest_size=8).digest()
+        digest = hashlib.blake2b(self._salt + word.encode("utf-8"), digest_size=8).digest()
         number = int.from_bytes(digest, "little")
         return number % self.dims, 1.0 if (number >> 63) & 1 else -1.0

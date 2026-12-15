@@ -191,6 +191,11 @@ def get_meta(conn: sqlite3.Connection, key: str) -> str | None:
     return None if row is None else str(row[0])
 
 
+def delete_meta(conn: sqlite3.Connection, key: str) -> None:
+    """Remove ``key`` from ``meta``, if it is there."""
+    conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+
+
 def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
     """Store ``value`` under ``key`` in ``meta``, replacing any previous value."""
     conn.execute(

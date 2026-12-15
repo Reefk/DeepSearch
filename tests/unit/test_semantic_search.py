@@ -306,6 +306,40 @@ def test_open_refuses_an_index_made_with_another_model(
         SemanticSearch.open(indexed, FakeEmbedder(128), settings)
 
 
+def test_open_not_strict_waits_for_vectors_of_the_configured_model(
+    indexed: sqlite3.Connection, settings: Settings
+) -> None:
+    other = FakeEmbedder(256, name="another-model")  # same size, other vectors
+
+    search = SemanticSearch.open(indexed, other, settings, strict=False)
+
+    assert search.waiting_for_model
+    assert search.search("tomato basil garlic") == []
+
+
+def test_open_not_strict_without_the_index_file_finds_nothing_until_it_is_saved(
+    indexed: sqlite3.Connection, settings: Settings
+) -> None:
+    settings.storage.vectors_path.unlink()
+
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings, strict=False)
+
+    assert search.search("tomato basil garlic") == []
+
+
+def test_a_model_changed_by_another_run_is_never_searched(
+    indexed: sqlite3.Connection, settings: Settings, tmp_path: Path
+) -> None:
+    search = SemanticSearch.open(indexed, FakeEmbedder(256), settings)
+    assert search.search("tomato basil garlic")
+    other = FakeEmbedder(256, name="another-model")
+
+    index_folders([tmp_path / "מסמכים"], conn=indexed, embedder=other, settings=settings)
+
+    assert search.search("tomato basil garlic") == []  # the new vectors aren't this model's
+    assert search.waiting_for_model
+
+
 def test_open_before_anything_is_indexed_finds_nothing(
     conn: sqlite3.Connection, settings: Settings
 ) -> None:

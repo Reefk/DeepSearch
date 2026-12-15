@@ -54,19 +54,24 @@ def vector_index_kind(searcher: Searcher) -> str:
 
 
 def open_search(
-    conn: sqlite3.Connection, settings: Settings, embedder: Embedder | None
+    conn: sqlite3.Connection,
+    settings: Settings,
+    embedder: Embedder | None,
+    *,
+    strict: bool = True,
 ) -> Searcher:
     """The search ``settings.search`` asks for. ``embedder`` may be None only for keyword search.
 
     Raises ``SearchError`` like :meth:`SemanticSearch.open` when the index can't be searched by
-    meaning.
+    meaning; with ``strict=False`` the meaning part finds nothing instead, until vectors of the
+    configured model are saved (the app's service, ADR-023 step 9).
     """
     search = settings.search
     searchers: dict[str, Searcher] = {}
     if search.mode != "lexical":
         if embedder is None:
             raise ValueError(f"{search.mode} search needs the embedding model")
-        searchers[MEANING] = SemanticSearch.open(conn, embedder, settings)
+        searchers[MEANING] = SemanticSearch.open(conn, embedder, settings, strict=strict)
         if search.mode == "semantic":
             return searchers[MEANING]
     searchers[WORDS] = LexicalSearch(conn)

@@ -872,6 +872,52 @@ def test_new_chunk_sizes_mean_chunking_everything_again(
     assert_in_step(conn, settings)
 
 
+def test_a_first_index_is_not_a_rebuild(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+
+    assert catalog.rebuild_reason(conn) is None
+
+
+def test_a_new_model_marks_a_rebuild_until_every_file_has_new_vectors(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    stopping = RecordingEmbedder(revision="another")
+
+    with pytest.raises(IndexingStopped):
+        index_folders(
+            [root], conn=conn, embedder=stopping, settings=settings, should_stop=lambda: True
+        )
+    assert catalog.rebuild_reason(conn) == "model"  # stopped: files still wait for vectors
+
+    run(root, conn, settings, RecordingEmbedder(revision="another"))
+
+    assert catalog.rebuild_reason(conn) is None
+    assert catalog.status_counts(conn)[catalog.FileStatus.PENDING] == 0
+
+
+def test_new_chunk_sizes_mark_a_rebuild_for_the_settings(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    larger = settings.model_copy(
+        update={"chunking": ChunkingSettings(max_tokens=200, overlap_tokens=20)}
+    )
+
+    with pytest.raises(IndexingStopped):
+        index_folders(
+            [root],
+            conn=conn,
+            embedder=RecordingEmbedder(),
+            settings=larger,
+            should_stop=lambda: True,
+        )
+
+    assert catalog.rebuild_reason(conn) == "chunks"
+
+
 def pretend_online_only(monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     """The scanner sees these names as OneDrive online-only, on any OS. (On Windows, the attribute
     itself is tested in test_scanner.py.)"""

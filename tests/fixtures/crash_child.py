@@ -12,6 +12,8 @@ at one of these moments, ``die_at``:
 * ``after_merge``: the whole index in place, its changes file not yet deleted.
 
 Without ``die_at`` it runs to the end; the random-kill test kills it from outside instead.
+``model`` names the fake model (another name: another model of the same vector size, to kill a run
+that embeds every file again after a model change).
 ``slow_ms`` makes each embedding batch take that long, so a run lasts long enough to be killed
 in the middle.
 
@@ -32,7 +34,7 @@ from typing import Any
 from deepsearch.core.config import ChunkingSettings, Settings, StorageSettings, VectorIndexSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Passage, Vectors
-from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.fake import DEFAULT_NAME, FakeEmbedder
 from deepsearch.store import delta, vectors
 from deepsearch.store.db import connect
 
@@ -58,8 +60,8 @@ def settings_for(data: Path, merge_percent: float = 1000, save_every: float = 10
 class SlowEmbedder(FakeEmbedder):
     """The fake model, taking ``seconds`` per batch of passages."""
 
-    def __init__(self, seconds: float) -> None:
-        super().__init__(DIMS)
+    def __init__(self, seconds: float, name: str = DEFAULT_NAME) -> None:
+        super().__init__(DIMS, name=name)
         self._seconds = seconds
 
     def embed_documents(self, passages: Sequence[Passage]) -> Vectors:
@@ -131,7 +133,8 @@ def main() -> int:
     after = int(spec.get("after", 1))
     arm(die_at)
     slow = float(spec.get("slow_ms", 0)) / 1000
-    embedder = SlowEmbedder(slow) if slow else FakeEmbedder(DIMS)
+    model = str(spec.get("model", DEFAULT_NAME))
+    embedder = SlowEmbedder(slow, model) if slow else FakeEmbedder(DIMS, name=model)
     conn = connect(settings.storage.db_path)
     try:
         index_folders(

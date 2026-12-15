@@ -29,7 +29,7 @@ import numpy.typing as npt
 
 from deepsearch.store import chunk_text, keywords, name_index
 from deepsearch.store.chunk_text import ChunkTextStore
-from deepsearch.store.db import StoreError, get_meta, transaction
+from deepsearch.store.db import StoreError, delete_meta, get_meta, transaction
 
 ChunkIds = npt.NDArray[np.int64]
 
@@ -157,6 +157,26 @@ class IndexModel:
     def as_meta(self) -> dict[str, str]:
         values = (self.name, self.revision, str(self.dims), self.engine)
         return dict(zip(_MODEL_KEYS, values, strict=True))
+
+
+REBUILD_KEY = "vectors_rebuild"
+"""``meta`` key set while every file is embedded again because the model (``model``) or the chunk
+sizes (``chunks``) changed; removed once no file waits for a vector (ADR-023 step 9)."""
+
+
+def rebuild_reason(conn: sqlite3.Connection) -> str | None:
+    """``model`` or ``chunks`` while every file is embedded again after that change, else
+    ``None``."""
+    return get_meta(conn, REBUILD_KEY)
+
+
+def end_rebuild(conn: sqlite3.Connection) -> bool:
+    """Forget the rebuild once no file waits for a vector. Returns whether it ended now."""
+    if get_meta(conn, REBUILD_KEY) is None or status_counts(conn)[FileStatus.PENDING]:
+        return False
+    with transaction(conn):
+        delete_meta(conn, REBUILD_KEY)
+    return True
 
 
 def index_model(conn: sqlite3.Connection) -> IndexModel | None:

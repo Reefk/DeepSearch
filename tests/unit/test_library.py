@@ -4,6 +4,7 @@ The indexer is a small fake that records calls: Library only starts, stops and a
 runs. The service and the config file are real.
 """
 
+import threading
 import time
 from pathlib import Path
 from typing import cast
@@ -15,6 +16,9 @@ from deepsearch.api.indexer import Indexer
 from deepsearch.api.library import FolderError, Library, parse_folder
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import IndexSettings, Settings, StorageSettings
+from deepsearch.ingest.pipeline import index_folders
+from deepsearch.models.fake import FakeEmbedder
+from deepsearch.store.db import connect
 
 
 class FakeIndexer:
@@ -386,6 +390,63 @@ def test_a_check_starts_a_run_that_queues_nothing_behind_another(setup: Setup) -
 
     assert setup.library.check() is True
     assert setup.indexer.agains == [False]
+
+
+def indexed_with(setup: Setup, root: Path, embedder: FakeEmbedder) -> None:
+    (root / "notes.txt").write_text("Soup with basil and garlic.", encoding="utf-8")
+    conn = connect(setup.settings.storage.db_path)
+    try:
+        index_folders([root], conn=conn, embedder=embedder, settings=setup.settings)
+    finally:
+        conn.close()
+
+
+def with_model(setup: Setup, embedder: FakeEmbedder) -> None:
+    """The app started with ``embedder`` as its model."""
+    setup.service = SearchService(setup.service.settings, embedder)
+    setup.library = Library(setup.service, cast(Indexer, setup.indexer), setup.config)
+
+
+def test_a_new_model_starts_embedding_again_at_once(setup: Setup) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+    indexed_with(setup, root, FakeEmbedder())
+    with_model(setup, FakeEmbedder(name="another-model"))
+
+    setup.library.keep_up_to_date(first_check_after=3600)  # long before the first check
+
+    assert setup.indexer.agains == [False]
+    setup.library.stop()
+
+
+def test_the_start_up_look_leaves_the_service_usable_from_its_own_thread(setup: Setup) -> None:
+    # SQLite connections belong to the thread that opened them; the service answers requests on
+    # the server's thread, the start-up look runs on another.
+    root = setup.folder("a")
+    with_roots(setup, root)
+    indexed_with(setup, root, FakeEmbedder())
+    with_model(setup, FakeEmbedder(name="another-model"))
+    setup.library.keep_up_to_date(first_check_after=3600)
+    answers: list[object] = []
+
+    server = threading.Thread(target=lambda: answers.append(setup.service.status().rebuild))
+    server.start()
+    server.join(10)
+
+    assert answers and answers[0] is not None
+    setup.library.stop()
+
+
+def test_the_same_model_waits_for_the_first_check(setup: Setup) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+    indexed_with(setup, root, FakeEmbedder())
+    with_model(setup, FakeEmbedder())
+
+    setup.library.keep_up_to_date(first_check_after=3600)
+
+    assert setup.indexer.starts == 0
+    setup.library.stop()
 
 
 def test_the_checks_start_and_stop_with_the_library(setup: Setup) -> None:

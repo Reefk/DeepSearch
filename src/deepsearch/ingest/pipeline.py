@@ -4,9 +4,12 @@ One run of :func:`index_folders` (ADR-023):
 
 1. **Settings check.** The model (name, version, vector size) and the chunk sizes are stored in
    ``meta``. If the model changed, every file is embedded again from its stored chunks (old and
-   new vectors can't be compared); if the chunk sizes changed, every file is also read again. A new
-   cap on chunks per file or on stored text per file sends back only the files it affects, to be
-   read again.
+   new vectors can't be compared); if the chunk sizes changed, every file is also read again. The
+   old vector files are deleted before the new settings are recorded, so search never pairs old
+   vectors with the new model, and ``meta`` marks the rebuild until no file waits for a vector
+   (``catalog.REBUILD_KEY``): meaning search covers the files embedded so far, as on a first
+   install (ADR-023 step 9). A new cap on chunks per file or on stored text per file sends back
+   only the files it affects, to be read again.
 2. **Repair** (ADR-003). The saved vector index is compared with the database. Vectors whose chunk
    the database no longer knows (left over from a crash) are removed. Indexed files whose vectors
    are missing (the index file was lost or damaged) go back to ``pending``: their stored chunks are
@@ -364,6 +367,8 @@ class _Run:
             self._save()
             raise
         self._save()
+        if catalog.end_rebuild(self._conn):
+            log.info("Every file has vectors of the new settings again")
         self.report.waiting = jobs.count(self._conn)
         log.info(
             "Indexing done: %d files found, %d read, %d embedded (%d chunks), %d copies, "
@@ -403,8 +408,10 @@ class _Run:
         stored = {key: get_meta(self._conn, key) for key in wanted}
         if stored["embed_model"] is not None and stored["embed_engine"] is None:
             stored["embed_engine"] = LEGACY_ENGINE  # made before the engine was recorded
+        rebuild: str | None = None  # "model" or "chunks": what the stored vectors no longer fit
         if any(value is not None for value in stored.values()) and stored != wanted:
             changed = [key for key in wanted if stored[key] != wanted[key]]
+            rebuild = "chunks" if all(key in CHUNK_KEYS for key in changed) else "model"
             self._fresh_reason = f"the model or chunk settings changed ({', '.join(changed)})"
             self._read_all = any(key in CHUNK_KEYS for key in changed)
             log.warning("Every file will be embedded again: %s", self._fresh_reason)
@@ -416,6 +423,8 @@ class _Run:
             with transaction(self._conn):
                 for key, value in wanted.items():
                     set_meta(self._conn, key, value)
+                if rebuild is not None:
+                    set_meta(self._conn, catalog.REBUILD_KEY, rebuild)
         if self._fresh_reason is None:
             try:
                 index = load_index(self._path, dims=dims, settings=self._settings.vector_index)

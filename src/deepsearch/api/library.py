@@ -130,8 +130,12 @@ class Library:
 
     def keep_up_to_date(self, first_check_after: float = START_DELAY) -> None:
         """Keep the index up to date while the app runs (ADR-023): check the folders shortly
-        after it starts and every few hours, and watch them for changes (settings)."""
+        after it starts and every few hours, and watch them for changes (settings).
+
+        If the files must be embedded again (the model changed, or such a run was cut short),
+        that run starts at once, even with the start-up check turned off (step 9)."""
         if self._checks is None:
+            self._start_rebuild()
             self._checks = Checks(
                 self.check, lambda: self._service.settings.index, first_after=first_check_after
             )
@@ -139,6 +143,16 @@ class Library:
         if self._watcher is None and self._service.settings.index.watch:
             self._watcher = Watcher(lambda: self._service.settings, self.changed, self._check_all)
             self._watcher.start()
+
+    def _start_rebuild(self) -> None:
+        try:
+            needed = self._service.needs_rebuild()  # not the service's connection: another thread
+        except (StoreError, sqlite3.Error) as exc:
+            log.warning("Couldn't tell whether the index needs new vectors: %s", exc)
+            return
+        if needed and self.roots:
+            log.info("Every file needs new vectors: embedding them again now")
+            self._indexer.start(again=False)
 
     def changed(self, changes: Sequence[Change]) -> None:
         """Files the watcher saw change: queued first in line, and a run of the queued files

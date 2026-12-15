@@ -92,6 +92,16 @@ class Indexing(_Model):
     """After a run: what it did, or why it failed."""
 
 
+class Rebuild(_Model):
+    """Every file is embedded again because the model (``model``) or the chunk sizes
+    (``chunks``) changed. Meaning search covers ``covered`` of ``total`` files so far; keyword and
+    name search cover them all (ADR-023 step 9)."""
+
+    reason: Literal["model", "chunks"]
+    covered: int
+    total: int
+
+
 class Status(_Model):
     version: str
     files: dict[str, int]
@@ -104,6 +114,8 @@ class Status(_Model):
     """The index this service searches, so a client can check it's the one it means."""
     indexing: Indexing | None = None
     """The background run, when the service can index (``deepsearch app`` and ``serve``)."""
+    rebuild: Rebuild | None = None
+    """Set while every file is embedded again after a model or chunk size change."""
 
 
 class Folders(_Model):

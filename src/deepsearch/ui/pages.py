@@ -249,11 +249,19 @@ def ui_router(
                 query=query, top=RESULTS_SHOWN + len(by_name), types=list(types)
             )
             answer = service.search(request)
+            rebuild = service.rebuild()
         except (ServiceError, SearchError, StoreError) as exc:
             return message(str(exc), "error")
         shown = [r for r in answer.results if r.file_id not in by_name][:RESULTS_SHOWN]
         named = bool(by_name)  # files above, under "Names": the list below leaves them out
-        return render("_results.html", results=shown, took=answer.took_ms, query=query, named=named)
+        return render(
+            "_results.html",
+            results=shown,
+            took=answer.took_ms,
+            query=query,
+            named=named,
+            rebuild=rebuild,
+        )
 
     @router.get("/ui/preview/{file_id}")
     async def preview(file_id: int, chunk: int | None = None, q: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

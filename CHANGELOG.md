@@ -49,8 +49,16 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   They are back as soon as the drive is.
 - Settings shows an indexing run of another process (a worker left to finish, or `deepsearch
   index`) with the files left, and its Stop button stops that run too.
+- **Changing the model no longer breaks search:** the app starts embedding every file again as
+  soon as it opens, and search keeps working the whole time. Words and file names find every
+  file; meaning search covers the files done so far, and the search page says how many
+  ("meaning search covers 120 of 900 files"). Vectors of the old and the new model are never
+  searched together. `/api/status` has the same numbers (`rebuild`).
 
 ### Fixed
+- After the model changed in `config.yaml`, every search in the app failed (keyword search too)
+  until the next indexing run had recorded the new model: seconds with the start-up check, for
+  good with the check turned off.
 - A crash or a kill while the whole vector index was being written left a temporary file as big
   as the index, which stayed for good; the next indexing run now deletes it. Found by the new kill
   tests, which kill indexing at every risky moment and check that the next run leaves the index

@@ -186,6 +186,34 @@ the first chunk's vector carries.
 - Tested with the recording fake model: a rename, with the watcher or after the app was closed,
   reads 0 files and embeds exactly 1 passage, whose title carries the new name.
 
+## Amendment (2026-12-15): a model change (step 9)
+
+Before: after the model changed in `config.yaml`, the app's every search failed (`SearchError`,
+keyword search too) until a run recorded the new model in `meta`; with the start-up check off,
+for good. Owner's choice (2026-12-15): meaning search covers the files embedded again as they are
+done, as on a first install (ROADMAP), not words only until the end.
+
+- **Search never fails on a model change.** The service opens search with `strict=False`: while
+  `meta` names another model, the meaning part finds nothing and fusion runs on words and names.
+  `deepsearch search` without the service and the evaluation stay strict (an error that says to
+  index again): a score computed without meaning search would mislead.
+- **Old and new vectors never meet.** The stored model is checked before every search, not only
+  when search opens, so a model changed by another process mid-way is caught too. The indexer
+  deletes the old vector files before it records the new model, so once `meta` names the
+  configured model, every vector on disk is that model's; meaning search then reads them as they
+  are saved, and only `indexed` files count.
+- **The rebuild is marked** in `meta` (`vectors_rebuild` = `model` or `chunks`), in the same
+  transaction as the new settings, and removed at the end of the run that leaves no file waiting
+  for a vector. A run stopped or killed mid-way keeps it. `/api/status` and the search page show
+  "meaning search covers X of Y files" (indexed of indexed + pending).
+- **The app starts the rebuild at once** when it opens and the model changed or a rebuild was cut
+  short, also with `index.check_on_start` off; the usual check still follows.
+- Tested (`tests/integration/test_model_change.py`) with the fake model under two names (same
+  vector size, other vectors, so mixing would run and give wrong scores): right after the change
+  search answers by words and names only; mid-rebuild, meaning results are only redone files,
+  with exactly a clean new-model index's scores; at the end, results equal that clean index; a
+  run killed mid-rebuild is finished by the next, `doctor` clean.
+
 ## Amendment (2026-12-15): the vector changes file (step 7)
 
 The watcher's runs no longer rewrite the whole vector index at each save: they append the changes

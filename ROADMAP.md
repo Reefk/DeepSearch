@@ -1214,10 +1214,16 @@ deletions, the keyword-first pass, drives that come and go, and search during in
     memory priority, no new library; if the call fails, indexing goes on at normal priority) and
     fewer torch threads. Pausing the embedding during searches is added only if the measurement
     below shows a need: a batch takes seconds, so a pause would come late.
-- [ ] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
+- [x] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
   Old and new vectors are never mixed in one search.
+  Done (2026-12-15, ADR-023 step 9): before, every search in the app failed until a run recorded
+  the new model. Now the app starts the rebuild as it opens; until the new model's vectors are
+  saved, search answers by words and names, then meaning search covers the files redone so far
+  (the stored model is checked before every search). The search page and `/api/status` say
+  "meaning search covers X of Y files". Tested with two fake models of the same vector size, plus
+  a kill mid-rebuild.
 - [x] WAL and separate read and write connections, so search works during indexing.
   Done (checked 2026-12-15): the database runs in WAL mode (`store/db.py`); the worker writes from
   its own process while the app reads. `tests/integration/test_search_while_indexing.py`: every

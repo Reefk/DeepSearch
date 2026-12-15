@@ -1,4 +1,12 @@
 {% set compact = false %}
+{# While every file is embedded again (ADR-023 step 9): search works, meaning search catching up. #}
+{% if rebuild is defined and rebuild %}
+<div class="rebuild-note" role="status">
+  Updating for the new {{ "model" if rebuild.reason == "model" else "settings" }}: meaning search
+  covers {{ "{:,}".format(rebuild.covered) }} of {{ "{:,}".format(rebuild.total) }} files.
+  Words and file names find them all.
+</div>
+{% endif %}
 {% if problem is defined and problem %}
 <div class="message {{ problem_kind | default('error') }}" dir="auto">{{ problem }}</div>
 {% elif results is none %}

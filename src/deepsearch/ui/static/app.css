@@ -198,6 +198,10 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .preview > .empty { margin: auto; text-align: center; font-family: var(--serif); font-size: 15px; }
 .message { margin: 8px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
 .message.error { color: var(--error); background: var(--error-soft); }
+.rebuild-note {
+  margin: 8px 10px 0; padding: 6px 10px; font-size: 12px; color: var(--muted);
+  border: 1px dashed var(--line); border-radius: 10px;
+}
 
 /* While a request runs, its section fades a little (HTMX adds .htmx-request). */
 .results.htmx-request, .names.htmx-request { opacity: 0.6; transition: opacity 120ms 150ms; }

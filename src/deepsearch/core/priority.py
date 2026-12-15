@@ -45,6 +45,8 @@ def lower_priority(
 
 
 def _windows_below_normal() -> bool:
+    if sys.platform != "win32":  # also tells the type checker ctypes.WinDLL exists below
+        return False
     import ctypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

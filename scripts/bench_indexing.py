@@ -39,6 +39,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -343,7 +344,14 @@ class Service:
     def search(self, query: str) -> tuple[float, int]:
         """Milliseconds, and how many files came back."""
         started = time.perf_counter()
-        answer = self.call("POST", "/api/search", {"query": query, "top": 10})
+        try:
+            answer = self.call("POST", "/api/search", {"query": query, "top": 10})
+        except urllib.error.HTTPError as exc:
+            if exc.code != 409:
+                raise
+            # "Nothing indexed yet": the first seconds, while the worker process starts and
+            # before it makes the database (ADR-023). An answer with no results.
+            return (time.perf_counter() - started) * 1000, 0
         elapsed = (time.perf_counter() - started) * 1000
         assert isinstance(answer, dict)
         return elapsed, len(answer.get("results") or [])

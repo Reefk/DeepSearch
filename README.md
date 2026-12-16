@@ -2,23 +2,49 @@
 
 [![CI](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml)
 
-Local, bilingual (Hebrew + English) file search by **content and meaning**. It runs on your own
-computer, with no cloud and no paid APIs.
+## One search box for all your files: documents, pictures and code
 
-![DeepSearch search page: the query "budget" shows two files that match by name, then the best matches by meaning and by words, each with its folder and a snippet with the word marked. The preview pane on the right shows the passage of the selected PDF.](docs/images/search-light.png)
+DeepSearch is a local search engine for **everything on your computer**. You type what you
+remember, in Hebrew or English, and it finds the file, whatever kind of file it is:
 
-*The search page today, on the synthetic test corpus. File-name matches come first, then the
-best matches by meaning and by words. The preview shows the passage.*
+- 📄 **Documents**, by what they say. A contract, a lecture summary, an invoice, a recipe or a
+  manual (Word, PDF, text, Markdown), found by meaning, by exact words and codes, or by name, even
+  when you don't remember a single word in it.
+- 🖼️ **Pictures**, by what they show. "A dog running on the beach" finds the photo even when the
+  file is called `IMG_2034.jpg`, and text inside scans and screenshots becomes searchable.
+- 💻 **Code**: scripts, notebooks and whole projects, found by file name and folder, with a
+  Code filter to show only them.
+- 🌍 **Across languages**. A Hebrew question finds an English file, and the other way round.
 
-> 🚧 **Early development.** [v0.5.0](CHANGELOG.md) (Phase 5) searches documents (TXT, Markdown,
-> Word, PDF) offline, in English and Hebrew, by meaning, by exact words and by file name, from the
-> desktop window shown here (Ctrl+Shift+Space or a Desktop icon), and measures its own quality. A
-> question in one language can find a file in the other. Next: keeping the index up to date by
-> itself (Phase 6). See [what works today](#feature-status) and [ROADMAP.md](ROADMAP.md).
+All of it comes back in **one result list**, best first, with a preview that shows *why* each file
+matched. It runs on your own PC, with no cloud, no account and no paid APIs: your files never leave
+the computer.
 
-**Contents:** [What it does](#what-it-does-today) · [How it works](#how-it-works) ·
-[Quick start](#quick-start) · [Measured](#measured-results) · [Roadmap](#roadmap-and-final-goal) ·
-[Privacy](#privacy-and-security) · [Development](#development) · [Credits](#credits)
+![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a chart image and a PDF by name, then the best matches by meaning and by words: a project README, a Word file and a Hebrew budget file. The preview on the right shows the passage of the selected PDF with the word marked.](docs/images/search-light.png)
+
+*One query, every kind of file: "budget" finds a spreadsheet, code, a chart image and a PDF by
+name, then documents by meaning and by words, in English and Hebrew. (A demo index of made-up
+files.)*
+
+### Where it is today
+DeepSearch is built in phases, and each one is measured before it becomes the default
+([ROADMAP.md](ROADMAP.md)).
+
+| Kind of file | Works today | Coming |
+|---|---|---|
+| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English | a reranker (Phase 8) |
+| 🖼️ Pictures | ✅ by name and folder, with an Images filter | by what they show (Phase 10); text in scans and screenshots (OCR, Phase 12) |
+| 💻 Code | ✅ by name and folder, with a Code filter | — |
+| 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
+
+> 🚧 **Early development.** [v0.5.0](CHANGELOG.md) is out (Hebrew and cross-language search).
+> On `main`, Phase 6 keeps the index up to date by itself: a file you save is searchable again in
+> a few seconds. See [what works today](#feature-status).
+
+**Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
+[Roadmap](#roadmap-and-final-goal) · [Privacy](#privacy-and-security) ·
+[Development](#development) · [Credits](#credits)
 
 ## Why DeepSearch
 Most file search finds a file only if you remember its exact name or the exact words inside it.
@@ -38,8 +64,8 @@ a local search by meaning, fast, and not only by the exact name.
 ## Goals
 - **Hybrid search**: semantic (embeddings) + lexical (BM25), in English, in Hebrew and across the
   two languages.
-- **Image search by content** (planned, Phase 10): a text query like "a dog running in a field"
-  finds matching photos.
+- **Every kind of file in one list**: documents by content, photos by what they show (planned,
+  Phase 10), code and everything else by name.
 - **Measured**: every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation
   table.
 - **Private by design**: everything runs locally; no paid APIs; your files never leave your
@@ -50,8 +76,9 @@ a local search by meaning, fast, and not only by the exact name.
   even though the file never says "washer".
 - **Finds exact words and codes.** `INV-2024-11` finds the invoice with that number (BM25
   keyword search).
-- **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, zips and
-  other files without text are found by name too.
+- **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
+  spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
+  type filter shows only Images, Code, PDFs and more.
 - **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
   marked, and which searches found it (`meaning`, `words` or both).
 - **Searches in Hebrew** (v0.5.0). "בית" also finds "ובבית", with or without niqqud;
@@ -60,14 +87,22 @@ a local search by meaning, fast, and not only by the exact name.
 - **Search page and desktop app.** Names appear as you type and the best matches follow. A
   preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
-- **Keeps the index small and up to date.** A new `index` run only reads new, changed and deleted
-  files. Copies of a file are stored once, and chunk text is compressed.
+- **Keeps the index up to date by itself** (on `main`, Phase 6). The app watches your folders: a
+  file you save, add, rename or delete is searchable again in a few seconds. Indexing runs in its
+  own process, so search stays quick. Copies of a file are stored once, and chunk text is
+  compressed.
 
-| Light theme: a code and a file name | Dark theme: search by meaning | File-type filter (PDFs only) |
+| Pictures (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
 |---|---|---|
-| ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-code.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first.](docs/images/search-dark.png) | ![The query "neural network training" with the PDF filter on: lecture PDFs, with the selected lecture's passage in the preview.](docs/images/search-filter.png) |
+| ![The query "kitchen renovation" with the Images filter on: two kitchen photos, before and after, found by name.](docs/images/search-images.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with its Hebrew text marked in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
+
+| Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
+|---|---|
+| ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
 The page has a warm cream design, with a matching dark theme that follows the system setting.
+Screenshots come from a demo index of made-up files (the test corpus, plus made-up photos and a
+small made-up code project).
 
 ### Feature status
 | Feature | Status |
@@ -76,18 +111,20 @@ The page has a warm cream design, with a matching dark theme that follows the sy
 | Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
 | Hebrew: keyword search, backwards PDFs, right-to-left display | ✅ done (v0.5.0) |
 | Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, improved in Phase 7 |
-| Keeping the index up to date | 🚧 partial: when you run an update; by itself in Phase 6 |
+| Photos, code and other files by name and folder, with a type filter | ✅ done (v0.3.0, filter v0.4.0) |
+| Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | 🚧 on `main`, released with v0.6.0 (Phase 6) |
 | "No results found" when nothing matches | ⬜ planned (Phase 7) |
 | An installer that needs no Python | ⬜ planned (Phase 9) |
-| Photos by what they show; text inside scans | ⬜ planned (Phases 10 and 12); photos are found by name today |
+| Photos by what they show, in the same result list | ⬜ planned (Phase 10) |
+| Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
 
 ## How it works
 
 ```mermaid
 flowchart TB
-    files[("Your folders<br>TXT · MD · DOCX · PDF")]
+    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF<br>photos, code, anything else: by name")]
 
-    subgraph indexing["1 · Indexing (deepsearch index)"]
+    subgraph indexing["1 · Indexing (folder watcher + background worker, or deepsearch index)"]
         direction LR
         scan["Scan<br>ingest/scanner.py"] --> extract["Extract text<br>ingest/extract/"]
         extract --> chunk["Chunk ~400 tokens<br>text/chunker.py"]
@@ -198,6 +235,12 @@ runs in the background while you keep searching. On a first run the settings ope
 so `deepsearch app` is all it takes to start: no `deepsearch index` needed.
 
 **Indexing.**
+- The app watches your folders: a file you save, add, rename or delete is searchable again in a
+  few seconds, and a check at start-up finds what changed while it was closed. A renamed or moved
+  file keeps its stored text and vectors. Files on an unplugged drive stay in the results, marked
+  "Drive not connected".
+- Indexing runs in its own background process at low priority, so search keeps working; your
+  Documents and Desktop are indexed first.
 - `index` again picks up only new, changed and deleted files. Files OneDrive made online-only
   stay searchable, and nothing is downloaded.
 - The index and your `config.yaml` live in a per-user folder (`%LOCALAPPDATA%\DeepSearch` on
@@ -296,14 +339,14 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"]
     end
     subgraph now["🚧 In progress"]
-        P5["5 · Hebrew +<br>cross-lingual"]
+        P6["6 · Incremental indexing<br>+ reliability"]
     end
     subgraph next["⬜ Next"]
         direction TB
-        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
+        P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
     end
     subgraph later["⬜ Later"]
         direction TB
@@ -330,15 +373,10 @@ flowchart LR
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
 | 14 | Polish & release | demo, performance, v1.0 | ⬜ |
 
-**Where it is going.** The final product is one search box for all your files: a question in
-Hebrew or English finds documents in either language, and photos by what they show. Each step is
-measured before it becomes the default.
-
-![Concept, not a working feature: a Hebrew query for a rental contract finds a Hebrew PDF by name, an English lease summary by meaning, a Hebrew meeting summary with marked words, and a photo. A striped banner reads "CONCEPT — planned for Phase 5+ (not working yet)".](docs/images/concept-phase5.png)
-
-*⚠️ **Concept image, not a screenshot:** a mock page made from the real page's styles before Phase 5
-began, with invented names and text. A Hebrew query that finds Hebrew and English files already
-works on `main`; finding a photo by what it shows is planned for Phase 10.*
+**Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):
+a question in Hebrew or English finds documents in either language, photos by what they show, and
+code and everything else by name, all in one result list. Each step is measured before it becomes
+the default.
 
 ## Privacy and security
 - **Local only.** No cloud and no paid APIs. The model is downloaded once; after that,
@@ -355,7 +393,8 @@ works on `main`; finding a photo by what it shows is planned for Phase 10.*
 
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
-FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) · pytest ·
+FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) ·
+watchdog (folder watcher) · pytest ·
 Playwright (UI tests) · GitHub Actions (Ubuntu + Windows)
 
 ## Development
@@ -391,7 +430,8 @@ Some plans also borrow ideas from [Kensaku](https://github.com/yjid/kensaku) (MI
 exact search against HNSW at desktop scale, never indexing files that hold secrets, a fast
 file-name tier, and look-alike matching for OCR errors. No Kensaku code is used.
 
-Screenshots use the synthetic test corpus in `tests/fixtures/corpus/` (made-up content).
+Screenshots use the synthetic test corpus in `tests/fixtures/corpus/` plus made-up photos and a
+made-up code project (all invented content).
 
 ## License
 [MIT](LICENSE). Third-party dependencies and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

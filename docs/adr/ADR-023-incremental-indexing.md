@@ -220,3 +220,22 @@ The watcher's runs no longer rewrite the whole vector index at each save: they a
 to a small file beside it, and the whole file is written only when the changes pass 5% of it or
 are a day old (owner's choice). Design, crash handling and the measured daily writes (72x less at
 1 GB of text) are in ADR-003, amendment of 2026-12-15.
+
+## Amendment (2026-12-16): the user's folders first; merges at the end of a run
+
+**Order** (owner approved, 2026-12-16; ROADMAP "Initial indexing"). The queue had two levels for
+the check scan, files changed in the last 30 days and the rest. A third level sits between them:
+files in the user's **Documents** and **Desktop** (`ingest/user_folders.py`). On Windows the
+folders are asked of the system (`SHGetKnownFolderPath`, through `desktop/shelllink.py`), because
+OneDrive often moves them; elsewhere `~/Documents` and `~/Desktop`. Pictures waits for image search
+(Phase 10). The **embedding pass now follows the same order** (it was smallest first only), so a
+recent or own file gets its vector early too. Schema version 9 renumbers queued jobs ("the rest"
+2 → 3), so a job queued before the upgrade keeps its place.
+
+**Merges at the end of a run.** The merge rule (5% of the index, or a day) was checked before each
+append. A run could end with its changes far past 5% (37% seen in a benchmark folder after the
+first indexing), and the next save, often a one-line edit, paid for the whole rewrite: the
+benchmark measured 2.8 MB written for one edited 0.3 KB file, the same before and after step 7.
+Now the run's last save merges when its own changes made a merge due. Merges don't become more
+frequent; they move to the run that caused them. A stopped run (Quit) still only appends, so
+stopping stays quick.

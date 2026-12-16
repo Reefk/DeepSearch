@@ -1799,6 +1799,7 @@ def test_the_first_run_writes_the_whole_index_and_no_changes_file(
 def test_a_later_run_appends_its_changes_and_leaves_the_index_file_alone(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
+    settings = merging(settings)
     run(root, conn, settings)
     index_file = settings.storage.vectors_path.read_bytes()
     write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
@@ -1818,7 +1819,7 @@ def test_the_whole_index_is_written_once_the_changes_pass_their_share(
 ) -> None:
     run(root, conn, settings)
     write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
-    run(root, conn, settings)
+    run(root, conn, merging(settings))
     assert changes_file(settings).exists()
     write(root / "notes.txt", "A new line about apricot jam.")
 
@@ -1826,6 +1827,25 @@ def test_the_whole_index_is_written_once_the_changes_pass_their_share(
 
     assert (report.saves, report.merges) == (1, 1)
     assert not changes_file(settings).exists()
+    assert best_file(conn, settings, "red lentils with cumin and onion") == "tomato_soup.md"
+    assert_in_step(conn, settings)
+
+
+def test_a_run_whose_changes_pass_their_share_merges_them_before_it_ends(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """The run that made the changes writes the whole index, not the next save: that is often
+    one small edit, which would pay for it (2.8 MB written for a one-line edit, 2026-12-16)."""
+    run(root, conn, settings)
+    index_file = settings.storage.vectors_path.read_bytes()
+    # One file is far more than the default 5% of this tiny index.
+    write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
+
+    report = run(root, conn, settings)
+
+    assert (report.saves, report.merges) == (1, 1)
+    assert not changes_file(settings).exists()
+    assert settings.storage.vectors_path.read_bytes() != index_file
     assert best_file(conn, settings, "red lentils with cumin and onion") == "tomato_soup.md"
     assert_in_step(conn, settings)
 
@@ -1874,7 +1894,7 @@ def test_a_changes_file_that_cant_be_read_is_dropped_and_its_files_embedded_agai
 ) -> None:
     run(root, conn, settings)
     write(root / "home" / "tomato_soup.md", "# Lentil stew\n\nRed lentils with cumin and onion.")
-    run(root, conn, settings)
+    run(root, conn, merging(settings))
     changes_file(settings).write_bytes(b"not a changes file at all, but long enough to look")
 
     report = run(root, conn, settings)
@@ -1890,7 +1910,7 @@ def test_a_new_model_drops_the_changes_of_the_old_one(
     """Old vectors must never be replayed on top of the new model's."""
     run(root, conn, settings)
     write(root / "notes.txt", "A new line about apricot jam.")
-    run(root, conn, settings)
+    run(root, conn, merging(settings))
     assert changes_file(settings).exists()
 
     report = run(root, conn, settings, RecordingEmbedder(revision="another"))

@@ -59,6 +59,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   likely look for are fully searchable first. The index database goes to schema 9.
 
 ### Fixed
+- A one-line edit could write the whole vector index (2.8 MB at 360 MB of files) when the run
+  before it, often the first indexing, had left its changes past the merge limit. The run that
+  passes the limit now merges before it ends.
 - After the model changed in `config.yaml`, every search in the app failed (keyword search too)
   until the next indexing run had recorded the new model: seconds with the start-up check, for
   good with the check turned off.

@@ -378,7 +378,7 @@ class _Run:
             log.warning("Stopped: saving the work done so far")
             self._save()
             raise
-        self._save()
+        self._save(last=True)
         if catalog.end_rebuild(self._conn):
             log.info("Every file has vectors of the new settings again")
         self.report.waiting = jobs.count(self._conn)
@@ -994,22 +994,25 @@ class _Run:
             self._dirty_since is not None and self._clock() - self._dirty_since >= self._save_every
         )
 
-    def _save(self) -> None:
+    def _save(self, *, last: bool = False) -> None:
         """Save the vectors if they changed, then mark the files they now hold ``indexed``.
 
         A save appends the changes to the changes file (``store/delta.py``). The whole index is
         written instead when it is new or a merge is due; the changes file is then deleted, after
-        the index is on the disk (replaying changes the index already holds changes nothing)."""
+        the index is on the disk (replaying changes the index already holds changes nothing).
+
+        ``last``: the run's last save. If its changes made a merge due, the merge is done now, by
+        the run that made the changes, and not at the next save, which is often one small edit
+        that would pay for it (measured: 2.8 MB written for a one-line edit, 2026-12-16)."""
         if self._dirty_since is not None:
             with self._timed("vector_save"):
                 if self._merge_next or not self._path.exists() or self._merge_due():
-                    self._index.save(self._path)
-                    delta.discard(self._delta)
-                    self._merge_next = False
-                    self.report.merges += 1
+                    self._merge()
                 else:
                     added, removed = sorted(self._added), sorted(self._removed)
                     delta.append(self._delta, self._index, added, removed, clock=self._wall_clock)
+                    if last and self._merge_due():
+                        self._merge()
             self._added.clear()
             self._removed.clear()
             self._dirty_since = None
@@ -1025,6 +1028,13 @@ class _Run:
 
     def _merge_due(self) -> bool:
         return delta.merge_due(self._path, self._settings.vector_index, clock=self._wall_clock)
+
+    def _merge(self) -> None:
+        """Write the whole index, then delete the changes file it now holds."""
+        self._index.save(self._path)
+        delta.discard(self._delta)
+        self._merge_next = False
+        self.report.merges += 1
 
 
 def _vector_settings(embedder: Embedder, settings: Settings) -> dict[str, str]:

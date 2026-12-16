@@ -17,7 +17,12 @@ from deepsearch.api.indexer import Indexer
 from deepsearch.api.library import Library
 from deepsearch.api.security import TOKEN_HEADER
 from deepsearch.api.service import SearchService
-from deepsearch.core.config import SearchSettings, Settings, StorageSettings
+from deepsearch.core.config import (
+    SearchSettings,
+    Settings,
+    StorageSettings,
+    VectorIndexSettings,
+)
 from deepsearch.desktop.app import BackgroundServer
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.store import delta
@@ -71,6 +76,9 @@ def running(tmp_path: Path) -> Iterator[Running]:
             vectors_path=tmp_path / "index" / "vectors.usearch",
         ),
         search=SearchSettings(mode="lexical"),
+        # The index holds one file: the next one alone is far past the default 5%, and the run
+        # that passes it merges before it ends. These tests watch the changes file instead.
+        vector_index=VectorIndexSettings(delta_merge_percent=1000),
     )
     search = SearchService(settings, FakeEmbedder(DIMS))
     indexer = Indexer(settings=lambda: search.settings, embedder=lambda: FakeEmbedder(DIMS))

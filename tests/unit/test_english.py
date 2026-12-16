@@ -23,6 +23,10 @@ N = EnglishNormalizer()
         ("3.12", ["312", "3", "12"]),
         ("v2.0.1", ["v201", "v2", "0", "1"]),
         ("a/b", ["ab", "a", "b"]),
+        # Each part between slashes is also whole: a code inside a path or link is found alone.
+        ("S4/S19-Max", ["s4s19max", "s19max", "s4", "s19", "max"]),
+        ("r/f_login1004/x", ["rflogin1004x", "flogin1004", "r", "f", "login1004", "x"]),
+        ("12/03/2024", ["12032024", "12", "03", "2024"]),  # one piece per part: nothing new
         ("snake_case", ["snakecase", "snake", "case"]),
         ("10:30", ["1030", "10", "30"]),
         ("don't", ["dont", "don", "t"]),

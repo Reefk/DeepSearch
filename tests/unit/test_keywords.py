@@ -237,3 +237,9 @@ def test_a_hebrew_word_counts_as_found_through_its_prefix_variants(db: sqlite3.C
     write(db, "c.txt", "הבית שלנו ליד הים")
     assert keywords.coverage(db, "ובבית") == 1.0  # "בית" is in the index (from "הבית")
     assert keywords.coverage(db, "בית ספר") == 0.5
+
+
+def test_a_code_inside_a_path_is_found_by_itself(db: sqlite3.Connection) -> None:
+    write(db, "d.md", "Log in at https://portal.example.org/apex/r/f_login1004/login_desktop")
+    assert found(db, "f_login1004")
+    assert keywords.coverage(db, "f_login1004") == 1.0  # so "No results found" stays away

@@ -15,6 +15,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   `no_answer` field; `deepsearch search` prints the message above the closest matches; `eval`
   reports the rule's precision and recall. Turn it off with `search.no_answer: false`.
 
+### Changed
+- **A code inside a path or link is found by itself:** each part between slashes is also a word
+  in the keyword index, so `f_login1004` finds `.../r/f_login1004/login_desktop`. The keyword index
+  rebuilds itself once (seconds). Code searches on a real folder: nDCG@10 0.634 -> 0.686.
+
 ## [0.6.0] - 2026-12-16
 Phase 6: the index keeps itself up to date and survives a crash. A file you save, add, rename or
 delete is searchable again in about 4 seconds (a folder watcher, plus a check when the app starts

@@ -88,3 +88,16 @@ stay one click away ("show closest matches"), and files found by name are still 
 - One more keyword lookup per query word (each stops at the first match).
 - Every new model, or a new vector size (Phase 13's storage profiles), needs its cut-off measured
   before the rule works for it.
+
+## Follow-up (2026-12-16, owner): a code written inside a path or link
+New identifier queries on the owner's files showed the rule hiding 3 codes that are in a file,
+written inside a longer token: `r/f_login1004/login_desktop`, `S4/S19-MaxPositionSize`. The
+keyword index kept only the whole joined form and the small pieces, so the code itself was a
+"missing word". Fix: each part between slashes is also indexed whole (`text/english.py`, keyword
+analyzer `words-3`; the index rebuilds itself in seconds). Owner's choice over loosening the rule,
+which would also stop catching codes that don't exist (their pieces are all somewhere).
+
+Measured (shipped model): private English 0.827 -> 0.840, its identifiers 0.634 -> 0.686, 2 of
+the 3 no longer hidden; the other sets and the no-answer catch unchanged; CI baselines unchanged.
+Cost: 0.36% more words in the keyword index. Still hidden: `arXiv 1610.02413`, whose file has
+`1610.02413v1`.

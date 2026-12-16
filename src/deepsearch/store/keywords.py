@@ -32,10 +32,10 @@ from deepsearch.text.normalize import Normalizer, get_normalizer
 
 log = logging.getLogger(__name__)
 
-VERSION = "words-2"
+VERSION = "words-3"
 """Version of the words written to the index. Change it whenever ``Normalizer.terms`` gives
 different words for the same text (e.g. stemming), so existing indexes are rebuilt. 2: Hebrew
-rules, word by word by script (Phase 5)."""
+rules, word by word by script (Phase 5). 3: each part between slashes also whole (Phase 7)."""
 
 
 def analyzer(prefixes: PrefixMode = DEFAULT_PREFIX_MODE) -> str:

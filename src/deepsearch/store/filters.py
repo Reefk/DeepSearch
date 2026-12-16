@@ -1,0 +1,99 @@
+"""Which files a query's filters keep: file type and last-change date (ROADMAP Phase 11).
+
+In simple words: the query parser (:mod:`deepsearch.search.query_parser`) turns "PDFs from last
+summer" into filters: extension ``pdf``, dates April 1 to September 30. This module asks the
+database which files pass them, using what the index already keeps for every file: its extension
+and its last-change time. Search then ranks only those files ("filters before ranking").
+
+There are two answers, because a file's chunks belong to its *content*, which identical files share
+(ADR-016):
+
+* :func:`matching_files`: the ids of the files that pass, to drop the others from the results;
+* :func:`matching_contents`: the contents that at least one passing file holds, to narrow the
+  chunks that meaning and keyword search look at.
+
+No filter means no work: both return ``None`` for an empty filter, meaning "every file".
+
+Dates are calendar days in the user's local time, both ends included: "until September 30" keeps
+a file changed at 23:59 that evening, as Windows Explorer would show it.
+"""
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+
+NS_PER_SECOND = 1_000_000_000
+
+
+@dataclass(frozen=True)
+class FileFilter:
+    """What a query keeps: these extensions (lower case, no dot; empty: any) and last changed
+    between these days (``None``: no limit on that side)."""
+
+    ext: tuple[str, ...] = ()
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.ext and self.date_from is None and self.date_to is None
+
+
+def matching_files(
+    conn: sqlite3.Connection, file_filter: FileFilter, *, tz: tzinfo | None = None
+) -> frozenset[int] | None:
+    """The ids of the files that pass ``file_filter``, whatever their state; ``None`` when the
+    filter is empty. ``tz``: the time zone of the days (default: the computer's own)."""
+    where = _where(file_filter, tz)
+    if where is None:
+        return None
+    sql, params = where
+    rows = conn.execute(f"SELECT id FROM files WHERE {sql}", params)
+    return frozenset(int(row[0]) for row in rows)
+
+
+def matching_contents(
+    conn: sqlite3.Connection, file_filter: FileFilter, *, tz: tzinfo | None = None
+) -> frozenset[int] | None:
+    """The contents held by at least one file that passes ``file_filter``; ``None`` when the
+    filter is empty. A content shared by a passing and a failing file is kept: the results then
+    show only the passing file (:func:`matching_files`)."""
+    where = _where(file_filter, tz)
+    if where is None:
+        return None
+    sql, params = where
+    rows = conn.execute(
+        f"SELECT DISTINCT content_id FROM files WHERE content_id IS NOT NULL AND {sql}", params
+    )
+    return frozenset(int(row[0]) for row in rows)
+
+
+def _where(file_filter: FileFilter, tz: tzinfo | None) -> tuple[str, list[object]] | None:
+    """The SQL condition for the filter, with its parameters; ``None`` for an empty filter."""
+    if file_filter.is_empty:
+        return None
+    clauses: list[str] = []
+    params: list[object] = []
+    if file_filter.ext:
+        exts = sorted({ext.lower().removeprefix(".") for ext in file_filter.ext})
+        clauses.append(f"ext IN ({', '.join('?' * len(exts))})")
+        params.extend(exts)
+    if file_filter.date_from is not None:
+        clauses.append("mtime_ns >= ?")
+        params.append(_day_start_ns(file_filter.date_from, tz))
+    if file_filter.date_to is not None and file_filter.date_to < date.max:
+        clauses.append("mtime_ns < ?")  # before the next day starts: the whole last day counts
+        params.append(_day_start_ns(file_filter.date_to + timedelta(days=1), tz))
+    return " AND ".join(clauses), params
+
+
+def _day_start_ns(day: date, tz: tzinfo | None) -> int:
+    """Midnight at the start of ``day`` in ``tz`` (local time when ``None``), in nanoseconds since
+    1970 (the unit of ``files.mtime_ns``)."""
+    start = datetime.combine(day, time.min, tzinfo=tz)
+    try:
+        seconds = start.timestamp()  # a naive time is read as local time, summer time included
+    except (OSError, OverflowError, ValueError):
+        # Windows can't place local times before 1970; a few hours off there changes nothing.
+        seconds = start.replace(tzinfo=UTC).timestamp()
+    return int(seconds) * NS_PER_SECOND

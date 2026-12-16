@@ -1214,6 +1214,11 @@ deletions, the keyword-first pass, drives that come and go, and search during in
     memory priority, no new library; if the call fails, indexing goes on at normal priority) and
     fewer torch threads. Pausing the embedding during searches is added only if the measurement
     below shows a need: a batch takes seconds, so a pause would come late.
+  - **Order done (2026-12-16, ADR-023 amendment):** changed in the last 30 days, then the user's
+    Documents and Desktop (asked of Windows, so OneDrive-moved folders count), then the rest;
+    smallest first within each. The embedding pass follows the same order (it was smallest first
+    only). Schema 9. Pictures waits for image search (Phase 10). Still open: the thread count
+    (p95 ratio 2.43x at the default threads, 2.06x at 8).
 - [x] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
@@ -1280,7 +1285,13 @@ deletions, the keyword-first pass, drives that come and go, and search during in
     choice); ~0.53 KB per changed chunk (int8). Measured (`scripts/bench_delta.py`): at 1 GB of
     text, 18.0 GB/day of writes became 0.25 GB/day, 72x less; the changes file stayed under 0.7 MB.
     Search reads only the new records. ADR-003 amendment of 2026-12-15.
-- [ ] Periodic **compaction** of the HNSW index (a rebuild after many deletions).
+- [x] Periodic **compaction** of the HNSW index (a rebuild after many deletions). **Closed as not
+  needed for size** (owner, 2026-12-16), measured with `scripts/bench_hnsw_churn.py` (20,000
+  random vectors at 512): usearch reuses removed slots, so after 50 rounds of 2% edits the file
+  is the same size with 0 unused slots; a 30% delete leaves gaps that new files fill again (a
+  rebuild then shrinks the file 23.5 → 16.4 MB, until they do). The default `exact` index has no
+  gaps at all. Recall does drift (0.80 → 0.70 once every vector was replaced; rebuilt: 0.78), on
+  random vectors, HNSW's hardest case: see Future additions.
 
 **Only if measured worth it** (owner, 2026-12-14, from the external review: grouped here, text
 unchanged)
@@ -1779,6 +1790,12 @@ second. The plan, kept from the earlier roadmap:
 - **OpenVINO as an automatic optional extra** (moved here from Phase 14; research 2026-12-12):
   sentence-transformers reports up to 4.5x with static int8 on Intel CPUs; import-tested under
   Smart App Control first. DirectML is dropped: Microsoft moved new work to Windows ML.
+
+- **HNSW rebuild after heavy churn** (owner, 2026-12-16, from the Phase 6 compaction
+  measurement): on random vectors, recall@10 fell 0.80 → 0.70 once every vector had been replaced
+  by edits; `rebuilt()` restored 0.78. Measure on real vectors first; if the drift is real, the
+  merge rebuilds the graph once the passages replaced since the last rebuild pass a share of the
+  index. A rebuild adds on one thread (~2 min per 20,000 passages), so it runs in the worker.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

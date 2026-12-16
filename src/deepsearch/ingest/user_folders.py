@@ -32,10 +32,12 @@ def first_folders(platform: str | None = None, home: Path | None = None) -> tupl
 
 def _known_folder(name: str) -> Path | None:
     """Where Windows keeps this folder, or ``None`` if it can't say."""
+    if sys.platform != "win32":  # also tells the type checker to skip the rest elsewhere
+        return None
     try:
         from deepsearch.desktop.shelllink import known_folder
 
         return known_folder(name)
-    except (ImportError, AssertionError, OSError) as exc:  # not Windows, or the call failed
+    except OSError as exc:  # the call failed
         log.debug("Windows didn't say where %s is: %s", name, exc)
         return None

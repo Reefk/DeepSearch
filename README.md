@@ -4,21 +4,20 @@
 
 ## One search box for all your files: documents, pictures and code
 
-DeepSearch is a local search engine for **everything on your computer**. You type what you
-remember, in Hebrew or English, and it finds the file, whatever kind of file it is:
+> **Main goal:** find any file on your computer by describing it in your own words, the way you
+> remember it, not by its exact name or the folder it is in. Documents, pictures and code, in
+> Hebrew or English, in one private search that runs on your own PC.
 
-- 📄 **Documents**, by what they say. A contract, a lecture summary, an invoice, a recipe or a
-  manual (Word, PDF, text, Markdown), found by meaning, by exact words and codes, or by name, even
-  when you don't remember a single word in it.
-- 🖼️ **Pictures**, by what they show. "A dog running on the beach" finds the photo even when the
-  file is called `IMG_2034.jpg`, and text inside scans and screenshots becomes searchable.
-- 💻 **Code**: scripts, notebooks and whole projects, found by file name and folder, with a
-  Code filter to show only them.
-- 🌍 **Across languages**. A Hebrew question finds an English file, and the other way round.
+People don't remember what a file is called; they remember what it is about. DeepSearch
+understands the meaning of a question and matches it with what each file holds:
 
-All of it comes back in **one result list**, best first, with a preview that shows *why* each file
-matched. It runs on your own PC, with no cloud, no account and no paid APIs: your files never leave
-the computer.
+- 📄 **Documents**, found by what they say.
+- 🖼️ **Pictures**, found by what they show.
+- 💻 **Code**, found by its name and its project.
+- 🌍 **Across languages**: a question in Hebrew finds a file in English, and the other way round.
+
+Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
+It all runs locally: no cloud, no account, and your files never leave the computer.
 
 ![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a chart image and a PDF by name, then the best matches by meaning and by words: a project README, a Word file and a Hebrew budget file. The preview on the right shows the passage of the selected PDF with the word marked.](docs/images/search-light.png)
 

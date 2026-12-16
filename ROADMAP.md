@@ -53,7 +53,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | Language & tooling | Python 3.12, `uv`, `ruff`, `pyright`, `pytest`, `hypothesis`, `pre-commit` |
 | Storage | SQLite (WAL mode, FTS5) and a vector index: exact search by default, HNSW optional (ADR-003) |
 | Extraction | `pypdfium2`, `python-docx`, `charset-normalizer` |
-| Models | ONNX Runtime by default, `sentence-transformers` (PyTorch) optional (ADR-005); `llama-cpp-python` planned (Phase 11); weights pinned by revision, offline after the first download |
+| Models | ONNX Runtime by default, `sentence-transformers` (PyTorch) optional (ADR-005); `no LLM for query understanding (rules only, ADR-010); weights pinned by revision, offline after the first download |
 | Server & UI | FastAPI, Jinja2 + HTMX (no Node build), `pywebview` (desktop window) |
 | E2E tests | Playwright (Python), httpx |
 | CI/CD | GitHub Actions: Ubuntu + Windows, model cache, nightly eval, Kol-Zchut benchmark before a release |
@@ -1555,26 +1555,37 @@ to the matching documents.
 summaries I saved last month") becomes filters plus text.
 
 **Tasks**
-- [ ] **One output structure:**
+- [x] **One output structure** (done early, 2026-12-16, next to Phase 7; `ParsedQuery.to_dict()`):
   ```json
   {"text": "...", "category": "document|audio|image|null", "ext": ["pdf"],
    "date_from": "2026-11-01", "date_to": "2026-11-30", "lang": "en"}
   ```
-- [ ] **Rules layer** (`search/query_parser.py`): English and Hebrew dictionaries for file types
+- [x] **Rules layer** (`search/query_parser.py`, word lists in `search/query_words.py`; done early,
+  2026-12-16): English and Hebrew dictionaries for file types
   ("slides", "recording", "מצגת", "הקלטה"), relative dates ("yesterday", "last month", "אתמול",
   "לפני שבועיים", "בקיץ שעבר") and absolute ones ("in March 2025", "במרץ 2025"). Everything relative to
   an injected date, so it can be tested.
-- [ ] **LLM layer** (optional): `llama-cpp-python` with a small GGUF model (1–3B) that supports both
+  Owner's choices: weeks start Sunday; "last month" is the whole previous month; seasons are padded
+  so nothing is missed (summer = April–September); a category word means all its extensions
+  ("recording" → mp3, wav, m4a…); a word that may be the topic stays search text unless a clear sign
+  makes it a filter.
+- [ ] ~~**LLM layer** (optional)~~ **Skipped** (owner, 2026-12-16, ADR-010): reconsidered only if the
+  Phase 9 usability test shows the rules miss many real queries. Was: `llama-cpp-python` with a small GGUF model (1–3B) that supports both
   languages, with output constrained by a JSON schema or grammar. Fall back to the rules if it fails or
   is slow.
-- [ ] Date, type and extension filters in SQL, before ranking.
+- [x] Date, type and extension filters in SQL (`store/filters.py`: matching files and contents, from
+  `files.ext` and `mtime_ns`, local-time whole days; ~18 ms on 100,000 files; done early, 2026-12-16).
+- [ ] Wire the parser and the filters into search (API and CLI), before ranking.
 - [ ] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
   removed.
-- [ ] ADR-010: rules vs. LLM, by accuracy and time cost.
+- [x] ADR-010: rules only; an LLM only if measured (2026-12-16).
 
 **Tests**
-- Unit: a large table of cases (60+) in English and Hebrew, with a fixed "today".
-- Integration: the LLM on a subset (marked `slow`).
+- Unit: a large table of cases (60+) in English and Hebrew, with a fixed "today". Done: about 140
+  practice cases checked against the real date (and every day of 2027–2028), plus an exam set written
+  before the parser (`eval/query_parser_cases.yaml`, 42 cases, 42/42); the filter step has its own
+  unit tests.
+- ~~Integration: the LLM on a subset (marked `slow`).~~ No LLM (ADR-010).
 - E2E: a query with a date returns only files in range, and the UI shows the filter.
 
 **Definition of Done:** over 90% accuracy on the case table, `v0.11.0`.

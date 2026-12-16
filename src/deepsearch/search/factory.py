@@ -11,6 +11,7 @@ from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
 from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.routing import CODE, PLAIN, Router
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
 
@@ -20,12 +21,11 @@ def needs_model(search: SearchSettings) -> bool:
     return search.mode != "lexical"
 
 
-def make_fusion(search: SearchSettings) -> Fusion:
-    weights = {
-        MEANING: 1 - search.lexical_weight,
-        WORDS: search.lexical_weight,
-        NAME: search.name_weight,
-    }
+def make_fusion(search: SearchSettings, lexical_weight: float | None = None) -> Fusion:
+    """The configured fusion; ``lexical_weight`` replaces the configured keyword weight (a
+    routed query's, :func:`make_router`)."""
+    words = search.lexical_weight if lexical_weight is None else lexical_weight
+    weights = {MEANING: 1 - words, WORDS: words, NAME: search.name_weight}
     if search.fusion == "zscore":
         return ZScore(weights=weights)
     if search.fusion == "linear":
@@ -33,9 +33,27 @@ def make_fusion(search: SearchSettings) -> Fusion:
     return RRF()
 
 
+def routes(search: SearchSettings) -> bool:
+    """Whether hybrid search weighs keywords per query (``search.routing``): only with a
+    weighted fusion, since RRF has no keyword weight."""
+    return search.routing and search.mode == "hybrid" and search.fusion != "rrf"
+
+
+def make_router(search: SearchSettings) -> Router | None:
+    """The per-query fusions (:mod:`deepsearch.search.routing`), or None when routing is off."""
+    if not routes(search):
+        return None
+    return Router(
+        {
+            PLAIN: make_fusion(search),
+            CODE: make_fusion(search, search.code_lexical_weight),
+        }
+    )
+
+
 def describe(search: SearchSettings) -> str:
     """For reports: ``semantic``, ``lexical``, ``hybrid (rrf)`` or ``hybrid (zscore, words
-    0.15, name 0.15)``; ``, no names`` when name search is off."""
+    0.15, codes 0.7, name 0.15)``; ``, no names`` when name search is off."""
     if search.mode == "semantic":
         return "semantic"
     if search.mode == "lexical":
@@ -44,7 +62,8 @@ def describe(search: SearchSettings) -> str:
         text = "hybrid (rrf)"
     else:
         names = f", name {search.name_weight:g}" if search.names else ""
-        text = f"hybrid ({search.fusion}, words {search.lexical_weight:g}{names})"
+        codes = f", codes {search.code_lexical_weight:g}" if routes(search) else ""
+        text = f"hybrid ({search.fusion}, words {search.lexical_weight:g}{codes}{names})"
     return text if search.names else f"{text}, no names"
 
 
@@ -111,4 +130,6 @@ def open_search(
         searchers[NAME] = NameSearch(conn)
     if len(searchers) == 1:
         return searchers[WORDS]
-    return HybridSearch(searchers, make_fusion(search), depth=search.depth)
+    return HybridSearch(
+        searchers, make_fusion(search), depth=search.depth, router=make_router(search)
+    )

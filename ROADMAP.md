@@ -1353,7 +1353,7 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   BM25). On 4 sets (65 queries without an answer, 229 with): catches 37%, hides 3 cross-language
   questions; nDCG@10 drops 0.0035 over all answerable queries. The owner reads the acceptance over
   all answerable queries together (per set, the small public Hebrew set drops 0.019).
-- [ ] **Rule-based query routing** (owner, 2026-12-14, from the external review): detect identifiers/codes
+- [x] **Rule-based query routing** (owner, 2026-12-14, from the external review): detect identifiers/codes
   (digits, hyphens, capitals), quoted phrases and natural-language questions, and adjust fusion weights per type. Rules first, no
   classifier. File names need no route (name search already runs separately and is shown first).
   Grow identifier queries beyond the current 13 before tuning, to avoid fitting the set.
@@ -1366,7 +1366,13 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   behind, compare bge-m3 again on top of the routing.
   Acceptance: per-type nDCG@10 improves for codes with no significant drop (bootstrap) on paraphrase
   or cross-lingual.
-- [ ] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved
+  **Done 2026-12-16 (ADR-006 amendment, owner):** one rule, `search/routing.py`: a query with a code
+  (Latin letters and digits, a `--flag`, snake_case, a dotted version) weighs keywords 0.7 instead
+  of 0.3. Codes 0.809 -> 0.931 nDCG@10 on 4 sets (66 queries); all 268 queries +0.031
+  [+0.012, +0.050]; paraphrase and cross-lingual queries are not routed, so they don't change.
+  Left out: cross-language (no detector good enough; even a perfect one adds +0.008), questions
+  and long queries (noise level), quoted phrases (one test query).
+- [x] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved
   here from Phase 8 by the owner on 2026-12-14, from the external review: routing now comes before
   the reranker): the default hybrid gets 0.763 nDCG@10 on identifier questions, against 0.977 for keyword search alone.
   On the private set (100 queries, nDCG@10):
@@ -1377,6 +1383,7 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   - the best search per question: 0.933.
   The rule was left out (owner): check whether the reranker closes the gap; if it doesn't,
   measure per-query weights on new questions (Phase 11's query understanding knows the type).
+  **Done 2026-12-16:** measured on 39 new code questions and solved by the routing rule above.
 - [ ] The simple filter rules from Phase 11 (file type, date words) may move here if they are rules
   only; the local LLM part stays in Query understanding (owner, 2026-12-14, from the external review).
   Decided at the phase start (owner, 2026-12-16): they stay in Phase 11, to keep this phase on its

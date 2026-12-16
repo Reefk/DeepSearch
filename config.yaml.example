@@ -142,6 +142,10 @@ search:
   names: true
   # zscore and linear: the name list's weight.
   name_weight: 0.3
+  # zscore and linear: a query with a code in it (INV-2024-11, E35, --dry-run) weighs keywords
+  # code_lexical_weight instead of lexical_weight. false: every query is weighed alike.
+  routing: true
+  code_lexical_weight: 0.7
   # Say "No results found" when nothing in your files answers the query: a word of it is in none
   # of them and the best meaning match is weak (ADR-024). Only for a model whose cut-off was
   # measured; the closest matches stay one click away. false: always show the closest matches.

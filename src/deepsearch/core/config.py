@@ -324,6 +324,13 @@ class SearchSettings(_Section):
     text isn't read. Off: words (and meaning) only, for the ablation."""
     name_weight: float = Field(default=0.3, ge=0, le=1)
     """For z-score and linear fusion: the name list's weight (0.3, from the Phase 3 ablation)."""
+    routing: bool = True
+    """For z-score and linear fusion: a query that holds a code (``INV-2024-11``, ``E35``,
+    ``--dry-run``) weighs keywords ``code_lexical_weight`` instead of ``lexical_weight``
+    (``search/routing.py``, Phase 7). Off: every query is weighed alike."""
+    code_lexical_weight: float = Field(default=0.7, ge=0, le=1)
+    """The keyword list's weight for a query with a code. 0.7 was best on the four test sets in
+    Phase 7 (identifier queries 0.81 -> 0.93 nDCG@10)."""
     no_answer: bool = True
     """Say "No results found" when nothing in the files answers the query: a word of it is in
     none of them and the best meaning match is weak (ADR-024). Works only for a model whose

@@ -123,3 +123,52 @@ Questions: 2,949 / 60 scored / 26 scored / 93 scored.
 
 No single weight suits both codes and cross-language questions. That is a case for weights per query
 (Phase 7), not for another fixed weight.
+
+## Amendment (2026-12-16, Phase 7): a heavier keyword weight for queries with a code
+The Phase 5 amendment ended with "no single weight suits both codes and cross-language
+questions". Phase 7 tried weights per query (`search/routing.py`). First the keyword weight was
+swept from 0.1 to 0.9 on the four test sets (shipped model, arctic-embed-l-v2.0 at 512 dims; 268
+scored queries, after 25 public and 14 private code queries were added). nDCG@10 pooled by type:
+
+| Type (queries) | 0.1 | 0.3 | 0.5 | 0.7 | 0.9 |
+|---|---|---|---|---|---|
+| Identifier (66) | 0.716 | 0.809 | 0.906 | 0.942 | 0.945 |
+| Cross-lingual (28) | 0.770 | 0.692 | 0.559 | 0.421 | 0.294 |
+| Paraphrase (90) | 0.849 | 0.855 | 0.829 | 0.762 | 0.721 |
+| Keyword (50) | 0.924 | 0.936 | 0.954 | 0.948 | 0.955 |
+| File name (34) | 0.853 | 0.858 | 0.863 | 0.858 | 0.831 |
+
+Each candidate rule was then judged by whether it can be detected from the query alone and what
+it gains:
+
+- **Code -> keyword weight 0.7: kept** (`search.code_lexical_weight`, on by default). A query
+  holds a code when a word mixes Latin letters and digits (`INV-2024-11`, `E35`, `WPA3`), or is a
+  `--flag`, a snake_case name or a dotted version (`2.18.3`). It catches 57 of the 66 identifier
+  queries; of the 9 other queries it catches, one file-name query loses 0.06. Real runs:
+
+  | Set | Fixed 0.3 | Routed |
+  |---|---|---|
+  | English test files | 0.942 | 0.980 |
+  | Hebrew test files | 0.839 | 0.859 |
+  | Private | 0.840 | 0.896 |
+  | Private Hebrew | 0.733 | 0.717 |
+
+  Pooled: **+0.031 [+0.012, +0.050]** (paired bootstrap, 95%); 18 queries better, 2 worse, and
+  no plain query changes. The private Hebrew loss is one query: a Hebrew question around a hex
+  error code, where two common Hebrew words outscore the one rare code in BM25, so the heavier
+  keyword list puts the wrong files first. That is a keyword-search weakness (any word can match,
+  so many common ones beat one rare one), left as a follow-up. 0.9 scored about the same as 0.7
+  (0.8734 vs 0.8725 pooled); 0.7 keeps more of the meaning list for the words around the code.
+- **Cross-language -> 0.1: left out.** Cross-language questions do best at 0.1, but no detector
+  was good enough. "A query word is in no file" barely separates them: the words usually exist
+  somewhere. "The query's script differs from the language of its top results" catches 7 of 28
+  and flags 14 others: +0.0001 [-0.003, +0.004]. Even a perfect detector would add only +0.008
+  pooled, since there are few such questions.
+- **Questions -> 0.1** (+0.004) **and long queries -> 0.1** (+0.005): left out, noise level.
+- **Quoted phrases: not measured.** One test query has quotes.
+
+The weights were chosen on the same queries they are scored on, so the gains are a little
+optimistic; the public and private sets agreed on the code weight (0.7-0.9 best on both), which
+makes overfitting less likely. RRF has no keyword weight, so routing applies only to min-max and
+z-score fusion; `search.routing: false` turns it off. Reports list each query's route and a
+"By route" table.

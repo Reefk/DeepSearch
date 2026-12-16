@@ -55,3 +55,8 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
     by_id = {q["id"]: q for q in result["queries"]}
     assert by_id["en-065"]["hidden"] is True  # "how to tune a piano"
     assert by_id["en-065"]["found"] == []
+    # Phase 7 routing: a query with a code weighs keywords more, and the report says so.
+    assert by_id["en-069"]["route"] == "code"  # "CI-8830-2025"
+    assert by_id["en-065"]["route"] == "plain"
+    assert "### By route" in markdown
+    assert "codes 0.7" in result["search"]

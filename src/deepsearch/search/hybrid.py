@@ -13,6 +13,7 @@ from typing import Protocol
 
 from deepsearch.search.fusion import Fusion
 from deepsearch.search.results import FileHit
+from deepsearch.search.routing import Router
 
 DEPTH = 50
 """Files taken from each search before fusion: a starting value, checked in the ablation (a
@@ -31,10 +32,17 @@ class Searcher(Protocol):
 
 class HybridSearch:
     """Searches given by name (:data:`MEANING`, :data:`WORDS`, :data:`NAME`), fused into one
-    list; each result says which of them found it."""
+    list; each result says which of them found it. With a ``router``, the fusion is chosen per
+    query (a code weighs keywords more, :mod:`deepsearch.search.routing`); ``fusion`` is used
+    otherwise."""
 
     def __init__(
-        self, searchers: Mapping[str, Searcher], fusion: Fusion, *, depth: int = DEPTH
+        self,
+        searchers: Mapping[str, Searcher],
+        fusion: Fusion,
+        *,
+        depth: int = DEPTH,
+        router: Router | None = None,
     ) -> None:
         if not searchers:
             raise ValueError("hybrid search needs at least one search")
@@ -43,6 +51,7 @@ class HybridSearch:
         self._searchers = dict(searchers)
         self._fusion = fusion
         self._depth = depth
+        self._router = router
 
     @property
     def meaning(self) -> Searcher | None:
@@ -67,7 +76,11 @@ class HybridSearch:
         lists: dict[str, Sequence[FileHit]] = {
             name: searcher.search(query, depth) for name, searcher in self._searchers.items()
         }
-        return Ranked(hits=self._fusion.fuse(lists)[:top], lists=lists)
+        fusion, route = self._fusion, None
+        if self._router is not None:
+            chosen = self._router.route(query)
+            fusion, route = chosen.fusion, chosen.kind
+        return Ranked(hits=fusion.fuse(lists)[:top], lists=lists, route=route)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,3 +95,6 @@ class Ranked:
     coverage: float | None = None
     """The share of the query's words found anywhere in the index (set by
     :func:`deepsearch.search.factory.ranked`); None without keyword search."""
+    route: str | None = None
+    """The query's kind, if it was routed (``code`` or ``plain``,
+    :mod:`deepsearch.search.routing`); None when every query is fused alike."""

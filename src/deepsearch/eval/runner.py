@@ -70,6 +70,9 @@ class QueryResult:
     hidden: bool | None = None
     """The "No results found" rule (ADR-024) hid every result: ``found`` is then empty, as in the
     app, and an answerable query scores 0. None when the run had no rule."""
+    route: str | None = None
+    """How the query was weighed (``code`` or ``plain``, :mod:`deepsearch.search.routing`); None
+    when the run didn't route queries, and in reports written before routing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +272,7 @@ def _search_all(
                 agree=signs.agree,
                 coverage=_rounded(signs.coverage),
                 hidden=hidden,
+                route=ranked.route,
             )
         )
     return results

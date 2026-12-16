@@ -9,6 +9,7 @@ import pytest
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.results import NAME_LOCATOR, FileHit
+from deepsearch.search.routing import Router
 
 
 def hit(path: str, score: float, chunk_id: int = 0) -> FileHit:
@@ -159,6 +160,27 @@ def test_hybrid_search_asks_for_at_least_top_files() -> None:
     HybridSearch({"meaning": meaning, "words": words}, RRF(), depth=5).search("query", top=20)
 
     assert meaning.asked == words.asked == [20]
+
+
+def test_a_router_picks_the_fusion_for_each_query() -> None:
+    by_words = Linear(weights={"meaning": 0.0, "words": 1.0})
+    by_meaning = Linear(weights={"meaning": 1.0, "words": 0.0})
+    search = HybridSearch(
+        {"meaning": Fixed(MEANING), "words": Fixed(WORDS)},
+        by_meaning,
+        router=Router({"plain": by_meaning, "code": by_words}),
+    )
+
+    code, plain = search.ranked("error E35"), search.ranked("an error")
+
+    assert (code.route, plain.route) == ("code", "plain")
+    assert paths(code.hits)[0] == "c"  # first by words
+    assert paths(plain.hits)[0] == "a"  # first by meaning
+
+
+def test_without_a_router_no_route_is_given() -> None:
+    search = HybridSearch({"meaning": Fixed(MEANING), "words": Fixed(WORDS)}, RRF())
+    assert search.ranked("error E35").route is None
 
 
 def test_hybrid_search_refuses_bad_arguments() -> None:

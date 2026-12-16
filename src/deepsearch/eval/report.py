@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from deepsearch.eval import no_answer
-from deepsearch.eval.runner import EvalResult, IndexFacts, QueryResult, Summary
+from deepsearch.eval.runner import EvalResult, IndexFacts, QueryResult, Summary, summarize
 
 _MISSES_SHOWN = 10
 _NDCG_MISS = 0.5
@@ -78,6 +78,7 @@ def to_markdown(result: EvalResult) -> str:
         "",
         *_table("Author", result.by_author),
         "",
+        *_routes(result.queries),
         "### By language",
         "",
         *_table("Language", result.by_lang),
@@ -105,6 +106,19 @@ def _table(label: str, groups: dict[str, Summary]) -> list[str]:
             f"{_number(summary.ndcg_10)} | {_number(summary.ndcg_20)} |"
         )
     return lines
+
+
+def _routes(queries: list[QueryResult]) -> list[str]:
+    """The quality of each route (a query with a code weighs keywords more,
+    :mod:`deepsearch.search.routing`); nothing when the run didn't route queries."""
+    groups: dict[str, list[QueryResult]] = {}
+    for query in queries:
+        if query.route is not None:
+            groups.setdefault(query.route, []).append(query)
+    if not groups:
+        return []
+    summaries = {name: summarize(groups[name]) for name in sorted(groups)}
+    return ["### By route", "", *_table("Route", summaries), ""]
 
 
 def _no_answer(queries: list[QueryResult]) -> list[str]:

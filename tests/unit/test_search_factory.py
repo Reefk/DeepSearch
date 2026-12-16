@@ -64,21 +64,47 @@ def test_score_fusions_split_the_weight_between_words_and_meaning() -> None:
     assert dict(made.weights) == {"meaning": 0.75, "words": 0.25, "name": 0.15}
 
 
+def test_a_query_with_a_code_weighs_keywords_more() -> None:
+    router = factory.make_router(SearchSettings(lexical_weight=0.3, code_lexical_weight=0.7))
+
+    assert router is not None
+    code, plain = router.route("invoice INV-2024-11"), router.route("the November invoice")
+    assert (code.kind, plain.kind) == ("code", "plain")
+    assert isinstance(code.fusion, Linear)
+    assert isinstance(plain.fusion, Linear)
+    assert dict(code.fusion.weights) == pytest.approx({"meaning": 0.3, "words": 0.7, "name": 0.3})
+    assert dict(plain.fusion.weights) == pytest.approx({"meaning": 0.7, "words": 0.3, "name": 0.3})
+
+
+@pytest.mark.parametrize(
+    "search",
+    [
+        {"routing": False},
+        {"fusion": "rrf"},  # RRF has no keyword weight to change
+        {"mode": "lexical"},  # no meaning list to weigh keywords against
+        {"mode": "semantic"},
+    ],
+)
+def test_no_router_when_routing_cannot_apply(search: dict[str, object]) -> None:
+    assert factory.make_router(SearchSettings.model_validate(search)) is None
+
+
 @pytest.mark.parametrize(
     ("search", "text"),
     [
         ({"mode": "semantic"}, "semantic"),
         ({"mode": "lexical"}, "lexical"),
-        ({"mode": "hybrid"}, "hybrid (linear, words 0.3, name 0.3)"),  # the default (ADR-006)
+        ({"mode": "hybrid"}, "hybrid (linear, words 0.3, codes 0.7, name 0.3)"),  # ADR-006
+        ({"mode": "hybrid", "routing": False}, "hybrid (linear, words 0.3, name 0.3)"),
         ({"mode": "hybrid", "fusion": "rrf"}, "hybrid (rrf)"),
         (
             {"mode": "hybrid", "fusion": "zscore", "lexical_weight": 0.15, "name_weight": 0.15},
-            "hybrid (zscore, words 0.15, name 0.15)",
+            "hybrid (zscore, words 0.15, codes 0.7, name 0.15)",
         ),
         ({"mode": "lexical", "names": False}, "lexical, no names"),
         (
             {"mode": "hybrid", "fusion": "linear", "names": False, "lexical_weight": 0.15},
-            "hybrid (linear, words 0.15), no names",
+            "hybrid (linear, words 0.15, codes 0.7), no names",
         ),
     ],
 )

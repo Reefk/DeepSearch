@@ -14,6 +14,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   is right 89% of the time; answerable searches lose 0.0035 nDCG@10. The API answer has a new
   `no_answer` field; `deepsearch search` prints the message above the closest matches; `eval`
   reports the rule's precision and recall. Turn it off with `search.no_answer: false`.
+- **Searches for a code weigh exact words more** (ADR-006, Phase 7 amendment): a search with an
+  invoice number, error code, version or command flag in it (`INV-2024-11`, `E35`, `2.18.3`,
+  `--dry-run`) gives keyword search 0.7 of the weight instead of 0.3. On 268 test searches:
+  codes 0.81 -> 0.93 nDCG@10, all searches +0.031 [+0.012, +0.050]. `eval` reports list each
+  search's route. Settings: `search.routing` and `search.code_lexical_weight`.
 
 ### Changed
 - **A code inside a path or link is found by itself:** each part between slashes is also a word

@@ -151,12 +151,39 @@ def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -
     assert (result.model, result.vector_index, result.search) == (
         "fake-embedder",
         "exact",
-        "hybrid (linear, words 0.3, name 0.3)",  # the default (ADR-006)
+        "hybrid (linear, words 0.3, codes 0.7, name 0.3)",  # the default (ADR-006)
     )
     assert result.chunking == "400 tokens, 50 overlap"
     assert (result.index.files, result.index.embedded) == (4, 4)
     assert result.corpus == "קורפוס"
     assert result.created.endswith("+00:00")
+
+
+def test_each_query_records_its_route(corpus: Path, settings: Settings) -> None:
+    answer = {"budget.txt": 2}
+    with_code = EvalQuery("en-005", "budget B-2024", "en", "identifier", "claude", answer)
+
+    result = evaluate(corpus, settings, [*QUERIES, with_code])
+
+    by_id = {query.id: query.route for query in result.queries}
+    assert by_id["en-005"] == "code"  # keywords weigh more (search/routing.py)
+    assert by_id["en-001"] == "plain"
+    text = to_markdown(result)
+    assert "### By route" in text
+    assert "| code | 1 |" in text
+    assert "| plain | 4 |" in text
+
+
+def test_without_routing_no_route_is_recorded(corpus: Path, settings: Settings) -> None:
+    unrouted = settings.model_copy(
+        update={"search": settings.search.model_copy(update={"routing": False})}
+    )
+
+    result = evaluate(corpus, unrouted)
+
+    assert all(query.route is None for query in result.queries)
+    assert result.search == "hybrid (linear, words 0.3, name 0.3)"
+    assert "### By route" not in to_markdown(result)
 
 
 def test_a_second_run_only_checks_the_files(corpus: Path, settings: Settings) -> None:

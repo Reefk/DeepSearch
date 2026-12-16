@@ -38,7 +38,7 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
     )
 
     assert finished.code == 0, finished.stderr
-    assert "e2e: 56 queries" in finished.stdout
+    assert "e2e: 68 queries" in finished.stdout
     (report,) = (tmp_path / "eval" / "reports").glob("*-e2e.json")
     result = json.loads(report.read_text(encoding="utf-8"))
     assert result["index"]["files"] == 100

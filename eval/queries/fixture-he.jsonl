@@ -26,3 +26,15 @@
 {"id": "he-026", "query": "apartment lease in Haifa monthly rent", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/home/apartment/חוזה-שכירות.pdf": 2}}
 {"id": "he-027", "query": "library rules late return fine", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/community/תקנון-הספרייה.pdf": 2}}
 {"id": "he-028", "query": "puppy vaccination schedule", "lang": "en", "type": "cross_lingual", "author": "claude", "relevant": {"he/home/pets/טיפול-בגור-כלבים.txt": 2}}
+{"id": "he-029", "query": "מתכון לחומוס ביתי", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-030", "query": "חשבונית INV-HE-2024-03", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-031", "query": "איך מטפלים בגור חתולים", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-032", "query": "סיכום הרצאה על חורים שחורים", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-033", "query": "מסלול טיול ג'יפים בנגב", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-034", "query": "הוראות הפעלה למקרר", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-035", "query": "שיעור פסנתר ראשון", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-036", "query": "תוכנית אימון יוגה למתחילים", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-037", "query": "נוסח הזמנה לחתונה", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-038", "query": "פרוטוקול אסיפת הורים בבית הספר", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-039", "query": "קבלה על תיקון אופנוע", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-040", "query": "kitten care and first vet visit", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}

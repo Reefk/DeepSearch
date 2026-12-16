@@ -15,6 +15,7 @@ from deepsearch.api.service import SearchService
 from deepsearch.core.config import IndexSettings, SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.search import trust
 from deepsearch.store.db import connect
 
 PORT = 47615
@@ -234,6 +235,22 @@ def test_results_show_snippets_with_the_words_marked(browser: TestClient) -> Non
     assert "budget-notes.txt" in piece
     assert "<mark>Thursday</mark>" in piece
     assert 'hx-swap-oob="true"' in piece  # the time taken, for the status line
+
+
+def test_a_search_nothing_answers_shows_no_results_found_with_the_matches_folded(
+    browser: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-024: with a cut-off that makes every fake match weak, "lasagna" (in no file) decides."""
+    monkeypatch.setitem(trust.CUTOFFS, ("fake-embedder", 64), 2.0)
+
+    piece = browser.get("/ui/results", params={"q": "Thursday lasagna"}).text
+
+    assert "No results found" in piece
+    assert "Best matches" not in piece
+    folded = piece[piece.index("<details") : piece.index("</details>")]
+    assert "<summary>Show closest matches</summary>" in folded
+    assert "budget-notes.txt" in folded  # one click away
+    assert "No results found" not in browser.get("/ui/results", params={"q": "Thursday"}).text
 
 
 def test_user_text_gets_its_direction_and_paths_keep_their_order(browser: TestClient) -> None:

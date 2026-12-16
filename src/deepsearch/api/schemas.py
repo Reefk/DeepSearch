@@ -52,6 +52,9 @@ class Result(_Model):
 class SearchResponse(_Model):
     results: list[Result]
     took_ms: float
+    no_answer: bool = False
+    """Nothing in the files seems to answer the query (ADR-024): show "No results found". The
+    results are still the closest matches, for a "show closest matches" link."""
 
 
 class FileInfo(_Model):

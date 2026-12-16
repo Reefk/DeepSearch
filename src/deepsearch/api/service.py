@@ -26,7 +26,7 @@ from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.models.embedder import Embedder
-from deepsearch.search import factory
+from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.hybrid import Searcher
 from deepsearch.search.results import FileHit, place
@@ -144,9 +144,14 @@ class SearchService:
         started = time.perf_counter()
         mode = request.mode or self._settings.search.mode
         searcher = self._searcher(mode)
-        results = self._filtered(searcher, request.query, request.top, request.types)
+        found = factory.ranked(searcher, request.query, _depth(request.top, request.types))
+        # Judged on the whole search, before the type filter: "nothing answers this" is about
+        # the files, not about one type of them.
+        rule = factory.no_answer_rule(self._settings, self._embedder)
+        no_answer = rule is not None and rule.hides(trust.signals(found.lists, found.coverage))
+        results = self._shown(found.hits, request.query, request.top, request.types)
         took = (time.perf_counter() - started) * 1000
-        return schemas.SearchResponse(results=results, took_ms=round(took, 2))
+        return schemas.SearchResponse(results=results, took_ms=round(took, 2), no_answer=no_answer)
 
     def names(self, query: str, *, top: int, types: Sequence[str] = ()) -> list[schemas.Result]:
         """The files whose *name* matches ``query``: no model, so it answers at once. The search
@@ -158,9 +163,13 @@ class SearchService:
     ) -> list[schemas.Result]:
         """The ``top`` results of ``searcher``, only files with an extension in ``types`` (all
         when empty)."""
-        wanted = {t.lower().lstrip(".") for t in types}
-        depth = max(top * TYPE_FILTER_DEPTH, 50) if wanted else top
-        hits = searcher.search(query, depth)
+        return self._shown(searcher.search(query, _depth(top, types)), query, top, types)
+
+    def _shown(
+        self, hits: Sequence[FileHit], query: str, top: int, types: Sequence[str]
+    ) -> list[schemas.Result]:
+        """The first ``top`` of ``hits`` with an extension in ``types`` (all when empty)."""
+        wanted = _wanted(types)
         if wanted:
             hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
         hits = hits[:top]
@@ -335,3 +344,12 @@ class SearchService:
                 raise ServiceError(NOTHING_INDEXED)
             self._conn = connect(path, hebrew_prefixes=self._settings.search.hebrew_prefixes)
         return self._conn
+
+
+def _wanted(types: Sequence[str]) -> set[str]:
+    return {t.lower().lstrip(".") for t in types}
+
+
+def _depth(top: int, types: Sequence[str]) -> int:
+    """How many results to ask for: more when a type filter will drop some of them."""
+    return max(top * TYPE_FILTER_DEPTH, 50) if _wanted(types) else top

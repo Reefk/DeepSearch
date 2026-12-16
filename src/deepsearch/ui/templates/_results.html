@@ -14,6 +14,18 @@
 {% elif not results %}
 {# Files found by name are listed above, under "Names", and left out here. #}
 <div class="hint">{{ "No other files match." if named | default(false) else "No files match. Try other words." }}</div>
+{% elif no_answer | default(false) %}
+{# Nothing in the files seems to answer the query (ADR-024); the closest matches stay one click away. #}
+<div class="no-answer" role="status">
+  <p class="no-answer-title">No results found</p>
+  <p class="hint">Nothing in your files seems to answer this.</p>
+  <details class="closest">
+    <summary>Show closest matches</summary>
+    <ol class="list">
+      {% for r in results %}{% include "_hit.html" %}{% endfor %}
+    </ol>
+  </details>
+</div>
 {% else %}
 <h2 class="section">Best matches</h2>
 <ol class="list">

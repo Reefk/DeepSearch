@@ -261,6 +261,7 @@ def ui_router(
             query=query,
             named=named,
             rebuild=rebuild,
+            no_answer=answer.no_answer,
         )
 
     @router.get("/ui/preview/{file_id}")

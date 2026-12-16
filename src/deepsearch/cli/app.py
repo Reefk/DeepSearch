@@ -23,7 +23,7 @@ from rich.text import Text
 
 from deepsearch import __version__
 from deepsearch.api.client import ServiceUnavailableError, find_service
-from deepsearch.api.schemas import MAX_TOP, Result
+from deepsearch.api.schemas import MAX_TOP, SearchResponse
 from deepsearch.cli import output
 from deepsearch.core import crash_log, paths
 from deepsearch.core.config import ConfigError, Settings, config_file_for_writing, load_settings
@@ -52,7 +52,7 @@ from deepsearch.models.loader import load_embedder
 from deepsearch.models.onnx import download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import download_model
-from deepsearch.search import factory
+from deepsearch.search import factory, trust
 from deepsearch.search.semantic import SearchError
 from deepsearch.store import catalog, maintenance
 from deepsearch.store.db import StoreError, connect
@@ -198,19 +198,24 @@ def search(
         settings = settings.model_copy(update={"search": chosen})
     _require_database(err, settings)  # before loading the model, which takes seconds
     if not no_service and top <= MAX_TOP:
-        results = _search_through_service(settings, query, top, mode)
-        if results is not None:
-            _print(out, output.service_hits(results))
+        answer = _search_through_service(settings, query, top, mode)
+        if answer is not None:
+            if answer.no_answer and answer.results:
+                _print(out, output.no_answer())
+            _print(out, output.service_hits(answer.results))
             return
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     conn = _open_database(err, settings)
     try:
-        hits = factory.open_search(conn, settings, embedder).search(query, top)
+        found = factory.ranked(factory.open_search(conn, settings, embedder), query, top)
     except (SearchError, StoreError, sqlite3.Error) as exc:
         _fail(err, str(exc))
     finally:
         conn.close()
-    _print(out, output.hits(hits, query))
+    rule = factory.no_answer_rule(settings, embedder)
+    if found.hits and rule is not None and rule.hides(trust.signals(found.lists, found.coverage)):
+        _print(out, output.no_answer())
+    _print(out, output.hits(found.hits, query))
 
 
 @app.command()
@@ -523,14 +528,14 @@ def _fail(err: Console, message: str) -> NoReturn:
 
 def _search_through_service(
     settings: Settings, query: str, top: int, mode: "SearchMode | None"
-) -> list[Result] | None:
+) -> SearchResponse | None:
     """The results from a running service on this index, or ``None`` to search here: no service,
     another index, or any failure (a crashed service never breaks the command)."""
     client = find_service(settings.storage.db_path)
     if client is None:
         return None
     try:
-        return client.search(query, top=top, mode=mode.value if mode else None)
+        return client.answer(query, top=top, mode=mode.value if mode else None)
     except ServiceUnavailableError:
         return None
 

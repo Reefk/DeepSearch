@@ -195,6 +195,11 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .empty, .hint { color: var(--faint); padding: 14px 10px; }
+.no-answer { padding: 14px 10px 4px; }
+.no-answer .hint { padding: 2px 0 10px; }
+.no-answer-title { margin: 0; font-weight: 600; color: var(--muted); }
+.closest > summary { cursor: pointer; color: var(--muted); padding: 4px 0 8px; width: fit-content; }
+.closest > summary:hover, .closest > summary:focus-visible { color: inherit; }
 .preview > .empty { margin: auto; text-align: center; font-family: var(--serif); font-size: 15px; }
 .message { margin: 8px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
 .message.error { color: var(--error); background: var(--error-soft); }

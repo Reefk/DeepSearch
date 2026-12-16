@@ -231,6 +231,14 @@ MARK_STYLE = "bold yellow"
 """How the query's words are marked in a snippet."""
 
 
+def no_answer() -> list[Text]:
+    """Before the results when nothing in the files seems to answer the query (ADR-024)."""
+    return [
+        Text("No results found: nothing in your files seems to answer this.", style="bold"),
+        Text("The closest matches:", style="dim"),
+    ]
+
+
 def hits(results: Sequence[FileHit], query: str = "") -> list[Text]:
     """Search results: name, place, score and which searches found it, then the full path, the
     copies' paths and a snippet of the best chunk with ``query``'s words marked."""

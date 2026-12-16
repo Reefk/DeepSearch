@@ -15,7 +15,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from deepsearch.api.client import ServiceUnavailableError
-from deepsearch.api.schemas import Mark
+from deepsearch.api.schemas import Mark, SearchResponse
 from deepsearch.api.schemas import Result as ServiceResult
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import EXIT_INTERRUPTED, app
@@ -24,6 +24,7 @@ from deepsearch.ingest.pipeline import IndexingError
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelError
+from deepsearch.search import trust
 from deepsearch.store import catalog
 from deepsearch.store.db import StoreError
 
@@ -492,14 +493,18 @@ def test_move_index_says_when_there_is_nothing_to_move(workdir: Path) -> None:
 class FakeServiceClient:
     """Stands in for a running `deepsearch serve`; records the searches it answers."""
 
-    def __init__(self, *, fail: bool = False) -> None:
+    def __init__(self, *, fail: bool = False, no_answer: bool = False) -> None:
         self.fail = fail
+        self.no_answer = no_answer
         self.searches: list[tuple[str, int, str | None]] = []
 
-    def search(self, query: str, *, top: int = 10, mode: str | None = None) -> list[ServiceResult]:
+    def answer(self, query: str, *, top: int = 10, mode: str | None = None) -> SearchResponse:
         self.searches.append((query, top, mode))
         if self.fail:
             raise ServiceUnavailableError("connection reset")
+        return SearchResponse(results=self._results(), took_ms=1.0, no_answer=self.no_answer)
+
+    def _results(self) -> list[ServiceResult]:
         return [
             ServiceResult(
                 file_id=1,
@@ -536,6 +541,32 @@ def test_search_asks_the_running_service_and_loads_no_model(
     assert "Simmer tomatoes with basil." in result.stdout
     assert service.searches == [("tomatoes", 5, "hybrid")]
     assert loader.loaded == [256]  # only the index command loaded the model
+
+
+def test_the_service_saying_no_answer_is_shown_before_the_closest_matches(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("index", str(docs))
+    with_service(monkeypatch, FakeServiceClient(no_answer=True))
+
+    shown = visible(run("search", "tomato lasagna").stdout)
+
+    assert shown.index("No results found") < shown.index("tomato_soup.md")
+
+
+def test_search_here_says_no_results_found_when_nothing_answers(
+    docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-024. The fake model's cosines are noise, so its cut-off here (2.0) makes every match
+    weak: what decides is whether a word of the query is in no file."""
+    run("index", str(docs))
+    monkeypatch.setitem(trust.CUTOFFS, ("fake-embedder", 256), 2.0)
+
+    lasagna = visible(run("search", "tomato lasagna", "--mode", "hybrid").stdout)
+    soup = visible(run("search", "tomato soup", "--mode", "hybrid").stdout)
+
+    assert lasagna.index("No results found") < lasagna.index("tomato_soup.md")  # still listed
+    assert "No results found" not in soup
 
 
 def test_search_falls_back_to_searching_here_when_the_service_fails(

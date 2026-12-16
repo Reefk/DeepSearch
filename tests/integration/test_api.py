@@ -15,6 +15,7 @@ from deepsearch.api.service import SearchService
 from deepsearch.core.config import IndexSettings, SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.search import trust
 from deepsearch.search.results import FileHit
 from deepsearch.store.db import connect
 
@@ -154,6 +155,31 @@ def test_search_finds_a_file_by_its_words_with_marked_snippet(client: TestClient
     assert "words" in first["matched_by"]
     marked = [first["snippet"][m["start"] : m["end"]] for m in first["marks"]]
     assert "INV-2024-11" in marked
+
+
+def test_a_search_nothing_answers_says_so_and_keeps_the_closest_matches(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-024. The fake model's cosines are noise, so its cut-off here (2.0) makes every match
+    weak: what decides is whether a word of the query is in no file."""
+    monkeypatch.setitem(trust.CUTOFFS, ("fake-embedder", 64), 2.0)
+
+    def answer(query: str, **extra: Any) -> dict[str, Any]:
+        response = client.post("/api/search", json={"query": query, **extra})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    lasagna = answer("tomato lasagna")  # "lasagna" is in no file
+    assert lasagna["no_answer"] is True
+    assert lasagna["results"][0]["name"] == "tomato_soup.md"  # still there, for the link
+    assert answer("tomato basil")["no_answer"] is False  # every word is in the files
+    # Judged on all the files, not only the type asked for.
+    assert answer("tomato lasagna", types=["txt"])["no_answer"] is True
+
+
+def test_without_a_measured_cutoff_search_never_says_no_answer(client: TestClient) -> None:
+    response = client.post("/api/search", json={"query": "tomato lasagna"})
+    assert response.json()["no_answer"] is False  # the fake model has no cut-off
 
 
 def test_search_finds_a_photo_by_its_name(client: TestClient) -> None:

@@ -33,9 +33,15 @@ class ServiceClient:
         return schemas.Status.model_validate(self._call("GET", "/api/status"))
 
     def search(self, query: str, *, top: int = 10, mode: str | None = None) -> list[schemas.Result]:
+        return self.answer(query, top=top, mode=mode).results
+
+    def answer(
+        self, query: str, *, top: int = 10, mode: str | None = None
+    ) -> schemas.SearchResponse:
+        """The whole answer: the results, and whether nothing seems to answer the query."""
         body = schemas.SearchRequest.model_validate({"query": query, "top": top, "mode": mode})
         answer = self._call("POST", "/api/search", body.model_dump(), timeout=SEARCH_TIMEOUT)
-        return schemas.SearchResponse.model_validate(answer).results
+        return schemas.SearchResponse.model_validate(answer)
 
     def healthy(self) -> bool:
         try:

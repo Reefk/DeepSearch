@@ -6,6 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **"No results found"** (ADR-024): when nothing in your files seems to answer a search, the app
+  says so, and the closest matches are one click away ("Show closest matches"). It fires when a
+  word of the search is in none of your files and the best meaning match is weak (cosine below
+  0.33 for the default model). On 294 test searches it catches 37% of those without an answer and
+  is right 89% of the time; answerable searches lose 0.0035 nDCG@10. The API answer has a new
+  `no_answer` field; `deepsearch search` prints the message above the closest matches; `eval`
+  reports the rule's precision and recall. Turn it off with `search.no_answer: false`.
+
 ## [0.6.0] - 2026-12-16
 Phase 6: the index keeps itself up to date and survives a crash. A file you save, add, rename or
 delete is searchable again in about 4 seconds (a folder watcher, plus a check when the app starts

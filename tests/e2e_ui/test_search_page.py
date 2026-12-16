@@ -3,13 +3,26 @@ words marked, read the passage, open it with the keyboard, filter by type, open 
 
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
 from ui_site import Site, wait_until
+
+from deepsearch.search import factory
+from deepsearch.search.trust import Signals
 
 FIRST_HIT = "#hits .hit >> nth=0"
 """The first row of the list: file names come first, then the best passages."""
 FIRST_PASSAGE = "#results .hit >> nth=0"
 SOURDOUGH = "recipe-sourdough-bread.txt"
+
+
+class MissingWord:
+    """Stands in for the "No results found" rule (ADR-024): this page searches by words only, so
+    there is no cosine to judge; here a query word that is in no file is enough. The real rule
+    and its cut-offs are measured by `eval` with the real model."""
+
+    def hides(self, found: Signals) -> bool:
+        return found.coverage is not None and found.coverage < 1
 
 
 def search(page: Page, query: str) -> None:
@@ -99,3 +112,21 @@ def test_settings_show_the_folder_that_is_searched(page: Page, site: Site) -> No
     page.locator("#gear").click()
 
     expect(page.locator("#settings")).to_contain_text(str(site.corpus))
+
+
+def test_a_search_nothing_answers_says_so_and_shows_the_closest_matches_on_a_click(
+    page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(factory, "no_answer_rule", lambda settings, embedder: MissingWord())
+    search(page, "hydration xylophone")  # "hydration" is in the recipe; "xylophone" in no file
+
+    results = page.locator("#results")
+    expect(results).to_contain_text("No results found")
+    hidden = results.locator(".closest .hit").filter(has_text=SOURDOUGH)
+    expect(hidden).to_be_hidden()
+    page.locator("#q").press("ArrowDown")  # the arrows skip what is folded away
+    expect(results.locator('.hit[aria-selected="true"]')).to_have_count(0)
+
+    results.get_by_text("Show closest matches").click()
+
+    expect(hidden).to_be_visible()

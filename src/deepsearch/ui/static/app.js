@@ -36,7 +36,10 @@
   }
 
   function allHits() {
-    return Array.from(hits.querySelectorAll(".hit"));
+    // Not the folded "closest matches" under "No results found": the arrows skip what isn't shown.
+    return Array.from(hits.querySelectorAll(".hit")).filter(
+      (hit) => !hit.closest("details:not([open])"),
+    );
   }
 
   function selected() {

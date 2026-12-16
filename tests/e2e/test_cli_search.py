@@ -69,3 +69,16 @@ def test_stats_after_indexing(indexed: Finished, workdir: Path) -> None:
         "intfloat/multilingual-e5-small (version 614241f, vectors of size 384, "
         "run by ONNX Runtime (onnx/model.onnx))" in result.stdout
     )
+
+
+def test_a_search_nothing_answers_says_no_results_found(indexed: Finished, workdir: Path) -> None:
+    """ADR-024 with the CI model's cut-off: no file is about pianos, and "piano" and "tune" are in
+    none of them. The closest matches are still listed below the message."""
+    result = run_cli("search", "how to tune a piano", "--top", "3", cwd=workdir, env=OFFLINE)
+
+    assert result.code == 0, result.stderr
+    assert "No results found" in result.stdout
+    assert len(re.findall(r"^ ?\d+\. ", result.stdout, re.MULTILINE)) == 3, result.stdout
+
+    answered = run_cli("search", "home insurance", "--top", "3", cwd=workdir, env=OFFLINE)
+    assert "No results found" not in answered.stdout

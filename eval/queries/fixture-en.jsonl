@@ -66,3 +66,23 @@
 {"id": "en-066", "query": "yoga routine for beginners", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "en-067", "query": "\"quarterly sales report Q4 2024\"", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "en-068", "query": "sushi restaurant review in Tokyo", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "en-069", "query": "CI-8830-2025", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/insurance/car-insurance-policy.pdf": 2}}
+{"id": "en-070", "query": "INC-4471", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/incidents/server-incident-report.txt": 2}}
+{"id": "en-071", "query": "INV-2024-12", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/invoices/invoice-INV-2024-12.docx": 2}}
+{"id": "en-072", "query": "invoice INV-2025-03", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/invoices/invoice-INV-2025-03.pdf": 2}}
+{"id": "en-073", "query": "ORD-55812", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/invoices/receipt-office-chairs.txt": 2}}
+{"id": "en-074", "query": "booking RX-55812", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"travel/packing-list-iceland.txt": 2}}
+{"id": "en-075", "query": "QX7PLM", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"travel/flight-booking-confirmation.pdf": 2}}
+{"id": "en-076", "query": "TI-5521-2025", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/insurance/travel-insurance-certificate.docx": 2}}
+{"id": "en-077", "query": "KY-20250412", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"travel/kyoto-itinerary.md": 2}}
+{"id": "en-078", "query": "OPS-2310", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/meetings/meeting-notes-q4-planning.txt": 2}}
+{"id": "en-079", "query": "BM-300", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/manuals/coffee-grinder-manual.pdf": 2}}
+{"id": "en-080", "query": "EM-500 manual", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/manuals/espresso-machine-manual.pdf": 2}}
+{"id": "en-081", "query": "error E35", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/manuals/washing-machine-error-codes.txt": 2}}
+{"id": "en-082", "query": "E3 error", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"home/manuals/robot-vacuum-quick-start.pdf": 2}}
+{"id": "en-083", "query": "P60", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"personal/finance/tax-return-checklist-2025.txt": 2}}
+{"id": "en-084", "query": "release 2.18.3", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"work/incidents/server-incident-report.txt": 2}}
+{"id": "en-085", "query": "order_not_found", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"tech/api-design-guidelines.docx": 2}}
+{"id": "en-086", "query": "--dry-run", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"tech/data-pipeline-runbook.pdf": 2}}
+{"id": "en-087", "query": "git commit --amend", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"tech/git-cheatsheet.md": 2}}
+{"id": "en-088", "query": "RQ2", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"study/thesis/thesis-proposal-data-pipelines.docx": 2}}

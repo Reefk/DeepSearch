@@ -38,3 +38,8 @@
 {"id": "he-038", "query": "פרוטוקול אסיפת הורים בבית הספר", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "he-039", "query": "קבלה על תיקון אופנוע", "lang": "he", "type": "no_answer", "author": "claude", "relevant": {}}
 {"id": "he-040", "query": "kitten care and first vet visit", "lang": "en", "type": "no_answer", "author": "claude", "relevant": {}}
+{"id": "he-041", "query": "חשבונית INV-HE-2025-07", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"he/work/חשבוניות/חשבונית-INV-HE-2025-07.docx": 2}}
+{"id": "he-042", "query": "INV-2025-0912", "lang": "en", "type": "identifier", "author": "claude", "relevant": {"mixed/work/expense-report-Q3-2025.txt": 2}}
+{"id": "he-043", "query": "כתובת הנתב 192.168.1.1", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"mixed/tech/מדריך-נתב-WiFi.md": 2}}
+{"id": "he-044", "query": "הגדרת WPA3", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"mixed/tech/מדריך-נתב-WiFi.md": 2}}
+{"id": "he-045", "query": "באג BUG-3307", "lang": "he", "type": "identifier", "author": "claude", "relevant": {"mixed/tech/release-notes-v2.3.md": 2}}

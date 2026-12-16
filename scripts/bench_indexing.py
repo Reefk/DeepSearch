@@ -93,6 +93,9 @@ class Result:
     cold_start_seconds: float = 0.0
     check_unchanged: Run = field(default_factory=Run)
     one_file_update: Run = field(default_factory=Run)
+    failed_connects: int = 0
+    """Searches whose connection Windows gave up on while the service still answered after: not
+    counted in the latencies (see ``Service.search``)."""
 
     @property
     def p95_ratio(self) -> float:
@@ -306,6 +309,7 @@ class Service:
         self.pid = 0  # the service's own process: on Windows a venv's python.exe is a launcher
         self.phase = "start"
         self.peaks: dict[str, int] = {}
+        self.failed_connects = 0
         self._stop = threading.Event()
         self._sampler = threading.Thread(target=self._sample, daemon=True)
 
@@ -341,8 +345,8 @@ class Service:
         with urllib.request.urlopen(request, timeout=60) as response:
             return json.loads(response.read().decode("utf-8"))
 
-    def search(self, query: str) -> tuple[float, int]:
-        """Milliseconds, and how many files came back."""
+    def search(self, query: str) -> tuple[float, int] | None:
+        """Milliseconds, and how many files came back; ``None`` if the connection failed."""
         started = time.perf_counter()
         try:
             answer = self.call("POST", "/api/search", {"query": query, "top": 10})
@@ -352,6 +356,19 @@ class Service:
             # "Nothing indexed yet": the first seconds, while the worker process starts and
             # before it makes the database (ADR-023). An answer with no results.
             return (time.perf_counter() - started) * 1000, 0
+        except urllib.error.URLError as exc:
+            # One run (2026-12-16) died after 39 minutes on a connect that Windows gave up on
+            # (WinError 10060) with no error from the service. A new connection per search uses
+            # up the PC's temporary ports in about half an hour, so a port can come back while
+            # the service still holds its old connection. Counted, and the run goes on only if
+            # the service still answers: a hung service still ends the run.
+            if not isinstance(exc.reason, TimeoutError):
+                raise
+            self.failed_connects += 1
+            sys.stderr.write(f"A search couldn't connect ({exc.reason}); is the service alive?\n")
+            if self.call("GET", "/healthz") != {"status": "ok"}:
+                raise
+            return None
         elapsed = (time.perf_counter() - started) * 1000
         assert isinstance(answer, dict)
         return elapsed, len(answer.get("results") or [])
@@ -391,12 +408,18 @@ def index_through_service(result: Result, queries: Sequence[str]) -> None:
                 state, last_poll = service.indexing_state(), time.perf_counter()
                 if state in ("done", "failed", "stopped"):
                     break
-            busy.append((time.perf_counter() - started, service.search(next(cycle))))
+            search = service.search(next(cycle))
+            if search is not None:
+                busy.append((time.perf_counter() - started, search))
         if state != "done":
             raise RuntimeError(f"indexing ended as {state!r}")
         result.index_seconds = round(time.perf_counter() - started, 1)
         service.phase = "idle"
-        idle = [service.search(query) for query in [*queries, *queries, *queries]]
+        idle = [
+            search
+            for query in [*queries, *queries, *queries]
+            if (search := service.search(query)) is not None
+        ]
         half = result.index_seconds / 2
         result.while_indexing = latency([search for _, search in busy])
         result.second_half = latency([search for at, search in busy if at >= half])
@@ -404,6 +427,7 @@ def index_through_service(result: Result, queries: Sequence[str]) -> None:
         result.memory_indexing_mb = _mb(service.peaks.get("indexing", 0))
         result.memory_idle_mb = _mb(service.peaks.get("idle", 0))
         result.worker_memory_mb = _mb(service.peaks.get("worker", 0))
+        result.failed_connects = service.failed_connects
     finally:
         service.close()
 
@@ -487,6 +511,7 @@ def markdown(result: Result) -> str:
             f" ({result.second_half.searches} searches,"
             f" {result.second_half.with_results:.0%} with results)",
         ),
+        ("Searches that couldn't connect (not in the times)", f"{result.failed_connects}"),
         (
             "p95, second half of indexing / idle",
             f"{result.p95_ratio:.2f}x (rule: within 2x, {rule})",

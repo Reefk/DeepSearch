@@ -13,9 +13,10 @@ Phrases are space-separated words; the parser matches the longest phrase first.
 from dataclasses import dataclass
 from typing import Literal
 
-Category = Literal["document", "image", "audio"]
-"""The kinds of file the ROADMAP's query structure names. Only documents are indexed today;
-images come in Phase 10 and recordings are a future addition, but a query can already ask."""
+Category = Literal["document", "image", "audio", "video"]
+"""The kinds of file a query can ask for. Only documents are indexed today; images come in
+Phase 10 and recordings are a future addition, but a query can already ask. ("video" was added
+next to the ROADMAP's three, owner, 2026-12-16: "so it won't miss".)"""
 
 Unit = Literal["day", "week", "month", "year"]
 
@@ -41,11 +42,12 @@ Season = Literal["spring", "summer", "autumn", "winter"]
 
 @dataclass(frozen=True)
 class FileKind:
-    """What a file-type word asks for: a category and, when the word names a format, its
-    extensions (lower case, no dot). No extensions means the whole category."""
+    """What a file-type word asks for: a category and the extensions it means (lower case, no
+    dot). A word for a whole category ("recording", "תמונות") means every extension of it, from
+    :data:`CATEGORY_EXTENSIONS`; a format word ("mp3") only its own."""
 
     category: Category
-    ext: tuple[str, ...] = ()
+    ext: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -59,59 +61,129 @@ class SeasonSpan:
     pad_after: int
 
 
-PDF = FileKind("document", ("pdf",))
-WORD = FileKind("document", ("docx", "doc"))
-TEXT = FileKind("document", ("txt",))
-MARKDOWN = FileKind("document", ("md",))
-SLIDES = FileKind("document", ("pptx", "ppt"))
+# ---------------------------------------------------------------- file types
+
+CATEGORY_EXTENSIONS: dict[Category, tuple[str, ...]] = {
+    # Every extension a category word means: "recording" finds an .mp3, a .wav and a phone's .m4a
+    # alike (owner, 2026-12-16). Grow these lists when a common format is missing.
+    "document": (
+        "pdf", "doc", "docx", "odt", "rtf", "txt", "md",
+        "ppt", "pptx", "odp", "xls", "xlsx", "ods", "csv",
+    ),
+    "image": ("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng"),
+    "audio": (
+        "mp3", "wav", "m4a", "aac", "flac", "ogg", "oga", "opus", "wma", "amr", "aif", "aiff",
+    ),
+    "video": ("mp4", "mov", "avi", "mkv", "wmv", "webm", "m4v", "3gp"),
+}  # fmt: skip
+
+SAME_FORMAT: tuple[tuple[str, ...], ...] = (
+    # Two spellings of one format: asking for one finds both.
+    ("docx", "doc"),
+    ("jpg", "jpeg"),
+    ("tif", "tiff"),
+    ("heic", "heif"),
+    ("aif", "aiff"),
+    ("ogg", "oga"),
+)
+
+NOT_ALONE = frozenset({"doc", "md", "opus", "avi", "oga", "amr", "aif", "tif", "dng", "3gp"})
+"""Extensions that are also words or names ("Avi", "magnum opus", "MD"): they count alone only
+with a dot (".avi") or next to "file" ("avi file", "קובץ avi")."""
+
+
+def _format_kind(ext: str) -> FileKind:
+    category: Category = next(c for c, exts in CATEGORY_EXTENSIONS.items() if ext in exts)
+    return FileKind(category, next((g for g in SAME_FORMAT if ext in g), (ext,)))
+
+
+EXTENSION_KINDS: dict[str, FileKind] = {
+    ext: _format_kind(ext) for exts in CATEGORY_EXTENSIONS.values() for ext in exts
+}
+"""Each extension as its own file type: what ".mp3" or "קובץ mp3" asks for."""
+
+PDF = EXTENSION_KINDS["pdf"]
+WORD = EXTENSION_KINDS["docx"]
+TEXT = EXTENSION_KINDS["txt"]
+MARKDOWN = EXTENSION_KINDS["md"]
+SLIDES = FileKind("document", ("pptx", "ppt", "odp"))
 EXCEL = FileKind("document", ("xlsx", "xls"))
-SPREADSHEET = FileKind("document", ("xlsx", "xls", "csv"))
-CSV = FileKind("document", ("csv",))
-DOCUMENT = FileKind("document")
-IMAGE = FileKind("image")
-AUDIO = FileKind("audio")
+SPREADSHEET = FileKind("document", ("xlsx", "xls", "ods", "csv"))
+CSV = EXTENSION_KINDS["csv"]
+DOCUMENT = FileKind("document", CATEGORY_EXTENSIONS["document"])
+IMAGE = FileKind("image", CATEGORY_EXTENSIONS["image"])
+AUDIO = FileKind("audio", CATEGORY_EXTENSIONS["audio"])
+VIDEO = FileKind("video", CATEGORY_EXTENSIONS["video"])
 
 
 def _each(kind: FileKind, *phrases: str) -> dict[str, FileKind]:
     return dict.fromkeys(phrases, kind)
 
 
+def _format_words() -> dict[str, FileKind]:
+    """ "mp3", "mp3s", "mp3 file(s)", "קובץ mp3", "קבצי mp3" for each extension ("mp3" alone only
+    if it is not in :data:`NOT_ALONE`)."""
+    phrases: dict[str, FileKind] = {}
+    for ext, kind in EXTENSION_KINDS.items():
+        forms = [f"{ext} file", f"{ext} files", f"קובץ {ext}", f"קבצי {ext}"]
+        if ext not in NOT_ALONE:
+            forms += [ext, f"{ext}s"]
+        phrases.update(dict.fromkeys(forms, kind))
+    return phrases
+
+
 STRONG_TYPES: dict[str, FileKind] = {
-    # Words that can only mean a file format: always a filter.
-    **_each(PDF, "pdf", "pdfs", "pdf file", "pdf files", "pdf document", "pdf documents"),
-    **_each(PDF, "קובץ pdf", "קבצי pdf", "מסמך pdf", "מסמכי pdf"),
-    **_each(WORD, "docx", "docx file", "docx files", "ms word"),
-    **_each(WORD, "word doc", "word docs", "word document", "word documents"),
+    # Words that can only mean a file format or kind: always a filter.
+    **_format_words(),
+    **_each(PDF, "pdf document", "pdf documents", "מסמך pdf", "מסמכי pdf", "פי די אף", "פידיאף"),
+    **_each(WORD, "ms word", "word doc", "word docs", "word document", "word documents"),
     **_each(WORD, "word file", "word files"),
     **_each(WORD, "וורד", "קובץ וורד", "קבצי וורד", "מסמך וורד", "מסמכי וורד"),
     **_each(WORD, "קובץ ורד", "קבצי ורד", "מסמך ורד", "מסמכי ורד"),
     **_each(WORD, "קובץ word", "קבצי word", "מסמך word", "מסמכי word"),
-    **_each(TEXT, "txt", "txt file", "txt files", "text file", "text files"),
-    **_each(TEXT, "קובץ טקסט", "קבצי טקסט", "קובץ txt", "קבצי txt"),
-    **_each(MARKDOWN, "markdown", "markdown file", "markdown files", "md file", "md files"),
-    **_each(SLIDES, "powerpoint", "powerpoints", "pptx", "ppt"),
-    **_each(SLIDES, "powerpoint file", "powerpoint files", "powerpoint slides"),
-    **_each(SLIDES, "powerpoint presentation", "powerpoint presentations"),
+    **_each(TEXT, "text file", "text files", "קובץ טקסט", "קבצי טקסט"),
+    **_each(MARKDOWN, "markdown", "markdown file", "markdown files"),
+    **_each(SLIDES, "powerpoint", "powerpoints", "powerpoint file", "powerpoint files"),
+    **_each(SLIDES, "powerpoint slides", "powerpoint presentation", "powerpoint presentations"),
     **_each(SLIDES, "פאוורפוינט", "פאורפוינט", "פאוור פוינט", "פאואר פוינט"),
     **_each(SLIDES, "מצגת פאוורפוינט", "מצגות פאוורפוינט", "מצגת powerpoint", "מצגות powerpoint"),
-    **_each(EXCEL, "excel", "xlsx", "xls", "excel file", "excel files", "excel sheet"),
-    **_each(EXCEL, "excel sheets", "excel spreadsheet", "excel spreadsheets"),
+    **_each(EXCEL, "excel", "excel file", "excel files", "excel sheet", "excel sheets"),
+    **_each(EXCEL, "excel spreadsheet", "excel spreadsheets"),
     **_each(EXCEL, "אקסל", "קובץ אקסל", "קבצי אקסל", "גיליון אקסל", "גליון אקסל"),
-    **_each(EXCEL, "גיליונות אקסל", "קובץ excel", "קבצי excel"),
+    **_each(EXCEL, "גיליונות אקסל", "טבלת אקסל", "טבלאות אקסל", "קובץ excel", "קבצי excel"),
     **_each(SPREADSHEET, "גיליון אלקטרוני", "גליון אלקטרוני", "גיליונות אלקטרוניים"),
-    **_each(CSV, "csv", "csv file", "csv files", "קובץ csv", "קבצי csv"),
+    **_each(DOCUMENT, "document file", "document files", "קובץ מסמך", "קבצי מסמכים"),
+    **_each(IMAGE, "image file", "image files", "photo file", "photo files"),
+    **_each(IMAGE, "screenshot", "screenshots", "screen shot", "screen shots"),
+    **_each(IMAGE, "selfie", "selfies", "סלפי", "צילום מסך", "צילומי מסך"),
+    **_each(IMAGE, "קובץ תמונה", "קבצי תמונה", "קבצי תמונות"),
+    **_each(AUDIO, "audio file", "audio files", "sound file", "sound files"),
+    **_each(AUDIO, "voice recording", "voice recordings", "audio recording", "audio recordings"),
+    **_each(AUDIO, "voice memo", "voice memos", "voice note", "voice notes"),
+    **_each(AUDIO, "voice message", "voice messages", "voicemail", "voicemails"),
+    **_each(AUDIO, "קובץ שמע", "קבצי שמע", "קובץ אודיו", "קבצי אודיו"),
+    **_each(AUDIO, "הקלטת קול", "הקלטות קול", "הקלטה קולית", "הקלטות קוליות"),
+    **_each(AUDIO, "הודעה קולית", "הודעות קוליות", "תזכורת קולית", "תזכורות קוליות"),
+    **_each(VIDEO, "video file", "video files", "screen recording", "screen recordings"),
+    **_each(VIDEO, "קובץ וידאו", "קבצי וידאו", "קובץ וידיאו", "קבצי וידיאו"),
+    **_each(VIDEO, "הקלטת מסך", "הקלטות מסך"),
 }
 
 WEAK_TYPES: dict[str, FileKind] = {
-    # Words that may be the topic instead ("presentation skills", "photo editing"): a filter only
-    # next to a clear sign (see the parser), else they stay in the search text.
-    **_each(SLIDES, "slides", "slide deck", "slide decks", "deck", "decks"),
-    **_each(SLIDES, "presentation", "presentations", "מצגת", "מצגות"),
+    # Words that may be the topic instead ("presentation skills", "photo editing", "music
+    # theory"): a filter only next to a clear sign (see the parser), else they stay in the text.
+    **_each(SLIDES, "slides", "slide deck", "slide decks", "deck", "decks", "slideshow"),
+    **_each(SLIDES, "presentation", "presentations", "keynote", "מצגת", "מצגות"),
     **_each(SPREADSHEET, "spreadsheet", "spreadsheets"),
     **_each(IMAGE, "photo", "photos", "picture", "pictures", "pic", "pics", "image", "images"),
     **_each(IMAGE, "תמונה", "תמונות", "צילום", "צילומים"),
-    **_each(AUDIO, "recording", "recordings", "audio", "voice memo", "voice memos"),
-    **_each(AUDIO, "voice note", "voice notes", "הקלטה", "הקלטות", "הקלטת קול", "הקלטות קול"),
+    **_each(AUDIO, "recording", "recordings", "audio", "podcast", "podcasts"),
+    **_each(AUDIO, "song", "songs", "music", "track", "tracks"),
+    **_each(AUDIO, "הקלטה", "הקלטות", "אודיו", "שמע", "שיר", "שירים", "מוזיקה", "פודקאסט"),
+    **_each(VIDEO, "video", "videos", "clip", "clips", "movie", "movies", "footage"),
+    **_each(VIDEO, "סרטון", "סרטונים", "וידאו", "וידיאו", "קליפ"),
+    # Left out: "סרט" (a film, also a ribbon) and "טבלה" (a table): too often the topic, even
+    # with "the" ("במאי הסרט", "הטבלה בדוח").
     **_each(DOCUMENT, "document", "documents", "מסמך", "מסמכים"),
 }
 
@@ -423,6 +495,9 @@ CONNECTORS = frozenset(
         "שמכילות",
     }
 )
+
+AND_OR = frozenset({"and", "or", "או"})
+"""Join two file types: "photos and pdfs" ("ו" is a Hebrew prefix: "מצגות ומסמכים")."""
 
 DETERMINERS = frozenset({"my", "our", "all", "these", "those", "כל"})
 """Before a weak type word, these show it names the file: "my slides". ("the" is left out: "the

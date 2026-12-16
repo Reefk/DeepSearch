@@ -6,10 +6,18 @@ Two tables:
 * the **exam set** in ``eval/query_parser_cases.yaml``: written before the parser and never used to
   tune it. It must reach the 90% target (``test_exam_accuracy``).
 
-Dates are inclusive. ``TODAY`` is a Wednesday; weeks start on Sunday.
+**Dates follow the real calendar** (owner, 2026-12-16). An expected date is written in words
+("last month", "about 2 weeks ago") and worked out from today's date by :func:`expected_dates`,
+a small calendar written separately from the parser, so the tables read like the queries and
+hold on any day. The practice table also runs on every day of two whole years
+(``test_practice_on_every_day``), so a rule that breaks only in some month fails now, not then. A
+few fixed-date tests stay for days the real calendar rarely lands on (a leap day, New Year).
+
+Dates are inclusive; weeks start on Sunday.
 """
 
-from datetime import date
+import calendar
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,18 +27,137 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from deepsearch.search.query_parser import MONDAY, ParsedQuery, parse
+from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 
 REPO = Path(__file__).parents[2]
 EXAM = REPO / "eval" / "query_parser_cases.yaml"
 EXAM_TARGET = 0.9
 EDGE = "\"'`.,;:!?()[]{}<>«»\u201c\u201d\u2018\u2019\u2026 "
 
-TODAY = date(2026, 12, 16)  # a Wednesday
-
 PDF = ("pdf",)
 WORD = ("docx", "doc")
-SLIDES = ("pptx", "ppt")
+SLIDES = ("pptx", "ppt", "odp")
 EXCEL = ("xlsx", "xls")
+DOCS = CATEGORY_EXTENSIONS["document"]
+IMAGES = CATEGORY_EXTENSIONS["image"]
+AUDIO = CATEGORY_EXTENSIONS["audio"]
+VIDEOS = CATEGORY_EXTENSIONS["video"]
+
+
+# ---------------------------------------------------------------- expected dates, in words
+
+SEASONS = {
+    # season: (filter months, core months). The filter is padded (owner, 2026-12-16).
+    "spring": ((2, 6), (3, 5)),
+    "summer": ((4, 9), (6, 8)),
+    "autumn": ((8, 12), (9, 11)),
+    "winter": ((11, 3), (12, 2)),  # runs over New Year
+}
+MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name) if name}
+HALF = {"day": 1, "week": 4, "month": 15, "year": 182}
+
+
+def _month_end(year: int, month: int) -> date:
+    return date(year, month, calendar.monthrange(year, month)[1])
+
+
+def _months_back(day: date, months: int) -> date:
+    """The same day ``months`` earlier, or the last day of a shorter month."""
+    year, month = day.year, day.month - months
+    while month < 1:
+        month += 12
+        year -= 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def _back(today: date, unit: str, count: int) -> date:
+    unit = unit.removesuffix("s")
+    if unit == "day":
+        return today - timedelta(days=count)
+    if unit == "week":
+        return today - timedelta(days=7 * count)
+    return _months_back(today, count if unit == "month" else 12 * count)
+
+
+def _season(name: str, start_year: int) -> tuple[date, date, date, date]:
+    """Core first day, core last day, filter first day, filter last day."""
+    (pad_from, pad_to), (core_from, core_to) = SEASONS[name]
+    core_end_year = start_year + 1 if core_to < core_from else start_year
+    pad_end_year = start_year + 1 if pad_to < core_from else start_year
+    return (
+        date(start_year, core_from, 1),
+        _month_end(core_end_year, core_to),
+        date(start_year, pad_from, 1),
+        _month_end(pad_end_year, pad_to),
+    )
+
+
+def expected_dates(words: str, today: date) -> tuple[date, date]:
+    """The date range a phrase like "last month" or "about 2 weeks ago" means on ``today``."""
+    sunday = today - timedelta(days=today.isoweekday() % 7)
+    month_start = today.replace(day=1)
+    match words.split():
+        case ["today"]:
+            return today, today
+        case ["yesterday"]:
+            return today - timedelta(days=1), today - timedelta(days=1)
+        case ["day", "before", "yesterday"]:
+            return today - timedelta(days=2), today - timedelta(days=2)
+        case ["this", "week"]:
+            return sunday, today
+        case ["last", "week"]:
+            return sunday - timedelta(days=7), sunday - timedelta(days=1)
+        case ["past", "week"]:
+            return today - timedelta(days=7), today
+        case ["this", "month"]:
+            return month_start, today
+        case ["last", "month"]:
+            end = month_start - timedelta(days=1)
+            return end.replace(day=1), end
+        case ["past", "month"]:
+            return _months_back(today, 1), today
+        case ["this", "year"]:
+            return date(today.year, 1, 1), today
+        case ["last", "year"]:
+            return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
+        case ["past", "year"]:
+            return _months_back(today, 12), today
+        case ["about", count, unit, "ago"]:
+            center = _back(today, unit, int(count))
+            half = timedelta(days=HALF[unit.removesuffix("s")])
+            return center - half, min(center + half, today)
+        case ["last", count, unit] if count.isdigit():
+            return _back(today, unit, int(count)), today
+        case ["since", *rest]:
+            start, end = expected_dates(" ".join(rest), today)
+            return start, max(today, end)
+        case ["year", year]:
+            return date(int(year), 1, 1), date(int(year), 12, 31)
+        case ["last", name] if name in SEASONS:
+            # the latest season that is over
+            year = next(
+                y for y in range(today.year, today.year - 3, -1) if _season(name, y)[1] < today
+            )
+            return _season(name, year)[2:]
+        case [name] | ["this", name] if name in SEASONS:
+            # the latest season that has begun
+            year = next(
+                y for y in range(today.year, today.year - 3, -1) if _season(name, y)[0] <= today
+            )
+            return _season(name, year)[2:]
+        case ["last", name] if name.lower() in MONTHS:
+            month = MONTHS[name.lower()]
+            year = today.year if _month_end(today.year, month) < today else today.year - 1
+            return date(year, month, 1), _month_end(year, month)
+        case [name] if name.lower() in MONTHS:
+            month = MONTHS[name.lower()]
+            year = today.year if date(today.year, month, 1) <= today else today.year - 1
+            return date(year, month, 1), _month_end(year, month)
+        case _:
+            raise ValueError(f"no expected-date phrase {words!r}")
+
+
+# ---------------------------------------------------------------- the practice table
 
 
 def case(
@@ -39,16 +166,11 @@ def case(
     *,
     category: str | None = None,
     ext: tuple[str, ...] = (),
-    dates: tuple[str, str] | None = None,
+    dates: str | tuple[str, str] | None = None,
 ) -> Any:
-    expected = {
-        "text": text,
-        "category": category,
-        "ext": list(ext),
-        "date_from": dates[0] if dates else None,
-        "date_to": dates[1] if dates else None,
-    }
-    return pytest.param(query, expected, id=query)
+    """``dates``: a phrase for :func:`expected_dates`, or fixed (from, to) ISO dates."""
+    spec = {"text": text, "category": category, "ext": sorted(ext), "dates": dates}
+    return pytest.param(query, spec, id=query)
 
 
 def same(query: str) -> Any:
@@ -56,50 +178,72 @@ def same(query: str) -> Any:
     return case(query, query)
 
 
-def doc(query: str, text: str, ext: tuple[str, ...] = (), **kwargs: Any) -> Any:
+def doc(query: str, text: str, ext: tuple[str, ...] = DOCS, **kwargs: Any) -> Any:
     return case(query, text, category="document", ext=ext, **kwargs)
+
+
+def want(spec: dict[str, Any], today: date) -> dict[str, object]:
+    dates = spec["dates"]
+    if isinstance(dates, str):
+        start, end = expected_dates(dates, today)
+        dates = (start.isoformat(), end.isoformat())
+    return {
+        "text": spec["text"],
+        "category": spec["category"],
+        "ext": spec["ext"],
+        "date_from": dates[0] if dates else None,
+        "date_to": dates[1] if dates else None,
+    }
+
+
+def got(query: str, today: date) -> dict[str, object]:
+    result = parse(query, today).to_dict()
+    del result["lang"]
+    result["ext"] = sorted(result["ext"])  # type: ignore[arg-type]
+    return result
 
 
 PRACTICE = [
     # ------------------------------------------------------------ English: fixed date phrases
-    case("notes from today", "notes", dates=("2026-12-16", "2026-12-16")),
-    case("yesterday's meeting notes", "meeting notes", dates=("2026-12-15", "2026-12-15")),
-    case("budget from the day before yesterday", "budget", dates=("2026-12-14", "2026-12-14")),
-    case("invoices this week", "invoices", dates=("2026-12-13", "2026-12-16")),
-    case("invoices last week", "invoices", dates=("2026-12-06", "2026-12-12")),
-    case("reports from the past week", "reports", dates=("2026-12-09", "2026-12-16")),
-    case("receipts this month", "receipts", dates=("2026-12-01", "2026-12-16")),
-    case("receipts last month", "receipts", dates=("2026-11-01", "2026-11-30")),
-    case("emails over the past month", "emails", dates=("2026-11-16", "2026-12-16")),
-    case("taxes this year", "taxes", dates=("2026-01-01", "2026-12-16")),
-    case("taxes last year", "taxes", dates=("2025-01-01", "2025-12-31")),
-    case("thesis drafts from the past year", "thesis drafts", dates=("2025-12-16", "2026-12-16")),
-    case("notes I edited recently", "notes", dates=("2026-11-16", "2026-12-16")),
+    case("notes from today", "notes", dates="today"),
+    case("yesterday's meeting notes", "meeting notes", dates="yesterday"),
+    case("budget from the day before yesterday", "budget", dates="day before yesterday"),
+    case("invoices this week", "invoices", dates="this week"),
+    case("invoices last week", "invoices", dates="last week"),
+    case("reports from the past week", "reports", dates="past week"),
+    case("receipts this month", "receipts", dates="this month"),
+    case("receipts last month", "receipts", dates="last month"),
+    case("emails over the past month", "emails", dates="past month"),
+    case("taxes this year", "taxes", dates="this year"),
+    case("taxes last year", "taxes", dates="last year"),
+    case("thesis drafts from the past year", "thesis drafts", dates="past year"),
+    case("notes I edited recently", "notes", dates="past month"),
     # ------------------------------------------------------------ English: seasons (padded)
-    case("travel plans from last summer", "travel plans", dates=("2026-04-01", "2026-09-30")),
-    case("ski trip last winter", "ski trip", dates=("2025-11-01", "2026-03-31")),
-    case("garden notes in the spring", "garden notes", dates=("2026-02-01", "2026-06-30")),
+    case("travel plans from last summer", "travel plans", dates="last summer"),
+    case("ski trip last winter", "ski trip", dates="last winter"),
+    case("garden notes in the spring", "garden notes", dates="spring"),
     case("conference talks from fall 2025", "conference talks", dates=("2025-08-01", "2025-12-31")),
     case("winter 2025 heating bills", "heating bills", dates=("2024-11-01", "2025-03-31")),
     case(
         "photos from the summer of 2024",
         "",
         category="image",
+        ext=IMAGES,
         dates=("2024-04-01", "2024-09-30"),
     ),
     # ------------------------------------------------------------ English: months and years
-    case("lab results in March", "lab results", dates=("2026-03-01", "2026-03-31")),
+    case("lab results in March", "lab results", dates="march"),
     case("lab results in March 2025", "lab results", dates=("2025-03-01", "2025-03-31")),
-    case("payslips since October", "payslips", dates=("2026-10-01", "2026-12-16")),
-    case("last December's report", "report", dates=("2025-12-01", "2025-12-31")),
-    case("invoices in 2024", "invoices", dates=("2024-01-01", "2024-12-31")),
-    case("projects since 2023", "projects", dates=("2023-01-01", "2026-12-16")),
+    case("payslips since October", "payslips", dates="since october"),
+    case("last December's report", "report", dates="last december"),
+    case("invoices in 2024", "invoices", dates="year 2024"),
+    case("projects since 2023", "projects", dates="since year 2023"),
     # ------------------------------------------------------------ English: "ago" and "the last N"
-    case("notes from 5 days ago", "notes", dates=("2026-12-10", "2026-12-12")),
-    case("a week ago", "", dates=("2026-12-05", "2026-12-13")),
-    case("the contract from two months ago", "contract", dates=("2026-10-01", "2026-10-31")),
-    case("logs from the last 3 days", "logs", dates=("2026-12-13", "2026-12-16")),
-    # ------------------------------------------------------------ English: file types
+    case("notes from 5 days ago", "notes", dates="about 5 days ago"),
+    case("a week ago", "", dates="about 1 week ago"),
+    case("the contract from two months ago", "contract", dates="about 2 months ago"),
+    case("logs from the last 3 days", "logs", dates="last 3 days"),
+    # ------------------------------------------------------------ English: documents
     doc("pdf about mortgage rates", "mortgage rates", PDF),
     doc("word documents about the lease", "lease", WORD),
     doc("recipe text files", "recipe", ("txt",)),
@@ -108,10 +252,25 @@ PRACTICE = [
     doc("excel sheet of expenses", "expenses", EXCEL),
     doc("my slides", "", SLIDES),
     doc("slides about quarterly results", "quarterly results", SLIDES),
-    case("photos of the wedding", "wedding", category="image"),
-    case("voice memos from yesterday", "", category="audio", dates=("2026-12-15", "2026-12-15")),
     doc("all documents about insurance", "insurance"),
     doc("pdf or word files about taxes", "taxes", ("pdf", "docx", "doc")),
+    doc("notes.md and .rtf files", "notes.md", ("rtf",)),
+    # ------------------------------------------------------------ English: photos, audio, video
+    case("photos of the wedding", "wedding", category="image", ext=IMAGES),
+    case("screenshots of the error", "error", category="image", ext=IMAGES),
+    case("jpg", "", category="image", ext=("jpg", "jpeg")),
+    case("heic photos", "", category="image", ext=IMAGES),
+    case("voice memos from yesterday", "", category="audio", ext=AUDIO, dates="yesterday"),
+    case("recordings from yesterday", "", category="audio", ext=AUDIO, dates="yesterday"),
+    case("mp3 of the lecture", "lecture", category="audio", ext=("mp3",)),
+    case("wav files", "", category="audio", ext=("wav",)),
+    case("audio files about spanish", "spanish", category="audio", ext=AUDIO),
+    case("voice messages from last week", "", category="audio", ext=AUDIO, dates="last week"),
+    case("podcasts about history", "history", category="audio", ext=AUDIO),
+    case("videos from the wedding", "wedding", category="video", ext=VIDEOS),
+    case("mp4 files", "", category="video", ext=("mp4",)),
+    case(".avi from the trip", "trip", category="video", ext=("avi",)),
+    case("photos and pdfs from last week", "", ext=(*IMAGES, "pdf"), dates="last week"),
     # ------------------------------------------------------------ English: traps (no filter)
     same("presentation skills workshop"),
     same("photo editing tips"),
@@ -127,49 +286,62 @@ PRACTICE = [
     same("last chapter of the book"),
     same("document management system"),
     same("what is C++?"),
+    same("email from avi"),
+    same("magnum opus essay"),
+    same("music theory notes"),
+    same("video game reviews"),
+    same("track changes in word"),
     # ------------------------------------------------------------ Hebrew: fixed date phrases
-    case("חשבונית מהיום", "חשבונית", dates=("2026-12-16", "2026-12-16")),
-    case("סיכומים מאתמול", "סיכומים", dates=("2026-12-15", "2026-12-15")),
-    case("הקבלות משלשום", "הקבלות", dates=("2026-12-14", "2026-12-14")),
-    case("דוחות מהשבוע", "דוחות", dates=("2026-12-13", "2026-12-16")),
-    case("פרוטוקול מהשבוע שעבר", "פרוטוקול", dates=("2026-12-06", "2026-12-12")),
-    case("קבלות בשבוע האחרון", "קבלות", dates=("2026-12-09", "2026-12-16")),
-    case("חשבונות החודש", "חשבונות", dates=("2026-12-01", "2026-12-16")),
-    case("חשבונות מהחודש הקודם", "חשבונות", dates=("2026-11-01", "2026-11-30")),
-    case("מסים בשנה שעברה", "מסים", dates=("2025-01-01", "2025-12-31")),
-    case("עבודות ששמרתי לאחרונה", "עבודות", dates=("2026-11-16", "2026-12-16")),
+    case("חשבונית מהיום", "חשבונית", dates="today"),
+    case("סיכומים מאתמול", "סיכומים", dates="yesterday"),
+    case("הקבלות משלשום", "הקבלות", dates="day before yesterday"),
+    case("דוחות מהשבוע", "דוחות", dates="this week"),
+    case("פרוטוקול מהשבוע שעבר", "פרוטוקול", dates="last week"),
+    case("קבלות בשבוע האחרון", "קבלות", dates="past week"),
+    case("חשבונות החודש", "חשבונות", dates="this month"),
+    case("חשבונות מהחודש הקודם", "חשבונות", dates="last month"),
+    case("מסים בשנה שעברה", "מסים", dates="last year"),
+    case("עבודות ששמרתי לאחרונה", "עבודות", dates="past month"),
     # ------------------------------------------------------------ Hebrew: seasons (padded)
-    case("תמונות מהקיץ", "", category="image", dates=("2026-04-01", "2026-09-30")),
-    doc("מסמכים מהחורף שעבר", "", dates=("2025-11-01", "2026-03-31")),
+    case("תמונות מהקיץ", "", category="image", ext=IMAGES, dates="summer"),
+    doc("מסמכים מהחורף שעבר", "", dates="last winter"),
     case("טיולים באביב 2025", "טיולים", dates=("2025-02-01", "2025-06-30")),
-    case("מתכונים מהסתיו האחרון", "מתכונים", dates=("2026-08-01", "2026-12-31")),
+    case("מתכונים מהסתיו האחרון", "מתכונים", dates="last autumn"),
     # ------------------------------------------------------------ Hebrew: months and years
-    case("קבלות במרץ", "קבלות", dates=("2026-03-01", "2026-03-31")),
+    case("קבלות במרץ", "קבלות", dates="march"),
     case("קבלות במרץ 2025", "קבלות", dates=("2025-03-01", "2025-03-31")),
-    case("דוחות בחודש מאי", "דוחות", dates=("2026-05-01", "2026-05-31")),
-    case("דוחות ממאי", "דוחות", dates=("2026-05-01", "2026-05-31")),
-    case("חוזים ביולי", "חוזים", dates=("2026-07-01", "2026-07-31")),
-    case("חשבוניות משנת 2024", "חשבוניות", dates=("2024-01-01", "2024-12-31")),
-    case("חשבוניות ב-2023", "חשבוניות", dates=("2023-01-01", "2023-12-31")),
-    case("מאז מרץ", "", dates=("2026-03-01", "2026-12-16")),
+    case("דוחות בחודש מאי", "דוחות", dates="may"),
+    case("דוחות ממאי", "דוחות", dates="may"),
+    case("חוזים ביולי", "חוזים", dates="july"),
+    case("חשבוניות משנת 2024", "חשבוניות", dates="year 2024"),
+    case("חשבוניות ב-2023", "חשבוניות", dates="year 2023"),
+    case("מאז מרץ", "", dates="since march"),
     # ------------------------------------------------------------ Hebrew: "ago" and "the last N"
-    case("סיכומים מלפני שבוע", "סיכומים", dates=("2026-12-05", "2026-12-13")),
-    doc("מסמכים מלפני 3 חודשים", "", dates=("2026-09-01", "2026-10-01")),
-    case("הקלטה מלפני שלושה ימים", "", category="audio", dates=("2026-12-12", "2026-12-14")),
-    case("קבצים מלפני כשבועיים", "", dates=("2026-11-28", "2026-12-06")),
-    case("דוחות ב-3 החודשים האחרונים", "דוחות", dates=("2026-09-16", "2026-12-16")),
-    case("מיילים בשבועיים האחרונים", "מיילים", dates=("2026-12-02", "2026-12-16")),
-    # ------------------------------------------------------------ Hebrew: file types
+    case("סיכומים מלפני שבוע", "סיכומים", dates="about 1 week ago"),
+    doc("מסמכים מלפני 3 חודשים", "", dates="about 3 months ago"),
+    case("הקלטה מלפני שלושה ימים", "", category="audio", ext=AUDIO, dates="about 3 days ago"),
+    case("קבצים מלפני כשבועיים", "", dates="about 2 weeks ago"),
+    case("דוחות ב-3 החודשים האחרונים", "דוחות", dates="last 3 months"),
+    case("מיילים בשבועיים האחרונים", "מיילים", dates="last 2 weeks"),
+    # ------------------------------------------------------------ Hebrew: documents
     doc("קובץ PDF של המשכנתא", "המשכנתא", PDF),
     doc("המצגת על התקציב", "התקציב", SLIDES),
     doc("קבצי וורד", "", WORD),
     doc("פאוור פוינט של הכנס", "הכנס", SLIDES),
-    case("צילומים של הים", "הים", category="image"),
     doc("כל המסמכים על ביטוח", "ביטוח"),
-    case("הקלטות שלי", "", category="audio"),
     doc("גיליון אקסל", "", EXCEL),
-    doc("pdf מאתמול", "", PDF, dates=("2026-12-15", "2026-12-15")),
+    doc("pdf מאתמול", "", PDF, dates="yesterday"),
     doc("חוזה ב-PDF", "חוזה", PDF),
+    doc("מצגות ומסמכים", ""),
+    # ------------------------------------------------------------ Hebrew: photos, audio, video
+    case("צילומים של הים", "הים", category="image", ext=IMAGES),
+    case("צילומי מסך מאתמול", "", category="image", ext=IMAGES, dates="yesterday"),
+    case("הקלטות שלי", "", category="audio", ext=AUDIO),
+    case("קבצי שמע של השיעור", "השיעור", category="audio", ext=AUDIO),
+    case("קובץ mp3", "", category="audio", ext=("mp3",)),
+    case("הודעות קוליות", "", category="audio", ext=AUDIO),
+    case("שירים של הלהקה", "הלהקה", category="audio", ext=AUDIO),
+    case("סרטונים מהקיץ", "", category="video", ext=VIDEOS, dates="summer"),
     # ------------------------------------------------------------ Hebrew: traps (no filter)
     same("סוף השבוע בצפון"),  # the weekend, not "this week"
     same("ברכות לראש השנה"),  # Rosh Hashana, not "this year"
@@ -179,24 +351,41 @@ PRACTICE = [
     same("לפני יום ההולדת"),  # before the birthday, not "a day ago"
     same("מצגת עסקית"),  # could be the topic: no sign, no filter
     same("מרץ ואנרגיה"),  # vigor, not March
+    same("שיר יום הולדת"),  # a birthday song: the topic
+    same("סרט תיעודי"),  # a documentary: the topic
+    same("טבלה מחזורית"),  # the periodic table
     # ------------------------------------------------------------ niqqud, geresh, mixed
-    case("מִלִּפְנֵי שְׁבוּעַיִם", "", dates=("2026-11-28", "2026-12-06")),
-    case("בַּשָּׁנָה שֶׁעָבְרָה", "", dates=("2025-01-01", "2025-12-31")),
-    case("בַּחֹדֶשׁ הַקּוֹדֵם", "", dates=("2026-11-01", "2026-11-30")),
+    case("מִלִּפְנֵי שְׁבוּעַיִם", "", dates="about 2 weeks ago"),
+    case("בַּשָּׁנָה שֶׁעָבְרָה", "", dates="last year"),
+    case("בַּחֹדֶשׁ הַקּוֹדֵם", "", dates="last month"),
     doc("קובץ וורד של צה״ל", "צה״ל", WORD),
-    case('דו"ח מאתמול', 'דו"ח', dates=("2026-12-15", "2026-12-15")),
-    case("Q3 report מהחודש שעבר", "Q3 report", dates=("2026-11-01", "2026-11-30")),
+    case('דו"ח מאתמול', 'דו"ח', dates="yesterday"),
+    case("Q3 report מהחודש שעבר", "Q3 report", dates="last month"),
 ]
 
-
-@pytest.mark.parametrize(("query", "expected"), PRACTICE)
-def test_practice(query: str, expected: dict[str, object]) -> None:
-    got = parse(query, TODAY).to_dict()
-    del got["lang"]
-    assert got == expected
+DATED = [param for param in PRACTICE if param.values[1]["dates"]]
 
 
-# ---------------------------------------------------------------- calendar edges
+@pytest.mark.parametrize(("query", "spec"), PRACTICE)
+def test_practice(query: str, spec: dict[str, Any]) -> None:
+    today = date.today()
+    assert got(query, today) == want(spec, today)
+
+
+def test_practice_on_every_day() -> None:
+    """Every practice case with a date, on every day of two years (one of them a leap year)."""
+    day, last = date(2027, 1, 1), date(2028, 12, 31)
+    misses: list[str] = []
+    while day <= last:
+        for param in DATED:
+            query, spec = param.values
+            if got(query, day) != want(spec, day):
+                misses.append(f"{day}: {query!r}: got {got(query, day)}, want {want(spec, day)}")
+        day += timedelta(days=1)
+    assert not misses, f"{len(misses)} misses, first ones:\n" + "\n".join(misses[:10])
+
+
+# ---------------------------------------------------------------- calendar edges (fixed days)
 
 
 @pytest.mark.parametrize(
@@ -221,26 +410,27 @@ def test_practice(query: str, expected: dict[str, object]) -> None:
     ],
 )
 def test_calendar_edges(query: str, today: date, dates: tuple[str, str]) -> None:
-    got = parse(query, today)
-    assert (str(got.date_from), str(got.date_to)) == dates
+    result = parse(query, today)
+    assert (str(result.date_from), str(result.date_to)) == dates
 
 
 def test_week_can_start_on_monday() -> None:
-    got = parse("last week", TODAY, week_start=MONDAY)
-    assert (got.date_from, got.date_to) == (date(2026, 12, 7), date(2026, 12, 13))
+    result = parse("last week", date(2026, 12, 16), week_start=MONDAY)  # a Wednesday
+    assert (result.date_from, result.date_to) == (date(2026, 12, 7), date(2026, 12, 13))
 
 
-@pytest.mark.parametrize("query", ["in 1234", "in 2099", "ב-1969"])
+@pytest.mark.parametrize("query", ["in 1234", "in 2999", "ב-1969"])
 def test_numbers_outside_the_year_range_are_not_years(query: str) -> None:
-    assert parse(query, TODAY) == ParsedQuery(text=query, lang=parse(query, TODAY).lang)
+    today = date.today()
+    assert parse(query, today) == ParsedQuery(text=query, lang=parse(query, today).lang)
 
 
 # ---------------------------------------------------------------- output
 
 
 def test_output_shape() -> None:
-    got = parse("PDFs from last summer about budgets", TODAY)
-    assert got.to_dict() == {
+    result = parse("PDFs from last summer about budgets", date(2026, 12, 16))
+    assert result.to_dict() == {
         "text": "budgets",
         "category": "document",
         "ext": ["pdf"],
@@ -255,11 +445,16 @@ def test_output_shape() -> None:
     [("budget slides", "en"), ("מצגת תקציב", "he"), ("מצגת budget review", "mixed"), ("", "en")],
 )
 def test_lang(query: str, lang: str) -> None:
-    assert parse(query, TODAY).lang == lang
+    assert parse(query, date.today()).lang == lang
 
 
 def test_a_query_with_no_filter_keeps_its_words() -> None:
-    assert parse("  what   is C++?  ", TODAY).text == "what is C++?"
+    assert parse("  what   is C++?  ", date.today()).text == "what is C++?"
+
+
+def test_every_extension_belongs_to_one_category() -> None:
+    every = [ext for exts in CATEGORY_EXTENSIONS.values() for ext in exts]
+    assert len(every) == len(set(every))
 
 
 # ---------------------------------------------------------------- any text
@@ -270,6 +465,7 @@ SAMPLE_WORDS = [
     "about", "i", "saved", "word", "files", "לפני", "שבועיים", "כשבועיים", "בחודש", "שעבר", "מאז",
     "במאי", "ביוני", "בקיץ", "הקיץ", "ב-2025", "מ-2024", "ב-3", "החודשים", "האחרונים", "היום",
     "סדר", "המצגות", "שלי", "על", "ששמרתי", "חודש", "בשנת", "מצגת", "קבצי", "PDF", "?", "-",
+    ".avi", "mp3", "and", "or", "photos", "ומסמכים", "שמע",
 ]  # fmt: skip
 
 query_text = st.lists(
@@ -279,55 +475,55 @@ query_text = st.lists(
 
 @given(query_text)
 def test_any_query_parses_and_keeps_only_its_own_words(query: str) -> None:
-    got = parse(query, TODAY)
+    result = parse(query, date.today())
     own = {word.strip(EDGE) for word in query.split()}
-    for word in got.text.split():
+    for word in result.text.split():
         assert word.strip(EDGE) in own
-    if got.date_from or got.date_to:
-        assert got.date_from is not None and got.date_to is not None
-        assert got.date_from <= got.date_to
+    if result.date_from or result.date_to:
+        assert result.date_from is not None and result.date_to is not None
+        assert result.date_from <= result.date_to
 
 
 # ---------------------------------------------------------------- exam set
 
 
-def _exam() -> tuple[date, list[dict[str, Any]]]:
-    data = yaml.safe_load(EXAM.read_text(encoding="utf-8"))
-    return data["today"], data["cases"]
+def _exam() -> list[dict[str, Any]]:
+    return yaml.safe_load(EXAM.read_text(encoding="utf-8"))["cases"]
 
 
 def _exam_miss(today: date, item: dict[str, Any]) -> str | None:
-    """Why the parser gets one exam case wrong, or None when every field matches."""
-    got = parse(item["query"], today)
-    want = (
-        " ".join(item.get("text", "").casefold().split()),
-        item.get("category"),
-        sorted(item.get("ext", [])),
-        item.get("date_from"),
-        item.get("date_to"),
-    )
-    have = (
-        " ".join(got.text.casefold().split()),
-        got.category,
-        sorted(got.ext),
-        got.date_from,
-        got.date_to,
-    )
-    return None if have == want else f"{item['query']!r}: got {have}, want {want}"
+    """Why the parser gets one exam case wrong, or None when every field matches.
+
+    ``dates`` is a phrase for :func:`expected_dates`; fixed dates use ``date_from`` / ``date_to``.
+    ``ext: [all]`` means every extension of the case's category."""
+    result = parse(item["query"], today)
+    ext = item.get("ext", [])
+    if ext == ["all"]:
+        ext = list(CATEGORY_EXTENSIONS[item["category"]])
+    dates = (item.get("date_from"), item.get("date_to"))
+    if "dates" in item:
+        dates = expected_dates(item["dates"], today)
+    want_ = (" ".join(item.get("text", "").casefold().split()), item.get("category"), sorted(ext))
+    have = (" ".join(result.text.casefold().split()), result.category, sorted(result.ext))
+    if (*have, result.date_from, result.date_to) == (*want_, *dates):
+        return None
+    return f"{item['query']!r}: got {have, result.date_from, result.date_to}, want {want_, dates}"
 
 
 def test_exam_cases_are_well_formed() -> None:
-    today, cases = _exam()
-    assert isinstance(today, date)
+    cases = _exam()
     assert len(cases) >= 40
-    fields = {"query", "text", "category", "ext", "date_from", "date_to"}
+    fields = {"query", "text", "category", "ext", "dates", "date_from", "date_to"}
     for item in cases:
         assert set(item) <= fields, item
         assert "query" in item and "text" in item, item
+        if "dates" in item:
+            expected_dates(item["dates"], date.today())  # a phrase the helper knows
 
 
 def test_exam_accuracy() -> None:
-    today, cases = _exam()
+    today = date.today()
+    cases = _exam()
     misses = [miss for item in cases if (miss := _exam_miss(today, item))]
     accuracy = 1 - len(misses) / len(cases)
     assert accuracy >= EXAM_TARGET, f"exam accuracy {accuracy:.0%}:\n" + "\n".join(misses)

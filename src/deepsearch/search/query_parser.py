@@ -125,6 +125,7 @@ def parse(query: str, today: date, *, week_start: int = DEFAULT_WEEK_START) -> P
 
 
 _EDGE = "\"'`.,;:!?()[]{}<>«»\u201c\u201d\u2018\u2019\u2026 "
+_OPENERS = "\"'`([{<\u00ab\u201c\u2018"
 _POSSESSIVE = re.compile("['\u2019]s$")
 _HEBREW_WORD = re.compile("[א-ת]+")
 _HYPHEN_PREFIX = re.compile("^([א-ת]{1,3})-(.+)$")  # ב-2025, ב-PDF, ב-מרץ
@@ -205,6 +206,8 @@ _MONTH_WORDS_HE = _keys(words.MONTH_WORDS_HE)
 _CONNECTORS = _keys(words.CONNECTORS)
 _DETERMINERS = _keys(words.DETERMINERS)
 _TRIM = _keys(words.TRIM_ALL)
+_EXTENSIONS = words.EXTENSION_KINDS
+_AND_OR = _keys(words.AND_OR)
 
 
 @dataclass(frozen=True)
@@ -292,6 +295,10 @@ class _Reader:
         return max((c for c in candidates if c), key=lambda hit: hit.end, default=None)
 
     def type_at(self, i: int) -> _Hit | None:
+        token = self.tokens[i]
+        if token.raw.lstrip(_OPENERS).startswith(".") and token.key in _EXTENSIONS:
+            # ".avi", ".md": a dot makes any extension a file type, even one that is also a word.
+            return _Hit(i, i + 1, "type", file_kind=_EXTENSIONS[token.key])
         strong = _phrase_at(self.tokens, i, _STRONG)
         weak = _phrase_at(self.tokens, i, _WEAK)
         if strong and (weak is None or strong.end >= weak.end):
@@ -622,15 +629,24 @@ def _keep(hits: Sequence[_Hit], tokens: Sequence[_Token]) -> list[_Hit]:
 
 def _weak_sign(hit: _Hit, hits: Sequence[_Hit], tokens: Sequence[_Token]) -> bool:
     """A weak file-type word names the file when it has the Hebrew article ("המצגות"), follows
-    "my" / "all" / "כל", comes before "about" / "of" / "על" / "שלי", or touches another match
-    ("slides from last week", "מצגת מאתמול")."""
+    "my" / "all" / "כל", comes before "about" / "of" / "על" / "שלי", touches another match
+    ("slides from last week", "מצגת מאתמול"), or is joined to a file type by "and" / "or"
+    ("photos and pdfs")."""
     if hit.definite:
         return True
     if hit.start > 0 and tokens[hit.start - 1].key in _DETERMINERS:
         return True
     if hit.end < len(tokens) and tokens[hit.end].key in _CONNECTORS:
         return True
-    return any(other is not hit and _touch(hit, other) for other in hits)
+    if any(other is not hit and _touch(hit, other) for other in hits):
+        return True
+    types = [other for other in hits if other is not hit and other.kind == "type"]
+    after = hit.end < len(tokens) and tokens[hit.end].key in _AND_OR
+    before = hit.start > 0 and tokens[hit.start - 1].key in _AND_OR
+    return any(
+        (after and other.start == hit.end + 1) or (before and other.end == hit.start - 1)
+        for other in types
+    )
 
 
 def _touch(a: _Hit, b: _Hit) -> bool:

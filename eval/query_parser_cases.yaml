@@ -1,0 +1,184 @@
+# Exam set for the query parser (ROADMAP Phase 11, rules layer).
+#
+# These cases were written BEFORE the parser, and the rules are never tuned on them: they measure
+# how well the parser does on queries it was not built around. The practice cases, which the rules
+# are built on, live in tests/unit/test_query_parser.py. Target: at least 90% fully correct.
+#
+# A case is correct only when every field matches: the search text (case and spacing ignored),
+# the category, the extensions (in any order) and both dates. Missing fields mean "no filter".
+# Dates are inclusive. `today` is a fixed date in the middle of summer on purpose: the practice
+# cases use a December date, so season and month rules meet a different calendar here.
+#
+# Season ranges are padded on purpose (owner, 2026-12-16): summer is April-September, winter
+# November-March, spring February-June, autumn August-December, so nothing near the edge is missed.
+# Weeks start on Sunday. "Last month" is the whole previous calendar month.
+
+today: 2026-07-08 # a Wednesday
+author: claude # drafted by Claude, to be checked by the owner
+
+cases:
+  # ---------------------------------------------------------------- English
+  - query: tax PDFs from last year
+    text: tax
+    category: document
+    ext: [pdf]
+    date_from: 2025-01-01
+    date_to: 2025-12-31
+  - query: slides I made last week
+    text: ""
+    category: document
+    ext: [pptx, ppt]
+    date_from: 2026-06-28
+    date_to: 2026-07-04
+  - query: lease agreement word document
+    text: lease agreement
+    category: document
+    ext: [docx, doc]
+  - query: photos from the beach this summer
+    text: beach
+    category: image
+    date_from: 2026-04-01
+    date_to: 2026-09-30
+  - query: meeting notes from yesterday
+    text: meeting notes
+    date_from: 2026-07-07
+    date_to: 2026-07-07
+  - query: excel budget 2026 # a bare year is part of the topic, not a date filter
+    text: budget 2026
+    category: document
+    ext: [xlsx, xls]
+  - query: invoice INV-2024-11
+    text: invoice INV-2024-11
+  - query: what did I write about kubernetes in March
+    text: what did I write about kubernetes
+    date_from: 2026-03-01
+    date_to: 2026-03-31
+  - query: presentation skills workshop notes
+    text: presentation skills workshop notes
+  - query: recordings of the lecture 2 weeks ago
+    text: lecture
+    category: audio
+    date_from: 2026-06-20
+    date_to: 2026-06-28
+  - query: summer camp registration form
+    text: summer camp registration form
+  - query: csv exports from the past 2 weeks
+    text: exports
+    category: document
+    ext: [csv]
+    date_from: 2026-06-24
+    date_to: 2026-07-08
+  - query: contract drafts since January
+    text: contract drafts
+    date_from: 2026-01-01
+    date_to: 2026-07-08
+  - query: my resume pdf
+    text: resume
+    category: document
+    ext: [pdf]
+  - query: the last version of the thesis
+    text: the last version of the thesis
+  - query: documents I edited 3 months ago
+    text: ""
+    category: document
+    date_from: 2026-03-24
+    date_to: 2026-04-23
+  - query: notes from fall semester # "fall" could be the topic: careful, no filter
+    text: notes from fall semester
+  - query: march madness bracket
+    text: march madness bracket
+  - query: December 2025 bank statements
+    text: bank statements
+    date_from: 2025-12-01
+    date_to: 2025-12-31
+  - query: anything from the day before yesterday
+    text: anything
+    date_from: 2026-07-06
+    date_to: 2026-07-06
+  - query: work from home policy
+    text: work from home policy
+
+  # ---------------------------------------------------------------- Hebrew and mixed
+  - query: המצגות מהשבוע שעבר # the slides from last week
+    text: ""
+    category: document
+    ext: [pptx, ppt]
+    date_from: 2026-06-28
+    date_to: 2026-07-04
+  - query: קבצי PDF על ביטוח # PDF files about insurance
+    text: ביטוח
+    category: document
+    ext: [pdf]
+  - query: תמונות מהקיץ שעבר # photos from last summer
+    text: ""
+    category: image
+    date_from: 2025-04-01
+    date_to: 2025-09-30
+  - query: סיכום ישיבה מאתמול # meeting summary from yesterday
+    text: סיכום ישיבה
+    date_from: 2026-07-07
+    date_to: 2026-07-07
+  - query: קובץ וורד של חוזה השכירות # the Word file of the lease
+    text: חוזה השכירות
+    category: document
+    ext: [docx, doc]
+  - query: הקלטות מלפני שבועיים # recordings from two weeks ago
+    text: ""
+    category: audio
+    date_from: 2026-06-20
+    date_to: 2026-06-28
+  - query: דוחות שכתבתי בחודש שעבר # reports I wrote last month
+    text: דוחות
+    date_from: 2026-06-01
+    date_to: 2026-06-30
+  - query: סדר היום של הוועדה # the committee's agenda ("היום" here is not "today")
+    text: סדר היום של הוועדה
+  - query: קייטנת קיץ לילדים # summer camp for kids
+    text: קייטנת קיץ לילדים
+  - query: אקסל תקציב 2026 # Excel budget 2026
+    text: תקציב 2026
+    category: document
+    ext: [xlsx, xls]
+  - query: מסמכים מ-2024 # documents from 2024
+    text: ""
+    category: document
+    date_from: 2024-01-01
+    date_to: 2024-12-31
+  - query: ראיון עם במאי הסרט # interview with the film's director ("במאי" is not "in May")
+    text: ראיון עם במאי הסרט
+  - query: המייל מיוני על הפרויקט # the email from Yoni ("מיוני" is not "from June")
+    text: המייל מיוני על הפרויקט
+  - query: חשבוניות ביוני # invoices in June
+    text: חשבוניות
+    date_from: 2026-06-01
+    date_to: 2026-06-30
+  - query: בַּחֹדֶשׁ שֶׁעָבַר # last month, with niqqud
+    text: ""
+    date_from: 2026-06-01
+    date_to: 2026-06-30
+  - query: מצגת שלי על בינה מלאכותית # my presentation about AI
+    text: בינה מלאכותית
+    category: document
+    ext: [pptx, ppt]
+  - query: צילומים מהחורף שעבר # photos from last winter
+    text: ""
+    category: image
+    date_from: 2025-11-01
+    date_to: 2026-03-31
+  - query: ראש השנה # Rosh Hashana ("השנה" here is not "this year")
+    text: ראש השנה
+  - query: slides מהחודש שעבר # mixed: slides from last month
+    text: ""
+    category: document
+    ext: [pptx, ppt]
+    date_from: 2026-06-01
+    date_to: 2026-06-30
+  - query: תמונות של הכלב # photos of the dog
+    text: הכלב
+    category: image
+  - query: גיליון אלקטרוני של ההוצאות לפני חודש # the expenses spreadsheet from a month ago
+    text: ההוצאות
+    category: document
+    ext: [xlsx, xls, csv]
+    date_from: 2026-05-24
+    date_to: 2026-06-23

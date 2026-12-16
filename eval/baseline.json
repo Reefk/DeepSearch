@@ -1,6 +1,6 @@
 {
   "name": "baseline-e5-small-hybrid",
-  "created": "2026-12-16T16:10:25+00:00",
+  "created": "2026-12-16T17:31:42+00:00",
   "model": "intfloat/multilingual-e5-small",
   "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
   "vector_index": "exact",
@@ -12,7 +12,7 @@
     "files": 100,
     "chunks": 144,
     "embedded": 0,
-    "seconds": 0.06
+    "seconds": 0.02
   },
   "overall": {
     "queries": 68,
@@ -21,8 +21,8 @@
     "recall_10": 0.99,
     "mrr_10": 0.9767,
     "ndcg_10": 0.9595,
-    "latency_p50_ms": 13.66,
-    "latency_p95_ms": 26.54,
+    "latency_p50_ms": 15.93,
+    "latency_p95_ms": 27.97,
     "ndcg_20": 0.9595
   },
   "by_lang": {
@@ -33,8 +33,8 @@
       "recall_10": 0.99,
       "mrr_10": 0.9767,
       "ndcg_10": 0.9595,
-      "latency_p50_ms": 13.66,
-      "latency_p95_ms": 26.54,
+      "latency_p50_ms": 15.93,
+      "latency_p95_ms": 27.97,
       "ndcg_20": 0.9595
     }
   },
@@ -46,8 +46,8 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_p50_ms": 11.3,
-      "latency_p95_ms": 15.17,
+      "latency_p50_ms": 13.48,
+      "latency_p95_ms": 14.9,
       "ndcg_20": 1.0
     },
     "identifier": {
@@ -57,8 +57,8 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_p50_ms": 9.84,
-      "latency_p95_ms": 13.98,
+      "latency_p50_ms": 11.61,
+      "latency_p95_ms": 14.28,
       "ndcg_20": 1.0
     },
     "keyword": {
@@ -68,8 +68,8 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.9768,
-      "latency_p50_ms": 12.59,
-      "latency_p95_ms": 17.51,
+      "latency_p50_ms": 14.88,
+      "latency_p95_ms": 21.37,
       "ndcg_20": 0.9768
     },
     "no_answer": {
@@ -79,8 +79,8 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_p50_ms": 12.91,
-      "latency_p95_ms": 18.2,
+      "latency_p50_ms": 14.7,
+      "latency_p95_ms": 25.33,
       "ndcg_20": null
     },
     "paraphrase": {
@@ -90,8 +90,8 @@
       "recall_10": 0.98,
       "mrr_10": 0.9533,
       "ndcg_10": 0.93,
-      "latency_p50_ms": 17.27,
-      "latency_p95_ms": 27.65,
+      "latency_p50_ms": 22.17,
+      "latency_p95_ms": 32.38,
       "ndcg_20": 0.93
     }
   },
@@ -103,8 +103,8 @@
       "recall_10": 0.9881,
       "mrr_10": 0.9722,
       "ndcg_10": 0.9703,
-      "latency_p50_ms": 14.91,
-      "latency_p95_ms": 26.93,
+      "latency_p50_ms": 16.23,
+      "latency_p95_ms": 28.65,
       "ndcg_20": 0.9703
     },
     "owner": {
@@ -114,8 +114,8 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.9024,
-      "latency_p50_ms": 10.84,
-      "latency_p95_ms": 13.41,
+      "latency_p50_ms": 13.29,
+      "latency_p95_ms": 16.98,
       "ndcg_20": 0.9024
     }
   },
@@ -156,12 +156,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.96,
+      "latency_ms": 11.58,
       "ndcg_20": 1.0,
       "top_meaning": 0.8596,
       "top_words": 22.5033,
       "gap_meaning": 0.0447,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-002",
@@ -199,12 +201,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.84,
+      "latency_ms": 10.18,
       "ndcg_20": 1.0,
       "top_meaning": 0.801,
       "top_words": 14.8799,
       "gap_meaning": 0.0052,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-003",
@@ -242,12 +246,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.35,
+      "latency_ms": 13.14,
       "ndcg_20": 1.0,
       "top_meaning": 0.8466,
       "top_words": 11.9069,
       "gap_meaning": 0.0487,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-004",
@@ -285,12 +291,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.14,
+      "latency_ms": 12.11,
       "ndcg_20": 1.0,
       "top_meaning": 0.8131,
       "top_words": 16.1299,
       "gap_meaning": 0.022,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-005",
@@ -328,12 +336,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 15.28,
+      "latency_ms": 14.77,
       "ndcg_20": 1.0,
       "top_meaning": 0.8678,
       "top_words": 25.4341,
       "gap_meaning": 0.0511,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-006",
@@ -371,12 +381,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.24,
+      "latency_ms": 11.61,
       "ndcg_20": 1.0,
       "top_meaning": 0.8574,
       "top_words": 11.5556,
       "gap_meaning": 0.0503,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-007",
@@ -414,12 +426,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.28,
+      "latency_ms": 9.98,
       "ndcg_20": 1.0,
       "top_meaning": 0.812,
       "top_words": 4.784,
       "gap_meaning": 0.0097,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-008",
@@ -457,12 +471,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 14.89,
+      "latency_ms": 18.99,
       "ndcg_20": 1.0,
       "top_meaning": 0.8847,
       "top_words": 16.1696,
       "gap_meaning": 0.0797,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-009",
@@ -500,12 +516,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 20.61,
+      "latency_ms": 23.78,
       "ndcg_20": 1.0,
       "top_meaning": 0.9075,
       "top_words": 15.5166,
       "gap_meaning": 0.1038,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-010",
@@ -543,12 +561,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 14.97,
+      "latency_ms": 16.33,
       "ndcg_20": 1.0,
       "top_meaning": 0.8577,
       "top_words": 21.371,
       "gap_meaning": 0.0618,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-011",
@@ -586,12 +606,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.41,
+      "latency_ms": 13.85,
       "ndcg_20": 1.0,
       "top_meaning": 0.9126,
       "top_words": 35.6676,
       "gap_meaning": 0.1126,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-012",
@@ -630,12 +652,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.91,
+      "latency_ms": 19.4,
       "ndcg_20": 1.0,
       "top_meaning": 0.8601,
       "top_words": 21.4313,
       "gap_meaning": 0.0628,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-013",
@@ -673,12 +697,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.99,
+      "latency_ms": 12.95,
       "ndcg_20": 1.0,
       "top_meaning": 0.8929,
       "top_words": 10.6562,
       "gap_meaning": 0.081,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-014",
@@ -716,12 +742,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 12.28,
+      "latency_ms": 15.92,
       "ndcg_20": 1.0,
       "top_meaning": 0.8564,
       "top_words": 16.2131,
       "gap_meaning": 0.0691,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-015",
@@ -759,12 +787,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 10.55,
+      "latency_ms": 15.95,
       "ndcg_20": 1.0,
       "top_meaning": 0.914,
       "top_words": 16.6345,
       "gap_meaning": 0.0944,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-016",
@@ -803,12 +833,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.7967,
-      "latency_ms": 20.0,
+      "latency_ms": 20.14,
       "ndcg_20": 0.7967,
       "top_meaning": 0.8552,
       "top_words": 13.3963,
       "gap_meaning": 0.0494,
-      "agree": true
+      "agree": true,
+      "coverage": 0.9091,
+      "hidden": false
     },
     {
       "id": "en-017",
@@ -851,7 +883,9 @@
       "top_meaning": 0.8531,
       "top_words": 9.4761,
       "gap_meaning": 0.0493,
-      "agree": false
+      "agree": false,
+      "coverage": 0.7778,
+      "hidden": false
     },
     {
       "id": "en-018",
@@ -889,12 +923,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 14.93,
+      "latency_ms": 22.1,
       "ndcg_20": 1.0,
       "top_meaning": 0.8527,
       "top_words": 14.837,
       "gap_meaning": 0.0425,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-019",
@@ -932,12 +968,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 26.93,
+      "latency_ms": 23.65,
       "ndcg_20": 1.0,
       "top_meaning": 0.8616,
       "top_words": 15.0028,
       "gap_meaning": 0.0602,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-020",
@@ -975,12 +1013,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 30.14,
+      "latency_ms": 34.26,
       "ndcg_20": 1.0,
       "top_meaning": 0.875,
       "top_words": 16.5286,
       "gap_meaning": 0.0465,
-      "agree": true
+      "agree": true,
+      "coverage": 0.8462,
+      "hidden": false
     },
     {
       "id": "en-021",
@@ -1018,12 +1058,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 17.88,
+      "latency_ms": 22.51,
       "ndcg_20": 1.0,
       "top_meaning": 0.8758,
       "top_words": 8.8105,
       "gap_meaning": 0.0576,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-022",
@@ -1061,12 +1103,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 16.44,
+      "latency_ms": 21.47,
       "ndcg_20": 1.0,
       "top_meaning": 0.8896,
       "top_words": 20.3173,
       "gap_meaning": 0.0863,
-      "agree": true
+      "agree": true,
+      "coverage": 0.875,
+      "hidden": false
     },
     {
       "id": "en-023",
@@ -1105,12 +1149,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 27.0,
+      "latency_ms": 27.03,
       "ndcg_20": 1.0,
       "top_meaning": 0.8829,
       "top_words": 15.4015,
       "gap_meaning": 0.0435,
-      "agree": true
+      "agree": true,
+      "coverage": 0.8182,
+      "hidden": false
     },
     {
       "id": "en-024",
@@ -1149,12 +1195,14 @@
       "recall_10": 0.5,
       "mrr_10": 1.0,
       "ndcg_10": 0.8262,
-      "latency_ms": 17.01,
+      "latency_ms": 23.6,
       "ndcg_20": 0.8262,
       "top_meaning": 0.8676,
       "top_words": 7.4588,
       "gap_meaning": 0.0392,
-      "agree": false
+      "agree": false,
+      "coverage": 0.75,
+      "hidden": false
     },
     {
       "id": "en-025",
@@ -1193,12 +1241,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 15.95,
+      "latency_ms": 19.31,
       "ndcg_20": 1.0,
       "top_meaning": 0.8806,
       "top_words": 9.5047,
       "gap_meaning": 0.0501,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-026",
@@ -1236,12 +1286,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 25.64,
+      "latency_ms": 25.48,
       "ndcg_20": 1.0,
       "top_meaning": 0.8714,
       "top_words": 11.6576,
       "gap_meaning": 0.0631,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-027",
@@ -1279,12 +1331,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 15.32,
+      "latency_ms": 14.35,
       "ndcg_20": 1.0,
       "top_meaning": 0.8642,
       "top_words": 7.7412,
       "gap_meaning": 0.0622,
-      "agree": true
+      "agree": true,
+      "coverage": 0.8,
+      "hidden": false
     },
     {
       "id": "en-028",
@@ -1322,12 +1376,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 16.89,
+      "latency_ms": 18.7,
       "ndcg_20": 1.0,
       "top_meaning": 0.8431,
       "top_words": 11.0847,
       "gap_meaning": 0.0325,
-      "agree": true
+      "agree": true,
+      "coverage": 0.7778,
+      "hidden": false
     },
     {
       "id": "en-029",
@@ -1365,12 +1421,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 18.59,
+      "latency_ms": 23.58,
       "ndcg_20": 1.0,
       "top_meaning": 0.874,
       "top_words": 7.1302,
       "gap_meaning": 0.0602,
-      "agree": true
+      "agree": true,
+      "coverage": 0.8333,
+      "hidden": false
     },
     {
       "id": "en-030",
@@ -1408,12 +1466,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 27.81,
+      "latency_ms": 32.47,
       "ndcg_20": 1.0,
       "top_meaning": 0.8376,
       "top_words": 20.0066,
       "gap_meaning": 0.0328,
-      "agree": true
+      "agree": true,
+      "coverage": 0.7692,
+      "hidden": false
     },
     {
       "id": "en-031",
@@ -1452,12 +1512,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 21.47,
+      "latency_ms": 32.02,
       "ndcg_20": 1.0,
       "top_meaning": 0.8459,
       "top_words": 10.7391,
       "gap_meaning": 0.0271,
-      "agree": true
+      "agree": true,
+      "coverage": 0.9,
+      "hidden": false
     },
     {
       "id": "en-032",
@@ -1495,12 +1557,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 25.81,
+      "latency_ms": 25.88,
       "ndcg_20": 1.0,
       "top_meaning": 0.8732,
       "top_words": 5.1715,
       "gap_meaning": 0.0738,
-      "agree": false
+      "agree": false,
+      "coverage": 0.7,
+      "hidden": false
     },
     {
       "id": "en-033",
@@ -1538,12 +1602,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 15.29,
+      "latency_ms": 23.83,
       "ndcg_20": 1.0,
       "top_meaning": 0.8563,
       "top_words": 11.2291,
       "gap_meaning": 0.0687,
-      "agree": true
+      "agree": true,
+      "coverage": 0.875,
+      "hidden": false
     },
     {
       "id": "en-034",
@@ -1581,12 +1647,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 17.27,
+      "latency_ms": 28.47,
       "ndcg_20": 1.0,
       "top_meaning": 0.8587,
       "top_words": 11.9705,
       "gap_meaning": 0.0419,
-      "agree": true
+      "agree": true,
+      "coverage": 0.9,
+      "hidden": false
     },
     {
       "id": "en-035",
@@ -1624,12 +1692,14 @@
       "recall_10": 1.0,
       "mrr_10": 0.3333,
       "ndcg_10": 0.5,
-      "latency_ms": 15.53,
+      "latency_ms": 16.12,
       "ndcg_20": 0.5,
       "top_meaning": 0.8463,
       "top_words": 8.9442,
       "gap_meaning": 0.0225,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-036",
@@ -1667,12 +1737,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 18.68,
+      "latency_ms": 22.17,
       "ndcg_20": 1.0,
       "top_meaning": 0.8714,
       "top_words": 21.252,
       "gap_meaning": 0.0496,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-037",
@@ -1711,12 +1783,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 23.23,
+      "latency_ms": 18.66,
       "ndcg_20": 1.0,
       "top_meaning": 0.8832,
       "top_words": 8.7193,
       "gap_meaning": 0.0513,
-      "agree": true
+      "agree": true,
+      "coverage": 0.875,
+      "hidden": false
     },
     {
       "id": "en-038",
@@ -1756,12 +1830,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.11,
+      "latency_ms": 13.18,
       "ndcg_20": 1.0,
       "top_meaning": 0.8785,
       "top_words": 9.8689,
       "gap_meaning": 0.0667,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-039",
@@ -1800,12 +1876,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 15.8,
+      "latency_ms": 14.77,
       "ndcg_20": 1.0,
       "top_meaning": 0.8943,
       "top_words": 11.265,
       "gap_meaning": 0.0625,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-040",
@@ -1843,12 +1921,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.13,
+      "latency_ms": 12.63,
       "ndcg_20": 1.0,
       "top_meaning": 0.8865,
       "top_words": 12.5951,
       "gap_meaning": 0.0666,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-041",
@@ -1886,12 +1966,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.86,
+      "latency_ms": 9.62,
       "ndcg_20": 1.0,
       "top_meaning": 0.8357,
       "top_words": 7.8168,
       "gap_meaning": 0.0338,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-042",
@@ -1931,12 +2013,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.47,
+      "latency_ms": 13.78,
       "ndcg_20": 1.0,
       "top_meaning": 0.8473,
       "top_words": 7.117,
       "gap_meaning": 0.0277,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-043",
@@ -1972,12 +2056,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.46,
+      "latency_ms": 11.65,
       "ndcg_20": null,
       "top_meaning": 0.8296,
       "top_words": 10.1363,
       "gap_meaning": 0.0348,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-044",
@@ -2013,12 +2099,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 18.16,
+      "latency_ms": 18.15,
       "ndcg_20": null,
       "top_meaning": 0.8665,
       "top_words": 6.886,
       "gap_meaning": 0.0311,
-      "agree": false
+      "agree": false,
+      "coverage": 0.7143,
+      "hidden": false
     },
     {
       "id": "en-045",
@@ -2027,39 +2115,20 @@
       "type": "no_answer",
       "author": "claude",
       "relevant": {},
-      "found": [
-        "travel/hotel-reservation-kyoto.txt",
-        "home/apartment/kitchen-renovation-log.md",
-        "work/hr/employee-handbook.pdf",
-        "work/meetings/meeting-notes-q3-planning.txt",
-        "home/recipes/meal-plan-week-12.md",
-        "work/meetings/meeting-notes-q4-planning.txt",
-        "travel/camping-gear-list.txt",
-        "travel/visa-application-checklist.docx",
-        "travel/iceland-road-trip-itinerary.md",
-        "work/meetings/board-meeting-minutes-2025-03.docx",
-        "home/insurance/travel-insurance-certificate.docx",
-        "work/meetings/retrospective-checkout-launch.md",
-        "home/apartment/moving-checklist.md",
-        "travel/packing-list-beach-holiday.txt",
-        "community/school-newsletter-october.docx",
-        "personal/health/running-training-plan-10k.md",
-        "home/garden/composting-guide.md",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "travel/travel-journal-portugal.txt",
-        "work/contracts/freelance-contract-web-design.docx"
-      ],
-      "top_score": 1.0,
+      "found": [],
+      "top_score": null,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 17.58,
+      "latency_ms": 25.3,
       "ndcg_20": null,
       "top_meaning": 0.8179,
       "top_words": 5.3766,
       "gap_meaning": 0.0089,
-      "agree": true
+      "agree": true,
+      "coverage": 0.6667,
+      "hidden": true
     },
     {
       "id": "en-046",
@@ -2095,12 +2164,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 13.03,
+      "latency_ms": 13.25,
       "ndcg_20": null,
       "top_meaning": 0.8322,
       "top_words": 6.9618,
       "gap_meaning": 0.0256,
-      "agree": false
+      "agree": false,
+      "coverage": 0.8333,
+      "hidden": false
     },
     {
       "id": "en-047",
@@ -2136,12 +2207,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.97,
+      "latency_ms": 13.41,
       "ndcg_20": null,
       "top_meaning": 0.8464,
       "top_words": null,
       "gap_meaning": 0.0461,
-      "agree": null
+      "agree": null,
+      "coverage": 0.0,
+      "hidden": false
     },
     {
       "id": "en-048",
@@ -2177,12 +2250,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 12.1,
+      "latency_ms": 12.36,
       "ndcg_20": null,
       "top_meaning": 0.8362,
       "top_words": 7.2343,
       "gap_meaning": 0.0165,
-      "agree": false
+      "agree": false,
+      "coverage": 0.4,
+      "hidden": false
     },
     {
       "id": "en-049",
@@ -2222,12 +2297,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.7579,
-      "latency_ms": 13.48,
+      "latency_ms": 13.24,
       "ndcg_20": 0.7579,
       "top_meaning": 0.8559,
       "top_words": 8.663,
       "gap_meaning": 0.0493,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-050",
@@ -2265,12 +2342,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 13.29,
+      "latency_ms": 14.94,
       "ndcg_20": 1.0,
       "top_meaning": 0.8861,
       "top_words": 5.0087,
       "gap_meaning": 0.0571,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-051",
@@ -2310,12 +2389,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.6759,
-      "latency_ms": 10.39,
+      "latency_ms": 11.59,
       "ndcg_20": 0.6759,
       "top_meaning": 0.8498,
       "top_words": 4.5805,
       "gap_meaning": 0.0238,
-      "agree": false
+      "agree": false,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-052",
@@ -2354,12 +2435,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.9639,
-      "latency_ms": 10.04,
+      "latency_ms": 13.81,
       "ndcg_20": 0.9639,
       "top_meaning": 0.8392,
       "top_words": 6.3872,
       "gap_meaning": 0.0403,
-      "agree": true
+      "agree": true,
+      "coverage": 0.5,
+      "hidden": false
     },
     {
       "id": "en-053",
@@ -2398,12 +2481,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 11.28,
+      "latency_ms": 12.99,
       "ndcg_20": 1.0,
       "top_meaning": 0.8445,
       "top_words": 8.5139,
       "gap_meaning": 0.0508,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-054",
@@ -2441,12 +2526,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.72,
+      "latency_ms": 8.22,
       "ndcg_20": 1.0,
       "top_meaning": 0.8374,
       "top_words": 4.1091,
       "gap_meaning": 0.0224,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-055",
@@ -2484,12 +2571,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 1.0,
-      "latency_ms": 9.1,
+      "latency_ms": 13.35,
       "ndcg_20": 1.0,
       "top_meaning": 0.8351,
       "top_words": 4.1567,
       "gap_meaning": 0.0299,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-056",
@@ -2529,12 +2618,14 @@
       "recall_10": 1.0,
       "mrr_10": 1.0,
       "ndcg_10": 0.8213,
-      "latency_ms": 13.23,
+      "latency_ms": 18.08,
       "ndcg_20": 0.8213,
       "top_meaning": 0.8316,
       "top_words": 7.3791,
       "gap_meaning": 0.036,
-      "agree": false
+      "agree": false,
+      "coverage": 0.6667,
+      "hidden": false
     },
     {
       "id": "en-057",
@@ -2570,12 +2661,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 12.03,
+      "latency_ms": 13.93,
       "ndcg_20": null,
       "top_meaning": 0.881,
       "top_words": 12.5672,
       "gap_meaning": 0.0494,
-      "agree": false
+      "agree": false,
+      "coverage": 0.8,
+      "hidden": false
     },
     {
       "id": "en-058",
@@ -2611,12 +2704,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.81,
+      "latency_ms": 13.55,
       "ndcg_20": null,
       "top_meaning": 0.8566,
       "top_words": 8.0841,
       "gap_meaning": 0.0475,
-      "agree": false
+      "agree": false,
+      "coverage": 0.6,
+      "hidden": false
     },
     {
       "id": "en-059",
@@ -2652,12 +2747,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.2,
+      "latency_ms": 11.08,
       "ndcg_20": null,
       "top_meaning": 0.8479,
       "top_words": 8.6813,
       "gap_meaning": 0.0501,
-      "agree": true
+      "agree": true,
+      "coverage": 0.6667,
+      "hidden": false
     },
     {
       "id": "en-060",
@@ -2693,12 +2790,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 11.84,
+      "latency_ms": 16.13,
       "ndcg_20": null,
       "top_meaning": 0.8536,
       "top_words": 0.0,
       "gap_meaning": 0.0502,
-      "agree": false
+      "agree": false,
+      "coverage": 0.25,
+      "hidden": false
     },
     {
       "id": "en-061",
@@ -2734,12 +2833,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 14.48,
+      "latency_ms": 17.75,
       "ndcg_20": null,
       "top_meaning": 0.8262,
       "top_words": 5.3766,
       "gap_meaning": 0.0421,
-      "agree": true
+      "agree": true,
+      "coverage": 0.75,
+      "hidden": false
     },
     {
       "id": "en-062",
@@ -2775,12 +2876,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 18.42,
+      "latency_ms": 20.1,
       "ndcg_20": null,
       "top_meaning": 0.853,
       "top_words": 13.1188,
       "gap_meaning": 0.0471,
-      "agree": false
+      "agree": false,
+      "coverage": 0.875,
+      "hidden": false
     },
     {
       "id": "en-063",
@@ -2816,12 +2919,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 17.75,
+      "latency_ms": 20.9,
       "ndcg_20": null,
       "top_meaning": 0.8506,
       "top_words": 6.1329,
       "gap_meaning": 0.0226,
-      "agree": false
+      "agree": false,
+      "coverage": 0.5,
+      "hidden": false
     },
     {
       "id": "en-064",
@@ -2857,12 +2962,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 17.95,
+      "latency_ms": 18.55,
       "ndcg_20": null,
       "top_meaning": 0.8375,
       "top_words": 6.2018,
       "gap_meaning": 0.0215,
-      "agree": false
+      "agree": false,
+      "coverage": 0.6,
+      "hidden": false
     },
     {
       "id": "en-065",
@@ -2871,39 +2978,20 @@
       "type": "no_answer",
       "author": "claude",
       "relevant": {},
-      "found": [
-        "home/garden/composting-guide.md",
-        "study/ml/lecture-decision-trees.pdf",
-        "work/meetings/one-on-one-notes-priya.txt",
-        "home/apartment/kitchen-renovation-log.md",
-        "study/ml/exam-notes-gradient-descent.md",
-        "work/hr/employee-handbook.pdf",
-        "personal/habit-tracking.md",
-        "study/ml/lecture-convolutional-networks.pdf",
-        "tech/ssh-keys-setup.md",
-        "personal/finance/tax-return-checklist-2025.txt",
-        "study/biology/lab-report-photosynthesis.docx",
-        "home/recipes/recipe-banana-bread.txt",
-        "travel/travel-journal-portugal.txt",
-        "tech/git-cheatsheet.md",
-        "home/apartment/moving-checklist.md",
-        "home/bike/bike-maintenance-checklist.txt",
-        "study/thesis/thesis-proposal-data-pipelines.docx",
-        "study/ml/transformers-reading-notes.md",
-        "tech/regex-cheatsheet.md",
-        "tech/bash-scripting-notes.md"
-      ],
-      "top_score": 0.8901,
+      "found": [],
+      "top_score": null,
       "recall_5": null,
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 10.47,
+      "latency_ms": 10.42,
       "ndcg_20": null,
       "top_meaning": 0.8027,
       "top_words": 2.2223,
       "gap_meaning": 0.0164,
-      "agree": false
+      "agree": false,
+      "coverage": 0.6,
+      "hidden": true
     },
     {
       "id": "en-066",
@@ -2939,12 +3027,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 13.5,
+      "latency_ms": 15.46,
       "ndcg_20": null,
       "top_meaning": 0.8313,
       "top_words": 3.8488,
       "gap_meaning": 0.0157,
-      "agree": false
+      "agree": false,
+      "coverage": 0.5,
+      "hidden": false
     },
     {
       "id": "en-067",
@@ -2980,12 +3070,14 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 13.82,
+      "latency_ms": 25.52,
       "ndcg_20": null,
       "top_meaning": 0.8437,
       "top_words": 12.153,
       "gap_meaning": 0.0268,
-      "agree": true
+      "agree": true,
+      "coverage": 1.0,
+      "hidden": false
     },
     {
       "id": "en-068",
@@ -3021,12 +3113,15 @@
       "recall_10": null,
       "mrr_10": null,
       "ndcg_10": null,
-      "latency_ms": 12.79,
+      "latency_ms": 13.66,
       "ndcg_20": null,
       "top_meaning": 0.8285,
       "top_words": 6.7461,
       "gap_meaning": 0.0306,
-      "agree": false
+      "agree": false,
+      "coverage": 0.8,
+      "hidden": false
     }
-  ]
+  ],
+  "no_answer": "missing word and cosine < 0.82"
 }

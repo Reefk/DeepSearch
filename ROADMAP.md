@@ -1340,7 +1340,7 @@ recorded, the acceptance criteria above met, `v0.6.0`.
 search for each kind of query (owner, 2026-12-14, from the external review).
 
 **Tasks**
-- [ ] **No-answer threshold** (owner, 2026-12-14, from the external review): below a minimum score, show
+- [x] **No-answer threshold** (owner, 2026-12-14, from the external review): below a minimum score, show
   "No results found" instead of the least-bad match. The threshold must use raw scores (top semantic cosine and/or BM25), NOT the
   fused score: min-max fusion is relative per query, so the top fused result always looks strong.
   Grow `no_answer` queries to at least 30 (English + Hebrew) first. Model-specific; re-calibrated on

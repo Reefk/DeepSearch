@@ -1202,7 +1202,7 @@ deletions, the keyword-first pass, drives that come and go, and search during in
 - [x] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
   shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
   modified files first, then small files before large ones, so search is useful within minutes.
-  Optional: pause on battery. From the Kensaku review (2026-12-07):
+  Optional: pause on battery (moved to Phase 9). From the Kensaku review (2026-12-07):
   - **Keyword pass first:** every file is read and its text and name go into the keyword index (no
     model, fast); embedding follows in the background, so keyword search works within minutes.
     Additions (proposed 2026-12-12, kept by the owner 2026-12-14): the embedding pass reads the
@@ -1223,7 +1223,7 @@ deletions, the keyword-first pass, drives that come and go, and search during in
     mode was dropped in step 3 (it starved the model load), below-normal CPU priority instead.
     p95 while indexing / idle: 2.43x at the library's choice (~10 each), 2.06x and 2.29x at half
     each (two runs; same indexing speed), 1.84x at a quarter (+47% indexing time), 2.89x with half in the worker only.
-    The owner accepted ~2x at half the cores. Pausing on battery not built (optional).
+    The owner accepted ~2x at half the cores. Pausing on battery moved to Phase 9.
 - [x] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.
@@ -1260,9 +1260,13 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   covered since Phases 1-3 (damaged PDF/DOCX tests, "a file that can't be read is recorded and the
   run goes on", the text and size caps). Memory: measured in step 3 (worker 1.8 GB peak, service
   1.2 GB).
-- [ ] **New metrics** (in `eval` or a bench script): indexing throughput (files/min, MB/min), peak
+- [x] **New metrics** (in `eval` or a bench script): indexing throughput (files/min, MB/min), peak
   memory while indexing and while serving, cold-start time to first result, and the cost of one
   file update (seconds, bytes written).
+  Done (2026-12-16, `scripts/bench_indexing.py`, 519 private files, 360 MB): 15.3 files/min,
+  10.6 MB/min; service 1.26 GB while indexing and idle, worker 3.55 GB at most (freed when done);
+  5.7 s cold start to first result; one edited file 4.6 s and 0.2 MB written; a check with
+  nothing changed 4.4 s and 0 MB.
 
 **Then: the vector-index delta file** (every save rewrites the whole index)
 
@@ -1298,37 +1302,14 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   gaps at all. Recall does drift (0.80 → 0.70 once every vector was replaced; rebuilt: 0.78), on
   random vectors, HNSW's hardest case: see Future additions.
 
-**Only if measured worth it** (owner, 2026-12-14, from the external review: grouped here, text
-unchanged)
-
-- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, kept by the owner 2026-12-14; from an
-  outside review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
-  boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
-  model + revision + vector size + the title prefix (the first chunk carries the file name).
-  Identical files are already shared whole (ADR-016) and renames re-embed only the first chunk, so
-  this only helps partly edited files and text repeated across different files. **No second copy of
-  the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
-  stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
-  alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
-- [ ] **Rename detection by file ID** (from the Kensaku review, 2026-12-07): in the startup scan, a
-  path that vanished and a new one with the same volume and file ID (`st_dev`, `st_ino`: two new
-  columns in `files`), size and modification time count as a rename without reading the file.
-
-  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
-  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
-  stays the fallback.
-- [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
-  review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,
-  with a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
-  transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
-  shows those stages are a meaningful share of the time. No parallel embedding sessions on the
-  CPU: ONNX Runtime already uses every core.
+**Only if measured worth it:** moved to Phase 9 (owner, 2026-12-16, at the phase close): the
+chunk-level embedding cache, rename detection by file ID, the overlapped pipeline, and pausing on
+battery. Each is still built only if a measurement shows it is worth it.
 
 **Tests**
 - Unit: diff (content change vs. time-only change), event merging, backoff, temp-file filtering, and a
   rename that re-extracts nothing and re-embeds only the name-carrying chunk (counted with
-  `FakeEmbedder`). A rename found by file ID reads no file; a matching file ID with a different size
-  or time falls back to the hash.
+  `FakeEmbedder`).
 - **Measurement: search time while the initial indexing runs**, with and without background mode.
 - Integration: full scenarios of add, change, rename and delete. Check that search reflects each one and
   that there are no "orphans" in the DB or in the vectors.
@@ -1345,6 +1326,9 @@ unchanged)
 **Acceptance** (owner, 2026-12-14, from the external review): a new file is searchable via the API within
 10 s (E2E); after a kill mid-indexing, `deepsearch doctor` reports no orphans and indexing resumes; search p95 while the
 initial indexing runs stays within 2x the idle p95.
+Result (2026-12-16): the first two met (4.3 s; `test_crash.py`, `test_worker_indexing.py`). The
+p95 measured 2.29x (2.06x in an earlier run of the same code); the owner accepted ~2x at half
+the cores rather than a quarter, which met it (1.84x) but made indexing 47% slower (ADR-023).
 
 **Definition of Done:** all scenarios green on both operating systems, daily disk writes measured and
 recorded, the acceptance criteria above met, `v0.6.0`.
@@ -1474,8 +1458,36 @@ with it within minutes, and we know how it does for real people (owner, 2026-12-
   DeepSearch vs Windows Search; record the success rate and the time per task in the vault
   (`Metrics.md`).
 
+**Moved from Phase 6** (owner, 2026-12-16, at its close; each built only if measured worth it):
+
+- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, kept by the owner 2026-12-14; from an
+  outside review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
+  boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
+  model + revision + vector size + the title prefix (the first chunk carries the file name).
+  Identical files are already shared whole (ADR-016) and renames re-embed only the first chunk, so
+  this only helps partly edited files and text repeated across different files. **No second copy of
+  the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
+  stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
+  alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
+- [ ] **Rename detection by file ID** (from the Kensaku review, 2026-12-07): in the startup scan, a
+  path that vanished and a new one with the same volume and file ID (`st_dev`, `st_ino`: two new
+  columns in `files`), size and modification time count as a rename without reading the file.
+
+  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
+  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
+  stays the fallback.
+- [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
+  review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,
+  with a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
+  transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
+  shows those stages are a meaningful share of the time. No parallel embedding sessions on the
+  CPU: ONNX Runtime already uses every core.
+- [ ] **Pause on battery** (optional, from Phase 6's initial indexing): the worker waits while
+  the laptop runs on battery.
+
 **Tests:** the clean-install test (CI, fresh Windows runner); unit and integration tests for any new
-install or model-download code.
+install or model-download code. If rename detection by file ID is built: a rename found by file ID
+reads no file; a matching file ID with a different size or time falls back to the hash.
 
 **Acceptance:** install-to-first-search under 10 minutes for a non-developer; the results of the
 usability test written up.

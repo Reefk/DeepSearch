@@ -36,9 +36,9 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.5.0](CHANGELOG.md) is out (Hebrew and cross-language search).
-> On `main`, Phase 6 keeps the index up to date by itself: a file you save is searchable again in
-> a few seconds. See [what works today](#feature-status).
+> 🚧 **Early development.** [v0.6.0](CHANGELOG.md) is out: the index keeps itself up to date (a
+> file you save is searchable again in a few seconds) and survives a crash. See
+> [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
@@ -86,7 +86,7 @@ a local search by meaning, fast, and not only by the exact name.
 - **Search page and desktop app.** Names appear as you type and the best matches follow. A
   preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
-- **Keeps the index up to date by itself** (on `main`, Phase 6). The app watches your folders: a
+- **Keeps the index up to date by itself** (v0.6.0). The app watches your folders: a
   file you save, add, rename or delete is searchable again in a few seconds. Indexing runs in its
   own process, so search stays quick. Copies of a file are stored once, and chunk text is
   compressed.
@@ -111,7 +111,7 @@ small made-up code project).
 | Hebrew: keyword search, backwards PDFs, right-to-left display | ✅ done (v0.5.0) |
 | Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, improved in Phase 7 |
 | Photos, code and other files by name and folder, with a type filter | ✅ done (v0.3.0, filter v0.4.0) |
-| Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | 🚧 on `main`, released with v0.6.0 (Phase 6) |
+| Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | ✅ done (v0.6.0) |
 | "No results found" when nothing matches | ⬜ planned (Phase 7) |
 | An installer that needs no Python | ⬜ planned (Phase 9) |
 | Photos by what they show, in the same result list | ⬜ planned (Phase 10) |
@@ -177,6 +177,10 @@ flowchart TB
   ([ADR-003](docs/adr/ADR-003-vector-index.md)), copies of a file share one set
   ([ADR-016](docs/adr/ADR-016-shared-duplicates.md)), and chunk text is stored compressed
   ([ADR-018](docs/adr/ADR-018-chunk-text-storage.md)).
+- **Up to date by itself.** A folder watcher and a check at start-up queue the files that
+  changed. A background worker reads them for keyword search first and adds their vectors after,
+  so a new file is findable by its words at once. A save appends only the changed vectors to a
+  small file beside the index ([ADR-023](docs/adr/ADR-023-incremental-indexing.md)).
 - **Local only.** The service, the page and the window all run on your computer
   ([ADR-019](docs/adr/ADR-019-local-service-security.md),
   [ADR-015](docs/adr/ADR-015-desktop-window.md)).
@@ -325,6 +329,27 @@ and comparable with published results). Changes carry a 95% range from a paired 
   gain +0.004 on Kol-Zchut for twice the size, 256 lose 2-3 points on the owner's files: 512 stays.
 - **CI** checks the Hebrew test questions on every push, like the English ones.
 
+### v0.6.0: an index that keeps itself up to date
+The owner's files (519 files, 360 MB), arctic int8, on a 16-thread laptop
+([ADR-023](docs/adr/ADR-023-incremental-indexing.md)):
+
+| Measure | Before Phase 6 | v0.6.0 |
+|---|---|---|
+| Searches that find something during the first indexing | 18% | **98%** |
+| A saved file found by search | after pressing Update | **4.3 s** |
+| App memory while indexing | 3.3 GB | **1.26 GB** |
+| Vector index writes per day, 1 GB of text | 18.0 GB | **0.25 GB** (72x less) |
+| One edited file: bytes written | 2.8 MB | **0.2 MB** |
+| Search p95 while indexing / idle (goal 2x) | 2.52x | 2.29x (228 / 100 ms) |
+
+- **Crash-safe, tested by killing it:** indexing is ended at every risky moment (and 30 times at
+  random, nightly); the next run finishes, `doctor` finds no orphans, and search answers exactly
+  as on a clean index. The kill tests found one real bug, fixed.
+- **Search quality unchanged** with the new indexing: private English nDCG@10 0.876, Hebrew 0.730,
+  Kol-Zchut NDCG@20 0.342, all as in v0.5.0.
+- **Threads:** each model gets half the cores, so search and the indexing worker fit the CPU
+  together. A quarter met the 2x goal (1.84x) but made indexing 47% slower.
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -338,14 +363,14 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"]
     end
-    subgraph now["🚧 In progress"]
-        P6["6 · Incremental indexing<br>+ reliability"]
+    subgraph now["🚧 Next"]
+        P7["7 · Trust &<br>query routing"]
     end
-    subgraph next["⬜ Next"]
+    subgraph next["⬜ Then"]
         direction TB
-        P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
+        P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
     end
     subgraph later["⬜ Later"]
         direction TB
@@ -362,7 +387,7 @@ flowchart LR
 | 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
 | 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
-| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | 🚧 |
+| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ⬜ |
 | 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |
 | 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |

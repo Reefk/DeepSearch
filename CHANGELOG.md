@@ -6,6 +6,16 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+Phase 6: the index keeps itself up to date and survives a crash. A file you save, add, rename or
+delete is searchable again in about 4 seconds (a folder watcher, plus a check when the app starts
+and once a day). Indexing runs in its own background process, keyword search first: during the
+first indexing 98% of searches find something (was 18%), and the app holds 1.26 GB instead of
+3.3 GB. A save appends only the changed vectors, so the disk sees 72x fewer writes (0.25 GB a day
+instead of 18 GB at 1 GB of text). Kill tests end indexing at every risky moment and check that
+the next run leaves the index whole. Search quality is unchanged (private English 0.876, Hebrew
+0.730, Kol-Zchut NDCG@20 0.342). Search while indexing is 2.29x as slow as idle (goal 2x).
+
 ### Changed
 - **Python 3.12.16 from uv** (ADR-023): it bundles SQLite 3.54.1, which fixes the 2026 WAL-reset
   bug of the SQLite in python.org's 3.12.8 (3.45.3). It matters once indexing runs in its own
@@ -514,7 +524,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0

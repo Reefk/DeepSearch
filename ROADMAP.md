@@ -69,7 +69,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
-| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ⬜ |
+| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | 🚧 |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ⬜ |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
@@ -1373,6 +1373,15 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   measure per-query weights on new questions (Phase 11's query understanding knows the type).
 - [ ] The simple filter rules from Phase 11 (file type, date words) may move here if they are rules
   only; the local LLM part stays in Query understanding (owner, 2026-12-14, from the external review).
+  Decided at the phase start (owner, 2026-12-16): they stay in Phase 11, to keep this phase on its
+  two goals.
+
+**Owner's choices at the phase start (2026-12-16):** when nothing passes the threshold, the app shows
+"No results found" with a small "show closest matches" link (a wrong threshold then hides nothing
+for good); Claude drafts the new private `no_answer` and identifier queries (`author: claude`) and
+the owner checks them. Radar the same day: the top score alone is a weak no-answer signal in recent
+papers, so the threshold is chosen from four measured signals (top cosine, top BM25, the gap between
+the top result and the next 10, and whether meaning and keyword search agree on the top file).
 
 **Tests**
 - Unit: the routing rules on a table of queries per type (codes, quoted phrases, questions); the

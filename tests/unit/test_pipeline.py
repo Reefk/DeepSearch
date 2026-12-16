@@ -31,7 +31,7 @@ from deepsearch.core.config import (
     VectorIndexSettings,
 )
 from deepsearch.ingest import pipeline, scanner
-from deepsearch.ingest.extract import Locator, Segment
+from deepsearch.ingest.extract import Locator, Segment, extract
 from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
 from deepsearch.ingest.scanner import FoundFile, SkipReason
 from deepsearch.models.embedder import Passage, Vectors
@@ -168,6 +168,7 @@ def run(
     wall_clock: Callable[[], float] | None = None,
     on_embedded: Callable[[Path, IndexReport], None] | None = None,
     only_queued: bool = False,
+    first_folders: Sequence[Path] = (),
 ) -> IndexReport:
     return index_folders(
         roots if isinstance(roots, list) else [roots],
@@ -180,6 +181,7 @@ def run(
         wall_clock=wall_clock if wall_clock is not None else time.time,
         on_embedded=on_embedded,
         only_queued=only_queued,
+        first_folders=first_folders,  # not the real Documents of the PC the tests run on
     )
 
 
@@ -1121,6 +1123,42 @@ def test_files_are_handled_smallest_first(
 
     assert sizes == sorted(sizes)
     assert len(sizes) == 4
+
+
+def test_recent_files_then_the_users_folders_go_first_in_both_passes(
+    tmp_path: Path, conn: sqlite3.Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Changed in the last 30 days first, then the user's Documents and Desktop, then the rest;
+    the smallest first within each. The keyword pass reads in this order, and the embedding pass
+    embeds in it too."""
+    documents, other = tmp_path / "Documents", tmp_path / "other"
+    big_recent = write(other / "big-recent.txt", "changed this week " * 40)
+    big_mine = write(documents / "big-mine.txt", "my old report " * 30)
+    small_mine = write(documents / "small-mine.txt", "my old note")
+    small_other = write(other / "small-other.txt", "an old file")
+    ninety_days_ago = time.time() - 90 * 86_400
+    for old in (big_mine, small_mine, small_other):
+        os.utime(old, (ninety_days_ago, ninety_days_ago))
+    read: list[Path] = []
+
+    def recording_extract(path: Path) -> list[Segment]:
+        read.append(path)
+        return extract(path)
+
+    monkeypatch.setattr(pipeline, "extract", recording_extract)
+    embedded: list[Path] = []
+
+    run(
+        [documents, other],
+        conn,
+        settings,
+        first_folders=[documents],
+        on_embedded=lambda path, _: embedded.append(path),
+    )
+
+    expected = [big_recent, small_mine, big_mine, small_other]
+    assert read == expected
+    assert embedded == expected
 
 
 def capped(settings: Settings, cap: int | None) -> Settings:

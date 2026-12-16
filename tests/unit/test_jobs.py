@@ -54,12 +54,14 @@ def test_jobs_come_by_priority_then_smallest_then_oldest(db: sqlite3.Connection)
             job("C:/me/recent.txt", Priority.RECENT, 500),
             job("C:/me/just-saved.txt", Priority.WATCHER, 10_000),
             job("C:/me/small-old-2.txt", Priority.OTHER, 5),
+            job("C:/me/Documents/old.txt", Priority.USER_FOLDER, 700),
         ],
     )
 
     assert paths_in_order(db) == [
         "C:/me/just-saved.txt",
         "C:/me/recent.txt",
+        "C:/me/Documents/old.txt",
         "C:/me/small-old.txt",
         "C:/me/small-old-2.txt",
         "C:/me/big-old.txt",

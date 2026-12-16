@@ -40,6 +40,7 @@ MAX_PATH_CHARS = 32768
 
 KNOWN_FOLDERS = {
     "Desktop": "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+    "Documents": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
     "Programs": "{A77F5D77-2E2B-44C3-A6A2-ABA601054A51}",  # the Start menu's Programs folder
 }
 CLSID_SHELL_LINK = "{00021401-0000-0000-C000-000000000046}"
@@ -114,7 +115,7 @@ class LinkInfo:
 
 
 def known_folder(name: str) -> Path:
-    """``Desktop`` or ``Programs`` (the Start menu's) of the current user."""
+    """``Desktop``, ``Documents`` or ``Programs`` (the Start menu's) of the current user."""
     pointer = ctypes.c_void_p()
     shell32.SHGetKnownFolderPath(ctypes.byref(_guid(KNOWN_FOLDERS[name])), 0, None, pointer)
     try:

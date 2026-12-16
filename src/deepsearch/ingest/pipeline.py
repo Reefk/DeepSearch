@@ -17,8 +17,9 @@ One run of :func:`index_folders` (ADR-023):
 3. **Check scan.** Each folder is listed. A file whose size and modification time are what the
    database knows is left alone; every other file becomes a job in the queue
    (:mod:`deepsearch.store.jobs`): files changed in the last :data:`RECENT_DAYS` days first, then
-   the smallest. Files kept by name only and files that are gone are handled here, without reading
-   anything (see "Deleted files" below).
+   those in the user's Documents and Desktop (:mod:`deepsearch.ingest.user_folders`), then the
+   rest; the smallest first within each. Files kept by name only and files that are gone are
+   handled here, without reading anything (see "Deleted files" below).
 4. **Keyword pass**: each job brings one path up to date, without the model ("index this file"):
 
    - gone: removed with its chunks and vectors, unless its folder can't be reached (an unplugged
@@ -33,9 +34,10 @@ One run of :func:`index_folders` (ADR-023):
    A file that can't be read is recorded as ``failed`` and tried again when it changes. One that
    can't be opened (another program has it locked) is tried again later (``store/jobs.py``) and
    recorded as ``failed`` after the last try. A file with no text is ``empty``.
-5. **Embedding pass.** The stored chunks of the ``pending`` files are embedded, smallest file first
-   (the first chunk with the file's cleaned name and folder in front). A content shared by copies is
-   embedded once. No file is read again.
+5. **Embedding pass.** The stored chunks of the ``pending`` files are embedded in the queue's
+   order: recently changed, then the user's folders, then the rest, the smallest first within
+   each. The first chunk has the file's cleaned name and folder in front. A content shared by
+   copies is embedded once. No file is read again.
 6. **Saving** (ADR-003 and its amendment). Every ``vector_index.save_every_minutes`` and at the end,
    but only if vectors were added or removed since the last save, the index file is rewritten
    atomically. Only then are the files whose vectors it holds marked ``indexed``. Ctrl+C or a stop
@@ -65,6 +67,7 @@ from pathlib import Path
 import numpy as np
 
 from deepsearch.core.config import Settings
+from deepsearch.ingest import user_folders
 from deepsearch.ingest.extract import ExtractionError, Segment, extract
 from deepsearch.ingest.fs import fs_path
 from deepsearch.ingest.scanner import (
@@ -227,6 +230,7 @@ def index_folders(
     prune_outside_roots: bool = False,
     wall_clock: Callable[[], float] = time.time,
     only_queued: bool = False,
+    first_folders: Sequence[Path] | None = None,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
@@ -246,6 +250,9 @@ def index_folders(
 
     ``only_queued``: no check scan; only the queued jobs are done (the watcher queued them), each
     file checked against the scan's rules on its own (:func:`check_file`).
+
+    ``first_folders``: files in these folders go before the others (after the recently changed
+    ones); by default the user's Documents and Desktop (:func:`user_folders.first_folders`).
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
@@ -269,6 +276,9 @@ def index_folders(
                 stop,
                 on_embedded=on_embedded,
                 wall_clock=wall_clock,
+                first_folders=(
+                    user_folders.first_folders() if first_folders is None else first_folders
+                ),
             )
             return run.run(roots, prune_outside_roots=prune_outside_roots, only_queued=only_queued)
     except RunLockedError as exc:
@@ -291,8 +301,10 @@ class _Run:
         *,
         on_embedded: Callable[[Path, IndexReport], None] | None = None,
         wall_clock: Callable[[], float] = time.time,
+        first_folders: Sequence[Path] = (),
     ) -> None:
         self._timer = timer
+        self._first_folders = tuple(first_folders)
         self._should_stop = should_stop
         self._conn = conn
         self._embedder = embedder
@@ -594,9 +606,21 @@ class _Run:
         ):
             self.report.unchanged += 1
             return None
-        lately = self._wall_clock() * 1e9 - RECENT_DAYS * NS_PER_DAY
-        priority = Priority.RECENT if found.mtime_ns >= lately else Priority.OTHER
+        priority = self._priority(found.path, found.mtime_ns, self._recent_since_ns())
         return NewJob(str(found.path), priority, found.size)
+
+    def _recent_since_ns(self) -> float:
+        """A file changed since this time (Unix nanoseconds) counts as changed lately."""
+        return self._wall_clock() * 1e9 - RECENT_DAYS * NS_PER_DAY
+
+    def _priority(self, path: Path, mtime_ns: int, recent_since_ns: float) -> Priority:
+        """Where a file waits in the queue: changed lately, in the user's folders, or neither.
+        The embedding pass follows the same order."""
+        if mtime_ns >= recent_since_ns:
+            return Priority.RECENT
+        if any(is_within(path, folder) for folder in self._first_folders):
+            return Priority.USER_FOLDER
+        return Priority.OTHER
 
     def _keep_name(self, entry: SkippedEntry, record: FileRecord | None) -> None:
         """Store a file whose text isn't read by its name only (unless that is already done)."""
@@ -863,10 +887,19 @@ class _Run:
     # --- the embedding pass -----------------------------------------------------------------------
 
     def _embedding_pass(self) -> None:
-        """Embed the stored chunks of the ``pending`` files under this run's folders, smallest
-        first; a content shared by copies once."""
+        """Embed the stored chunks of the ``pending`` files under this run's folders, in the
+        queue's order (:meth:`_priority`, then the smallest); a content shared by copies once."""
         embedded: set[int] = set()
-        for pending in catalog.pending_files(self._conn):
+        recent_since = self._recent_since_ns()
+        waiting = sorted(
+            catalog.pending_files(self._conn),
+            key=lambda file: (
+                self._priority(Path(file.path), file.mtime_ns, recent_since),
+                file.size,
+                file.path,
+            ),
+        )
+        for pending in waiting:
             if pending.content_id in embedded:
                 continue
             root = self._root_of(Path(pending.path))

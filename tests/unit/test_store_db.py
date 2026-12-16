@@ -18,6 +18,7 @@ from deepsearch.store.db import (
     set_meta,
     transaction,
 )
+from deepsearch.store.jobs import Priority
 
 
 @pytest.fixture
@@ -263,6 +264,29 @@ def test_version_8_records_whose_name_each_first_chunk_carries(tmp_path: Path) -
 
     titles = dict(conn.execute("SELECT id, title_path FROM contents").fetchall())
     assert titles == {shared: "C:/docs/a.txt", waiting: None}
+    conn.close()
+
+
+def test_migration_9_keeps_queued_jobs_in_their_place(tmp_path: Path) -> None:
+    """A new queue level (the user's folders) took number 2: jobs queued as "the rest" before the
+    upgrade (2) become the new "the rest" (3), the others keep their number."""
+    conn = raw_connection(tmp_path / "index.db")
+    assert migrate(conn, MIGRATIONS[:8]) == 8
+    for path, priority in [("C:/me/saved.txt", 0), ("C:/me/recent.txt", 1), ("C:/me/old.txt", 2)]:
+        conn.execute(
+            "INSERT INTO jobs (path, action, priority, size, created_at)"
+            " VALUES (?, 'check', ?, 1, '2026-01-01T00:00:00+00:00')",
+            (path, priority),
+        )
+
+    assert migrate(conn, MIGRATIONS[:9]) == 9
+
+    priorities = dict(conn.execute("SELECT path, priority FROM jobs").fetchall())
+    assert priorities == {
+        "C:/me/saved.txt": Priority.WATCHER,
+        "C:/me/recent.txt": Priority.RECENT,
+        "C:/me/old.txt": Priority.OTHER,
+    }
     conn.close()
 
 

@@ -38,7 +38,9 @@ class Priority(IntEnum):
     """The watcher saw it change: the user just saved it."""
     RECENT = 1
     """The check scan found it, changed lately."""
-    OTHER = 2
+    USER_FOLDER = 2
+    """In the user's Documents or Desktop folder: where most of their own files are."""
+    OTHER = 3
 
 
 @dataclass(frozen=True, slots=True)

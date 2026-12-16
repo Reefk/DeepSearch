@@ -307,16 +307,20 @@ class PendingFile:
     id: int
     content_id: int
     path: str
+    size: int
+    mtime_ns: int
 
 
 def pending_files(conn: sqlite3.Connection) -> list[PendingFile]:
-    """The ``pending`` files, smallest first: the embedding pass's queue. Copies are all listed;
-    the caller embeds each content once."""
+    """The ``pending`` files, smallest first: the embedding pass's queue (the caller may put
+    some first). Copies are all listed; the caller embeds each content once."""
     rows = conn.execute(
-        "SELECT id, content_id, path FROM files"
+        "SELECT id, content_id, path, size, mtime_ns FROM files"
         " WHERE status = 'pending' AND content_id IS NOT NULL ORDER BY size, path"
     )
-    return [PendingFile(int(row[0]), int(row[1]), str(row[2])) for row in rows]
+    return [
+        PendingFile(int(row[0]), int(row[1]), str(row[2]), int(row[3]), int(row[4])) for row in rows
+    ]
 
 
 @dataclass(frozen=True, slots=True)

@@ -1199,7 +1199,7 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   every location of a file.
   Done (since Phase 2, checked 2026-12-15): copies share one content and are one result with
   `also_at` (`test_copies_are_one_result_...` in the semantic and the keyword tests).
-- [ ] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
+- [x] **Initial indexing:** in the background, resumable (every finished file is recorded, so a
   shutdown resumes from the next file); user folders (Documents, Desktop, Pictures) and recently
   modified files first, then small files before large ones, so search is useful within minutes.
   Optional: pause on battery. From the Kensaku review (2026-12-07):
@@ -1217,8 +1217,12 @@ deletions, the keyword-first pass, drives that come and go, and search during in
   - **Order done (2026-12-16, ADR-023 amendment):** changed in the last 30 days, then the user's
     Documents and Desktop (asked of Windows, so OneDrive-moved folders count), then the rest;
     smallest first within each. The embedding pass follows the same order (it was smallest first
-    only). Schema 9. Pictures waits for image search (Phase 10). Still open: the thread count
-    (p95 ratio 2.43x at the default threads, 2.06x at 8).
+    only). Schema 9. Pictures waits for image search (Phase 10).
+  - **Threads done (2026-12-16, owner's choice):** the worker's model gets half the cores
+    (`models.worker_threads`); background mode was dropped in step 3 (it starved the model load),
+    below-normal CPU priority instead. p95 while indexing / idle: 2.43x at the default threads,
+    2.06x at half (same indexing speed), 1.84x at a quarter (+47% indexing time). The owner
+    accepted ~2x at half the cores. Pausing on battery not built (optional).
 - [x] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.

@@ -238,4 +238,18 @@ first indexing), and the next save, often a one-line edit, paid for the whole re
 benchmark measured 2.8 MB written for one edited 0.3 KB file, the same before and after step 7.
 Now the run's last save merges when its own changes made a merge due. Merges don't become more
 frequent; they move to the run that caused them. A stopped run (Quit) still only appends, so
-stopping stays quick.
+stopping stays quick. Measured after the change: one edited file writes 0.2 MB (was 2.8 MB).
+
+**The worker's threads** (owner's choice, 2026-12-16). The worker's model gets half the
+computer's cores (`models.worker_threads`; search and `deepsearch index` keep `models.threads`).
+Private files, 519 files / 360 MB, arctic int8, 16 logical cores, both processes at:
+
+| Threads | First indexing | Search p95, 2nd half of indexing | Idle p95 | Ratio |
+|---|---|---|---|---|
+| default (16) | 32.6 min | 251 ms | 104 ms | 2.43x |
+| 8 | 33.3 min | 215 ms | 104 ms | 2.06x |
+| 4 | 48.9 min | 204 ms | 111 ms | 1.84x |
+
+Four threads meets the 2x goal mostly because idle search got slower, and costs 47% more indexing
+time; half the cores gives most of the gain for free. The owner accepted ~2x in practice (search
+stays about 0.2 s while indexing). A share of the cores, not a number, so it fits other PCs.

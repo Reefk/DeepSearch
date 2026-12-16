@@ -11,6 +11,7 @@ import pytest
 from deepsearch.core.config import (
     ChunkingSettings,
     IndexSettings,
+    ModelSettings,
     Settings,
     StorageSettings,
     VectorIndexSettings,
@@ -26,6 +27,7 @@ from deepsearch.ingest.worker import (
     Reporter,
     WorkerThread,
     console_python,
+    with_worker_threads,
     work,
 )
 from deepsearch.models.embedder import Embedder, Passage, Vectors
@@ -492,3 +494,26 @@ def test_a_waiting_worker_ends_when_the_model_setting_changed(settings: Settings
     follower.thread.send(CHECK)
 
     assert follower.thread.wait(10)  # the app starts a worker with the new model
+
+
+# --- the model's threads -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("cores", "threads"), [(16, 8), (4, 2), (3, 1), (1, 1)])
+def test_the_worker_uses_half_the_cores_by_default(cores: int, threads: int) -> None:
+    """Searches stay quick while the worker indexes (measured 2026-12-16)."""
+    settings = Settings(models=ModelSettings(threads=12))
+
+    assert with_worker_threads(settings, cores=cores).models.threads == threads
+
+
+def test_worker_threads_set_in_the_config_win_and_nothing_else_changes() -> None:
+    settings = Settings(models=ModelSettings(threads=12, worker_threads=3, dims=256))
+
+    loaded = with_worker_threads(settings, cores=16)
+
+    assert loaded.models.threads == 3
+    assert loaded.models.model_dump(exclude={"threads"}) == settings.models.model_dump(
+        exclude={"threads"}
+    )
+    assert settings.models.threads == 12  # the settings given are left as they were

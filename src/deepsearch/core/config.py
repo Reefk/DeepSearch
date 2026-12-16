@@ -188,6 +188,12 @@ class ModelSettings(_Section):
     Unset: the model's own choice in the registry (arctic: int8)."""
     threads: int | None = Field(default=None, ge=1)
     """CPU threads for the model. Unset: the library's own choice (about one per core)."""
+    worker_threads: int | None = Field(default=None, ge=1)
+    """CPU threads for the model in the app's indexing worker, the background process (ADR-023);
+    ``threads`` is for search and ``deepsearch index``. Unset: half the computer's cores, so
+    searches stay quick while it indexes. Measured on 16 threads (2026-12-16): search p95 while
+    indexing 251 -> 215 ms at the same indexing speed; a quarter of the cores was only 5% faster
+    still, and indexing took 47% longer."""
 
     @property
     def onnx_path(self) -> str:

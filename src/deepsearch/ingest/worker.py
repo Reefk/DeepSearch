@@ -364,8 +364,18 @@ def main() -> int:
             settings = load_settings()
         return settings
 
-    loaded = settings
+    loaded = with_worker_threads(settings)
     return work(current, lambda: load_embedder(loaded, lazy=True), control, write, first=None)
+
+
+def with_worker_threads(settings: Settings, cores: int | None = None) -> Settings:
+    """The settings the worker loads its model with: ``models.worker_threads``, by default half of
+    the ``cores`` (the computer's), in place of ``models.threads``."""
+    models = settings.models
+    threads = models.worker_threads
+    if threads is None:
+        threads = max(1, (cores or os.cpu_count() or 2) // 2)
+    return settings.model_copy(update={"models": models.model_copy(update={"threads": threads})})
 
 
 # --- the app's side ------------------------------------------------------------------------------

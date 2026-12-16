@@ -57,6 +57,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Your Documents and Desktop are indexed first** (after files changed in the last 30 days),
   also when OneDrive has moved them. Meaning search follows the same order, so the files you most
   likely look for are fully searchable first. The index database goes to schema 9.
+- **Search stays quicker while the app indexes:** the indexing worker uses half the computer's
+  cores (`models.worker_threads`). On a 16-thread laptop, search while indexing went from 251 to
+  215 ms (p95) with the same indexing speed.
 
 ### Fixed
 - A one-line edit could write the whole vector index (2.8 MB at 360 MB of files) when the run

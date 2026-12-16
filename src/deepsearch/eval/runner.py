@@ -9,8 +9,9 @@
    query's relevant files, and the metrics (``metrics.py``) are computed per query.
 4. The averages are reported overall and split by language, query type and author.
 
-``no_answer`` queries get no quality score, but the score of their top result is kept: comparing
-it with the top score of answerable queries shows where a minimum-score threshold could go.
+``no_answer`` queries get no quality score, but the signs of "no answer" are kept for every query
+(:mod:`deepsearch.search.trust`: raw meaning and keyword scores, not the fused one): comparing them
+between queries with and without an answer shows where a threshold could go (``no_answer.py``).
 """
 
 import logging
@@ -25,7 +26,7 @@ from deepsearch.eval.metrics import ndcg_at, percentile, recall_at, reciprocal_r
 from deepsearch.eval.queries import EvalQuery
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
-from deepsearch.search import factory
+from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import Searcher
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
@@ -56,6 +57,14 @@ class QueryResult:
     latency_ms: float
     ndcg_20: float | None = None
     """None in reports written before it was added."""
+    top_meaning: float | None = None
+    """The raw "no answer" signs (:mod:`deepsearch.search.trust`): the best cosine in meaning
+    search, the best BM25 in keyword search, the gap between the best cosine and the next ten, and
+    whether both searches put the same file first. None when that search found nothing, and in
+    reports written before Phase 7."""
+    top_words: float | None = None
+    gap_meaning: float | None = None
+    agree: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,8 +221,10 @@ def _search_all(
     results: list[QueryResult] = []
     for query in queries:
         start = clock()
-        hits = search.search(query.query, TOP)
+        ranked = factory.ranked(search, query.query, TOP)
         latency_ms = (clock() - start) * 1000
+        hits = ranked.hits
+        signs = trust.signals(ranked.lists)
         # Copies count as separate files, next to each other, as before they were merged
         # (ADR-016): the numbers stay comparable with earlier runs.
         found = [under_corpus(corpus, path) for hit in hits for path in hit.paths]
@@ -234,6 +245,10 @@ def _search_all(
                 ndcg_10=_rounded(ndcg_at(10, found, relevant)),
                 latency_ms=round(latency_ms, 2),
                 ndcg_20=_rounded(ndcg_at(20, found, relevant)),
+                top_meaning=_rounded(signs.top_meaning),
+                top_words=_rounded(signs.top_words),
+                gap_meaning=_rounded(signs.gap_meaning),
+                agree=signs.agree,
             )
         )
     return results

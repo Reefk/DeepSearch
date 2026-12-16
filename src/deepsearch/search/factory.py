@@ -7,7 +7,7 @@ from deepsearch.core.config import SearchSettings, Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
-from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Searcher
+from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
 
@@ -51,6 +51,19 @@ def vector_index_kind(searcher: Searcher) -> str:
         meaning = searcher.meaning
         return meaning.vector_index_kind if isinstance(meaning, SemanticSearch) else "none"
     return searcher.vector_index_kind if isinstance(searcher, SemanticSearch) else "none"
+
+
+def ranked(searcher: Searcher, query: str, top: int = 10) -> Ranked:
+    """``searcher``'s results with the lists behind them, for any search the factory builds: a
+    single search is its own only list."""
+    if isinstance(searcher, HybridSearch):
+        return searcher.ranked(query, top)
+    hits = searcher.search(query, top)
+    if isinstance(searcher, SemanticSearch):
+        return Ranked(hits=hits, lists={MEANING: hits})
+    if isinstance(searcher, LexicalSearch):
+        return Ranked(hits=hits, lists={WORDS: hits})
+    return Ranked(hits=hits, lists={})
 
 
 def open_search(

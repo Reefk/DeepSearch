@@ -45,3 +45,8 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
     # A sanity floor, not the quality gate: e5-small scored nDCG@10 0.947 here on 2026-12-09.
     assert result["overall"]["ndcg_10"] >= 0.85
     assert result["overall"]["recall_10"] >= 0.9
+    # Phase 7: the raw "no answer" signs are kept, and the report says where a threshold could go.
+    assert all(q["top_meaning"] is not None for q in result["queries"])
+    markdown = report.with_suffix(".md").read_text(encoding="utf-8")
+    assert "## No answer" in markdown
+    assert "| top meaning (cosine) |" in markdown

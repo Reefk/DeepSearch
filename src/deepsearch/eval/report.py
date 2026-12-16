@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from deepsearch.eval import no_answer
 from deepsearch.eval.runner import EvalResult, IndexFacts, QueryResult, Summary
 
 _MISSES_SHOWN = 10
@@ -85,7 +86,7 @@ def to_markdown(result: EvalResult) -> str:
         f"Per query (embedding the query + searching): p50 {overall.latency_p50_ms} ms, "
         f"p95 {overall.latency_p95_ms} ms.",
         "",
-        *_top_scores(result.queries),
+        *_no_answer(result.queries),
         *_misses(result.queries),
     ]
     return "\n".join(lines) + "\n"
@@ -105,23 +106,52 @@ def _table(label: str, groups: dict[str, Summary]) -> list[str]:
     return lines
 
 
-def _top_scores(queries: list[QueryResult]) -> list[str]:
-    """Where a minimum-score threshold could go: the best result's score with and without an
-    answer in the corpus."""
-    scores = [(q.ndcg_10 is not None, q.top_score) for q in queries if q.top_score is not None]
-    answerable = sorted(score for has_answer, score in scores if has_answer)
-    unanswerable = sorted(score for has_answer, score in scores if not has_answer)
-    if not unanswerable or not answerable:
+def _no_answer(queries: list[QueryResult]) -> list[str]:
+    """Where a "no answer" threshold could go (``no_answer.py``): each signal with and without an
+    answer in the corpus, and the best threshold within the nDCG budget."""
+    answerable = [q for q in queries if q.ndcg_10 is not None]
+    unanswerable = [q for q in queries if q.ndcg_10 is None]
+    if not answerable or not unanswerable:
         return []
-    return [
-        "## Score of the top result",
+    lines = [
+        "## No answer",
         "",
-        "| Queries | Lowest | Median | Highest |",
-        "|---|---|---|---|",
-        f"| With an answer | {answerable[0]} | {_median(answerable)} | {answerable[-1]} |",
-        f"| Without an answer | {unanswerable[0]} | {_median(unanswerable)} | {unanswerable[-1]} |",
+        f"Each signal: lowest / median / highest, with and without an answer; then the highest "
+        f"threshold that costs the answerable queries at most {no_answer.NDCG_BUDGET} nDCG@10, "
+        f"and how well it finds the {len(unanswerable)} queries without an answer.",
+        "",
+        "| Signal | With an answer | Without | Threshold | Precision | Recall | nDCG lost |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, signal in no_answer.SIGNALS.items():
+        cut = no_answer.best_cut(queries, signal)
+        if cut is None:
+            continue
+        lines.append(
+            f"| {name} | {_spread([signal(q) for q in answerable])} | "
+            f"{_spread([signal(q) for q in unanswerable])} | {cut.threshold} | "
+            f"{_number(cut.precision)} | {_number(cut.recall)} | {cut.ndcg_lost:.3f} |"
+        )
+    with_answer, without = no_answer.agreement(queries)
+    lines += [
+        "",
+        f"Meaning and keyword search put the same file first: {_share(with_answer)} of the "
+        f"queries with an answer, {_share(without)} of those without.",
         "",
     ]
+    return lines
+
+
+def _spread(values: list[float | None]) -> str:
+    """``lowest / median / highest`` of the values present; ``-`` when none are."""
+    present = sorted(value for value in values if value is not None)
+    if not present:
+        return "-"
+    return f"{present[0]:.3f} / {_median(present):.3f} / {present[-1]:.3f}"
+
+
+def _share(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0%}"
 
 
 def _misses(queries: list[QueryResult]) -> list[str]:

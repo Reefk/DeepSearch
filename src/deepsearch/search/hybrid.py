@@ -8,6 +8,7 @@ covers the others' misses.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
 from deepsearch.search.fusion import Fusion
@@ -50,10 +51,26 @@ class HybridSearch:
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
+        return self.ranked(query, top).hits
+
+    def ranked(self, query: str, top: int = 10) -> "Ranked":
+        """Like :meth:`search`, and each search's own list too, with its raw scores (fusion
+        replaces them; the "no answer" signs need them, :mod:`deepsearch.search.trust`)."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
         depth = max(self._depth, top)
         lists: dict[str, Sequence[FileHit]] = {
             name: searcher.search(query, depth) for name, searcher in self._searchers.items()
         }
-        return self._fusion.fuse(lists)[:top]
+        return Ranked(hits=self._fusion.fuse(lists)[:top], lists=lists)
+
+
+@dataclass(frozen=True, slots=True)
+class Ranked:
+    """A search's results, and the lists they were fused from."""
+
+    hits: list[FileHit]
+    """The files, best first."""
+    lists: Mapping[str, Sequence[FileHit]]
+    """Each search's own list, by name (:data:`MEANING`, :data:`WORDS`, :data:`NAME`), with its
+    raw scores: cosine for meaning, BM25 for words."""

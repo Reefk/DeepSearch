@@ -9,7 +9,7 @@ import pytest
 
 from deepsearch.core.config import Settings, StorageSettings, VectorIndexSettings
 from deepsearch.eval.queries import EvalQuery
-from deepsearch.eval.report import read_json, safe_name, to_markdown, write_report
+from deepsearch.eval.report import load_result, read_json, safe_name, to_markdown, write_report
 from deepsearch.eval.runner import EvalResult, QueryResult, run_eval, summarize
 from deepsearch.models.fake import FakeEmbedder
 
@@ -87,6 +87,11 @@ def test_every_query_is_searched_and_scored(corpus: Path, settings: Settings) ->
     assert by_id["en-003"].found[0] == "garden/tomatoes.txt"  # under the corpus, with "/"
     assert by_id["en-004"].ndcg_10 is None  # no answer: no score...
     assert by_id["en-004"].top_score is not None  # ...but its best result's score is kept
+    # The raw "no answer" signs (search/trust.py) are kept for every query:
+    assert by_id["en-001"].top_meaning is not None
+    assert by_id["en-001"].top_words is not None
+    assert by_id["en-001"].agree is True  # both searches put the soup recipe first
+    assert by_id["en-004"].top_words is None  # no word of "quantum chromodynamics" is indexed
     assert all(query.latency_ms == pytest.approx(5.0) for query in result.queries)
 
 
@@ -182,7 +187,9 @@ def test_the_markdown_report_shows_the_numbers_and_the_misses(
     assert "| All | 4 |" in text
     for section in ("### By query type", "### By author", "### By language", "## Speed"):
         assert section in text
-    assert "## Score of the top result" in text  # there is a no_answer query
+    assert "## No answer" in text  # there is a no_answer query
+    assert "| top meaning (cosine) |" in text
+    assert "of the queries with an answer" in text
     assert "| en-099 | keyword | 0.000 | a \\| b | x.txt | y.txt |" in text  # "|" escaped
 
 
@@ -190,7 +197,7 @@ def test_without_misses_the_report_says_so(corpus: Path, settings: Settings) -> 
     answerable = [query for query in QUERIES if query.id in ("en-001", "en-002")]
     text = to_markdown(evaluate(corpus, settings, answerable))
     assert "No query scored below nDCG@10 0.5." in text
-    assert "Score of the top result" not in text  # no no_answer query to compare with
+    assert "## No answer" not in text  # no no_answer query to compare with
 
 
 def test_reports_are_written_as_json_and_markdown(
@@ -204,6 +211,22 @@ def test_reports_are_written_as_json_and_markdown(
     assert (json_path.name, markdown_path.name) == (f"{stem}.json", f"{stem}.md")
     assert read_json(json_path) == json.loads(json.dumps(asdict(result)))
     assert "קורפוס" in json_path.read_text(encoding="utf-8")  # Hebrew kept as letters
+
+
+def test_a_report_from_before_phase_7_still_loads(
+    corpus: Path, settings: Settings, tmp_path: Path
+) -> None:
+    json_path, _ = write_report(evaluate(corpus, settings), tmp_path / "reports")
+    data = read_json(json_path)
+    for query in data["queries"]:  # the raw signs didn't exist yet
+        for key in ("top_meaning", "top_words", "gap_meaning", "agree"):
+            del query[key]
+    json_path.write_text(json.dumps(data), encoding="utf-8")
+
+    loaded = load_result(json_path)
+
+    assert all(q.top_meaning is None and q.agree is None for q in loaded.queries)
+    assert "## No answer" in to_markdown(loaded)  # the fused score is still measured
 
 
 @pytest.mark.parametrize(

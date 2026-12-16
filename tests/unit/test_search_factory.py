@@ -106,6 +106,22 @@ def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settin
     assert hybrid.search("basil")[0].matched_by == ("meaning", "words")
 
 
+def test_every_search_gives_its_raw_lists(conn: sqlite3.Connection, settings: Settings) -> None:
+    """The "no answer" signs need each search's own scores, whatever the mode."""
+    embedder = FakeEmbedder(256)
+    semantic = factory.open_search(conn, with_search(settings, mode="semantic"), embedder)
+    words = factory.open_search(conn, with_search(settings, mode="lexical", names=False), None)
+    hybrid = factory.open_search(conn, with_search(settings, mode="hybrid"), embedder)
+
+    alone = factory.ranked(semantic, "basil")
+    assert list(alone.lists) == ["meaning"]
+    assert alone.lists["meaning"] == alone.hits
+    assert list(factory.ranked(words, "basil").lists) == ["words"]
+    both = factory.ranked(hybrid, "basil")
+    assert list(both.lists) == ["meaning", "words", "name"]
+    assert both.hits == hybrid.search("basil")
+
+
 def test_without_names_lexical_search_is_keyword_search_alone(
     conn: sqlite3.Connection, settings: Settings
 ) -> None:

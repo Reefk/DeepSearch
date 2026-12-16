@@ -1436,6 +1436,19 @@ green, `v0.7.0`.
 - [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
   including ADR-009.
 - [ ] Cache rerank results for repeated queries.
+- [ ] **Less keyword weight for cross-language questions, with a better detector** (owner,
+  2026-12-16, from Phase 7): cross-language questions score 0.770 nDCG@10 with keyword weight 0.1
+  against 0.692 at the shipped 0.3 (4 sets, 28 questions), but Phase 7 found no detector good
+  enough (ADR-006, Phase 7 amendment): "a query word is in no file" barely separates them, and
+  "the query's script differs from the language of the top fused results" caught 7 of 28 and
+  flagged 14 others. Try the script of the top *meaning* passages instead (that list doesn't
+  depend on the keyword weight), measured on top of the reranker and bge-m3 decision. Keep it
+  only if the bootstrap gain is significant.
+- [ ] **Note, only if the model choice, the reranker and the detector above still leave
+  cross-language well behind** (owner, 2026-12-16): translate the query with a small local
+  translation model (Hebrew <-> English) and search in both languages. A new model to download
+  and run, so it needs its own decision (license, size, time per query); ADR-010 rules out an
+  LLM for queries, not a translation model.
 - [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
   ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
   explanation, and kept only if measured worth it. The evaluation set has no usage history, so

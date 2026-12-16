@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from deepsearch import __version__
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
-from deepsearch.core.config import ModelSettings, Settings
+from deepsearch.core.config import ModelSettings, Settings, half_the_cores
 from deepsearch.models.onnx import OnnxEmbedder
 from deepsearch.models.registry import MODELS, ModelError, ModelSpec
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
@@ -74,8 +74,8 @@ def test_the_model_is_loaded_with_the_configured_vector_size(
     cli_app._load_embedder(Settings(models=ModelSettings(backend="torch")))  # pyright: ignore[reportPrivateUsage]
 
     assert asked == [
-        {"dims": 256, "device": "auto", "threads": None},
-        {"dims": None, "device": "auto", "threads": None},
+        {"dims": 256, "device": "auto", "threads": half_the_cores()},  # unset: half the cores
+        {"dims": None, "device": "auto", "threads": half_the_cores()},
     ]
 
 
@@ -88,7 +88,8 @@ def test_the_default_engine_runs_the_models_own_onnx_file(monkeypatch: pytest.Mo
     cli_app._load_embedder(Settings(models=configured))  # pyright: ignore[reportPrivateUsage]
 
     assert asked == [
-        {"onnx_file": "onnx/model_int8.onnx", "dims": None, "threads": None},  # arctic's choice
+        # arctic's choice; threads unset: half the cores
+        {"onnx_file": "onnx/model_int8.onnx", "dims": None, "threads": half_the_cores()},
         {"onnx_file": "onnx/model.onnx", "dims": None, "threads": 6},
     ]
 

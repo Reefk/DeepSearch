@@ -168,6 +168,11 @@ class ChunkingSettings(_Section):
         return self
 
 
+def half_the_cores(cores: int | None = None) -> int:
+    """Half of ``cores`` (by default the computer's logical cores), at least 1."""
+    return max(1, (cores or os.cpu_count() or 2) // 2)
+
+
 class ModelSettings(_Section):
     embedder: str = "Snowflake/snowflake-arctic-embed-l-v2.0"
     """Embedding model name (Hugging Face id). Chosen by the Phase 2 comparison (ADR-005); tests and
@@ -187,13 +192,19 @@ class ModelSettings(_Section):
     numbers) or ``onnx/model_int8.onnx`` (1-byte numbers: about 4x smaller, faster on most CPUs).
     Unset: the model's own choice in the registry (arctic: int8)."""
     threads: int | None = Field(default=None, ge=1)
-    """CPU threads for the model. Unset: the library's own choice (about one per core)."""
-    worker_threads: int | None = Field(default=None, ge=1)
-    """CPU threads for the model in the app's indexing worker, the background process (ADR-023);
-    ``threads`` is for search and ``deepsearch index``. Unset: half the computer's cores, so
-    searches stay quick while it indexes. Measured on 16 threads (2026-12-16): search p95 while
-    indexing 251 -> 215 ms at the same indexing speed; a quarter of the cores was only 5% faster
-    still, and indexing took 47% longer."""
+    """CPU threads for the model, in every process (search, the indexing worker, the commands).
+    Unset: half the computer's logical cores (:attr:`cpu_threads`). The app runs two models at
+    once while it indexes, search's and the worker's; together they then fit the cores. Measured
+    on 16 logical cores (2026-12-16, ADR-023): search p95 while indexing 251 -> 215 ms, with the
+    same indexing speed and the same idle search; the library's own choice (about one per
+    physical core, 10 there) in both was slower, and so was half in the worker only (320 ms)."""
+
+    @property
+    def cpu_threads(self) -> int:
+        """``threads``, or half the computer's logical cores when it is unset."""
+        if self.threads is not None:
+            return self.threads
+        return half_the_cores()
 
     @property
     def onnx_path(self) -> str:

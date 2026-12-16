@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from deepsearch.core.config import ConfigError, ModelSettings, Settings, load_settings
+from deepsearch.core.config import (
+    ConfigError,
+    ModelSettings,
+    Settings,
+    half_the_cores,
+    load_settings,
+)
 from deepsearch.models.registry import MODELS, ModelError
 
 REPO_ROOT = Path(__file__).parents[2]
@@ -186,3 +192,19 @@ def test_long_files_get_vectors_for_their_first_200_chunks_by_default() -> None:
     assert unlimited.chunking.max_chunks_per_file is None
     with pytest.raises(ConfigError, match="max_chunks_per_file"):
         load_settings(None, environ={"DEEPSEARCH_CHUNKING__MAX_CHUNKS_PER_FILE": "0"})
+
+
+@pytest.mark.parametrize(("cores", "threads"), [(16, 8), (10, 5), (3, 1), (1, 1)])
+def test_half_the_cores_is_at_least_one(cores: int, threads: int) -> None:
+    assert half_the_cores(cores) == threads
+
+
+def test_the_model_uses_half_the_cores_unless_threads_are_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Search and the indexing worker each run a model while the app indexes: half each fits
+    the cores (measured 2026-12-16, ADR-023)."""
+    monkeypatch.setattr("deepsearch.core.config.os.cpu_count", lambda: 16)
+
+    assert ModelSettings().cpu_threads == 8
+    assert ModelSettings(threads=3).cpu_threads == 3

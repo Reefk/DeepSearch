@@ -1218,11 +1218,12 @@ deletions, the keyword-first pass, drives that come and go, and search during in
     Documents and Desktop (asked of Windows, so OneDrive-moved folders count), then the rest;
     smallest first within each. The embedding pass follows the same order (it was smallest first
     only). Schema 9. Pictures waits for image search (Phase 10).
-  - **Threads done (2026-12-16, owner's choice):** the worker's model gets half the cores
-    (`models.worker_threads`); background mode was dropped in step 3 (it starved the model load),
-    below-normal CPU priority instead. p95 while indexing / idle: 2.43x at the default threads,
-    2.06x at half (same indexing speed), 1.84x at a quarter (+47% indexing time). The owner
-    accepted ~2x at half the cores. Pausing on battery not built (optional).
+  - **Threads done (2026-12-16, owner's choice):** every model gets half the logical cores by
+    default (`models.threads`), so search's and the worker's fit the cores together; background
+    mode was dropped in step 3 (it starved the model load), below-normal CPU priority instead.
+    p95 while indexing / idle: 2.43x at the library's choice (~10 each), 2.06x and 2.29x at half
+    each (two runs; same indexing speed), 1.84x at a quarter (+47% indexing time), 2.89x with half in the worker only.
+    The owner accepted ~2x at half the cores. Pausing on battery not built (optional).
 - [x] **Model change:** when the model name, revision or vector size stored in `meta` differs from the
   config, the old vectors are dropped and a new index is built from scratch in the background with
   the initial-indexing mechanism; search covers what is already re-indexed, as on a first install.

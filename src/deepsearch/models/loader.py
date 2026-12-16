@@ -19,7 +19,7 @@ def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
 
         def load() -> Embedder:
             return OnnxEmbedder.load(
-                spec, onnx_file=models.onnx_path, dims=models.dims, threads=models.threads
+                spec, onnx_file=models.onnx_path, dims=models.dims, threads=models.cpu_threads
             )
 
         if not lazy:
@@ -32,5 +32,5 @@ def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
     from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
 
     return SentenceTransformerEmbedder.load(
-        spec, dims=models.dims, device=models.device, threads=models.threads
+        spec, dims=models.dims, device=models.device, threads=models.cpu_threads
     )

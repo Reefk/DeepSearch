@@ -240,16 +240,25 @@ Now the run's last save merges when its own changes made a merge due. Merges don
 frequent; they move to the run that caused them. A stopped run (Quit) still only appends, so
 stopping stays quick. Measured after the change: one edited file writes 0.2 MB (was 2.8 MB).
 
-**The worker's threads** (owner's choice, 2026-12-16). The worker's model gets half the
-computer's cores (`models.worker_threads`; search and `deepsearch index` keep `models.threads`).
-Private files, 519 files / 360 MB, arctic int8, 16 logical cores, both processes at:
+**The model's threads** (owner's choice, 2026-12-16). While the app indexes, two models run at
+once: search's in the app and the worker's. By default each now gets half the computer's logical
+cores (`models.threads`; before: ONNX Runtime's choice, about one per physical core). Private
+files, 519 files / 360 MB, arctic int8, i7-13620H (10 cores: 6 fast + 4 efficient; 16 logical):
 
-| Threads | First indexing | Search p95, 2nd half of indexing | Idle p95 | Ratio |
+| Search + worker threads | First indexing | Search p95, 2nd half of indexing | Idle p95 | Ratio |
 |---|---|---|---|---|
-| default (16) | 32.6 min | 251 ms | 104 ms | 2.43x |
-| 8 | 33.3 min | 215 ms | 104 ms | 2.06x |
-| 4 | 48.9 min | 204 ms | 111 ms | 1.84x |
+| library's choice (~10 + ~10) | 32.6 min | 251 ms | 104 ms | 2.43x |
+| 8 + 8 (half each, set by hand) | 33.3 min | 215 ms | 104 ms | 2.06x |
+| 8 + 8 (half each, the new default) | 33.9 min | 228 ms | 100 ms | 2.29x |
+| 4 + 4 | 48.9 min | 204 ms | 111 ms | 1.84x |
+| ~10 + 8 (half in the worker only) | 45.6 min | 320 ms | 111 ms | 2.89x |
 
-Four threads meets the 2x goal mostly because idle search got slower, and costs 47% more indexing
-time; half the cores gives most of the gain for free. The owner accepted ~2x in practice (search
-stays about 0.2 s while indexing). A share of the cores, not a number, so it fits other PCs.
+What counts is the total: more threads than logical cores slows both models (a model's step waits
+for its slowest thread, and some threads land on the efficient cores). Half each fits the cores
+with no loss in indexing or idle search; its two runs differ by 6% under load (215 and 228 ms),
+about one run's noise on this PC. A quarter each meets the 2x goal mostly because idle
+search got slower, and costs 47% more indexing time. The first build gave half to the worker only
+(the "8" run had set both): it measured worse than before and was corrected the same day. The
+2x goal is met on paper by none of the fast settings (2.06-2.29x at half each); the owner accepted
+~2x in practice (search stays under 0.25 s while indexing). A share of the cores, not
+a number, so it fits other PCs.

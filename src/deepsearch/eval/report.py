@@ -58,6 +58,7 @@ def to_markdown(result: EvalResult) -> str:
         f"- **When:** {result.created}",
         f"- **Model:** {result.model} (version {result.model_revision[:7]})",
         f"- **Search:** {result.search}",
+        f"- **No results found when:** {result.no_answer or 'not recorded'}",
         f"- **Vector index:** {result.vector_index}; chunks of {result.chunking}",
         f"- **Corpus:** `{result.corpus}`, {result.index.files} files, "
         f"{result.index.chunks} chunks ({result.index.embedded} embedded by this run, "
@@ -133,6 +134,14 @@ def _no_answer(queries: list[QueryResult]) -> list[str]:
             f"{_number(cut.precision)} | {_number(cut.recall)} | {cut.ndcg_lost:.3f} |"
         )
     with_answer, without = no_answer.agreement(queries)
+    rule = no_answer.rule_scores(queries)
+    if rule is not None:
+        hidden, precision, recall = rule
+        lines += [
+            "",
+            f"**The rule of this run** hid {hidden} queries: precision {_number(precision)}, "
+            f"recall {_number(recall)} (hidden queries count as nothing found above).",
+        ]
     lines += [
         "",
         f"Meaning and keyword search put the same file first: {_share(with_answer)} of the "

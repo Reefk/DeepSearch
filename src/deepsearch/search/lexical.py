@@ -41,3 +41,8 @@ class LexicalSearch:
         files = best_chunk_per_file(self._conn, ((hit.chunk_id, hit.score) for hit in hits))
         log.debug("Keyword search: %d files from %d chunks", len(files), len(hits))
         return files[:top]
+
+    def coverage(self, query: str) -> float | None:
+        """The share of ``query``'s words that are anywhere in the index
+        (:func:`deepsearch.store.keywords.coverage`); None for a query without words."""
+        return keywords.coverage(self._conn, query)

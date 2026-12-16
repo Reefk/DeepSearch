@@ -124,6 +124,26 @@ def match(
     return [KeywordHit(int(chunk_id), -float(rank)) for chunk_id, rank in rows]
 
 
+def coverage(conn: sqlite3.Connection, query: str) -> float | None:
+    """The share of ``query``'s words found anywhere in the keyword index (a word counts as found
+    when any of its forms is: "ובבית" when "בית" is); None for a query without words.
+
+    A word that is in none of the files is a sign that nothing answers the query (Phase 7,
+    :mod:`deepsearch.search.trust`). One small lookup per word, each stopping at the first match.
+    """
+    groups = _normalizer(conn).term_groups(query)
+    if not groups:
+        return None
+    found = sum(
+        1
+        for group in groups
+        if conn.execute(
+            "SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH ? LIMIT 1", (build_query(group),)
+        ).fetchone()
+    )
+    return found / len(groups)
+
+
 def create_and_fill(conn: sqlite3.Connection) -> int:
     """Migration 4: create the keyword table and index every stored chunk. Runs inside the
     migration's transaction. Returns the number of chunks indexed."""

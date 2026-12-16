@@ -2,14 +2,17 @@
 config.yaml): meaning, words, or both combined."""
 
 import sqlite3
+from dataclasses import replace
 
 from deepsearch.core.config import SearchSettings, Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.search import trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
+from deepsearch.search.trust import NoAnswerRule
 
 
 def needs_model(search: SearchSettings) -> bool:
@@ -54,16 +57,32 @@ def vector_index_kind(searcher: Searcher) -> str:
 
 
 def ranked(searcher: Searcher, query: str, top: int = 10) -> Ranked:
-    """``searcher``'s results with the lists behind them, for any search the factory builds: a
-    single search is its own only list."""
+    """``searcher``'s results with the lists behind them, for any search the factory builds (a
+    single search is its own only list), and the query's word coverage when keyword search is
+    part of it (:mod:`deepsearch.search.trust`)."""
     if isinstance(searcher, HybridSearch):
-        return searcher.ranked(query, top)
-    hits = searcher.search(query, top)
-    if isinstance(searcher, SemanticSearch):
-        return Ranked(hits=hits, lists={MEANING: hits})
-    if isinstance(searcher, LexicalSearch):
-        return Ranked(hits=hits, lists={WORDS: hits})
-    return Ranked(hits=hits, lists={})
+        found = searcher.ranked(query, top)
+        words = searcher.words
+    else:
+        hits = searcher.search(query, top)
+        if isinstance(searcher, SemanticSearch):
+            found = Ranked(hits=hits, lists={MEANING: hits})
+        elif isinstance(searcher, LexicalSearch):
+            found = Ranked(hits=hits, lists={WORDS: hits})
+        else:
+            found = Ranked(hits=hits, lists={})
+        words = searcher
+    if isinstance(words, LexicalSearch):
+        found = replace(found, coverage=words.coverage(query))
+    return found
+
+
+def no_answer_rule(settings: Settings, embedder: Embedder | None) -> NoAnswerRule | None:
+    """The "No results found" rule for this model (ADR-024); None when it is off
+    (``search.no_answer``), without the model, or when no cut-off was measured for it."""
+    if not settings.search.no_answer or embedder is None:
+        return None
+    return trust.rule_for(embedder.spec.name, embedder.dims)
 
 
 def open_search(

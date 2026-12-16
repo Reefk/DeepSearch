@@ -324,6 +324,10 @@ class SearchSettings(_Section):
     text isn't read. Off: words (and meaning) only, for the ablation."""
     name_weight: float = Field(default=0.3, ge=0, le=1)
     """For z-score and linear fusion: the name list's weight (0.3, from the Phase 3 ablation)."""
+    no_answer: bool = True
+    """Say "No results found" when nothing in the files answers the query: a word of it is in
+    none of them and the best meaning match is weak (ADR-024). Works only for a model whose
+    cut-off was measured (``search/trust.py``); the closest matches stay one click away."""
     hebrew_prefixes: PrefixMode = DEFAULT_PREFIX_MODE
     """Keyword search, Hebrew words: ``rules`` also indexes each word without its prefixes
     (ו ה ב כ ל מ ש, so "בית" finds "ובבית"); ``none`` keeps words whole; ``model`` adds each

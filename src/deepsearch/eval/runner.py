@@ -65,6 +65,11 @@ class QueryResult:
     top_words: float | None = None
     gap_meaning: float | None = None
     agree: bool | None = None
+    coverage: float | None = None
+    """The share of the query's words found anywhere in the index."""
+    hidden: bool | None = None
+    """The "No results found" rule (ADR-024) hid every result: ``found`` is then empty, as in the
+    app, and an answerable query scores 0. None when the run had no rule."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +117,9 @@ class EvalResult:
     by_type: dict[str, Summary]
     by_author: dict[str, Summary]
     queries: list[QueryResult] = field(default_factory=list[QueryResult])
+    no_answer: str = ""
+    """The "No results found" rule of the run (``missing word and cosine < 0.33``), ``off``, or
+    empty in reports written before Phase 7."""
 
 
 def run_eval(
@@ -143,7 +151,8 @@ def run_eval(
             seconds=round(seconds, 2),
         )
         search = factory.open_search(conn, settings, embedder)
-        results = _search_all(search, queries, corpus, clock)
+        rule = factory.no_answer_rule(settings, embedder)
+        results = _search_all(search, queries, corpus, clock, rule)
     finally:
         conn.close()
     log.info("Evaluated %d queries on %d indexed files", len(results), index.files)
@@ -165,6 +174,13 @@ def run_eval(
         by_type=_grouped(results, lambda result: result.type),
         by_author=_grouped(results, lambda result: result.author),
         queries=results,
+        no_answer=(
+            rule.describe()
+            if rule is not None
+            else "off"
+            if not settings.search.no_answer
+            else "no cut-off for this model"
+        ),
     )
 
 
@@ -216,6 +232,7 @@ def _search_all(
     queries: Sequence[EvalQuery],
     corpus: Path,
     clock: Callable[[], float],
+    rule: trust.NoAnswerRule | None = None,
 ) -> list[QueryResult]:
     search.search(queries[0].query, TOP)  # untimed: the first search loads what loads lazily
     results: list[QueryResult] = []
@@ -223,8 +240,9 @@ def _search_all(
         start = clock()
         ranked = factory.ranked(search, query.query, TOP)
         latency_ms = (clock() - start) * 1000
-        hits = ranked.hits
-        signs = trust.signals(ranked.lists)
+        signs = trust.signals(ranked.lists, ranked.coverage)
+        hidden = rule.hides(signs) if rule is not None else None
+        hits = [] if hidden else ranked.hits
         # Copies count as separate files, next to each other, as before they were merged
         # (ADR-016): the numbers stay comparable with earlier runs.
         found = [under_corpus(corpus, path) for hit in hits for path in hit.paths]
@@ -249,6 +267,8 @@ def _search_all(
                 top_words=_rounded(signs.top_words),
                 gap_meaning=_rounded(signs.gap_meaning),
                 agree=signs.agree,
+                coverage=_rounded(signs.coverage),
+                hidden=hidden,
             )
         )
     return results

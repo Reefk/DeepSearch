@@ -12,8 +12,16 @@ really matches" come from each search's own, raw scores instead (ROADMAP Phase 7
   answer tends to give a *flat* list, where the top result is no better than the rest (research
   radar 2026-12-16: the top score alone is a weak sign in recent papers).
 * ``agree``: whether meaning and keyword search put the same file first.
+* ``coverage``: the share of the query's words found anywhere in the index. A word that is in
+  none of the files (a code that doesn't exist, "motorcycle" among car and home insurance) is a
+  sign that nothing answers the query.
 
-These are measured by ``eval`` first; the rule that hides weak results is chosen from the numbers.
+**The rule** (:class:`NoAnswerRule`, ADR-024), chosen from the numbers on four query sets: say
+"No results found" when **a word of the query is in none of the files and the best meaning match
+is weak** (cosine below the model's cut-off). Both are needed: a code is found by its words even
+when its cosine is low, and a paraphrase uses words the files don't have but scores well by
+meaning. It catches the clearly unrelated queries; a near miss ("kitten care" next to a puppy
+file) stays, since it really is close in meaning.
 """
 
 from collections.abc import Mapping, Sequence
@@ -35,10 +43,14 @@ class Signals:
     gap_meaning: float | None
     agree: bool | None
     """None unless both searches found something."""
+    coverage: float | None = None
+    """The share of the query's words found anywhere in the index; None without keyword search
+    or for a query without words."""
 
 
-def signals(lists: Mapping[str, Sequence[FileHit]]) -> Signals:
-    """The signals from each search's own list, by source name (raw scores, best first)."""
+def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = None) -> Signals:
+    """The signals from each search's own list, by source name (raw scores, best first), and the
+    query's word ``coverage`` (:func:`deepsearch.store.keywords.coverage`)."""
     meaning = list(lists.get(MEANING, ()))
     words = list(lists.get(WORDS, ()))
     return Signals(
@@ -46,7 +58,53 @@ def signals(lists: Mapping[str, Sequence[FileHit]]) -> Signals:
         top_words=words[0].score if words else None,
         gap_meaning=_gap(meaning),
         agree=meaning[0].path == words[0].path if meaning and words else None,
+        coverage=coverage,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class NoAnswerRule:
+    """Hides every result of a query that nothing in the index answers (see the module text)."""
+
+    max_meaning: float
+    """The model's cut-off: below it, the best meaning match counts as weak."""
+
+    def hides(self, found: Signals) -> bool:
+        """True when a word of the query is in none of the files and the best meaning match is
+        weak. Never without both signs: no keyword search, or no meaning search, hides nothing."""
+        return (
+            found.coverage is not None
+            and found.coverage < 1
+            and found.top_meaning is not None
+            and found.top_meaning < self.max_meaning
+        )
+
+    def describe(self) -> str:
+        """For reports: ``missing word and cosine < 0.33``."""
+        return f"missing word and cosine < {self.max_meaning:g}"
+
+
+CUTOFFS: dict[tuple[str, int], float] = {
+    # ADR-024, 2026-12-16: the end of the safe range on 4 sets (65 queries without an answer,
+    # 229 with): catches 37%, hides 3 cross-language questions (nDCG@10 -0.0035 over all
+    # answerable queries), 0.015 below the point where real paraphrases start being hidden.
+    ("Snowflake/snowflake-arctic-embed-l-v2.0", 512): 0.33,
+    # The CI model (tests and the quality gate only), on the 2 public sets (32 + 76 queries). Its
+    # cosines sit in a narrow band (0.80-0.92): safe up to 0.8315, a paraphrase is hidden from
+    # 0.8325. Kept low on purpose: catches 3 of 32 and hides one question that scored 0, enough
+    # for CI to run the "No results found" path on every push.
+    ("intfloat/multilingual-e5-small", 384): 0.82,
+}
+"""The meaning cut-off per model and vector size, measured with ``eval``. Cosines change with
+the model and with shorter vectors, so a pair without a measured value has no rule: a new model
+shows results as before until it is calibrated (ROADMAP Phase 7: re-calibrate on every model
+change)."""
+
+
+def rule_for(model: str, dims: int) -> NoAnswerRule | None:
+    """The rule for this model at this vector size; None when none was measured."""
+    cutoff = CUTOFFS.get((model, dims))
+    return None if cutoff is None else NoAnswerRule(max_meaning=cutoff)
 
 
 def _gap(hits: Sequence[FileHit]) -> float | None:

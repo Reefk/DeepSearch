@@ -49,6 +49,11 @@ class HybridSearch:
         """The meaning search inside, if any (reports name its vector index)."""
         return self._searchers.get(MEANING)
 
+    @property
+    def words(self) -> Searcher | None:
+        """The keyword search inside, if any (it tells which query words the index has)."""
+        return self._searchers.get(WORDS)
+
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
         return self.ranked(query, top).hits
@@ -74,3 +79,6 @@ class Ranked:
     lists: Mapping[str, Sequence[FileHit]]
     """Each search's own list, by name (:data:`MEANING`, :data:`WORDS`, :data:`NAME`), with its
     raw scores: cosine for meaning, BM25 for words."""
+    coverage: float | None = None
+    """The share of the query's words found anywhere in the index (set by
+    :func:`deepsearch.search.factory.ranked`); None without keyword search."""

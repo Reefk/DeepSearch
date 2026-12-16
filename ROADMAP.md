@@ -1347,6 +1347,12 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   every model change (moved here from Phase 8).
   Acceptance: no-answer precision and recall reported by `eval`; nDCG@10 on answerable queries drops
   by no more than 0.01.
+  **Chosen 2026-12-16 (ADR-024, owner):** "No results found" when a word of the query is in none of
+  the files **and** the best cosine is below the model's cut-off (0.33 for arctic at 512 numbers,
+  0.82 for the CI model). No single raw score worked (codes have low cosines, common words high
+  BM25). On 4 sets (65 queries without an answer, 229 with): catches 37%, hides 3 cross-language
+  questions; nDCG@10 drops 0.0035 over all answerable queries. The owner reads the acceptance over
+  all answerable queries together (per set, the small public Hebrew set drops 0.019).
 - [ ] **Rule-based query routing** (owner, 2026-12-14, from the external review): detect identifiers/codes
   (digits, hyphens, capitals), quoted phrases and natural-language questions, and adjust fusion weights per type. Rules first, no
   classifier. File names need no route (name search already runs separately and is shown first).

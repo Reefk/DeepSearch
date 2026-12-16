@@ -9,11 +9,12 @@ import pytest
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
-from deepsearch.search import factory
+from deepsearch.search import factory, trust
 from deepsearch.search.fusion import RRF, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.semantic import SemanticSearch
+from deepsearch.search.trust import NoAnswerRule
 from deepsearch.store.db import connect
 
 
@@ -120,6 +121,32 @@ def test_every_search_gives_its_raw_lists(conn: sqlite3.Connection, settings: Se
     both = factory.ranked(hybrid, "basil")
     assert list(both.lists) == ["meaning", "words", "name"]
     assert both.hits == hybrid.search("basil")
+
+
+def test_keyword_search_tells_the_share_of_query_words_in_the_index(
+    conn: sqlite3.Connection, settings: Settings
+) -> None:
+    embedder = FakeEmbedder(256)
+    hybrid = factory.open_search(conn, with_search(settings, mode="hybrid"), embedder)
+    semantic = factory.open_search(conn, with_search(settings, mode="semantic"), embedder)
+    words = factory.open_search(conn, with_search(settings, mode="lexical", names=False), None)
+
+    assert factory.ranked(hybrid, "tomato soup").coverage == 1.0
+    assert factory.ranked(hybrid, "tomato lasagna").coverage == 0.5
+    assert factory.ranked(words, "lasagna").coverage == 0.0
+    assert factory.ranked(semantic, "tomato").coverage is None  # no keyword search
+
+
+def test_the_no_answer_rule_needs_a_measured_model(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = FakeEmbedder(256)
+    assert factory.no_answer_rule(settings, fake) is None  # no cut-off measured for it
+
+    monkeypatch.setitem(trust.CUTOFFS, (fake.spec.name, 256), 0.5)
+    assert factory.no_answer_rule(settings, fake) == NoAnswerRule(0.5)
+    assert factory.no_answer_rule(with_search(settings, no_answer=False), fake) is None
+    assert factory.no_answer_rule(settings, None) is None  # keyword search alone
 
 
 def test_without_names_lexical_search_is_keyword_search_alone(

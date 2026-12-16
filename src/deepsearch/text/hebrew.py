@@ -166,6 +166,18 @@ class HebrewNormalizer:
         lemmas = self._lemmas(text) if self._lemmatizer is not None else {}
         return list(self._expand(self._english.terms(normalized), lemmas))
 
+    def term_groups(self, text: str) -> list[list[str]]:
+        """The words of ``text`` once each, every one with the forms the index may hold for it:
+        a Hebrew word with its prefix variants (or lemmas), any other word alone. Asks "is this
+        word anywhere in the index?" fairly: "ובבית" counts as found when "בית" is (Phase 7)."""
+        normalized = self.normalize(text)
+        lemmas = self._lemmas(text) if self._lemmatizer is not None else {}
+        groups: dict[str, list[str]] = {}
+        for word in self._english.terms(normalized):
+            if word not in groups:
+                groups[word] = list(self._expand([word], lemmas))
+        return [group for group in groups.values() if group]
+
     def _lemmas(self, text: str) -> dict[str, set[str]]:
         """Each Hebrew word of ``text`` (folded) with its lemmas there (folded, other than it).
         The model reads the words with their final letters, as they are written."""

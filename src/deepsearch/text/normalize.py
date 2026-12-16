@@ -29,6 +29,10 @@ class Normalizer(Protocol):
         """The words for the keyword index, in order, duplicates kept."""
         ...
 
+    def term_groups(self, text: str) -> list[list[str]]:
+        """Each word of ``text`` once, with every form the keyword index may hold for it."""
+        ...
+
 
 _NORMALIZERS: dict[PrefixMode, HebrewNormalizer] = {}
 

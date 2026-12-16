@@ -7,7 +7,7 @@ import pytest
 from deepsearch.search.fusion import Linear
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.results import FileHit
-from deepsearch.search.trust import Signals, signals
+from deepsearch.search.trust import NoAnswerRule, Signals, rule_for, signals
 
 
 def hit(path: str, score: float) -> FileHit:
@@ -56,6 +56,37 @@ def test_name_search_is_not_a_signal() -> None:
     assert signals({"name": [hit("a", 1.0)]}) == Signals(None, None, None, None)
 
 
+RULE = NoAnswerRule(max_meaning=0.33)
+
+
+def signs(coverage: float | None, meaning: float | None) -> Signals:
+    return Signals(meaning, 5.0, 0.1, False, coverage)
+
+
+@pytest.mark.parametrize(
+    ("coverage", "meaning", "hidden"),
+    [
+        (0.5, 0.25, True),  # a word in no file and a weak match: nothing answers it
+        (1.0, 0.25, False),  # every word is in the files: a code, found by its words
+        (0.5, 0.40, False),  # a paraphrase: other words than the files, but close in meaning
+        (0.5, 0.33, False),  # the cut-off itself is not below it
+        (None, 0.25, False),  # no keyword search: one sign is not enough
+        (0.5, None, False),  # no meaning search
+    ],
+)
+def test_the_rule_needs_both_signs(
+    coverage: float | None, meaning: float | None, hidden: bool
+) -> None:
+    assert RULE.hides(signs(coverage, meaning)) is hidden
+
+
+def test_each_model_and_vector_size_has_its_own_cutoff() -> None:
+    assert rule_for("Snowflake/snowflake-arctic-embed-l-v2.0", 512) == RULE
+    assert rule_for("Snowflake/snowflake-arctic-embed-l-v2.0", 256) is None  # other cosines
+    assert rule_for("some/new-model", 768) is None  # not measured: results shown as before
+    assert RULE.describe() == "missing word and cosine < 0.33"
+
+
 def test_fused_top_is_high_while_the_raw_scores_stay_low() -> None:
     """The reason the threshold uses raw scores (ROADMAP Phase 7): min-max fusion scales each
     query's lists to 0..1, so even a weak best match scores near the top of the fused scale."""
@@ -70,5 +101,7 @@ def test_fused_top_is_high_while_the_raw_scores_stay_low() -> None:
 
     assert ranked.hits[0].path == "weak"
     assert ranked.hits[0].score == pytest.approx(1.0)  # fused: looks like a perfect match
-    assert signals(ranked.lists).top_meaning == 0.21  # raw: the weak match it really is
+    found = signals(ranked.lists, coverage=0.5)  # half the query's words are in no file
+    assert found.top_meaning == 0.21  # raw: the weak match it really is
+    assert RULE.hides(found)  # so: "No results found", whatever the fused score says
     assert ranked.hits == search.search("anything", top=3)  # search() is ranked().hits

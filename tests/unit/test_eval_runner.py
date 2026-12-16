@@ -12,6 +12,7 @@ from deepsearch.eval.queries import EvalQuery
 from deepsearch.eval.report import load_result, read_json, safe_name, to_markdown, write_report
 from deepsearch.eval.runner import EvalResult, QueryResult, run_eval, summarize
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.search import trust
 
 FILES = {
     "tomato_soup.md": "# Tomato soup\n\nSimmer tomatoes with basil and garlic.",
@@ -93,6 +94,30 @@ def test_every_query_is_searched_and_scored(corpus: Path, settings: Settings) ->
     assert by_id["en-001"].agree is True  # both searches put the soup recipe first
     assert by_id["en-004"].top_words is None  # no word of "quantum chromodynamics" is indexed
     assert all(query.latency_ms == pytest.approx(5.0) for query in result.queries)
+
+
+def test_without_a_measured_cutoff_nothing_is_hidden(corpus: Path, settings: Settings) -> None:
+    result = evaluate(corpus, settings)
+    assert result.no_answer == "no cut-off for this model"
+    assert all(query.hidden is None for query in result.queries)
+
+
+def test_the_rule_hides_a_query_nothing_answers(
+    corpus: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(trust.CUTOFFS, ("fake-embedder", 256), 2.0)  # every match counts as weak
+
+    result = evaluate(corpus, settings)
+
+    by_id = {query.id: query for query in result.queries}
+    assert by_id["en-004"].hidden is True  # "quantum chromodynamics": no word in any file
+    assert by_id["en-004"].coverage == 0.0
+    assert by_id["en-004"].found == []  # as the app shows it: nothing
+    assert by_id["en-001"].hidden is False  # every word is in the files
+    assert result.no_answer == "missing word and cosine < 2"
+    text = to_markdown(result)
+    assert "- **No results found when:** missing word and cosine < 2" in text
+    assert "**The rule of this run** hid 1 queries: precision 1.000, recall 1.000" in text
 
 
 def test_the_summary_averages_the_scored_queries(corpus: Path, settings: Settings) -> None:

@@ -50,3 +50,8 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
     markdown = report.with_suffix(".md").read_text(encoding="utf-8")
     assert "## No answer" in markdown
     assert "| top meaning (cosine) |" in markdown
+    # The CI model's "No results found" rule (ADR-024) runs and hides a query nothing answers.
+    assert "- **No results found when:** missing word and cosine < 0.82" in markdown
+    by_id = {q["id"]: q for q in result["queries"]}
+    assert by_id["en-065"]["hidden"] is True  # "how to tune a piano"
+    assert by_id["en-065"]["found"] == []

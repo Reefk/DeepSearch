@@ -215,3 +215,25 @@ def test_changing_the_prefix_mode_rebuilds_the_index(tmp_path: Path) -> None:
     assert found(reopened, "בית") == ids  # rebuilt with the variants, searched with them too
     assert keywords.ensure_current(reopened, "rules") is False
     reopened.close()
+
+
+# ---------------------------------------------------------------- word coverage (Phase 7)
+
+
+def test_coverage_is_the_share_of_query_words_found_anywhere(db: sqlite3.Connection) -> None:
+    write(db, "a.txt", "The car insurance policy covers theft.")
+    assert keywords.coverage(db, "car insurance policy") == 1.0
+    assert keywords.coverage(db, "motorcycle insurance policy") == pytest.approx(2 / 3)
+    assert keywords.coverage(db, "... !!") is None  # a query without words
+
+
+def test_a_code_that_doesnt_exist_has_a_missing_word(db: sqlite3.Connection) -> None:
+    write(db, "b.txt", "Invoice INV-2024-11 for the studio.")
+    assert keywords.coverage(db, "INV-2024-11") == 1.0  # found whole
+    assert keywords.coverage(db, "INV-2023-05") == pytest.approx(1 / 4)  # only "inv" is there
+
+
+def test_a_hebrew_word_counts_as_found_through_its_prefix_variants(db: sqlite3.Connection) -> None:
+    write(db, "c.txt", "הבית שלנו ליד הים")
+    assert keywords.coverage(db, "ובבית") == 1.0  # "בית" is in the index (from "הבית")
+    assert keywords.coverage(db, "בית ספר") == 0.5

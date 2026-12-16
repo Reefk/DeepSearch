@@ -25,6 +25,7 @@ SIGNALS: dict[str, Callable[[QueryResult], float | None]] = {
     "top meaning (cosine)": lambda q: q.top_meaning,
     "top words (BM25)": lambda q: q.top_words,
     "meaning gap": lambda q: q.gap_meaning,
+    "word coverage": lambda q: q.coverage,
 }
 """The numeric signals, by the name a report shows. The fused score is there to compare: it is
 relative per query, so it shouldn't separate the two groups well."""
@@ -90,6 +91,19 @@ def _cut(
         recall=round(caught / len(unanswerable), 4),
         ndcg_lost=round(lost, 4),
     )
+
+
+def rule_scores(queries: Sequence[QueryResult]) -> tuple[int, float | None, float] | None:
+    """What the run's rule did (``QueryResult.hidden``): queries hidden, precision and recall;
+    None when the run had no rule or no query without an answer."""
+    judged = [q for q in queries if q.hidden is not None]
+    unanswerable = [q for q in judged if q.ndcg_10 is None]
+    if not judged or not unanswerable:
+        return None
+    hidden = [q for q in judged if q.hidden]
+    caught = sum(1 for q in hidden if q.ndcg_10 is None)
+    precision = round(caught / len(hidden), 4) if hidden else None
+    return len(hidden), precision, round(caught / len(unanswerable), 4)
 
 
 def agreement(queries: Sequence[QueryResult]) -> tuple[float | None, float | None]:

@@ -22,6 +22,20 @@ from deepsearch.text.hebrew import (
 RULES = HebrewNormalizer("rules")
 WHOLE = HebrewNormalizer("none")
 
+
+def test_term_groups_keep_each_word_once_with_its_forms() -> None:
+    groups = RULES.term_groups("ובבית ובבית INV-2024-11")
+    (house,) = [group for group in groups if group[0] == "ובבית"]  # once, though written twice
+    assert "בית" in house  # found when the index has "בית"
+    assert ["inv202411"] in groups  # an identifier: whole, then its parts, each alone
+    assert ["inv"] in groups
+
+
+def test_without_prefix_rules_each_group_is_the_word_alone() -> None:
+    assert WHOLE.term_groups("ובבית") == [["ובבית"]]
+    assert RULES.term_groups("") == []
+
+
 HEBREW_LETTERS = "אבגדהוזחטיכלמנסעפצקרשתךםןףץ"
 NIQQUD = [chr(c) for c in range(0x05B0, 0x05BD)] + ["ֿ", "ׁ", "ׂ", "ׇ"]
 

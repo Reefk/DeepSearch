@@ -11,7 +11,11 @@ top ``candidates`` files.
    ``passage_chars``, each chunk is cut to the window around the query's words (the snippet's
    rule, :mod:`deepsearch.text.snippets`): fewer tokens, so faster.
 2. **One score per file:** its best passage's score, as the fast search does with chunks
-   (:mod:`deepsearch.search.results`). The result then points at that passage.
+   (:mod:`deepsearch.search.results`). The result then points at that passage. With ``weight``
+   below 1, that score is blended with the fast search's own: both are scaled to 0..1 over the
+   candidates (min-max, as hybrid search's fusion does) and mixed, ``weight`` for the reranker.
+   The reranker alone (1.0) lost points in the first measurement (codes above all, Phase 8):
+   the fast search knows things it doesn't, such as file names and exact codes.
 3. **Who moves.** Only files with text can be reranked. A file found by its name alone (no text)
    keeps its place, and the reranked files fill the other places of the top ``candidates``;
    everything below them stays in the fast search's order. A tie keeps the fast order.
@@ -63,7 +67,10 @@ class RerankedSearch:
         candidates: int = CANDIDATES,
         per_file: int = PER_FILE,
         passage_chars: int | None = None,
+        weight: float = 1.0,
     ) -> None:
+        if not 0 <= weight <= 1:
+            raise ValueError(f"weight must be between 0 and 1, got {weight}")
         if candidates < 1 or per_file < 1:
             raise ValueError(
                 f"candidates and per_file must be at least 1: {candidates}, {per_file}"
@@ -75,6 +82,7 @@ class RerankedSearch:
         self._candidates = candidates
         self._per_file = per_file
         self._passage_chars = passage_chars
+        self._weight = weight
 
     @property
     def base(self) -> RankedSearch:
@@ -102,6 +110,7 @@ class RerankedSearch:
             candidates=self._candidates,
             per_file=self._per_file,
             passage_chars=self._passage_chars,
+            weight=self._weight,
         )
         return replace(found, hits=hits[:top])
 
@@ -133,9 +142,13 @@ def rerank(
     candidates: int = CANDIDATES,
     per_file: int = PER_FILE,
     passage_chars: int | None = None,
+    weight: float = 1.0,
 ) -> list[FileHit]:
     """``hits`` with the files with text among the top ``candidates`` re-ordered by their best
-    passage's reranker score; the rest in place (steps 2 and 3)."""
+    passage's reranker score, blended with the fast score by ``weight``; the rest in place
+    (steps 2 and 3)."""
+    if not 0 <= weight <= 1:
+        raise ValueError(f"weight must be between 0 and 1, got {weight}")
     chosen = candidates_of(hits, found, candidates=candidates, per_file=per_file)
     if not chosen:
         return list(hits)
@@ -145,17 +158,29 @@ def rerank(
         for passage in candidate.passages
     ]
     scores = iter(reranker.score(query, texts))
-    best: list[tuple[float, int, FileHit]] = []
-    for rank, candidate in enumerate(chosen):
+    best: list[tuple[float, FileHit]] = []
+    for candidate in chosen:
         scored = [(next(scores), passage) for passage in candidate.passages]
         top_score, top_passage = max(scored, key=lambda pair: pair[0])  # the first on a tie
-        best.append((top_score, rank, _pointing_at(candidate.hit, top_passage)))
-    reordered = iter(hit for _, _, hit in sorted(best, key=lambda item: (-item[0], item[1])))
+        best.append((top_score, _pointing_at(candidate.hit, top_passage)))
+    reranked = _scaled([score for score, _ in best])
+    fast = _scaled([candidate.hit.score for candidate in chosen])
+    blended = [weight * r + (1 - weight) * f for r, f in zip(reranked, fast, strict=True)]
+    order = sorted(range(len(best)), key=lambda i: (-blended[i], i))  # a tie keeps the fast order
+    reordered = iter(best[i][1] for i in order)
     moved = {candidate.hit.path for candidate in chosen}
     return [
         next(reordered) if index < candidates and hit.path in moved else hit
         for index, hit in enumerate(hits)
     ]
+
+
+def _scaled(values: Sequence[float]) -> list[float]:
+    """Min-max to 0..1; all equal: all 0 (nothing to tell them apart)."""
+    low, high = min(values), max(values)
+    if high == low:
+        return [0.0] * len(values)
+    return [(value - low) / (high - low) for value in values]
 
 
 def _passage(text: str, query: str, chars: int | None) -> str:

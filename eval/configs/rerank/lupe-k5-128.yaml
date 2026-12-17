@@ -1,0 +1,8 @@
+# Phase 8 quality round: the size that fits the 1 s budget on the dev laptop (speed round
+# 2026-12-17: 5 files, 1 passage each, 128 tokens; p95 646 ms mMiniLM, 834 ms lupe-small).
+rerank:
+  enabled: true
+  model: syntriq/lupe-multilingual-reranker-small
+  candidates: 5
+  per_file: 1
+  max_tokens: 128

@@ -358,6 +358,12 @@ class RerankSettings(_Section):
     """How many of the best files it re-reads: more can find more, and each one costs time."""
     per_file: int = Field(default=2, ge=1, le=5)
     """Passages read per file: the fused one, then meaning's and keywords' best."""
+    max_tokens: int | None = Field(default=None, ge=16)
+    """Cut query + passage at this many of the model's tokens (faster: time grows with it);
+    unset: the model's own limit (512 for most)."""
+    weight: float = Field(default=1.0, ge=0, le=1)
+    """The reranker's share of the final order of the candidates; the rest is the fast search's
+    score (both scaled to 0..1). 1: the reranker alone; 0: the fast order."""
     passage_chars: int | None = Field(default=None, ge=50)
     """Cut each passage to this many characters around the query's words (faster); unset: the
     whole chunk, which the model cuts at its own limit."""

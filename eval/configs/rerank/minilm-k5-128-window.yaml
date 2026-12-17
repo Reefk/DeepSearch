@@ -1,0 +1,10 @@
+# Phase 8 quality round: as minilm-k5-128.yaml, but each passage is the window of about 500
+# characters around the query's words (the snippet's rule) instead of the chunk's start, then cut
+# at 128 tokens. The first round read only the start of each chunk.
+rerank:
+  enabled: true
+  model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+  candidates: 5
+  per_file: 1
+  max_tokens: 128
+  passage_chars: 500

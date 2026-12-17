@@ -1,0 +1,13 @@
+# Phase 8 quality round, the yardstick: the strongest candidate (bge-reranker-v2-m3, PyTorch) on
+# the top 10 files, 1 passage each: the window of about 1,000 characters around the query's
+# words, cut at 256 tokens. Far too slow for the app on a CPU; it shows how much a reranker could
+# add at best here. 20 files x 2 passages x 512 tokens would take ~17 hours on the laptop for the
+# four sets, so it is cut to this.
+rerank:
+  enabled: true
+  model: BAAI/bge-reranker-v2-m3
+  backend: torch
+  candidates: 10
+  per_file: 1
+  max_tokens: 256
+  passage_chars: 1000

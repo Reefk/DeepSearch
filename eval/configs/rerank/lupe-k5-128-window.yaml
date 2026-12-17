@@ -1,0 +1,10 @@
+# Phase 8 quality round: as lupe-k5-128.yaml, but each passage is the window of about 500
+# characters around the query's words (the snippet's rule) instead of the chunk's start, then cut
+# at 128 tokens. The first round read only the start of each chunk.
+rerank:
+  enabled: true
+  model: syntriq/lupe-multilingual-reranker-small
+  candidates: 5
+  per_file: 1
+  max_tokens: 128
+  passage_chars: 500

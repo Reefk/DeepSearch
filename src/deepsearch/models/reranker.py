@@ -17,7 +17,7 @@ nothing is downloaded while searching.
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -57,7 +57,9 @@ RERANKERS: dict[str, RerankerSpec] = {
     for spec in [
         # The usual small multilingual baseline (mMARCO, 14 languages translated from MS MARCO;
         # Hebrew isn't one of them, but its base model, multilingual MiniLM, read Hebrew). The
-        # floor the others must beat. The AVX2 int8 file runs on nearly every x86 PC.
+        # floor the others must beat. Of its int8 files, the "avx512_vnni" one was fastest on
+        # the dev laptop, which has no AVX-512 (20 pairs at 128 tokens: 1.13 s; AVX2 file 1.64 s,
+        # 32-bit 1.66 s, PyTorch 1.74 s; 2026-12-17): ONNX Runtime picks the CPU's instructions.
         RerankerSpec(
             name="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
             revision="1427fd652930e4ba29e8149678df786c240d8825",
@@ -65,7 +67,7 @@ RERANKERS: dict[str, RerankerSpec] = {
             params_millions=118,
             license="Apache-2.0",
             commercial_use=True,
-            onnx_file="onnx/model_quint8_avx2.onnx",
+            onnx_file="onnx/model_qint8_avx512_vnni.onnx",
         ),
         # mmBERT-small, trained in 36 languages, Hebrew among them (not evaluated in Hebrew by its
         # publisher). Its only int8 file is tuned for AVX-512 VNNI; it still runs elsewhere.
@@ -170,6 +172,39 @@ class FakeReranker:
         return [len(wanted & set(text.casefold().split())) / len(wanted) for text in passages]
 
 
+class CachingReranker:
+    """Another reranker's scores, remembered by query and passage text: the same search again
+    (or the same passage in a later search for the same words) costs nothing. Holds at most
+    ``max_entries`` scores; when full, the oldest go first."""
+
+    def __init__(self, inner: Reranker, *, max_entries: int = 20_000) -> None:
+        if max_entries < 1:
+            raise ValueError(f"max_entries must be at least 1, got {max_entries}")
+        self._inner = inner
+        self._max = max_entries
+        self._scores: dict[tuple[str, str], float] = {}
+
+    @property
+    def spec(self) -> RerankerSpec:
+        return self._inner.spec
+
+    @property
+    def size(self) -> int:
+        return len(self._scores)
+
+    def score(self, query: str, passages: Sequence[str]) -> list[float]:
+        missing = list(dict.fromkeys(p for p in passages if (query, p) not in self._scores))
+        if missing:
+            for passage, value in zip(missing, self._inner.score(query, missing), strict=True):
+                self._scores[(query, passage)] = value
+            while len(self._scores) > self._max:
+                del self._scores[next(iter(self._scores))]  # dicts keep insertion order
+        found = [self._scores.get((query, p)) for p in passages]
+        if any(value is None for value in found):  # evicted while adding: score them again
+            return self._inner.score(query, passages)
+        return [value for value in found if value is not None]
+
+
 class OnnxReranker:
     """A ``Reranker`` run by ONNX Runtime from the model's ready-made ONNX file. Build it with
     :meth:`load`."""
@@ -214,6 +249,14 @@ class OnnxReranker:
     @property
     def spec(self) -> RerankerSpec:
         return self._spec
+
+    def with_max_tokens(self, max_tokens: int) -> "OnnxReranker":
+        """The same loaded model, cutting query + passage at ``max_tokens`` (no more than its
+        own limit): shorter pairs are faster (the speed benchmark measures how much)."""
+        if not 16 <= max_tokens <= self._spec.max_tokens:
+            raise ValueError(f"max_tokens must be 16-{self._spec.max_tokens}, got {max_tokens}")
+        spec = replace(self._spec, max_tokens=max_tokens)
+        return OnnxReranker(spec, self._session, self._tokenizer, batch_size=self._batch_size)
 
     def score(self, query: str, passages: Sequence[str]) -> list[float]:
         if not passages:
@@ -303,9 +346,15 @@ def load_reranker(
     backend: Backend = "onnx",
     onnx_file: str | None = None,
     threads: int | None = None,
+    max_tokens: int | None = None,
 ) -> Reranker:
-    """The named reranker from the local cache. A model with no ONNX file runs with PyTorch."""
+    """The named reranker from the local cache. A model with no ONNX file runs with PyTorch.
+    ``max_tokens`` cuts query + passage shorter than the model's own limit (faster)."""
     spec = get_reranker(name)
+    if max_tokens is not None:
+        if not 16 <= max_tokens <= spec.max_tokens:
+            raise ModelError(f"{name} reads 16-{spec.max_tokens} tokens, not {max_tokens}")
+        spec = replace(spec, max_tokens=max_tokens)
     if backend == "onnx" and (onnx_file or spec.onnx_file):
         return OnnxReranker.load(spec, onnx_file=onnx_file, threads=threads)
     return TorchReranker.load(spec, threads=threads)

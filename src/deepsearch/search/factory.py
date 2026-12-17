@@ -75,6 +75,8 @@ def describe_rerank(rerank: RerankSettings) -> str:
     if not rerank.enabled:
         return ""
     cut = f", {rerank.passage_chars} chars" if rerank.passage_chars is not None else ""
+    cut += f", {rerank.max_tokens} tokens" if rerank.max_tokens is not None else ""
+    cut += f", weight {rerank.weight:g}" if rerank.weight != 1 else ""
     return (
         f", reranked by {rerank.model} (top {rerank.candidates}, {rerank.per_file} per file{cut})"
     )
@@ -91,6 +93,7 @@ def load_configured_reranker(settings: Settings) -> Reranker | None:
         backend=rerank.backend,
         onnx_file=rerank.onnx_file,
         threads=settings.models.cpu_threads,
+        max_tokens=rerank.max_tokens,
     )
 
 
@@ -175,4 +178,5 @@ def open_search(
         candidates=rerank.candidates,
         per_file=rerank.per_file,
         passage_chars=rerank.passage_chars,
+        weight=rerank.weight,
     )

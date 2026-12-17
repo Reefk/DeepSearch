@@ -163,7 +163,9 @@ rerank:
   onnx_file: null       # another ONNX file of the model; null: the registry's choice
   candidates: 20        # how many of the best files it re-reads
   per_file: 2           # passages per file: the fused one, then meaning's and keywords' best
+  max_tokens: null      # cut query + passage at this many model tokens; null: the model's limit
   passage_chars: null   # cut passages to this many characters around the query's words
+  weight: 1.0           # the reranker's share of the order; the rest is the fast search's score
 
 service:
   # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.

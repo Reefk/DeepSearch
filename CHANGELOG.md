@@ -15,8 +15,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   top 20 results with the search and re-order them (`search/rerank.py`). Each file is scored by
   its best passage; files found only by their name keep their place. Six candidate models are
   registered with pinned versions and licenses (`models/reranker.py`, `THIRD_PARTY.md`). New
-  `rerank:` settings (`enabled`, `model`, `candidates`, `per_file`, `passage_chars`); `eval`
-  reports name the reranker and time it with the search.
+  `rerank:` settings (`enabled`, `model`, `candidates`, `per_file`, `passage_chars`,
+  `max_tokens`, `weight`); `eval` reports name the reranker and time it with the search.
+  `weight` blends the reranker's score with the fast search's (both scaled to 0..1), and a
+  score cache skips (query, passage) pairs already scored.
+- **Reranker measuring tools**: `scripts/bench_rerank.py` (speed of each candidate on this PC,
+  by number of files and passage length) and `scripts/rerank_sweep.py` (quality on the four
+  test sets at several blend weights, with bootstrap ranges against the fast order).
 
 ## [0.7.0] - 2026-12-17
 

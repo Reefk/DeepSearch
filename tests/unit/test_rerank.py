@@ -161,3 +161,41 @@ def test_the_reranker_is_reachable_for_reports() -> None:
     search = RerankedSearch(Base(Ranked(hits=[], lists={})), FakeReranker("named"))
     assert isinstance(search.reranker.spec, RerankerSpec)
     assert search.reranker.spec.name == "named"
+
+
+# --- blending with the fast score -------------------------------------------------------------
+
+
+def scored_hits() -> list[FileHit]:
+    """Fast scores 1.0, 0.9, 0.0: the first two are close, the third far behind."""
+    return [
+        hit("a.txt", "budget review", 1, score=1.0),
+        hit("b.txt", "tomato plants", 2, score=0.9),
+        hit("c.txt", "tomato soup recipe", 3, score=0.0),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("weight", "order"),
+    [
+        (1.0, ["c.txt", "b.txt", "a.txt"]),  # the reranker alone
+        (0.5, ["b.txt", "a.txt", "c.txt"]),  # b 0.70; a and c tie at 0.5: fast order
+        (0.0, ["a.txt", "b.txt", "c.txt"]),  # the fast order, untouched
+    ],
+)
+def test_the_weight_blends_the_reranker_with_the_fast_score(
+    weight: float, order: list[str]
+) -> None:
+    hits = scored_hits()
+    reordered = rerank(
+        "tomato soup", hits, Ranked(hits=hits, lists={}), FakeReranker(), weight=weight
+    )
+    assert [h.path for h in reordered] == order
+
+
+def test_a_weight_outside_0_to_1_is_refused() -> None:
+    hits = scored_hits()
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        rerank("q", hits, Ranked(hits=hits, lists={}), FakeReranker(), weight=1.5)
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        RerankedSearch(Base(Ranked(hits=[], lists={})), FakeReranker(), weight=-0.1)

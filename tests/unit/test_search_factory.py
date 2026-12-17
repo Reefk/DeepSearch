@@ -231,6 +231,8 @@ def test_reports_name_the_reranker() -> None:
     assert factory.describe_rerank(RerankSettings(enabled=True, model="m", passage_chars=600)) == (
         ", reranked by m (top 20, 2 per file, 600 chars)"
     )
+    short = RerankSettings(enabled=True, model="m", candidates=10, per_file=1, max_tokens=128)
+    assert factory.describe_rerank(short) == ", reranked by m (top 10, 1 per file, 128 tokens)"
 
 
 def test_no_reranker_is_loaded_when_it_is_off(settings: Settings) -> None:

@@ -1,0 +1,9 @@
+# Phase 8 quality round: the smallest reranker at the size that can fit the 1 s budget on the
+# dev laptop (10 files, 1 passage each, 128 tokens; speed round 2026-12-17). Everything else is
+# the default (arctic-l ONNX int8, hybrid search with code routing).
+rerank:
+  enabled: true
+  model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+  candidates: 10
+  per_file: 1
+  max_tokens: 128

@@ -14,6 +14,7 @@ from deepsearch.models import reranker
 from deepsearch.models.registry import ModelError
 from deepsearch.models.reranker import (
     RERANKERS,
+    CachingReranker,
     FakeReranker,
     OnnxReranker,
     Reranker,
@@ -186,6 +187,69 @@ def test_loading_picks_onnx_when_the_model_has_a_file(monkeypatch: pytest.Monkey
     assert chosen == [f"onnx {MINILM}", f"torch {MINILM}", f"torch {BGE}"]
 
 
+def test_loading_can_cut_pairs_shorter_but_never_longer(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[int] = []
+
+    def torch_load(spec: RerankerSpec, **_: Any) -> None:
+        seen.append(spec.max_tokens)
+
+    monkeypatch.setattr(reranker.TorchReranker, "load", torch_load)
+
+    load_reranker(BGE, max_tokens=128)
+    assert seen == [128]
+    with pytest.raises(ModelError, match="16-512 tokens, not 1024"):
+        load_reranker(BGE, max_tokens=1024)
+
+
 def test_onnx_load_without_a_file_is_refused() -> None:
     with pytest.raises(ModelError, match="no ONNX file"):
         OnnxReranker.load(get_reranker(BGE))
+
+
+def test_a_shorter_limit_shares_the_loaded_model() -> None:
+    model, session, tokenizer = onnx_reranker()
+
+    short = model.with_max_tokens(128)
+    short.score("q", ["p"])
+
+    assert short.spec.max_tokens == 128 and model.spec.max_tokens == 512
+    assert tokenizer.options[-1]["max_length"] == 128
+    assert len(session.feeds) == 1  # the same session ran it
+    with pytest.raises(ValueError, match="16-512"):
+        model.with_max_tokens(1024)  # never beyond the model's own limit
+
+
+# --- CachingReranker --------------------------------------------------------------------------
+
+
+def test_the_cache_scores_each_pair_once() -> None:
+    inner = FakeReranker()
+    cached = CachingReranker(inner)
+
+    first = cached.score("tomato soup", ["tomato soup", "budget", "tomato soup"])
+    again = cached.score("tomato soup", ["budget", "a tomato"])
+
+    assert first == [1.0, 0.0, 1.0] and again == [0.0, 0.5]
+    assert inner.calls == [
+        ("tomato soup", 2),
+        ("tomato soup", 1),
+    ]  # repeats and known pairs skipped
+    assert cached.spec is inner.spec and cached.size == 3
+
+
+def test_the_cache_keeps_queries_apart_and_forgets_the_oldest() -> None:
+    inner = FakeReranker()
+    cached = CachingReranker(inner, max_entries=2)
+
+    cached.score("soup", ["soup"])
+    cached.score("budget", ["soup", "budget"])  # 3 pairs: the oldest ("soup", "soup") goes
+    assert cached.size == 2
+    assert cached.score("soup", ["soup"]) == [1.0]
+    assert inner.calls[-1] == ("soup", 1)  # scored again
+    with pytest.raises(ValueError, match="max_entries"):
+        CachingReranker(inner, max_entries=0)
+
+
+def test_a_batch_larger_than_the_cache_is_still_scored() -> None:
+    cached = CachingReranker(FakeReranker(), max_entries=1)
+    assert cached.score("a", ["a", "b", "a b"]) == [1.0, 0.0, 1.0]

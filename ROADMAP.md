@@ -69,7 +69,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
-| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | 🚧 |
+| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ⬜ |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
@@ -1409,6 +1409,14 @@ the top result and the next 10, and whether meaning and keyword search agree on 
 
 **Definition of Done:** the acceptance criteria above met and recorded in `Metrics.md`, all tests
 green, `v0.7.0`.
+
+**Done 2026-12-17 ([v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0)).** Release
+check on 4 sets (same indexes, Phase 7 rules off vs on): all 268 answerable questions 0.850 ->
+0.873 nDCG@10 (+0.023 [+0.002, +0.044]); codes 0.828 -> 0.931; paraphrase and keywords unchanged;
+cross-language 0.721 -> 0.692 (−0.029 [−0.075, +0.000]: the no-answer rule hides 3 of them).
+"No results found": right 24 of 29 times, catches 37% of 65; costs answerable questions 0.008,
+within the 0.01 budget (2 of the code questions added after calibration are hidden too).
+Kol-Zchut NDCG@20 0.342, unchanged. 2,460 tests (incl. 6 slow), coverage 94%.
 
 ---
 

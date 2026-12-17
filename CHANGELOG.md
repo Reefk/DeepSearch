@@ -6,12 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
 ### Added
 - **"No results found"** (ADR-024): when nothing in your files seems to answer a search, the app
   says so, and the closest matches are one click away ("Show closest matches"). It fires when a
   word of the search is in none of your files and the best meaning match is weak (cosine below
   0.33 for the default model). On 294 test searches it catches 37% of those without an answer and
-  is right 89% of the time; answerable searches lose 0.0035 nDCG@10. The API answer has a new
+  is right 89% of the time; answerable searches lose 0.0035 nDCG@10 (at the release check, with
+  39 more code searches: right 83% of the time, −0.008). The API answer has a new
   `no_answer` field; `deepsearch search` prints the message above the closest matches; `eval`
   reports the rule's precision and recall. Turn it off with `search.no_answer: false`.
 - **Searches for a code weigh exact words more** (ADR-006, Phase 7 amendment): a search with an
@@ -19,6 +22,16 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   `--dry-run`) gives keyword search 0.7 of the weight instead of 0.3. On 268 test searches:
   codes 0.81 -> 0.93 nDCG@10, all searches +0.031 [+0.012, +0.050]. `eval` reports list each
   search's route. Settings: `search.routing` and `search.code_lexical_weight`.
+- **More test searches:** the public test sets have 32 searches without an answer (was 8) and 35
+  code searches (was 10), so the two new rules are measured on more than a handful of examples.
+  The quality gate's baselines were updated in their own commit (English 0.940 -> 0.971 nDCG@10,
+  Hebrew 0.774 -> 0.782, with the CI model).
+
+### Measured, not changed
+- **bge-m3 against the default model, on top of the new routing** (ADR-005 amendment): a tie over
+  all 268 test searches (+0.009, may be noise), but clearly better on searches in one language
+  for files in the other (+0.110 on 28). It costs 2x the vector file and indexing time and 1.5x
+  the search time, so the default stays; bge-m3 comes back if Phase 8 doesn't close that gap.
 
 ### Changed
 - **A code inside a path or link is found by itself:** each part between slashes is also a word
@@ -543,7 +556,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0

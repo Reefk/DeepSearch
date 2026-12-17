@@ -1387,9 +1387,9 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   The rule was left out (owner): check whether the reranker closes the gap; if it doesn't,
   measure per-query weights on new questions (Phase 11's query understanding knows the type).
   **Done 2026-12-16:** measured on 39 new code questions and solved by the routing rule above.
-- [ ] The simple filter rules from Phase 11 (file type, date words) may move here if they are rules
-  only; the local LLM part stays in Query understanding (owner, 2026-12-14, from the external review).
-  Decided at the phase start (owner, 2026-12-16): they stay in Phase 11, to keep this phase on its
+- [x] ~~The simple filter rules from Phase 11 (file type, date words) may move here if they are rules
+  only; the local LLM part stays in Query understanding (owner, 2026-12-14, from the external review).~~
+  **Not moved** (owner, phase start 2026-12-16): they stay in Phase 11, to keep this phase on its
   two goals.
 
 **Owner's choices at the phase start (2026-12-16):** when nothing passes the threshold, the app shows

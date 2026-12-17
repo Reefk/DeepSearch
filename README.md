@@ -36,8 +36,8 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.6.0](CHANGELOG.md) is out: the index keeps itself up to date (a
-> file you save is searchable again in a few seconds) and survives a crash. See
+> 🚧 **Early development.** [v0.7.0](CHANGELOG.md) is out: search says "No results found" when
+> nothing in your files answers, and a search with a code leans on exact words. See
 > [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
@@ -74,7 +74,11 @@ a local search by meaning, fast, and not only by the exact name.
 - **Searches by meaning.** "washer stuck full of water" finds `washing-machine-error-codes.txt`,
   even though the file never says "washer".
 - **Finds exact words and codes.** `INV-2024-11` finds the invoice with that number (BM25
-  keyword search).
+  keyword search). A search with a code in it (an invoice number, error code, version or
+  command flag) gives exact words more weight (v0.7.0).
+- **Says "No results found"** (v0.7.0) when no word of the search is in your files and nothing
+  is close in meaning, instead of showing the least-bad file. The closest matches are one click
+  away.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
@@ -109,10 +113,10 @@ small made-up code project).
 | Search by meaning, by words and by file name, combined | ✅ done (v0.3.0) |
 | Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
 | Hebrew: keyword search, backwards PDFs, right-to-left display | ✅ done (v0.5.0) |
-| Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, improved in Phase 7 |
+| Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, next in Phase 8 |
 | Photos, code and other files by name and folder, with a type filter | ✅ done (v0.3.0, filter v0.4.0) |
 | Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | ✅ done (v0.6.0) |
-| "No results found" when nothing matches | ⬜ planned (Phase 7) |
+| "No results found" when nothing matches; codes lean on exact words | ✅ done (v0.7.0) |
 | An installer that needs no Python | ⬜ planned (Phase 9) |
 | Photos by what they show, in the same result list | ⬜ planned (Phase 10) |
 | Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
@@ -325,7 +329,7 @@ and comparable with published results). Changes carry a 95% range from a paired 
 - **Model and vector size re-checked on Hebrew:** bge-m3 ties arctic on Kol-Zchut and is within
   noise on the owner's files (0.753 vs 0.730) at twice the indexing time and index size, so arctic
   stays ([ADR-005](docs/adr/ADR-005-embedding-model.md)). Questions across languages are arctic's
-  weak spot (bge-m3 +0.14 on both sets that have them): next in Phase 7. Vectors of 1,024 numbers
+  weak spot (bge-m3 +0.14 on both sets that have them): re-checked in v0.7.0. Vectors of 1,024 numbers
   gain +0.004 on Kol-Zchut for twice the size, 256 lose 2-3 points on the owner's files: 512 stays.
 - **CI** checks the Hebrew test questions on every push, like the English ones.
 
@@ -350,6 +354,28 @@ The owner's files (519 files, 360 MB), arctic int8, on a 16-thread laptop
 - **Threads:** each model gets half the cores, so search and the indexing worker fit the CPU
   together. A quarter met the 2x goal (1.84x) but made indexing 47% slower.
 
+### v0.7.0: trust and query routing
+Four question sets: the test files and the owner's files, each in English and Hebrew; nDCG@10,
+with the paired bootstrap's 95% range ([ADR-024](docs/adr/ADR-024-no-answer-rule.md),
+[ADR-006](docs/adr/ADR-006-search-mode.md)).
+
+| Measure | Before | v0.7.0 |
+|---|---|---|
+| Searches without an answer that say "No results found" (65) | 0% | **37%**, right 83% of the time |
+| Searches with a code (66) | 0.828 | **0.931** |
+| All searches with an answer (268) | 0.850 | **0.873** (+0.023 [+0.002, +0.044]) |
+
+- **"No results found"** needs two signs together: a word of the search is in none of the files,
+  and the best meaning match is weak. No single score worked: codes have low meaning scores and
+  common words high keyword scores. It costs answerable searches 0.008 nDCG@10, mostly
+  questions across languages, the weakest type (0.721 → 0.692).
+- **Codes:** one rule (letters with digits, a `--flag`, snake_case, a version) gives keyword
+  search 0.7 of the weight instead of 0.3. Rules for questions, quoted phrases and cross-language
+  searches were measured and left out (noise level, or no reliable detector).
+- **bge-m3 again**, on top of the routing: a tie overall (+0.009), +0.110 on searches across
+  languages (28), at 2x the index size and 1.5x the search time. Arctic stays; the reranker
+  (Phase 8) tries first ([ADR-005](docs/adr/ADR-005-embedding-model.md)).
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -363,14 +389,14 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"]
     end
     subgraph now["🚧 Next"]
-        P7["7 · Trust &<br>query routing"]
+        P8["8 · Reranker<br>(measure first)"]
     end
     subgraph next["⬜ Then"]
         direction TB
-        P8["8 · Reranker<br>(measure first)"] --> P9["9 · Install, speed<br>+ usability"]
+        P9["9 · Install, speed<br>+ usability"]
     end
     subgraph later["⬜ Later"]
         direction TB
@@ -388,7 +414,7 @@ flowchart LR
 | 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
-| 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ⬜ |
+| 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |
 | 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |
 | 10 | Image search + unified results | a text query finds photos, in the same result list | ⬜ |

@@ -70,7 +70,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
-| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ⬜ |
+| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | 🚧 |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
@@ -1421,6 +1421,15 @@ Kol-Zchut NDCG@20 0.342, unchanged. 2,460 tests (incl. 6 slow), coverage 94%.
 ---
 
 ## Phase 8 — Reranker (measure first)
+**Owner's choices at the phase start (2026-12-17):** the 150 ms budget covers the first results,
+as today; the reranked order replaces them within 1 s (p95), and the go needs a significant
+nDCG@10 gain (bootstrap). Radar the same day: even the smallest reranker that names Hebrew does
+~13–19 pairs/s on CPU (publisher's number), so 20 results take ~1–1.5 s. Candidates: a speed round
+with mMiniLM (118M), lupe-small and Horizon-small (141M), gte-multilingual-base and Horizon-base
+(~300M); bge-reranker-v2-m3 in the quality round only, as the best score to expect;
+Qwen3-Reranker and jina-reranker-v3.5 only if bge shows a gain the small ones miss. If no-go,
+the reranker tasks are skipped, but the cross-language and signal tasks below still run.
+
 **Tasks**
 - [ ] **Go/no-go measurement first** (owner, 2026-12-14, from the external review): a lightweight CPU
   reranker on the top 20–50 candidates, measured on the private Hebrew/English sets and Kol-Zchut (paragraph level: a

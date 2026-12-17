@@ -134,3 +134,28 @@ tie, and bge-m3 costs about 2x the indexing time and the vector file (no shorter
 on both sets that have them, the same size each time, proven on one. Kol-Zchut can't show it (no
 cross-language questions). Phase 7's query routing (cross-language questions want less keyword
 weight, ADR-006) is the first, cheaper answer; the model question returns if that isn't enough.
+
+## Amendment (2026-12-17): re-checked on top of query routing (Phase 7); arctic stays
+Routing (ADR-006, Phase 7 amendment) found no good rule for cross-language questions, so bge-m3
+was compared again as the plan said: both models with code routing, both with the "No results
+found" rule off (bge-m3 has no cut-off yet), 268 questions on 4 sets (public English and Hebrew,
+the owner's English and Hebrew). Change = bge-m3 − arctic, paired bootstrap, 95% range:
+
+| Group | n | arctic | bge-m3 | Change (nDCG@10) |
+|---|---|---|---|---|
+| All questions | 268 | 0.880 | 0.890 | +0.009 [−0.007, +0.028], a tie |
+| Cross-language | 28 | 0.721 | 0.831 | **+0.110 [+0.015, +0.221]** |
+| File names | 34 | 0.863 | 0.886 | +0.023 [−0.006, +0.062] |
+| Codes | 66 | 0.951 | 0.949 | −0.002 |
+| Keywords | 50 | 0.936 | 0.931 | −0.005 |
+| Paraphrase | 90 | 0.855 | 0.844 | −0.011 [−0.035, +0.013] |
+
+Per set it is a tie everywhere (English −0.010, the Hebrew sets +0.02, all ranges cross zero).
+Search time p50 44 → 66 ms, p95 84 → 115 ms; vectors about 2x the size.
+
+**Decision (owner, 2026-12-17): arctic stays the default; bge-m3 is the fallback for
+cross-language.** The gain is real but on one type of question (28 of 268), while the cost (2x
+vectors and indexing time, a 2.3 GB model, 1.5x search time, a new no-answer cut-off) falls on
+every user, file and search. Phase 8's multilingual reranker and the cross-language detector are
+cheaper answers to the same weakness. If they leave cross-language well behind, bge-m3 comes back
+with these numbers, before query translation is tried.

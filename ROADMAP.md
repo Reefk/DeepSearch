@@ -1372,6 +1372,9 @@ search for each kind of query (owner, 2026-12-14, from the external review).
   [+0.012, +0.050]; paraphrase and cross-lingual queries are not routed, so they don't change.
   Left out: cross-language (no detector good enough; even a perfect one adds +0.008), questions
   and long queries (noise level), quoted phrases (one test query).
+  **bge-m3 re-checked on top of routing, 2026-12-17 (ADR-005 amendment, owner):** all 268 queries
+  a tie (+0.009 [−0.007, +0.028]); cross-language +0.110 [+0.015, +0.221] (28 queries). Arctic
+  stays the default; bge-m3 is the fallback if Phase 8 doesn't close the cross-language gap.
 - [x] **Codes and the fixed hybrid weights** (from the Phase 3 ablation, owner, 2026-12-12; moved
   here from Phase 8 by the owner on 2026-12-14, from the external review: routing now comes before
   the reranker): the default hybrid gets 0.763 nDCG@10 on identifier questions, against 0.977 for keyword search alone.
@@ -1444,6 +1447,11 @@ green, `v0.7.0`.
   flagged 14 others. Try the script of the top *meaning* passages instead (that list doesn't
   depend on the keyword weight), measured on top of the reranker and bge-m3 decision. Keep it
   only if the bootstrap gain is significant.
+- [ ] **bge-m3 as the fallback for cross-language** (owner, 2026-12-17, ADR-005 amendment): after
+  the reranker and the detector above, measure cross-language again (same 28 questions, bootstrap).
+  If it is still well behind, bring back the switch to bge-m3 with the Phase 7 numbers (+0.110 on
+  cross-language, a tie overall, 2x vectors and indexing time, 1.5x search time); it would need its
+  own no-answer cut-off (ADR-024) and the owner's sign-off.
 - [ ] **Note, only if the model choice, the reranker and the detector above still leave
   cross-language well behind** (owner, 2026-12-16): translate the query with a small local
   translation model (Hebrew <-> English) and search in both languages. A new model to download

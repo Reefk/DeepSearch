@@ -1,0 +1,8 @@
+# Phase 8 bge-m3 re-check: bge-m3 (ONNX, 1,024 numbers) with the shipped search (with the
+# cross-language route), the "No results found" rule off as in the Phase 7 re-check.
+models:
+  embedder: BAAI/bge-m3
+  backend: onnx
+  onnx_file: onnx/model.onnx
+search:
+  no_answer: false

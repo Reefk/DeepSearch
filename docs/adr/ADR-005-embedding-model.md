@@ -159,3 +159,27 @@ vectors and indexing time, a 2.3 GB model, 1.5x search time, a new no-answer cut
 every user, file and search. Phase 8's multilingual reranker and the cross-language detector are
 cheaper answers to the same weakness. If they leave cross-language well behind, bge-m3 comes back
 with these numbers, before query translation is tried.
+
+## Amendment (2026-12-17, Phase 8): re-checked on top of the cross-language route; arctic stays
+Phase 8 added a cross-language route (ADR-006, Phase 8 amendment) and measured no reranker worth
+its time (ADR-009), so bge-m3 was compared once more as the Phase 7 amendment planned: both
+models with code and cross-language routing, both with the "No results found" rule off (bge-m3
+has no cut-off), same cached indexes as Phase 7 (a run without the new route reproduced the Phase
+7 numbers exactly). 268 questions on 4 sets; change = bge-m3 − arctic, paired bootstrap, 95%:
+
+| Group | n | arctic | bge-m3 | Change (nDCG@10) |
+|---|---|---|---|---|
+| All questions | 268 | 0.886 | 0.887 | +0.001 [−0.017, +0.018], a tie |
+| Cross-language | 28 | 0.786 | 0.872 | **+0.086 [+0.007, +0.186]** |
+| File names | 34 | 0.863 | 0.886 | +0.023 [−0.007, +0.061] |
+| Codes | 66 | 0.951 | 0.949 | −0.002 |
+| Keywords | 50 | 0.936 | 0.922 | −0.014 [−0.047, +0.021] |
+| Paraphrase | 90 | 0.852 | 0.827 | −0.025 [−0.055, +0.004] |
+
+The route lifted arctic's cross-language questions from 0.721 to 0.786 and closed part of the
+gap; bge-m3 is still ahead on them, and a little behind on paraphrases (may be noise).
+
+**Decision (owner, 2026-12-17): arctic stays the default.** The overall score is the same, and
+bge-m3's cost (2x the index and indexing time, a 2.3 GB model, 1.5x search time, a new no-answer
+cut-off) falls on every user. Query translation, the last idea for cross-language, moved to the
+roadmap's Future additions.

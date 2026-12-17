@@ -1,0 +1,9 @@
+# Phase 8 bge-m3 re-check: as bge-m3-norule.yaml without the cross-language route (keyword weight
+# 0.3 for every plain query), to reproduce the Phase 7 re-check's numbers on the same indexes.
+models:
+  embedder: BAAI/bge-m3
+  backend: onnx
+  onnx_file: onnx/model.onnx
+search:
+  no_answer: false
+  cross_lexical_weight: 0.3

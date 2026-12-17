@@ -1478,16 +1478,18 @@ the reranker tasks are skipped, but the cross-language and signal tasks below st
   (`search.cross_lexical_weight`). Flags 20 of the 28 cross-language questions and 14 of the
   other 305. Cross-language 0.692 -> 0.757 nDCG@10 (+0.065 [+0.015, +0.123]); other types
   unchanged; all 268 +0.006 [−0.001, +0.014].
-- [ ] **bge-m3 as the fallback for cross-language** (owner, 2026-12-17, ADR-005 amendment): after
+- [x] **bge-m3 as the fallback for cross-language** (owner, 2026-12-17, ADR-005 amendment): after
   the reranker and the detector above, measure cross-language again (same 28 questions, bootstrap).
   If it is still well behind, bring back the switch to bge-m3 with the Phase 7 numbers (+0.110 on
   cross-language, a tie overall, 2x vectors and indexing time, 1.5x search time); it would need its
   own no-answer cut-off (ADR-024) and the owner's sign-off.
-- [ ] **Note, only if the model choice, the reranker and the detector above still leave
-  cross-language well behind** (owner, 2026-12-16): translate the query with a small local
-  translation model (Hebrew <-> English) and search in both languages. A new model to download
-  and run, so it needs its own decision (license, size, time per query); ADR-010 rules out an
-  LLM for queries, not a translation model.
+  **Done 2026-12-17 (ADR-005 Phase 8 amendment): arctic stays (owner).** Both with the
+  cross-language route, the no-answer rule off: all 268 a tie (0.886 vs 0.887, +0.001
+  [−0.017, +0.018]); cross-language arctic 0.786, bge-m3 0.872 (+0.086 [+0.007, +0.186]). The
+  route closed part of the gap (arctic 0.721 -> 0.786); bge-m3's cost falls on every user.
+- [ ] ~~**Note, only if the model choice, the reranker and the detector above still leave
+  cross-language well behind**~~ **Moved to Future additions** (owner, 2026-12-17): query
+  translation.
 - [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
   ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
   explanation, and kept only if measured worth it. The evaluation set has no usage history, so
@@ -1864,6 +1866,14 @@ second. The plan, kept from the earlier roadmap:
 - Transcription is the heaviest step: low queue priority, GPU if available, and an off switch.
 - `audio` queries in the evaluation set, transcription time per minute of audio, and an ADR on the
   speech-recognition model. Fixtures: a self-made recording or a public-domain clip with its source.
+
+### Query translation for cross-language search (moved here from Phase 8, owner, 2026-12-17)
+Translate the query with a small local translation model (Hebrew <-> English) and search in both
+languages. A new model to download and run, so it needs its own decision (license, size, time per
+query); ADR-010 rules out an LLM for queries, not a translation model. Where things stood when it
+moved: cross-language questions 0.757 nDCG@10 with the Phase 8 route, against about 0.88 for all
+questions; bge-m3 reaches 0.872 on them (ADR-005). Measure on a larger cross-language set than
+today's 28 questions.
 
 ### Moved here in the roadmap reorder (owner, 2026-12-14, from the external review)
 - **English analyzer choices** (moved here from Phase 5: English already scores ~0.96 nDCG@10 on the

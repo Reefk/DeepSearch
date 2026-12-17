@@ -1431,13 +1431,19 @@ Qwen3-Reranker and jina-reranker-v3.5 only if bge shows a gain the small ones mi
 the reranker tasks are skipped, but the cross-language and signal tasks below still run.
 
 **Tasks**
-- [ ] **Go/no-go measurement first** (owner, 2026-12-14, from the external review): a lightweight CPU
+- [x] **Go/no-go measurement first** (owner, 2026-12-14, from the external review): a lightweight CPU
   reranker on the top 20–50 candidates, measured on the private Hebrew/English sets and Kol-Zchut (paragraph level: a
   secondary signal only, the product ranks files). Add Recall@50 to `eval` here (the candidate
   pool the reranker sees). Go only if the nDCG@10 gains are significant (bootstrap) and warm p95
   latency stays ≤ 150 ms on the dev laptop. If no-go, record it in an ADR and skip the rest of
   this phase.
-- [ ] `models/reranker.py`: a multilingual reranker behind a `Reranker` interface, run on up to the top
+  **Done 2026-12-17: no-go (ADR-009, owner).** Only 5 files x 1 passage x 128 tokens fits the 1 s
+  budget (mMiniLM p95 646 ms, lupe-small 834 ms; bge-reranker-v2-m3 ~20 s per search). Alone,
+  rerankers lose points (mMiniLM −0.035); blended with the fast score, mMiniLM gains +0.007
+  [+0.000, +0.015] and bge +0.017 [+0.007, +0.028], almost all on cross-language questions. A
+  keyword weight of 0.15 for cross-language searches gains the same as reranking them, at no
+  cost (task below). Recall@50 is in `eval`: 0.964 private, 0.930 private Hebrew.
+- [x] `models/reranker.py`: a multilingual reranker behind a `Reranker` interface, run on up to the top
   50 chunks; the exact number is set by the measured CPU latency. Candidates: bge-reranker-v2-m3
   (Apache 2.0, 568M cross-encoder — all top-3 MAFAT Hebrew solutions used it) and
   Qwen3-Reranker-0.6B (Apache 2.0; higher multilingual scores in Qwen's own runs, but an LLM-style
@@ -1449,14 +1455,17 @@ the reranker tasks are skipped, but the cross-language and signal tasks below st
   laptop, so reranking 50 chunks could take ~15 s per query. Measure the time per query + chunk
   pair on CPU before choosing the number of chunks; also measure reranking a shorter passage
   around the match instead of the whole chunk. jina-reranker-v3.5 (0.6B) joins the comparison.
-- [ ] Final file score by max over chunks after reranking. (The minimum score threshold moved to
+- [x] Final file score by max over chunks after reranking. (The minimum score threshold moved to
   Phase 7, owner, 2026-12-14.)
-- [ ] Show the fast (not yet reranked) results first, and re-order when reranking finishes.
-- [ ] A `rerank` switch in the API, UI and config.
-- [ ] Measure the reranker's contribution per query type and language, and its time cost (p95),
+- [ ] ~~Show the fast (not yet reranked) results first, and re-order when reranking finishes.~~
+  **Skipped** (no-go, ADR-009).
+- [ ] ~~A `rerank` switch in the API, UI and config.~~ **Skipped** in the API and UI (no-go,
+  ADR-009); `rerank:` in the config stays, off by default, for measuring.
+- [x] Measure the reranker's contribution per query type and language, and its time cost (p95),
   including ADR-009.
-- [ ] Cache rerank results for repeated queries.
-- [ ] **Less keyword weight for cross-language questions, with a better detector** (owner,
+- [ ] ~~Cache rerank results for repeated queries.~~ **Skipped** (no-go, ADR-009); the measuring
+  tools keep a score cache (`CachingReranker`).
+- [x] **Less keyword weight for cross-language questions, with a better detector** (owner,
   2026-12-16, from Phase 7): cross-language questions score 0.770 nDCG@10 with keyword weight 0.1
   against 0.692 at the shipped 0.3 (4 sets, 28 questions), but Phase 7 found no detector good
   enough (ADR-006, Phase 7 amendment): "a query word is in no file" barely separates them, and
@@ -1464,6 +1473,11 @@ the reranker tasks are skipped, but the cross-language and signal tasks below st
   flagged 14 others. Try the script of the top *meaning* passages instead (that list doesn't
   depend on the keyword weight), measured on top of the reranker and bge-m3 decision. Keep it
   only if the bootstrap gain is significant.
+  **Done 2026-12-17 (ADR-006 Phase 8 amendment, owner):** a query crosses when it and its best
+  match by meaning are in different scripts (Hebrew / English); it weighs keywords 0.15
+  (`search.cross_lexical_weight`). Flags 20 of the 28 cross-language questions and 14 of the
+  other 305. Cross-language 0.692 -> 0.757 nDCG@10 (+0.065 [+0.015, +0.123]); other types
+  unchanged; all 268 +0.006 [−0.001, +0.014].
 - [ ] **bge-m3 as the fallback for cross-language** (owner, 2026-12-17, ADR-005 amendment): after
   the reranker and the detector above, measure cross-language again (same 28 questions, bootstrap).
   If it is still well behind, bring back the switch to bge-m3 with the Phase 7 numbers (+0.110 on

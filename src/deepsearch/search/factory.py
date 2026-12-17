@@ -13,7 +13,7 @@ from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.rerank import RerankedSearch
-from deepsearch.search.routing import CODE, PLAIN, Router
+from deepsearch.search.routing import CODE, CROSS, PLAIN, Router
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
 
@@ -49,13 +49,14 @@ def make_router(search: SearchSettings) -> Router | None:
         {
             PLAIN: make_fusion(search),
             CODE: make_fusion(search, search.code_lexical_weight),
+            CROSS: make_fusion(search, search.cross_lexical_weight),
         }
     )
 
 
 def describe(search: SearchSettings) -> str:
     """For reports: ``semantic``, ``lexical``, ``hybrid (rrf)`` or ``hybrid (zscore, words
-    0.15, codes 0.7, name 0.15)``; ``, no names`` when name search is off."""
+    0.15, codes 0.7, cross 0.15, name 0.15)``; ``, no names`` when name search is off."""
     if search.mode == "semantic":
         return "semantic"
     if search.mode == "lexical":
@@ -64,7 +65,11 @@ def describe(search: SearchSettings) -> str:
         text = "hybrid (rrf)"
     else:
         names = f", name {search.name_weight:g}" if search.names else ""
-        codes = f", codes {search.code_lexical_weight:g}" if routes(search) else ""
+        codes = (
+            f", codes {search.code_lexical_weight:g}, cross {search.cross_lexical_weight:g}"
+            if routes(search)
+            else ""
+        )
         text = f"hybrid ({search.fusion}, words {search.lexical_weight:g}{codes}{names})"
     return text if search.names else f"{text}, no names"
 

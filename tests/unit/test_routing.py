@@ -3,7 +3,15 @@
 import pytest
 
 from deepsearch.search.fusion import Linear
-from deepsearch.search.routing import CODE, PLAIN, Router, kind, looks_like_code
+from deepsearch.search.routing import (
+    CODE,
+    CROSS,
+    PLAIN,
+    Router,
+    crosses_languages,
+    kind,
+    looks_like_code,
+)
 
 
 @pytest.mark.parametrize(
@@ -70,3 +78,48 @@ def test_a_kind_without_its_own_fusion_uses_the_plain_one() -> None:
 def test_the_router_needs_a_plain_fusion() -> None:
     with pytest.raises(ValueError, match="plain"):
         Router({CODE: Linear()})
+
+
+# --- cross-language (Phase 8) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("query", "passage"),
+    [
+        ("puppy vaccination schedule", "לוח החיסונים של הגור: בגיל שישה שבועות"),
+        ("תקנון הספרייה", "Library rules: a late return costs a fine of one dollar a day."),
+        ("ג'ירפה בגן החיות", "The giraffe enclosure opens at nine."),  # geresh in the query
+    ],
+)
+def test_a_query_and_its_best_match_in_different_languages_cross(query: str, passage: str) -> None:
+    assert crosses_languages(query, passage)
+    assert kind(query, passage) == CROSS
+
+
+@pytest.mark.parametrize(
+    ("query", "passage"),
+    [
+        ("puppy vaccination", "The puppy gets its first vaccine at six weeks."),  # same language
+        ("מרק עגבניות", "מרק עגבניות עם בזיליקום"),
+        ("2024", "דוח שנתי 2024"),  # no letters in the query
+        ("annual report", "2024 - 2025"),  # no letters in the passage
+        ("Acme חשבונית", "Invoice from Acme for November"),  # a mixed query
+        ("invoice", None),  # no match by meaning
+    ],
+)
+def test_same_language_mixed_or_unknown_never_crosses(query: str, passage: str | None) -> None:
+    assert not crosses_languages(query, passage)
+    assert kind(query, passage) == PLAIN
+
+
+def test_a_code_stays_a_code_even_across_languages() -> None:
+    assert kind("שגיאה E35", "Error E35: the pump is blocked.") == CODE
+
+
+def test_the_router_gives_a_cross_language_query_its_fusion() -> None:
+    plain, cross = Linear(weights={"words": 0.3}), Linear(weights={"words": 0.15})
+    router = Router({PLAIN: plain, CROSS: cross})
+
+    route = router.route("תקנון הספרייה", "Library rules and fines")
+    assert (route.kind, route.fusion) == (CROSS, cross)
+    assert router.route("תקנון הספרייה").fusion is plain  # best match unknown

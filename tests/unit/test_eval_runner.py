@@ -207,7 +207,7 @@ def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -
     assert (result.model, result.vector_index, result.search) == (
         "fake-embedder",
         "exact",
-        "hybrid (linear, words 0.3, codes 0.7, name 0.3)",  # the default (ADR-006)
+        "hybrid (linear, words 0.3, codes 0.7, cross 0.15, name 0.3)",  # the default (ADR-006)
     )
     assert result.chunking == "400 tokens, 50 overlap"
     assert (result.index.files, result.index.embedded) == (4, 4)

@@ -327,10 +327,15 @@ class SearchSettings(_Section):
     routing: bool = True
     """For z-score and linear fusion: a query that holds a code (``INV-2024-11``, ``E35``,
     ``--dry-run``) weighs keywords ``code_lexical_weight`` instead of ``lexical_weight``
-    (``search/routing.py``, Phase 7). Off: every query is weighed alike."""
+    (``search/routing.py``, Phase 7), and a cross-language one ``cross_lexical_weight``
+    (Phase 8). Off: every query is weighed alike."""
     code_lexical_weight: float = Field(default=0.7, ge=0, le=1)
     """The keyword list's weight for a query with a code. 0.7 was best on the four test sets in
     Phase 7 (identifier queries 0.81 -> 0.93 nDCG@10)."""
+    cross_lexical_weight: float = Field(default=0.15, ge=0, le=1)
+    """The keyword list's weight for a cross-language query: Hebrew words, English best match by
+    meaning, or the other way round (Phase 8, ADR-009: cross-language 0.692 -> 0.757 nDCG@10 on
+    the four test sets; 0.1 scored the same)."""
     no_answer: bool = True
     """Say "No results found" when nothing in the files answers the query: a word of it is in
     none of them and the best meaning match is weak (ADR-024). Works only for a model whose

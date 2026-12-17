@@ -172,3 +172,30 @@ optimistic; the public and private sets agreed on the code weight (0.7-0.9 best 
 makes overfitting less likely. RRF has no keyword weight, so routing applies only to min-max and
 z-score fusion; `search.routing: false` turns it off. Reports list each query's route and a
 "By route" table.
+
+## Amendment (2026-12-17, Phase 8): less keyword weight for cross-language queries
+Phase 7 left this rule out for want of a detector. Phase 8 tried the one the roadmap proposed:
+compare the query's script with that of its **best match by meaning** (not the top fused
+result, which depends on the keyword weight itself). A query crosses when one is Hebrew and the
+other English (`text/lang.detect`); mixed text, or text without letters, never does. A query
+with a code stays a code.
+
+On the four test sets it flags 20 of the 28 cross-language questions, and 14 of the other 305
+(the Phase 7 rule: 7 and 14). The rule has no setting to tune; looking deeper than the top match
+(3, 5 or 10 passages) caught fewer. A flagged query weighs keywords **0.15**
+(`search.cross_lexical_weight`). Real runs (shipped model, same cached indexes as the v0.7.0
+release check):
+
+| Set | v0.7.0 | With the route |
+|---|---|---|
+| English test files | 0.980 | 0.980 |
+| Hebrew test files | 0.859 | 0.872 |
+| Private | 0.896 | 0.896 |
+| Private Hebrew | 0.717 | 0.737 |
+
+Pooled by type: cross-language **0.692 -> 0.757 (+0.065 [+0.015, +0.123])**; paraphrase −0.002
+[−0.014, +0.009]; codes, keywords and file names unchanged. All 268: +0.006 [−0.001, +0.014].
+33 queries take the route. 0.1 scored the same as 0.15 on the flagged queries; 0.15 is the
+smaller change. A reranker on the same flagged queries gains the same and costs 0.4 s (ADR-009).
+The CI model (e5-small) scores the same as before on its two baselines: its cross-language
+matches are too weak for the route to move them.

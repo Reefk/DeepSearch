@@ -78,7 +78,8 @@ class HybridSearch:
         }
         fusion, route = self._fusion, None
         if self._router is not None:
-            chosen = self._router.route(query)
+            best = next((hit.text for hit in lists.get(MEANING, ()) if hit.has_text), None)
+            chosen = self._router.route(query, best)
             fusion, route = chosen.fusion, chosen.kind
         return Ranked(hits=fusion.fuse(lists)[:top], lists=lists, route=route)
 
@@ -96,5 +97,5 @@ class Ranked:
     """The share of the query's words found anywhere in the index (set by
     :func:`deepsearch.search.factory.ranked`); None without keyword search."""
     route: str | None = None
-    """The query's kind, if it was routed (``code`` or ``plain``,
+    """The query's kind, if it was routed (``code``, ``cross`` or ``plain``,
     :mod:`deepsearch.search.routing`); None when every query is fused alike."""

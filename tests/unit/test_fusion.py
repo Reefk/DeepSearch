@@ -178,6 +178,24 @@ def test_a_router_picks_the_fusion_for_each_query() -> None:
     assert paths(plain.hits)[0] == "a"  # first by meaning
 
 
+def test_the_router_reads_the_best_meaning_passage() -> None:
+    hebrew = FileHit("b", 0.8, 2, "page", 1, 1, "תקנון הספרייה")
+    nameless = FileHit("x.zip", 0.9, 0, NAME_LOCATOR, 0, 0, "")
+    by_words = Linear(weights={"meaning": 0.0, "words": 1.0})
+    by_meaning = Linear(weights={"meaning": 1.0, "words": 0.0})
+    search = HybridSearch(
+        {"meaning": Fixed([nameless, hebrew]), "words": Fixed(WORDS)},
+        by_words,
+        router=Router({"plain": by_words, "cross": by_meaning}),
+    )
+
+    english, hebrew_query = search.ranked("library rules"), search.ranked("ספרייה")
+
+    assert (english.route, hebrew_query.route) == ("cross", "plain")
+    assert paths(english.hits)[0] == "x.zip"  # fused by meaning
+    assert paths(hebrew_query.hits)[0] == "c"  # fused by words
+
+
 def test_without_a_router_no_route_is_given() -> None:
     search = HybridSearch({"meaning": Fixed(MEANING), "words": Fixed(WORDS)}, RRF())
     assert search.ranked("error E35").route is None

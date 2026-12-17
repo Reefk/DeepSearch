@@ -267,8 +267,8 @@ def test_idle_threads_sleep_instead_of_spinning(monkeypatch: pytest.MonkeyPatch)
         ort, "InferenceSession", lambda path, options, providers: made.append(options)
     )
 
-    onnx._session(SPEC, Path("model.onnx"), threads=None)  # pyright: ignore[reportPrivateUsage]
-    onnx._session(SPEC, Path("model.onnx"), threads=6)  # pyright: ignore[reportPrivateUsage]
+    onnx.make_session(SPEC, Path("model.onnx"), threads=None)
+    onnx.make_session(SPEC, Path("model.onnx"), threads=6)
 
     assert [o.get_session_config_entry("session.intra_op.allow_spinning") for o in made] == [
         "0",

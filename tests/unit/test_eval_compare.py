@@ -82,7 +82,22 @@ def test_other_metrics_and_query_types_are_not_gated() -> None:
     a = run(by_type={"keyword": {"ndcg_10": 0.9}})
     b = run(by_type={"keyword": {"ndcg_10": 0.1}})
     b["overall"]["mrr_10"] = 0.1
+    b["overall"]["recall_50"] = 0.1  # the reranker's pool (Phase 8): reported, not gated
+    a["overall"]["recall_50"] = 0.9
     assert drops(compare(a, b), max_drop=0.02) == []
+
+
+def test_recall_at_50_is_compared_with_a_range() -> None:
+    a = scored_run(A_SCORES)
+    b = scored_run(A_SCORES)
+    for qa, qb in zip(a["queries"], b["queries"], strict=True):
+        qa["recall_50"], qb["recall_50"] = 0.5, 1.0
+    a["overall"]["recall_50"], b["overall"]["recall_50"] = 0.5, 1.0
+
+    pool = next(c for c in compare(a, b) if c.group == "all" and c.metric == "recall_50")
+
+    assert pool.delta == 0.5
+    assert pool.interval is not None and pool.interval.low == pool.interval.high == 0.5
 
 
 def test_max_drop_cant_be_negative() -> None:

@@ -7,11 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from deepsearch.core.config import Settings, StorageSettings, VectorIndexSettings
+from deepsearch.core.config import (
+    RerankSettings,
+    Settings,
+    StorageSettings,
+    VectorIndexSettings,
+)
 from deepsearch.eval.queries import EvalQuery
 from deepsearch.eval.report import load_result, read_json, safe_name, to_markdown, write_report
-from deepsearch.eval.runner import EvalResult, QueryResult, run_eval, summarize
+from deepsearch.eval.runner import EvalResult, QueryResult, rescored, run_eval, summarize
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.reranker import FakeReranker
 from deepsearch.search import trust
 
 FILES = {
@@ -143,6 +149,56 @@ def test_ndcg_at_20_is_scored_next_to_the_top_10_metrics(corpus: Path, settings:
     assert all(q.ndcg_20 == q.ndcg_10 for q in scored)
     assert result.overall.ndcg_20 == result.overall.ndcg_10
     assert "| nDCG@20 |" in to_markdown(result)
+
+
+def test_recall_at_50_sees_past_the_top_20(tmp_path: Path, settings: Settings) -> None:
+    """Recall@50 measures the pool a reranker re-orders (Phase 8): 30 files answer the query, so
+    the top 10 holds a third of them, the 50 kept files all of them."""
+    root = tmp_path / "lamps"
+    root.mkdir()
+    for n in range(30):
+        (root / f"note{n:02d}.txt").write_text(f"Note {n} about lamps.", encoding="utf-8")
+    query = EvalQuery(
+        "en-001", "lamps", "en", "keyword", "claude", {f"note{n:02d}.txt": 1 for n in range(30)}
+    )
+
+    result = evaluate(root, settings, [query])
+
+    only = result.queries[0]
+    assert len(only.found) == 30  # more than the 20 kept before Phase 8
+    assert (only.recall_10, only.recall_50) == (pytest.approx(10 / 30, abs=1e-4), 1.0)
+    assert result.overall.recall_50 == 1.0
+    assert "| Recall@50 |" in to_markdown(result)
+
+
+def test_a_reranked_run_says_so_and_reranks_every_query(corpus: Path, settings: Settings) -> None:
+    reranker = FakeReranker()
+    on = settings.model_copy(update={"rerank": RerankSettings(enabled=True, model="fake")})
+
+    result = run_eval(
+        QUERIES,
+        corpus=corpus,
+        embedder=FakeEmbedder(256),
+        settings=on,
+        name="reranked",
+        queries_file="q.jsonl",
+        clock=ticking(),
+        reranker=reranker,
+    )
+
+    assert result.search.endswith(", reranked by fake (top 20, 2 per file)")
+    assert {query for query, _ in reranker.calls} >= {q.query for q in QUERIES}
+    assert {q.id: q.found[0] for q in result.queries}["en-001"] == "tomato_soup.md"
+
+
+def test_rescoring_recomputes_recall_at_50(corpus: Path, settings: Settings) -> None:
+    """Other answers (Kol-Zchut without copies) change Recall@50 too."""
+    first = evaluate(corpus, settings).queries[0]
+    found = [f"other{n}.txt" for n in range(25)] + ["late.txt"]
+
+    again = rescored(first, found=found, relevant={"late.txt": 2})
+
+    assert (again.recall_10, again.recall_50) == (0.0, 1.0)
 
 
 def test_the_run_describes_what_was_measured(corpus: Path, settings: Settings) -> None:
@@ -279,6 +335,24 @@ def test_a_report_from_before_phase_7_still_loads(
 
     assert all(q.top_meaning is None and q.agree is None for q in loaded.queries)
     assert "## No answer" in to_markdown(loaded)  # the fused score is still measured
+
+
+def test_a_report_from_before_phase_8_still_loads(
+    corpus: Path, settings: Settings, tmp_path: Path
+) -> None:
+    json_path, _ = write_report(evaluate(corpus, settings), tmp_path / "reports")
+    data = read_json(json_path)
+    for summary in [data["overall"], *data["by_type"].values()]:
+        del summary["recall_50"]
+    for query in data["queries"]:
+        del query["recall_50"]
+    json_path.write_text(json.dumps(data), encoding="utf-8")
+
+    loaded = load_result(json_path)
+
+    assert loaded.overall.recall_50 is None
+    assert all(q.recall_50 is None for q in loaded.queries)
+    assert "| 4 | 1.000 |" in to_markdown(loaded)  # the other metrics are still shown
 
 
 @pytest.mark.parametrize(

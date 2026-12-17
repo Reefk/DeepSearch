@@ -343,6 +343,26 @@ class SearchSettings(_Section):
     none, no embedding model)."""
 
 
+class RerankSettings(_Section):
+    """A reranker re-orders the best results of hybrid search (Phase 8, ``search/rerank.py``)."""
+
+    enabled: bool = False
+    """Off until the Phase 8 measurement shows it worth its time (ADR-009)."""
+    model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    """The reranker (Hugging Face id, from ``models/reranker.py``'s registry)."""
+    backend: Literal["torch", "onnx"] = "onnx"
+    """What runs it; a model without an ONNX file runs with PyTorch either way."""
+    onnx_file: str | None = None
+    """Another ONNX file of the model's repository; unset: the registry's choice."""
+    candidates: int = Field(default=20, ge=1, le=100)
+    """How many of the best files it re-reads: more can find more, and each one costs time."""
+    per_file: int = Field(default=2, ge=1, le=5)
+    """Passages read per file: the fused one, then meaning's and keywords' best."""
+    passage_chars: int | None = Field(default=None, ge=50)
+    """Cut each passage to this many characters around the query's words (faster); unset: the
+    whole chunk, which the model cuts at its own limit."""
+
+
 class Settings(_Section):
     index: IndexSettings = Field(default_factory=IndexSettings)
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
@@ -350,6 +370,7 @@ class Settings(_Section):
     storage: StorageSettings = Field(default_factory=StorageSettings)
     vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
+    rerank: RerankSettings = Field(default_factory=RerankSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
     desktop: DesktopSettings = Field(default_factory=DesktopSettings)
 

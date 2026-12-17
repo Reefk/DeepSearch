@@ -4,13 +4,15 @@ config.yaml): meaning, words, or both combined."""
 import sqlite3
 from dataclasses import replace
 
-from deepsearch.core.config import SearchSettings, Settings
+from deepsearch.core.config import RerankSettings, SearchSettings, Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.reranker import Reranker, load_reranker
 from deepsearch.search import trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
 from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.rerank import RerankedSearch
 from deepsearch.search.routing import CODE, PLAIN, Router
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
@@ -67,8 +69,35 @@ def describe(search: SearchSettings) -> str:
     return text if search.names else f"{text}, no names"
 
 
+def describe_rerank(rerank: RerankSettings) -> str:
+    """For reports: nothing when reranking is off, else ``, reranked by <model> (top 20, 2 per
+    file)``, with the passage cut when there is one."""
+    if not rerank.enabled:
+        return ""
+    cut = f", {rerank.passage_chars} chars" if rerank.passage_chars is not None else ""
+    return (
+        f", reranked by {rerank.model} (top {rerank.candidates}, {rerank.per_file} per file{cut})"
+    )
+
+
+def load_configured_reranker(settings: Settings) -> Reranker | None:
+    """The reranker ``settings.rerank`` asks for, from the local cache; None when it is off.
+    Raises ``ModelError`` if it can't be loaded."""
+    rerank = settings.rerank
+    if not rerank.enabled:
+        return None
+    return load_reranker(
+        rerank.model,
+        backend=rerank.backend,
+        onnx_file=rerank.onnx_file,
+        threads=settings.models.cpu_threads,
+    )
+
+
 def vector_index_kind(searcher: Searcher) -> str:
     """Which vector index the search opened: ``exact``, ``hnsw``, or ``none`` for keyword search."""
+    if isinstance(searcher, RerankedSearch) and isinstance(searcher.base, HybridSearch):
+        searcher = searcher.base
     if isinstance(searcher, HybridSearch):
         meaning = searcher.meaning
         return meaning.vector_index_kind if isinstance(meaning, SemanticSearch) else "none"
@@ -79,7 +108,7 @@ def ranked(searcher: Searcher, query: str, top: int = 10) -> Ranked:
     """``searcher``'s results with the lists behind them, for any search the factory builds (a
     single search is its own only list), and the query's word coverage when keyword search is
     part of it (:mod:`deepsearch.search.trust`)."""
-    if isinstance(searcher, HybridSearch):
+    if isinstance(searcher, HybridSearch | RerankedSearch):
         found = searcher.ranked(query, top)
         words = searcher.words
     else:
@@ -110,12 +139,16 @@ def open_search(
     embedder: Embedder | None,
     *,
     strict: bool = True,
+    reranker: Reranker | None = None,
 ) -> Searcher:
     """The search ``settings.search`` asks for. ``embedder`` may be None only for keyword search.
 
     Raises ``SearchError`` like :meth:`SemanticSearch.open` when the index can't be searched by
     meaning; with ``strict=False`` the meaning part finds nothing instead, until vectors of the
     configured model are saved (the app's service, ADR-023 step 9).
+
+    With ``reranker`` and ``rerank.enabled``, hybrid search's best files are re-ordered by it
+    (:mod:`deepsearch.search.rerank`); other modes aren't reranked.
     """
     search = settings.search
     searchers: dict[str, Searcher] = {}
@@ -130,6 +163,16 @@ def open_search(
         searchers[NAME] = NameSearch(conn)
     if len(searchers) == 1:
         return searchers[WORDS]
-    return HybridSearch(
+    hybrid = HybridSearch(
         searchers, make_fusion(search), depth=search.depth, router=make_router(search)
+    )
+    rerank = settings.rerank
+    if reranker is None or not rerank.enabled:
+        return hybrid
+    return RerankedSearch(
+        hybrid,
+        reranker,
+        candidates=rerank.candidates,
+        per_file=rerank.per_file,
+        passage_chars=rerank.passage_chars,
     )

@@ -60,3 +60,6 @@ def test_eval_on_the_test_corpus_writes_a_report(tmp_path: Path) -> None:
     assert by_id["en-065"]["route"] == "plain"
     assert "### By route" in markdown
     assert "codes 0.7" in result["search"]
+    # Phase 8: Recall@50, the pool a reranker re-orders, is never below Recall@10.
+    assert result["overall"]["recall_50"] >= result["overall"]["recall_10"]
+    assert "Recall@50" in finished.stdout

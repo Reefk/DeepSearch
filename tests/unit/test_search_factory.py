@@ -6,13 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from deepsearch.core.config import SearchSettings, Settings, StorageSettings
+from deepsearch.core.config import RerankSettings, SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.reranker import FakeReranker
 from deepsearch.search import factory, trust
 from deepsearch.search.fusion import RRF, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.rerank import RerankedSearch
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
 from deepsearch.store.db import connect
@@ -188,3 +190,55 @@ def test_meaning_search_without_the_model_is_refused(
 ) -> None:
     with pytest.raises(ValueError, match="needs the embedding model"):
         factory.open_search(conn, with_search(settings, mode="hybrid"), None)
+
+
+# --- Phase 8: the reranker ---------------------------------------------------------------------
+
+
+def with_rerank(settings: Settings, **rerank: object) -> Settings:
+    return settings.model_copy(update={"rerank": RerankSettings.model_validate(rerank)})
+
+
+def test_hybrid_search_is_reranked_only_when_asked(
+    conn: sqlite3.Connection, settings: Settings
+) -> None:
+    fake = FakeEmbedder(256)
+    on = with_rerank(settings, enabled=True, candidates=5)
+
+    plain = factory.open_search(conn, on, fake)  # no reranker given: nothing to rerank with
+    off = factory.open_search(conn, settings, fake, reranker=FakeReranker())
+    reranked = factory.open_search(conn, on, fake, reranker=FakeReranker())
+
+    assert isinstance(plain, HybridSearch) and isinstance(off, HybridSearch)
+    assert isinstance(reranked, RerankedSearch) and isinstance(reranked.base, HybridSearch)
+    # Reports see through it: the vector index, the raw lists and the word coverage.
+    assert factory.vector_index_kind(reranked) == "exact"
+    found = factory.ranked(reranked, "tomato soup", 2)
+    assert found.hits[0].path.endswith("soup.txt")
+    assert set(found.lists) == {"meaning", "words", "name"}
+    assert found.coverage == 1.0
+
+
+def test_only_hybrid_search_is_reranked(conn: sqlite3.Connection, settings: Settings) -> None:
+    on = with_rerank(with_search(settings, mode="semantic"), enabled=True)
+    assert isinstance(
+        factory.open_search(conn, on, FakeEmbedder(256), reranker=FakeReranker()), SemanticSearch
+    )
+
+
+def test_reports_name_the_reranker() -> None:
+    assert factory.describe_rerank(RerankSettings()) == ""
+    assert factory.describe_rerank(RerankSettings(enabled=True, model="m", passage_chars=600)) == (
+        ", reranked by m (top 20, 2 per file, 600 chars)"
+    )
+
+
+def test_no_reranker_is_loaded_when_it_is_off(settings: Settings) -> None:
+    assert factory.load_configured_reranker(settings) is None
+
+
+def test_bad_rerank_settings_are_refused() -> None:
+    with pytest.raises(ValueError, match="candidates"):
+        RerankSettings(candidates=0)
+    with pytest.raises(ValueError, match="passage_chars"):
+        RerankSettings(passage_chars=10)

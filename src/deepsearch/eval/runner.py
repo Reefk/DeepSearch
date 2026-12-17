@@ -3,7 +3,7 @@
 1. The corpus folder is indexed with the given model and settings, into the index folder the
    caller chose (``settings.storage``). Indexing is incremental, so a second run with the same
    settings only checks the files.
-2. Every query is searched once, top 20, and timed: the time covers what a user waits for,
+2. Every query is searched once, top 50, and timed: the time covers what a user waits for,
    embedding the query and searching. One untimed search first loads what loads lazily.
 3. Each result's path is made relative to the corpus folder, with ``/``, to compare it with the
    query's relevant files, and the metrics (``metrics.py``) are computed per query.
@@ -26,6 +26,7 @@ from deepsearch.eval.metrics import ndcg_at, percentile, recall_at, reciprocal_r
 from deepsearch.eval.queries import EvalQuery
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.reranker import Reranker
 from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import Searcher
 from deepsearch.store import catalog
@@ -33,9 +34,11 @@ from deepsearch.store.db import connect
 
 log = logging.getLogger(__name__)
 
-TOP = 20
-"""Results looked at per query. The project's metrics are cut at 10 (Recall@5 at 5); nDCG@20 is
-there to compare with public benchmarks that publish it (Kol-Zchut, ``kolzchut.py``)."""
+TOP = 50
+"""Files kept per query. The project's metrics are cut at 10 (Recall@5 at 5); nDCG@20 is there to
+compare with public benchmarks that publish it (Kol-Zchut, ``kolzchut.py``). Recall@50 looks at
+all of them: the pool a reranker re-orders (Phase 8), so it says how often the answer is there to
+be moved up at all."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +50,8 @@ class QueryResult:
     author: str
     relevant: dict[str, int]
     found: list[str]
-    """The top 20 files, best first, as paths under the corpus folder."""
+    """The top 50 files, best first, as paths under the corpus folder (the top 20 in reports
+    written before Phase 8)."""
     top_score: float | None
     """Similarity of the best result (None when nothing was found)."""
     recall_5: float | None
@@ -73,6 +77,9 @@ class QueryResult:
     route: str | None = None
     """How the query was weighed (``code`` or ``plain``, :mod:`deepsearch.search.routing`); None
     when the run didn't route queries, and in reports written before routing."""
+    recall_50: float | None = None
+    """The share of the relevant files in the top 50, the reranker's pool. None in reports
+    written before Phase 8."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +96,7 @@ class Summary:
     latency_p50_ms: float
     latency_p95_ms: float
     ndcg_20: float | None = None
+    recall_50: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,8 +142,10 @@ def run_eval(
     name: str,
     queries_file: str,
     clock: Callable[[], float] = time.perf_counter,
+    reranker: Reranker | None = None,
 ) -> EvalResult:
-    """Index ``corpus`` into ``settings.storage``, search every query and score the results."""
+    """Index ``corpus`` into ``settings.storage``, search every query and score the results.
+    With ``reranker`` (and ``rerank.enabled``), the timing includes reranking."""
     if not queries:
         raise ValueError("there are no queries to run")
     corpus = corpus.expanduser().resolve()
@@ -153,7 +163,7 @@ def run_eval(
             embedded=report.embedded,
             seconds=round(seconds, 2),
         )
-        search = factory.open_search(conn, settings, embedder)
+        search = factory.open_search(conn, settings, embedder, reranker=reranker)
         rule = factory.no_answer_rule(settings, embedder)
         results = _search_all(search, queries, corpus, clock, rule)
     finally:
@@ -165,7 +175,7 @@ def run_eval(
         model=embedder.spec.name,
         model_revision=embedder.spec.revision,
         vector_index=factory.vector_index_kind(search),
-        search=factory.describe(settings.search),
+        search=factory.describe(settings.search) + factory.describe_rerank(settings.rerank),
         chunking=(
             f"{settings.chunking.max_tokens} tokens, {settings.chunking.overlap_tokens} overlap"
         ),
@@ -199,6 +209,7 @@ def rescored(result: QueryResult, *, found: list[str], relevant: Mapping[str, in
         mrr_10=_rounded(reciprocal_rank_at(10, found, answers)),
         ndcg_10=_rounded(ndcg_at(10, found, answers)),
         ndcg_20=_rounded(ndcg_at(20, found, answers)),
+        recall_50=_rounded(recall_at(50, found, answers)),
     )
 
 
@@ -227,6 +238,7 @@ def summarize(results: Sequence[QueryResult]) -> Summary:
         latency_p50_ms=round(percentile(latencies, 50), 2),
         latency_p95_ms=round(percentile(latencies, 95), 2),
         ndcg_20=_mean([result.ndcg_20 for result in scored]),
+        recall_50=_mean([result.recall_50 for result in scored]),
     )
 
 
@@ -273,6 +285,7 @@ def _search_all(
                 coverage=_rounded(signs.coverage),
                 hidden=hidden,
                 route=ranked.route,
+                recall_50=_rounded(recall_at(50, found, relevant)),
             )
         )
     return results

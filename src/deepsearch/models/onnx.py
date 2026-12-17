@@ -55,6 +55,17 @@ TOKENIZER_FILES = (
 fine)."""
 
 
+class HubModel(Protocol):
+    """What the loading helpers need to know of a model: an embedder's ``ModelSpec`` or a
+    reranker's ``RerankerSpec`` (:mod:`deepsearch.models.reranker`)."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def revision(self) -> str: ...
+
+
 class Tokenizer(Protocol):
     """The parts of a Hugging Face tokenizer that we use (unit tests pass a stand-in)."""
 
@@ -126,8 +137,8 @@ class OnnxEmbedder:
     ) -> "OnnxEmbedder":
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
         folder = local_folder(spec, onnx_file)
-        session = _session(spec, folder / onnx_file, threads, session_options)
-        tokenizer = _tokenizer(spec, folder)
+        session = make_session(spec, folder / onnx_file, threads, session_options)
+        tokenizer = load_tokenizer(spec, folder)
         pooling = _pooling(spec, folder / POOLING_FILE)
         log.info("Loaded %s at %s with ONNX Runtime (%s)", spec.name, spec.revision[:7], onnx_file)
         return cls(spec, session, tokenizer, pooling=pooling, dims=dims, batch_size=batch_size)
@@ -182,7 +193,7 @@ class OnnxEmbedder:
 def load_token_counter(spec: ModelSpec, onnx_file: str) -> Callable[[str], int]:
     """The model's ruler alone (:meth:`OnnxEmbedder.count_tokens`): its tokenizer from the local
     cache, without the network, which takes seconds to load and most of the memory."""
-    tokenizer = _tokenizer(spec, local_folder(spec, onnx_file))
+    tokenizer = load_tokenizer(spec, local_folder(spec, onnx_file))
     return lambda text: _count_tokens(tokenizer, text)
 
 
@@ -221,7 +232,7 @@ def _files(onnx_file: str) -> list[str]:
     return [onnx_file, f"{onnx_file}_data", POOLING_FILE, *TOKENIZER_FILES]
 
 
-def local_folder(spec: ModelSpec, onnx_file: str) -> Path:
+def local_folder(spec: HubModel, onnx_file: str) -> Path:
     """The model's folder in the local cache; ``ModelError`` if a file it needs is missing."""
     from huggingface_hub import snapshot_download
 
@@ -244,8 +255,8 @@ def local_folder(spec: ModelSpec, onnx_file: str) -> Path:
     return folder
 
 
-def _session(
-    spec: ModelSpec, path: Path, threads: int | None, hook: SessionOptionsHook | None = None
+def make_session(
+    spec: HubModel, path: Path, threads: int | None, hook: SessionOptionsHook | None = None
 ) -> Session:
     try:
         import onnxruntime as ort
@@ -268,7 +279,7 @@ def _session(
         raise ModelError(f"ONNX Runtime can't load {spec.name} from {path.name}: {exc}") from exc
 
 
-def _tokenizer(spec: ModelSpec, folder: Path) -> Tokenizer:
+def load_tokenizer(spec: HubModel, folder: Path) -> Tokenizer:
     from transformers import AutoTokenizer
 
     try:

@@ -706,6 +706,10 @@ def evaluate(
     settings = _in_eval_cache(settings, base, index or run_name)
     embedder = _load_model(err, settings)
     try:
+        reranker = factory.load_configured_reranker(settings)
+    except ModelError as exc:
+        _fail(err, str(exc))
+    try:
         with err.status("Indexing the corpus and running the queries..."):
             result = run_eval(
                 loaded,
@@ -714,6 +718,7 @@ def evaluate(
                 settings=settings,
                 name=run_name,
                 queries_file=queries.name,
+                reranker=reranker,
             )
         _, report_path = write_report(result, out if out is not None else base / "reports")
     except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:

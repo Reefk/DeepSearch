@@ -171,8 +171,8 @@ def load_from_file(
 ) -> Embedder:
     """The model's tokenizer and pooling from the cache, its network from ``path``."""
     folder = onnx.local_folder(spec, variant.engine)
-    session = onnx._session(spec, path, threads, hook)
-    tokenizer = onnx._tokenizer(spec, folder)
+    session = onnx.make_session(spec, path, threads, hook)
+    tokenizer = onnx.load_tokenizer(spec, folder)
     pooling = onnx._pooling(spec, folder / onnx.POOLING_FILE)
     return OnnxEmbedder(spec, session, tokenizer, pooling=pooling, dims=dims)
 

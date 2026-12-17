@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-METRICS = ("ndcg_10", "recall_10", "mrr_10", "recall_5", "ndcg_20")
+METRICS = ("ndcg_10", "recall_10", "mrr_10", "recall_5", "ndcg_20", "recall_50")
 GATED = ("ndcg_10", "recall_10")
 LABELS = {
     "ndcg_10": "nDCG@10",
@@ -26,6 +26,7 @@ LABELS = {
     "mrr_10": "MRR@10",
     "recall_5": "Recall@5",
     "ndcg_20": "nDCG@20",
+    "recall_50": "Recall@50",
 }
 RESAMPLES = 10_000
 """Bootstrap draws per change. More draws only steady the range's ends; they don't narrow it."""

@@ -179,7 +179,7 @@ def unique_queries(queries: Iterable[EvalQuery], first: Mapping[str, str]) -> li
 def merge_copies(run: EvalResult, first: Mapping[str, str]) -> EvalResult:
     """``run`` scored as if the corpus had no repeated texts: copies in a result list become one
     result, and a copy of the answer is the answer. Nothing is searched again: the run kept the
-    top 20 different texts of every query, with all their copies."""
+    top 50 different texts of every query, with all their copies."""
     return replace(
         with_queries(
             run,

@@ -6,6 +6,18 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Recall@50 in `eval`**: how often the right file is among the top 50, the list a reranker
+  would re-order (Phase 8). If the answer isn't there, no reranker can move it up. `eval` now keeps
+  the top 50 files per search (was 20); `eval compare` shows the change with its 95% range, and
+  it is not part of the quality gate.
+- **A reranker step, off by default** (Phase 8, being measured): a second model can re-read the
+  top 20 results with the search and re-order them (`search/rerank.py`). Each file is scored by
+  its best passage; files found only by their name keep their place. Six candidate models are
+  registered with pinned versions and licenses (`models/reranker.py`, `THIRD_PARTY.md`). New
+  `rerank:` settings (`enabled`, `model`, `candidates`, `per_file`, `passage_chars`); `eval`
+  reports name the reranker and time it with the search.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

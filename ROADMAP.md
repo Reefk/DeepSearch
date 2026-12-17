@@ -1490,11 +1490,16 @@ the reranker tasks are skipped, but the cross-language and signal tasks below st
 - [ ] ~~**Note, only if the model choice, the reranker and the detector above still leave
   cross-language well behind**~~ **Moved to Future additions** (owner, 2026-12-17): query
   translation.
-- [ ] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency, often-opened files
-  ("frecency") and a penalty for deep paths. Each is off or small by default, shown in the match
-  explanation, and kept only if measured worth it. The evaluation set has no usage history, so
-  frecency needs its own check; the list of opened files stays local and is index data (`purge`
-  deletes it).
+- [x] **Signals beyond relevance** (from the Kensaku review, 2026-12-07): recency and a penalty
+  for deep paths. Each is off or small by default, shown in the match explanation, and kept only
+  if measured worth it. Often-opened files ("frecency") moved to Future additions (owner,
+  2026-12-17): the evaluation sets have no usage history to measure it on.
+  **Done 2026-12-17: measured, neither kept.** Offline on the four sets (top 50 re-scored as
+  fused + a x recency − b x folder depth; recency halves every 30-365 days before the newest
+  file). Recency, on the private sets (the public files all share one date): flat or worse at
+  every setting (best +0.0001, worst −0.008 nDCG@10, 167 questions). Depth: flat when tiny,
+  −0.022 [−0.035, −0.009] at b = 0.1. Only 6 of 333 questions ask for something recent, and the
+  query parser's date filters ("from last week", Phase 11) already serve that intent.
 
 **Tests:** Unit with `FakeReranker`. Integration with the real model on the fixture. E2E: a case where the
 reranker fixes the order (a query with negation or complex phrasing).
@@ -1866,6 +1871,12 @@ second. The plan, kept from the earlier roadmap:
 - Transcription is the heaviest step: low queue priority, GPU if available, and an off switch.
 - `audio` queries in the evaluation set, transcription time per minute of audio, and an ADR on the
   speech-recognition model. Fixtures: a self-made recording or a public-domain clip with its source.
+
+### Often-opened files ("frecency") (moved here from Phase 8, owner, 2026-12-17)
+Rank files the user opens often, and opened lately, a little higher. The evaluation sets have no
+usage history, so it can't be measured the way every other ranking change is; it needs its own
+check (for example a log of the owner's own searches and opens, kept local). The list of opened
+files would stay on the PC and be index data (`purge` deletes it).
 
 ### Query translation for cross-language search (moved here from Phase 8, owner, 2026-12-17)
 Translate the query with a small local translation model (Hebrew <-> English) and search in both

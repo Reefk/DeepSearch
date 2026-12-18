@@ -37,16 +37,12 @@ def start() -> ModuleType:
 # --- sitecustomize -------------------------------------------------------------------------------
 
 
-def test_a_double_click_on_deepsearch_exe_starts_the_app(start: ModuleType) -> None:
-    exe = r"C:\Users\me\Downloads\DeepSearch\DeepSearch.exe"
+def test_a_double_click_on_deepsearch_exe_starts_the_app(start: ModuleType, tmp_path: Path) -> None:
+    folder = tmp_path / "הורדות" / "DeepSearch"  # this system's paths: the hook runs on Windows
+    exe = str(folder / "DeepSearch.exe")
 
     assert start.is_double_click([exe], exe) is True
-    assert start.app_command(exe) == [
-        r"C:\Users\me\Downloads\DeepSearch\pythonw.exe",
-        "-m",
-        "deepsearch",
-        "app",
-    ]
+    assert start.app_command(exe) == [str(folder / "pythonw.exe"), "-m", "deepsearch", "app"]
 
 
 @pytest.mark.parametrize(

@@ -68,3 +68,9 @@ at once (the window is hidden and shown, so the taskbar notices). Details:
   makes any window, and `deepsearch desktop-icon` writes the same ID into the shortcuts
   (`System.AppUserModel.ID`, through the shortcut's `IPropertyStore`). The taskbar then shows
   the shortcut's name and icon, and pinning pins DeepSearch.
+
+## Amendment (2026-12-18, Phase 9): Smart App Control now blocks the venv's `pythonw.exe`
+The shortcut's `.venv\Scripts\pythonw.exe` (and uv's own `pythonw.exe`) are not signed, and on
+2026-12-18 Smart App Control blocked them on the owner's PC, though they ran on 2026-12-13: their
+reputation verdict changed. `deepsearch desktop-icon` still works on PCs without Smart App
+Control. The portable build (ADR-025) starts from Python's own signed `pythonw.exe` instead.

@@ -1856,6 +1856,11 @@ per-profile size and accuracy table is in the README and the vault, `v0.13.0`.
   re-run Phase 3's indexing profile on the release build. Two more ideas moved to Future additions
   (owner, 2026-12-14, from the external review).
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
+- [ ] **Move to Python 3.14** (owner, 2026-12-18, ADR-025): python.org's last signed Windows
+  build of 3.12 is 3.12.10, so the portable build misses 3.12's later security fixes. Check that
+  every compiled dependency has Windows 3.14 wheels and loads under Smart App Control, re-run all
+  tests and both eval baselines (each baseline change in its own commit), then build the zip on
+  the 3.14 embeddable Python.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
   - more file types: PowerPoint and Excel (MIT-licensed readers); old `.doc` files get a name-only

@@ -48,6 +48,8 @@ DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
 INSTALL_HINT = "ONNX Runtime is missing: install the dependencies again with `uv sync`."
 
 POOLING_FILE = "1_Pooling/config.json"
+SENTENCE_OUTPUT = "sentence_embedding"
+"""The output of an ONNX file that gives the finished vector (``ModelSpec.onnx_pooled``)."""
 TOKENIZER_FILES = (
     "config.json",
     "tokenizer.json",
@@ -109,11 +111,18 @@ class OnnxEmbedder:
         inputs = {node.name for node in session.get_inputs()}
         if not {"input_ids", "attention_mask"} <= inputs:
             raise ModelError(f"{spec.name}: the ONNX file takes {sorted(inputs)}, not token ids")
-        # The output with one vector per token: (texts, tokens, numbers).
-        per_token = [node for node in session.get_outputs() if len(node.shape) == 3]
-        if not per_token:
-            raise ModelError(f"{spec.name}: the ONNX file has no output with one vector per token")
-        made = per_token[0].shape[2]
+        if spec.onnx_pooled:  # the finished vector: (texts, numbers)
+            outputs = [node for node in session.get_outputs() if node.name == SENTENCE_OUTPUT]
+            if not outputs or len(outputs[0].shape) != 2:
+                raise ModelError(f"{spec.name}: the ONNX file has no {SENTENCE_OUTPUT} output")
+            made = outputs[0].shape[1]
+        else:  # one vector per token: (texts, tokens, numbers)
+            outputs = [node for node in session.get_outputs() if len(node.shape) == 3]
+            if not outputs:
+                raise ModelError(
+                    f"{spec.name}: the ONNX file has no output with one vector per token"
+                )
+            made = outputs[0].shape[2]
         if made != spec.dims:
             raise ModelError(
                 f"{spec.name} makes vectors of size {made}, but the registry says {spec.dims}"
@@ -124,7 +133,7 @@ class OnnxEmbedder:
         self._pooling: Pooling = pooling
         self._dims = dims
         self._batch_size = batch_size
-        self._output = str(per_token[0].name)
+        self._output = str(outputs[0].name)
         self._token_types = "token_type_ids" in inputs  # BERT-style models also want these
         self._pad = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
 
@@ -190,8 +199,10 @@ class OnnxEmbedder:
         feed = {"input_ids": ids, "attention_mask": mask}
         if self._token_types:
             feed["token_type_ids"] = np.zeros_like(ids)
-        per_token = np.asarray(self._session.run([self._output], feed)[0], dtype=np.float32)
-        return pool(per_token, mask, self._pooling)
+        out = np.asarray(self._session.run([self._output], feed)[0], dtype=np.float32)
+        if self._spec.onnx_pooled:
+            return out
+        return pool(out, mask, self._pooling)
 
 
 def load_token_counter(spec: ModelSpec, onnx_file: str) -> Callable[[str], int]:

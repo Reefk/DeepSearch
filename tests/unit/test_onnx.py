@@ -275,3 +275,38 @@ def test_idle_threads_sleep_instead_of_spinning(monkeypatch: pytest.MonkeyPatch)
         "0",
     ]
     assert [o.intra_op_num_threads for o in made] == [0, 6]
+
+
+# --- an ONNX file that gives the finished vector (ModelSpec.onnx_pooled, Phase 9) ----------------
+
+
+class FinishedVectorSession(StandInSession):
+    """A network whose ``sentence_embedding`` output is already pooled (and passed through a
+    layer after pooling): each text's vector is its token-id sum, then 1, 2, 3..."""
+
+    def run(self, output_names: list[str], input_feed: dict[str, Any]) -> list[Any]:
+        assert output_names == ["sentence_embedding"]
+        self.feeds.append(input_feed)
+        ids, mask = input_feed["input_ids"], input_feed["attention_mask"]
+        per_text = (ids * mask).sum(axis=1)[:, None]
+        return [(per_text + np.arange(1, self.width + 1)[None, :]).astype(np.float64)]
+
+
+POOLED = dataclasses.replace(SPEC, onnx_pooled=True)
+
+
+def test_a_finished_vector_is_used_as_it_is_not_pooled_again() -> None:
+    embedder = OnnxEmbedder(POOLED, FinishedVectorSession(), StandInTokenizer(), pooling="mean")
+
+    vector = embedder.embed_queries(["a"])[0]
+
+    tokens = START + (len("query:") + 10) + (len("a") + 10) + END
+    expected = tokens + np.arange(1, DIMS + 1, dtype=np.float32)
+    assert vector == pytest.approx(expected / np.linalg.norm(expected), rel=1e-5)
+
+
+def test_a_model_said_to_give_finished_vectors_needs_that_output() -> None:
+    network = StandInSession()
+    network.get_outputs = lambda: [SimpleNamespace(name="token_embeddings", shape=["b", "t", DIMS])]
+    with pytest.raises(ModelError, match="sentence_embedding"):
+        OnnxEmbedder(POOLED, network, StandInTokenizer(), pooling="mean")

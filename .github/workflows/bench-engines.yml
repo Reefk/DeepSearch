@@ -11,6 +11,9 @@ on:
       rounds:
         description: "Turns per variant (the table shows the median)"
         default: "3"
+      variants:
+        description: "Variants to run, separated by spaces (model:onnx-file); empty: the defaults"
+        default: ""
 
 permissions:
   contents: read
@@ -45,9 +48,11 @@ jobs:
         shell: bash
         env:
           ROUNDS: ${{ inputs.rounds }}
+          VARIANTS: ${{ inputs.variants }}
         run: |
           mkdir -p bench
-          uv run python scripts/bench_engines.py --rounds "$ROUNDS" | tee "bench/engines-${{ matrix.os }}.md"
+          # shellcheck disable=SC2086 # variants are split on spaces on purpose
+          uv run python scripts/bench_engines.py --rounds "$ROUNDS" ${VARIANTS:+--variants $VARIANTS} | tee "bench/engines-${{ matrix.os }}.md"
 
       - name: Show the table on the run page
         shell: bash

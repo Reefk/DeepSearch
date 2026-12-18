@@ -67,6 +67,9 @@ class ModelSpec:
     onnx_only: bool = False
     """Only its ready-made ONNX files are used (``models.backend: onnx``): its PyTorch version
     needs code from its repository that hasn't been reviewed, while an ONNX file is data only."""
+    onnx_pooled: bool = False
+    """Its ONNX file gives the finished vector (a ``sentence_embedding`` output: pooled, and any
+    layer after pooling already applied), not one vector per token."""
 
     def __post_init__(self) -> None:
         templates = (self.query_template, self.document_template, self.titled_document_template)
@@ -175,6 +178,70 @@ MODELS: dict[str, ModelSpec] = {
             matryoshka_dims=(256,),
             onnx_file="onnx/model_int8.onnx",
             onnx_only=True,
+        ),
+        # --- Phase 9 fast-indexing candidates (ROADMAP, owner 2026-12-14 and 2026-12-18). Round 0
+        # (2026-12-18): file lists, licenses and tokenizers checked; all four read Hebrew with no
+        # unknown pieces. No prefixes for any of them (their model cards). ---
+        # IBM, 97M, ModernBERT pruned to 12 layers; Hebrew among its 52 "enhanced" languages.
+        # Its int8 file (AVX2) was only 6% faster in round 1 and its vectors drifted (cosine
+        # 0.95-0.97 to the 32-bit ones), so the 32-bit file.
+        ModelSpec(
+            name="ibm-granite/granite-embedding-97m-multilingual-r2",
+            revision="d0638e6c9b1f30388df3fd3187951b547c422883",
+            dims=384,
+            max_tokens=32768,
+            query_template="{text}",
+            document_template="{text}",
+            titled_document_template="{title}\n\n{text}",
+            license="Apache-2.0",
+            commercial_use=True,
+            onnx_file="onnx/model.onnx",
+        ),
+        # Pruned mmBERT-small, 13 / 4 layers (25M / 8M parameters at work per token); Matryoshka
+        # 384 -> 256 / 128. "100+ languages", Hebrew not claimed. Its default ONNX file keeps the
+        # math 32-bit and stores only the word table as int8; the model card calls its fully int8
+        # files experimental.
+        ModelSpec(
+            name="hotchpotch/bekko-embedding-v1-a25m",
+            revision="44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c",
+            dims=384,
+            max_tokens=8192,
+            query_template="{text}",
+            document_template="{text}",
+            titled_document_template="{title}\n\n{text}",
+            license="MIT",
+            commercial_use=True,
+            matryoshka_dims=(256, 128),
+            onnx_file="onnx/model.onnx",
+        ),
+        ModelSpec(
+            name="hotchpotch/bekko-embedding-v1-a8m",
+            revision="c721113d59a1d91b447450324f51c4b3332c924a",
+            dims=384,
+            max_tokens=8192,
+            query_template="{text}",
+            document_template="{text}",
+            titled_document_template="{title}\n\n{text}",
+            license="MIT",
+            commercial_use=True,
+            matryoshka_dims=(256, 128),
+            onnx_file="onnx/model.onnx",
+        ),
+        # mmBERT-small (22 layers) taught to copy bge-m3's vectors: 1024 numbers, no Matryoshka,
+        # so twice arctic's stored size. Hebrew listed. 512-token input. Its ONNX file applies the
+        # layer after pooling itself and gives the finished vector.
+        ModelSpec(
+            name="Horizon-Labs/multilingual-embedding-small",
+            revision="4537dda17aa65ff07d6af46f83ceb327ff329dd4",
+            dims=1024,
+            max_tokens=512,
+            query_template="{text}",
+            document_template="{text}",
+            titled_document_template="{title}\n\n{text}",
+            license="Apache-2.0",
+            commercial_use=True,
+            onnx_file="onnx/model_quantized.onnx",
+            onnx_pooled=True,
         ),
     ]
 }

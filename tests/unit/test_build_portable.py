@@ -122,6 +122,9 @@ def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Pat
         assert (folder / f"{program}.config").read_text(encoding="utf-8") == build.dotnet_config()
     hook = (folder / "sitecustomize.py").read_text(encoding="utf-8")
     assert "def is_double_click" in hook
+    read_me = (folder / "Read me.txt").read_text(encoding="utf-8")
+    assert "double-click DeepSearch.exe" in read_me
+    assert "docs/INSTALL.md" in read_me
 
 
 def test_trim_drops_launchers_and_caches_but_keeps_package_folders_named_bin(

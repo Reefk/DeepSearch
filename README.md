@@ -192,8 +192,19 @@ flowchart TB
   ([ADR-019](docs/adr/ADR-019-local-service-security.md),
   [ADR-015](docs/adr/ADR-015-desktop-window.md)).
 
+## Install
+- **Windows, no tools needed** (from v0.9.0): download the zip from the
+  [latest release](https://github.com/Reefk/DeepSearch/releases/latest), extract it, and
+  double-click `DeepSearch.exe`. The search model downloads on the first start, with progress.
+  It runs with Smart App Control on: every program in it is signed by the Python Software
+  Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
+- **Developers:** `uv tool install git+https://github.com/Reefk/DeepSearch`, then `deepsearch app`.
+
+The [install guide](docs/INSTALL.md) has the details: the first start, where things are kept,
+updating and uninstalling.
+
 ## Quick start
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12. Commands run as `uv run python -m ...`,
+From the source. Requires [uv](https://docs.astral.sh/uv/) and Python 3.12. Commands run as `uv run python -m ...`,
 which also works on Windows with Smart App Control on (it blocks the unsigned launcher `.exe`s).
 `uv sync` also installs the dev tools and the optional PyTorch engine; a user's install has only
 the default ONNX engine (`pip install .`), and `[torch]` adds PyTorch

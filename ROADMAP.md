@@ -1539,11 +1539,19 @@ unsigned `.exe` is simply blocked.
   and PrismEmbed-Small (140M, Matryoshka).
 
 **Tasks**
-- [ ] **Portable Windows build** on GitHub Releases, moved forward from Phase 14 (owner, 2026-12-14, from the external review),
+- [x] **Portable Windows build** on GitHub Releases, moved forward from Phase 14 (owner, 2026-12-14, from the external review),
   with instructions for the Smart App Control warning; code signing (SignPath) stays a v1.0 item.
-- [ ] **Installation** (moved here from Phase 14, owner, 2026-12-14): `uv tool install` or `pipx`,
+  **Done 2026-12-18 (ADR-025):** `scripts/build_portable.py` on the PSF-signed embeddable Python,
+  `release.yml` attaches the zip to each release (127 MB, 357 MB unpacked); tested with Smart App
+  Control on. Guide: `docs/INSTALL.md`, and a `Read me.txt` in the zip.
+- [x] **Installation** (moved here from Phase 14, owner, 2026-12-14): `uv tool install` or `pipx`,
   and model download on first run with progress. Optional: bundle the model files for machines
   without internet.
+  **Done 2026-12-18:** the app downloads the model on its first start (progress, a plain-HTTP
+  retry after a stall, "Try again"); `uv tool install git+https://github.com/Reefk/DeepSearch`
+  checked (12 s, no PyTorch; with Smart App Control on, its unsigned launcher is blocked, so the
+  guide runs the tool's own `python -m deepsearch`). No model in the zip (owner, D3): an offline
+  zip only if a tester needs one.
 - [x] **Clean-install test** (owner, 2026-12-14, from the external review) on a fresh Windows VM/runner: download → first
   search works. Done 2026-12-18: `portable.yml`, nightly and by hand: the zip unpacked into a
   folder with a Hebrew name, no model cache, then index + English and Hebrew search with the

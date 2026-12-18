@@ -48,6 +48,8 @@ PTH_FILE = "python312._pth"
 APP_EXE = "DeepSearch.exe"
 PROGRAMS = ("python.exe", "pythonw.exe", APP_EXE)
 SITECUSTOMIZE = ROOT / "scripts" / "portable" / "sitecustomize.py"
+READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
+"""What to do first, for someone who opens the folder before reading anything else."""
 PLATFORM = "x86_64-pc-windows-msvc"
 
 
@@ -164,6 +166,7 @@ def assemble(folder: Path, embeddable: Path) -> None:
     for program in PROGRAMS:
         (folder / f"{program}.config").write_text(dotnet_config(), encoding="utf-8")
     shutil.copy2(SITECUSTOMIZE, folder / "sitecustomize.py")
+    shutil.copy2(READ_ME, folder / READ_ME.name)
 
 
 def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:

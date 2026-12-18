@@ -71,7 +71,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
+| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | 🚧 |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
@@ -1517,6 +1517,27 @@ cross-language route is the measured improvement.
 **Goal:** someone other than the owner installs DeepSearch on an ordinary Windows PC and finds files
 with it within minutes, and we know how it does for real people (owner, 2026-12-14, from the external review).
 
+**Owner's choices at the phase start (2026-12-18):** radar the same day: Smart App Control can now
+be switched off and on without reinstalling Windows, but still has no per-app exception, so an
+unsigned `.exe` is simply blocked.
+- **A portable zip** (ADR-025): the python.org embeddable Python (its `pythonw.exe` is signed by
+  the PSF), the same PyPI wheels as the dev environment and DeepSearch; no launcher `.exe` of our
+  own, so nothing of ours to sign. Checked first on the owner's PC with Smart App Control on.
+- **torch becomes an optional extra** (`[torch]`): the default engine is ONNX (ADR-005), and
+  torch, sentence-transformers, scipy, scikit-learn and sympy take ~700 MB. Needed only for
+  `models.backend: torch`, the reranker and the `model` Hebrew lemma mode.
+- **The model is downloaded on first run** in the app, with progress and a fallback when the
+  download stalls; not in the zip (an offline zip only if a tester needs one).
+- **No PyPI for now:** developers use `uv tool install git+https://github.com/Reefk/DeepSearch`.
+- **Moved from Phase 6:** the overlapped pipeline is not built (Phase 3 measured at most ~2%; it
+  is re-measured only if a fast model is chosen, since a faster model makes the other stages a
+  bigger share); the chunk cache's hit rate is measured first; rename detection by file ID moves
+  to Future additions; pause on battery is built (a setting, on by default).
+- **Usability test** on one synthetic demo folder (English + Hebrew) for every tester, ~10 tasks,
+  DeepSearch vs Windows Search; the testers' own files stay private.
+- Fast-indexing candidates added from the radar: Horizon-Labs multilingual-embedding-small (141M)
+  and PrismEmbed-Small (140M, Matryoshka).
+
 **Tasks**
 - [ ] **Portable Windows build** on GitHub Releases, moved forward from Phase 14 (owner, 2026-12-14, from the external review),
   with instructions for the Smart App Control warning; code signing (SignPath) stays a v1.0 item.
@@ -1554,13 +1575,7 @@ with it within minutes, and we know how it does for real people (owner, 2026-12-
   the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
   stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
   alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
-- [ ] **Rename detection by file ID** (from the Kensaku review, 2026-12-07): in the startup scan, a
-  path that vanished and a new one with the same volume and file ID (`st_dev`, `st_ino`: two new
-  columns in `files`), size and modification time count as a rename without reading the file.
-
-  The file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares,
-  moves between drives and "safe saves" (Word writes a new file and swaps it in). The content hash
-  stays the fallback.
+- Rename detection by file ID: moved to [Future additions](#future-additions) (owner, 2026-12-18).
 - [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
   review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,
   with a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
@@ -1571,8 +1586,8 @@ with it within minutes, and we know how it does for real people (owner, 2026-12-
   the laptop runs on battery.
 
 **Tests:** the clean-install test (CI, fresh Windows runner); unit and integration tests for any new
-install or model-download code. If rename detection by file ID is built: a rename found by file ID
-reads no file; a matching file ID with a different size or time falls back to the hash.
+install or model-download code; the build script and the battery check get unit tests, the
+first-run download screen an `e2e_ui` test.
 
 **Acceptance:** install-to-first-search under 10 minutes for a non-developer; the results of the
 usability test written up.
@@ -1923,6 +1938,16 @@ today's 28 questions.
   by edits; `rebuilt()` restored 0.78. Measure on real vectors first; if the drift is real, the
   merge rebuilds the graph once the passages replaced since the last rebuild pass a share of the
   index. A rebuild adds on one thread (~2 min per 20,000 passages), so it runs in the worker.
+
+### Rename detection by file ID (moved here from Phase 9, owner, 2026-12-18)
+From the Kensaku review (2026-12-07): in the startup scan, a path that vanished and a new one with
+the same volume and file ID (`st_dev`, `st_ino`: two new columns in `files`), size and
+modification time count as a rename without reading the file. Moved because a rename today costs
+only one read of the file for its hash, and its stored text and vectors are kept (ADR-016). The
+file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, network shares, moves
+between drives and "safe saves" (Word writes a new file and swaps it in). The content hash stays
+the fallback. Tests if built: a rename found by file ID reads no file; a matching file ID with a
+different size or time falls back to the hash.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

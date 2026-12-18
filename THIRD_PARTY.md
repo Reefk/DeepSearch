@@ -117,6 +117,11 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | htmx | 2.0.11 | 0BSD (Zero-Clause BSD: no conditions) | `src/deepsearch/ui/static/htmx.min.js` | Updates the search page in place without a JavaScript build (Phase 4). From the npm package `htmx.org@2.0.11`; the package's sha512 checked against the registry; file sha256 `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`. Vendored so the app works offline. |
 | Noto Sans Hebrew | Regular, unhinted TTF from notofonts.github.io (2026-12-13) | SIL Open Font License 1.1 (free to use, bundle and ship; the font may not be sold on its own) | `tests/fixtures/fonts/NotoSansHebrew-Regular.ttf`, licence text in `tests/fixtures/fonts/OFL.txt` | Draws the Hebrew in the generated PDF test files (Phase 5): reportlab's built-in fonts have no Hebrew. Test fixtures only, not part of the app. File sha256 `04272f5600d0ec816d31d0df73b23aa8d3501ea359ebe820da31c11ffcf00853`. |
 
+## Shipped in the portable Windows zip (not in the repo)
+| Name | Version | License | Why |
+|---|---|---|---|
+| CPython, Windows embeddable package (python.org) | 3.12.10 (amd64) | PSF-2.0 (its `LICENSE.txt` is in the zip) | The portable build's Python (Phase 9, ADR-025): every program and library in it is signed by the Python Software Foundation, so Smart App Control lets it run. `DeepSearch.exe` is an unchanged copy of its `pythonw.exe`. Downloaded by `scripts/build_portable.py`, file sha256 `4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3`. The runtime packages above (no PyTorch) go in with their own licence files (`*.dist-info`). |
+
 ## Models
 | Name | Source | License | Commercial use | Used for |
 |---|---|---|---|---|

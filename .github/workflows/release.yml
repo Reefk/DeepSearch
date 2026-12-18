@@ -1,0 +1,60 @@
+# The portable Windows zip (Phase 9, ADR-025): built when a release is published (/phase-done
+# runs `gh release create`), tested from a folder with a Hebrew name, and attached to the
+# release. A manual run builds and tests it and keeps the zip as a workflow artifact only.
+name: release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: portable Windows zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # to attach the zip to the release
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      # The script uses the standard library only: no project environment (no PyTorch download).
+      - name: Build the zip
+        run: uv run --no-project --python 3.12 python scripts/build_portable.py
+
+      - name: Unpack it into a folder with a Hebrew name, as a user would
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist\DeepSearch-*-windows-x64.zip | Select-Object -First 1
+          $target = Join-Path $env:RUNNER_TEMP "הורדות"
+          Expand-Archive -Path $zip.FullName -DestinationPath $target
+          "PORTABLE=$target\DeepSearch" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Hugging Face model cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Smoke test with the zip's own Python (no PyTorch, download, index, search)
+        run: uv run --no-project --python 3.12 python scripts/smoke_install.py --python "$env:PORTABLE\python.exe"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable-zip
+          path: dist/DeepSearch-*-windows-x64.zip
+          retention-days: 14
+
+      - name: Attach the zip to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" (Get-ChildItem dist\DeepSearch-*-windows-x64.zip).FullName --clobber

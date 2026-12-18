@@ -6,8 +6,11 @@ the desktop app with a double-click (and, when it already runs, opens its window
   console window, from the same environment as this command, so it finds the same DeepSearch.
 - Windows makes the ``.lnk`` files itself, through its Unicode API (``shelllink.py``), so any
   folder name works.
+- The portable build (ADR-025) makes them itself on its first start (:func:`first_start`): its
+  users never open a terminal.
 """
 
+import logging
 import struct
 import sys
 from dataclasses import dataclass
@@ -15,12 +18,22 @@ from pathlib import Path
 
 from deepsearch.desktop import icon
 
+log = logging.getLogger(__name__)
+
 ICON_NAME = "DeepSearch.ico"
 LINK_NAME = "DeepSearch.lnk"
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 """Windows picks the size it needs for the screen's scaling and the view (small to extra large)."""
 APP_ARGUMENTS = "-m deepsearch app"
 DESCRIPTION = "Search your files with DeepSearch"
+PORTABLE_EXE = "DeepSearch.exe"
+PORTABLE_PATH_FILE = "python3*._pth"
+"""Both beside the running Python only in the portable build (``scripts/build_portable.py``).
+The ``._pth`` file is needed too: Windows names ignore case, and a developer's environment has
+the ``deepsearch.exe`` launcher beside its Python."""
+MADE_FOR = "shortcuts-made-for.txt"
+"""In the per-user folder: the portable folder the shortcuts were made for."""
+FOLDERS = ("Desktop", "Programs")
 APP_ID = "DeepSearch.App"
 """The app's ID for Windows (AppUserModelID): the running app and its shortcuts share it, so the
 taskbar shows DeepSearch's name and icon instead of Python's."""
@@ -62,6 +75,40 @@ def launch(app_folder: Path, python: Path | None = None) -> Launch:
     windowless = current.with_name("pythonw.exe")
     program = windowless if windowless.is_file() else current
     return Launch(program, APP_ARGUMENTS, app_folder)
+
+
+def make_links(app_folder: Path, target: Launch, folders: tuple[str, ...] = FOLDERS) -> list[Path]:
+    """The icon file and a shortcut in each of ``folders``; ``ShortcutError`` or ``OSError``."""
+    icon_file = write_icon(app_folder)
+    return [create_link(special_folder(name) / LINK_NAME, target, icon_file) for name in folders]
+
+
+def is_portable(executable: Path | None = None) -> bool:
+    """Running from the portable build's folder."""
+    current = Path(sys.executable) if executable is None else executable
+    folder = current.parent
+    return (folder / PORTABLE_EXE).is_file() and any(folder.glob(PORTABLE_PATH_FILE))
+
+
+def first_start(app_folder: Path, executable: Path | None = None) -> list[Path]:
+    """The portable build's shortcuts, made on its first start, and again after its folder
+    moved (the old ones would point nowhere). Made once per folder: a shortcut the user
+    deleted stays deleted. Never fails the start: a problem is logged. Returns what it made."""
+    current = Path(sys.executable) if executable is None else executable
+    if sys.platform != "win32" or not is_portable(current):
+        return []
+    record = app_folder / MADE_FOR
+    folder = str(current.parent)
+    try:
+        if record.is_file() and record.read_text(encoding="utf-8").strip() == folder:
+            return []
+        made = make_links(app_folder, launch(app_folder, current))
+        record.write_text(folder + "\n", encoding="utf-8")
+    except (ShortcutError, OSError) as exc:
+        log.warning("Couldn't make the DeepSearch shortcuts: %s", exc)
+        return []
+    log.info("Made the DeepSearch shortcuts on the Desktop and in the Start menu")
+    return made
 
 
 def write_icon(app_folder: Path) -> Path:

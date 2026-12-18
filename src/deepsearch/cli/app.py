@@ -328,6 +328,9 @@ def desktop_app(
     if desktop.open_running():  # before the model loads: a second click opens the window at once
         _print(out, [Text("DeepSearch is already running: its window is opening.")])
         return
+    from deepsearch.desktop import shortcut
+
+    shortcut.first_start(paths.app_dir())  # the portable build's Desktop and Start menu icons
     # No index yet is fine: the window opens on Settings to add folders. No model yet is fine
     # too (a first run, ADR-025): the app downloads it, searching by words and names meanwhile.
     from deepsearch.api.model_setup import needs_download
@@ -378,16 +381,9 @@ def desktop_icon(
     if sys.platform != "win32":
         _fail(err, "Desktop icons are made on Windows only, like the desktop app.")
     app_folder = paths.app_dir()
-    target = shortcut.launch(app_folder)
-    folders = ["Desktop", "Programs"] if start_menu else ["Desktop"]
+    folders = shortcut.FOLDERS if start_menu else ("Desktop",)
     try:
-        icon_file = shortcut.write_icon(app_folder)
-        made = [
-            shortcut.create_link(
-                shortcut.special_folder(name) / shortcut.LINK_NAME, target, icon_file
-            )
-            for name in folders
-        ]
+        made = shortcut.make_links(app_folder, shortcut.launch(app_folder), folders)
     except (shortcut.ShortcutError, OSError) as exc:
         _fail(err, str(exc))
     lines = [Text(f"Made {link}") for link in made]

@@ -89,3 +89,20 @@ check can tell the cases apart.
   none and still works.
 - The dev desktop icon (ADR-022) points at the venv's `pythonw.exe`, which SAC now blocks: the owner
   uses the portable build, or starts the app with `uv run python -m deepsearch app`.
+
+## How it is built (2026-12-18, task 4)
+`scripts/build_portable.py` makes `DeepSearch-<version>-windows-x64.zip`; the `release` workflow
+builds it when a release is published, tests it from a folder with a Hebrew name
+(`scripts/smoke_install.py` with the zip's own Python) and attaches it to the release.
+- **One folder, `DeepSearch`.** `DeepSearch.exe` must sit beside `python312.dll`, so Python's files
+  are at the top, where the user sees `DeepSearch.exe` at once; the packages are in `lib`.
+  `python312._pth` lists `python312.zip`, `.`, `lib` and `import site`, which also keeps the user's
+  own site-packages and `PYTHONPATH` out.
+- The Python download is checked against its SHA-256; the packages are installed from `uv export`
+  of the lock file with `--require-hashes` and `--link-mode copy`.
+- Dropped: the packages' launcher `.exe`s (unsigned, unused), and `direct_url.json` (it would hold
+  a path on the build machine). The `.pyc` files are compiled by the zip's own Python, with the
+  build folder stripped from the paths they record.
+- **Shortcuts on the first start:** the portable app makes its Desktop and Start-menu icons itself
+  (`shortcut.first_start`), once per folder: a deleted icon stays deleted; after the folder moves
+  they are made again for the new place.

@@ -449,6 +449,8 @@ def indexed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(desktop, "open_running", lambda: False)  # never the user's real app
     # The model is there, whatever this machine's cache holds (a first run has tests below).
     monkeypatch.setattr(model_setup, "needs_download", lambda settings: False)
+    # Never the user's real Desktop and Start menu (the portable start's shortcuts).
+    monkeypatch.setattr(shortcut, "first_start", lambda app_folder: [])
     return tmp_path
 
 
@@ -641,6 +643,82 @@ def test_desktop_icon_puts_the_icon_on_the_desktop_and_in_the_start_menu(
     assert all(target.arguments == "-m deepsearch app" for _, target, _ in made)
     assert all(used == icon_file for _, _, used in made)
     assert "Double-click" in result.output
+
+
+@pytest.fixture
+def portable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, Path]]:
+    """A portable build's folder (``DeepSearch.exe`` beside ``pythonw.exe``) and fake shortcuts:
+    returns (link, program) for each one made."""
+    folder = tmp_path / "הורדות" / "DeepSearch"
+    folder.mkdir(parents=True)
+    for name in ("pythonw.exe", "python.exe", "DeepSearch.exe", "python312._pth"):
+        (folder / name).write_bytes(b"")
+    made: list[tuple[Path, Path]] = []
+    monkeypatch.setattr(shortcut, "special_folder", lambda name: tmp_path / name)
+    monkeypatch.setattr(shortcut, "ico_file", lambda: b"icon")
+
+    def fake_link(link: Path, target: shortcut.Launch, icon_file: Path) -> Path:
+        made.append((link, target.program))
+        return link
+
+    monkeypatch.setattr(shortcut, "create_link", fake_link)
+    monkeypatch.setattr(sys, "platform", "win32")  # the fake shortcuts work anywhere
+    return made
+
+
+def test_the_portable_build_makes_its_shortcuts_on_the_first_start(
+    tmp_path: Path, portable: list[tuple[Path, Path]]
+) -> None:
+    folder = tmp_path / "הורדות" / "DeepSearch"
+
+    made = shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
+
+    assert made == [
+        tmp_path / "Desktop" / "DeepSearch.lnk",
+        tmp_path / "Programs" / "DeepSearch.lnk",
+    ]
+    assert {program for _, program in portable} == {folder / "pythonw.exe"}
+
+
+def test_its_shortcuts_are_made_once_per_folder(
+    tmp_path: Path, portable: list[tuple[Path, Path]]
+) -> None:
+    folder = tmp_path / "הורדות" / "DeepSearch"
+    shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
+
+    again = shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")  # deleted: stays so
+    moved = tmp_path / "elsewhere"
+    folder.rename(moved)
+    after_move = shortcut.first_start(tmp_path / "home", moved / "pythonw.exe")
+
+    assert again == []
+    assert len(after_move) == 2
+    assert portable[-1][1] == moved / "pythonw.exe"
+
+
+def test_a_developer_install_makes_no_shortcuts_by_itself(
+    tmp_path: Path, portable: list[tuple[Path, Path]]
+) -> None:
+    (tmp_path / "Scripts").mkdir()
+    (tmp_path / "Scripts" / "pythonw.exe").write_bytes(b"")
+    # The launcher uv installs: on Windows, the same name as DeepSearch.exe (case is ignored).
+    (tmp_path / "Scripts" / "deepsearch.exe").write_bytes(b"")
+
+    assert shortcut.first_start(tmp_path / "home", tmp_path / "Scripts" / "pythonw.exe") == []
+    assert portable == []
+
+
+def test_a_shortcut_that_cannot_be_made_never_stops_the_start(
+    tmp_path: Path, portable: list[tuple[Path, Path]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(name: str) -> Path:
+        raise shortcut.ShortcutError("no Desktop folder")
+
+    monkeypatch.setattr(shortcut, "special_folder", refuse)
+    folder = tmp_path / "הורדות" / "DeepSearch"
+
+    assert shortcut.first_start(tmp_path / "home", folder / "pythonw.exe") == []
+    assert not (tmp_path / "home" / shortcut.MADE_FOR).exists()  # tried again next start
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="checks the message on other systems")

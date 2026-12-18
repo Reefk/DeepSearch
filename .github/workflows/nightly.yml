@@ -127,3 +127,12 @@ jobs:
 
       - name: Slow tests without a model
         run: uv run python -m pytest -m "slow and not model"
+
+  # A new user's install (Phase 9 task 5, ADR-025): the portable zip built and unpacked on a fresh
+  # Windows runner into a folder with a Hebrew name, with no model cache, so the model downloads in
+  # full, then indexing and searching in English and Hebrew. The times are in the run's summary.
+  # The default model, as a user gets it (this workflow's env is not passed to a called workflow).
+  clean-install:
+    uses: ./.github/workflows/portable.yml
+    with:
+      model-cache: false

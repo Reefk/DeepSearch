@@ -1,0 +1,76 @@
+# Build the portable Windows zip and install it the way a user would (Phase 9 tasks 4-5, ADR-025):
+# on a fresh Windows runner, unpacked into a folder with a Hebrew name, then the smoke test with
+# the zip's own Python (no PyTorch; model download, index, English + Hebrew search). Timed; the
+# times go to the run's summary. Called by release.yml (with the model cache) and nightly.yml
+# (without it: a clean install, the model downloaded in full), or by hand.
+name: portable
+
+on:
+  workflow_call:
+    inputs:
+      model-cache:
+        description: "Restore the Hugging Face cache (false: download the model as a new user does)"
+        type: boolean
+        default: true
+  workflow_dispatch: # by hand: a clean-install check without waiting for the night
+    inputs:
+      model-cache:
+        description: "Restore the Hugging Face cache (false: download the model as a new user does)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-install:
+    name: portable zip (${{ inputs.model-cache && 'model cached' || 'clean install' }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      # The script uses the standard library only: no project environment (no PyTorch download).
+      - name: Build the zip
+        run: uv run --no-project --python 3.12 python scripts/build_portable.py
+
+      - name: Unpack it into a folder with a Hebrew name, as a user would
+        run: |
+          $zip = Get-ChildItem dist\DeepSearch-*-windows-x64.zip | Select-Object -First 1
+          $target = Join-Path $env:RUNNER_TEMP "הורדות"
+          $took = Measure-Command { Expand-Archive -Path $zip.FullName -DestinationPath $target }
+          "PORTABLE=$target\DeepSearch" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ZIP_MB=$([math]::Round($zip.Length / 1MB))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "UNPACK_S=$([math]::Round($took.TotalSeconds, 1))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Hugging Face model cache
+        if: inputs.model-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Smoke test with the zip's own Python (no PyTorch, download, index, search)
+        run: |
+          uv run --no-project --python 3.12 python scripts/smoke_install.py --python "$env:PORTABLE\python.exe" | Tee-Object -FilePath smoke.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Times in the run's summary
+        if: always()
+        run: |
+          $kind = if ("${{ inputs.model-cache }}" -eq "true") { "model from the cache" } else { "clean install: model downloaded in full" }
+          $lines = @("### Portable zip ($kind)", "", "Zip: $env:ZIP_MB MB; unpacked in $env:UNPACK_S s.", "", '```')
+          if (Test-Path smoke.txt) { $lines += Get-Content smoke.txt -Encoding utf8 }
+          $lines += '```'
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable-zip
+          path: dist/DeepSearch-*-windows-x64.zip
+          retention-days: 14

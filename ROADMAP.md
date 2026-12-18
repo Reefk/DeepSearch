@@ -1544,8 +1544,10 @@ unsigned `.exe` is simply blocked.
 - [ ] **Installation** (moved here from Phase 14, owner, 2026-12-14): `uv tool install` or `pipx`,
   and model download on first run with progress. Optional: bundle the model files for machines
   without internet.
-- [ ] **Clean-install test** (owner, 2026-12-14, from the external review) on a fresh Windows VM/runner: download → first
-  search works.
+- [x] **Clean-install test** (owner, 2026-12-14, from the external review) on a fresh Windows VM/runner: download → first
+  search works. Done 2026-12-18: `portable.yml`, nightly and by hand: the zip unpacked into a
+  folder with a Hebrew name, no model cache, then index + English and Hebrew search with the
+  zip's own Python; first run 31 s (model download 15 s on the runner's network).
 - [ ] **Fast-indexing choice** (owner, 2026-12-14, from the external review): a smaller embedding model as an option, so a
   first index on an ordinary PC takes minutes. ADR-011 keeps it separate from the Economy profile
   (all profiles use the same model), so only this choice moves forward; Economy stays in Phase 13.

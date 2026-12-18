@@ -31,13 +31,14 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 
 | Kind of file | Works today | Coming |
 |---|---|---|
-| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English | a reranker (Phase 8) |
+| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English | searches that read dates and types ("PDFs from last week", Phase 11) |
 | 🖼️ Pictures | ✅ by name and folder, with an Images filter | by what they show (Phase 10); text in scans and screenshots (OCR, Phase 12) |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.7.0](CHANGELOG.md) is out: search says "No results found" when
-> nothing in your files answers, and a search with a code leans on exact words. See
+> 🚧 **Early development.** [v0.8.0](CHANGELOG.md) is out: a question in one language for a
+> file in the other finds it more often (0.692 → 0.757 nDCG@10), and a reranker was measured
+> and left off, because it was too slow on a laptop for what it added. See
 > [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
@@ -86,7 +87,8 @@ a local search by meaning, fast, and not only by the exact name.
   marked, and which searches found it (`meaning`, `words` or both).
 - **Searches in Hebrew** (v0.5.0). "בית" also finds "ובבית", with or without niqqud;
   Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
-  in the other.
+  in the other. When the best match is in the other language, exact words count less, since
+  they can't match (v0.8.0).
 - **Search page and desktop app.** Names appear as you type and the best matches follow. A
   preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
@@ -113,7 +115,8 @@ small made-up code project).
 | Search by meaning, by words and by file name, combined | ✅ done (v0.3.0) |
 | Desktop window, search page, settings, `doctor` and `purge` (app: Windows only) | ✅ done (v0.4.0) |
 | Hebrew: keyword search, backwards PDFs, right-to-left display | ✅ done (v0.5.0) |
-| Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); the weakest query type, next in Phase 8 |
+| Cross-language search (Hebrew ↔ English) | ✅ done (v0.5.0); better in v0.8.0, still the weakest query type |
+| A reranker (a second model re-reads the top results) | measured, left off (v0.8.0, [ADR-009](docs/adr/ADR-009-reranker.md)) |
 | Photos, code and other files by name and folder, with a type filter | ✅ done (v0.3.0, filter v0.4.0) |
 | Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | ✅ done (v0.6.0) |
 | "No results found" when nothing matches; codes lean on exact words | ✅ done (v0.7.0) |
@@ -376,6 +379,27 @@ with the paired bootstrap's 95% range ([ADR-024](docs/adr/ADR-024-no-answer-rule
   languages (28), at 2x the index size and 1.5x the search time. Arctic stays; the reranker
   (Phase 8) tries first ([ADR-005](docs/adr/ADR-005-embedding-model.md)).
 
+### v0.8.0: the reranker, measured first
+The same four question sets, nDCG@10 with the paired bootstrap's 95% range
+([ADR-009](docs/adr/ADR-009-reranker.md), [ADR-006](docs/adr/ADR-006-search-mode.md)).
+
+| Option | Time per search (p95, laptop CPU) | All 268 | Across languages (28) |
+|---|---|---|---|
+| v0.7.0 | ~0.15 s | 0.873 | 0.692 |
+| Small reranker (mMiniLM, top 5 files), blended | +0.65 s | 0.880 (+0.007 [+0.000, +0.015]) | +0.057 to +0.090 per set |
+| Large reranker (bge-reranker-v2-m3, top 10), blended | ~20 s | 0.889 (+0.017 [+0.007, +0.028]) | +0.090 to +0.112 per set |
+| **v0.8.0: keywords weigh less across languages** | **no extra time** | **0.879** (+0.006 [−0.001, +0.014]) | **0.757** (+0.065 [+0.015, +0.123]) |
+
+- **Only 5 files fit the 1-second budget.** Six rerankers were timed; even the smallest scores
+  ~8 files a second on a laptop CPU. Alone, every one lost points (codes above all); only a blend
+  with the fast score gained, and almost all of that gain was on questions across languages.
+- **The cheap fix for the same questions:** when a question's best match by meaning is in the
+  other script (Hebrew / English), its words can't match that file's, so keyword search weighs
+  0.15 instead of 0.3. It catches 20 of the 28 such questions and 14 others, which don't lose.
+- **Also measured and not kept:** bge-m3 on top of the new rule (a tie overall, +0.086 across
+  languages, 2x the index; arctic stays), a boost for recent files and a penalty for deep folders
+  (flat or worse).
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -389,18 +413,18 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"]
     end
     subgraph now["🚧 Next"]
-        P8["8 · Reranker<br>(measure first)"]
+        P9["9 · Install, speed<br>+ usability"]
     end
     subgraph next["⬜ Then"]
         direction TB
-        P9["9 · Install, speed<br>+ usability"]
+        P10["10 · Image search"]
     end
     subgraph later["⬜ Later"]
         direction TB
-        P10["10 · Image search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
+        P11["11 · Query<br>understanding"] --> P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
     end
     done --> now --> next --> later
 ```
@@ -415,7 +439,7 @@ flowchart LR
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
-| 8 | Reranker (measure first) | a second model re-orders the top results, only if it measurably helps | ⬜ |
+| 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |
 | 10 | Image search + unified results | a text query finds photos, in the same result list | ⬜ |
 | 11 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |

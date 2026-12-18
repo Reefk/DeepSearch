@@ -6,6 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+Phase 8: a reranker was measured first and left off (ADR-009). Six models were timed on a laptop
+CPU; only 5 files fit the 1-second budget, every model lost points on its own, and blended with
+the fast score the small one gained +0.007 nDCG@10 (bge-reranker-v2-m3 +0.017 at ~20 s a search),
+almost all on questions in one language for files in the other. A cheaper fix for those
+questions ships instead: they weigh keywords less, 0.692 -> 0.757 nDCG@10 on 28 such questions,
+at no extra time. bge-m3, a boost for recent files and a penalty for deep folders were measured
+on top and not kept.
+
 ### Added
 - **Recall@50 in `eval`**: how often the right file is among the top 50, the list a reranker
   would re-order (Phase 8). If the answer isn't there, no reranker can move it up. `eval` now keeps
@@ -27,6 +36,16 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Reranker measuring tools**: `scripts/bench_rerank.py` (speed of each candidate on this PC,
   by number of files and passage length) and `scripts/rerank_sweep.py` (quality on the four
   test sets at several blend weights, with bootstrap ranges against the fast order).
+
+### Measured, not changed
+- **bge-m3 again, on top of the cross-language rule** (ADR-005 amendment): a tie over all 268
+  test searches (0.886 vs 0.887), +0.086 on the 28 across languages. The rule closed part of
+  the gap (arctic 0.721 -> 0.786 there, with the no-answer rule off) and bge-m3 costs every user
+  2x the index, so arctic stays.
+- **A boost for recent files and a penalty for deep folders** (Phase 8 signals): flat or worse
+  at every setting (recency at best +0.0001; depth −0.022 at the larger setting). Only 6 of 333
+  test searches ask for something recent, and date filters (Phase 11) serve those. Often-opened
+  files and query translation moved to Future additions in ROADMAP.
 
 ## [0.7.0] - 2026-12-17
 
@@ -578,7 +597,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0

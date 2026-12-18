@@ -1501,11 +1501,15 @@ the reranker tasks are skipped, but the cross-language and signal tasks below st
   −0.022 [−0.035, −0.009] at b = 0.1. Only 6 of 333 questions ask for something recent, and the
   query parser's date filters ("from last week", Phase 11) already serve that intent.
 
-**Tests:** Unit with `FakeReranker`. Integration with the real model on the fixture. E2E: a case where the
-reranker fixes the order (a query with negation or complex phrasing).
+**Tests:** Unit with `FakeReranker`. ~~Integration with the real model on the fixture. E2E: a case where the
+reranker fixes the order (a query with negation or complex phrasing).~~ **Skipped** (owner,
+2026-12-18, no-go, ADR-009): the reranker is off and not in the app; the real models ran on all
+268 scored questions in the measurements, and a CI test would add a ~120 MB download for an
+unused feature. The cross-language route has unit tests, and the eval runs it on the four sets.
 
 **Definition of Done:** a measured improvement, or a reasoned decision to leave it off by default,
-`v0.8.0`.
+`v0.8.0`. **Met 2026-12-18:** the reranker is left off by a measured decision (ADR-009); the
+cross-language route is the measured improvement.
 
 ---
 

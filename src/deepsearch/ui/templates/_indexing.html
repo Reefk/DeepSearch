@@ -13,6 +13,10 @@
       <div class="current">Meanwhile, search finds files by their words and names.</div>
     {%- elif progress.state == "model_failed" -%}
       {{ progress.message }}
+    {%- elif progress.state == "running" and progress.paused -%}
+      Indexing is paused: this computer runs on battery. It goes on when it's plugged in
+      {%- if progress.checked %} ({{ "{:,}".format(progress.checked) }} files checked so far){% endif %}.
+      <div class="current">Search keeps working. To index on battery too, turn off "Pause indexing on battery" below.</div>
     {%- elif progress.state == "running" -%}
       <span class="spinner" aria-hidden="true"></span>
       Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.read) }} read, {{ "{:,}".format(progress.embedded) }} embedded

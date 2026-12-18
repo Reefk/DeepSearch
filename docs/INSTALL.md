@@ -31,6 +31,8 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
 - The search model downloads once, with a progress bar (about 0.6 GB; a minute or a few,
   depending on your connection). Meanwhile you can already search by file names and words.
   Then DeepSearch reads your folder in the background; you can keep searching while it does.
+  On a laptop, this pauses while it runs on battery and goes on when plugged in (a switch in
+  Settings → Index).
 - An icon is added to the Desktop and to the Start menu. DeepSearch waits in the tray (by the
   clock): press **Ctrl+Shift+Space** anywhere to open the search window.
 

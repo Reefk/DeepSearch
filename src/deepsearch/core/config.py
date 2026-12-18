@@ -143,6 +143,10 @@ class IndexSettings(_Section):
     worker_idle_minutes: float = Field(default=2, ge=0)
     """After a run, the indexing worker waits this long for the next one with its model loaded
     (a file saved again soon after needs no new model load); 0: it ends at once."""
+    pause_on_battery: bool = True
+    """The app's background indexing pauses while the computer runs on battery (embedding keeps
+    the processor busy and drains a laptop) and goes on when it is plugged in. Indexing started
+    by hand (``deepsearch index``) never pauses."""
 
 
 class ChunkingSettings(_Section):

@@ -353,6 +353,7 @@ def _settings_routes(
             progress=library.progress(),
             can_pick=window is not None,
             taskbar=window.taskbar if window is not None else None,
+            pause_on_battery=library.pause_on_battery,
             confirm_delete=confirm_delete,
             config_file=str(library.config_file),
             oob=True,
@@ -387,6 +388,12 @@ def _settings_routes(
     async def include_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         path = await _form_value(request, "path")
         return act(lambda: library.include_folder(path))
+
+    @router.post("/ui/settings/battery")
+    async def battery(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """Pause indexing on battery, on or off; saved in config.yaml."""
+        on = await _form_value(request, "on") == "true"
+        return act(lambda: library.set_pause_on_battery(on))
 
     @router.post("/ui/settings/taskbar")
     async def taskbar(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

@@ -492,3 +492,115 @@ def test_a_waiting_worker_ends_when_the_model_setting_changed(settings: Settings
     follower.thread.send(CHECK)
 
     assert follower.thread.wait(10)  # the app starts a worker with the new model
+
+
+# --- pausing on battery (Phase 9) ----------------------------------------------------------------
+
+
+class Battery:
+    """A laptop's power: on battery for the next ``unplugged`` questions, then plugged in."""
+
+    def __init__(self, unplugged: int) -> None:
+        self.unplugged = unplugged
+        self.asked = 0
+
+    def on_battery(self) -> bool:
+        self.asked += 1
+        if self.unplugged > 0:
+            self.unplugged -= 1
+            return True
+        return False
+
+
+def types(pipe: Pipe) -> list[object]:
+    return [message["type"] for message in pipe.messages if message["type"] != "progress"]
+
+
+def test_on_battery_a_run_waits_for_the_charger_then_indexes(settings: Settings) -> None:
+    battery, slept, pipe = Battery(unplugged=3), [], Pipe()
+
+    code = work(
+        lambda: settings,
+        fake_model,
+        Control(),
+        pipe.write,
+        sleep=slept.append,
+        on_battery=battery.on_battery,
+    )
+
+    assert code == 0
+    assert types(pipe) == ["paused", "resumed", "done"]
+    assert pipe.end["embedded"] == 2
+    assert sum(slept) == pytest.approx(2 * worker.POWER_WAIT)  # asked again every 5 s
+
+
+def test_a_run_that_goes_on_battery_stops_and_keeps_what_it_did(settings: Settings) -> None:
+    """Plugged in at the start, unplugged after both files were read: the run stops before
+    embedding, the reading is kept, and once plugged in the run only embeds."""
+    pipe = Pipe()
+    answers = iter([False, False, True, True])  # start, first file, then unplugged twice
+
+    def on_battery() -> bool:
+        return next(answers, False)
+
+    work(
+        lambda: settings,
+        fake_model,
+        Control(),
+        pipe.write,
+        sleep=lambda _: None,
+        on_battery=on_battery,
+    )
+
+    assert types(pipe) == ["paused", "resumed", "done"]
+    assert pipe.end["read"] == 0  # read before the pause, and kept
+    assert pipe.end["embedded"] == 2
+
+
+def test_the_setting_off_never_pauses(settings: Settings) -> None:
+    off = settings.model_copy(
+        update={"index": settings.index.model_copy(update={"pause_on_battery": False})}
+    )
+    pipe = Pipe()
+
+    work(lambda: off, fake_model, Control(), pipe.write, on_battery=lambda: True)
+
+    assert types(pipe) == ["done"]
+
+
+def test_turning_the_setting_off_while_paused_goes_on(settings: Settings) -> None:
+    current = [settings]
+
+    def sleep(seconds: float) -> None:  # the user turns it off on the Settings page
+        index = settings.index.model_copy(update={"pause_on_battery": False})
+        current[0] = settings.model_copy(update={"index": index})
+
+    pipe = Pipe()
+
+    work(
+        lambda: current[0], fake_model, Control(), pipe.write, sleep=sleep, on_battery=lambda: True
+    )
+
+    assert types(pipe) == ["paused", "resumed", "done"]
+
+
+def test_a_stop_while_paused_ends_the_run(settings: Settings) -> None:
+    control, pipe = Control(), Pipe()
+
+    def sleep(seconds: float) -> None:
+        control.heard(STOP)
+
+    code = work(
+        lambda: settings, fake_model, control, pipe.write, sleep=sleep, on_battery=lambda: True
+    )
+
+    assert code == 0
+    assert types(pipe) == ["paused", "stopped"]
+
+
+def test_without_a_power_check_runs_never_pause(settings: Settings) -> None:
+    pipe = Pipe()
+
+    work(lambda: settings, fake_model, Control(), pipe.write)  # on_battery=None: tests, CLI
+
+    assert types(pipe) == ["done"]

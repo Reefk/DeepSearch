@@ -20,6 +20,7 @@ from deepsearch.api.reachable import Reachability
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
+from deepsearch.ingest.worker import WorkerThread
 from deepsearch.models.fake import FakeEmbedder
 
 PORT = 47616
@@ -454,3 +455,55 @@ def test_an_unplugged_drive_keeps_its_files_greyed_out_until_it_is_back(world: W
     opened = world.client.post(f"/api/files/{soup['file_id']}/open", headers={TOKEN_HEADER: TOKEN})
     assert opened.status_code == 204
     assert "Can't be reached right now" not in text(world.client.get("/ui/settings").text)
+
+
+# --- pausing on battery (Phase 9) ----------------------------------------------------------------
+
+
+def test_the_battery_switch_saves_and_turns_back_on(world: World) -> None:
+    panel = world.client.get("/ui/settings").text
+    assert "Pause indexing on battery" in panel
+    assert "checked" in panel.split("Pause indexing on battery")[0].rsplit("<label", 1)[1]
+
+    off = text(world.client.post("/ui/settings/battery", data={"on": "false"}).text)
+
+    assert "goes on on battery too" in off
+    assert saved(world)["pause_on_battery"] is False
+    assert world.service.settings.index.pause_on_battery is False
+    assert '{"on": "true"}' in off  # the switch now turns it back on
+
+    world.client.post("/ui/settings/battery", data={"on": "true"})
+
+    assert saved(world)["pause_on_battery"] is True
+
+
+def test_on_battery_the_page_says_indexing_is_paused(tmp_path: Path, docs: Path) -> None:
+    """The real worker code on a thread, on a laptop that stays on battery."""
+    world = make_world(tmp_path, docs)
+    service = world.service
+    indexer = Indexer(
+        settings=lambda: service.settings,
+        start_worker=lambda: WorkerThread(
+            lambda: service.settings, lambda: FakeEmbedder(64), on_battery=lambda: True
+        ),
+    )
+    world.library = Library(service, indexer, world.config_file)
+    world.client = TestClient(
+        create_app(service, token=TOKEN, port=PORT, library=world.library), base_url=BASE
+    )
+    world.client.cookies.set(TOKEN_COOKIE, TOKEN)
+    with world.client:
+        world.client.post("/ui/settings/folders", data={"path": str(docs)})
+        deadline = time.monotonic() + WAIT_SECONDS
+        while not indexer.progress().paused:
+            assert time.monotonic() < deadline, "indexing didn't pause"
+            time.sleep(0.05)
+
+        section = text(world.client.get("/ui/settings/indexing").text)
+        footer = text(world.client.get("/ui/progress").text)
+
+        assert "Indexing is paused: this computer runs on battery" in section
+        assert 'hx-trigger="every 1s"' in section  # asks again: it goes on when plugged in
+        assert "Indexing paused: on battery" in footer
+        assert world.client.get("/api/status").json()["indexing"]["paused"] is True
+        shut_down(world)

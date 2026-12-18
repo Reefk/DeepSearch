@@ -87,6 +87,8 @@ class Progress:
     """State ``model``: bytes to download in all (0: not known yet, or loading)."""
     model_loading: bool = False
     """State ``model``: downloaded, now loading."""
+    paused: bool = False
+    """State ``running``: waiting for the charger (``index.pause_on_battery``)."""
 
     @property
     def active(self) -> bool:
@@ -284,6 +286,9 @@ class Indexer:
             kind = message.get("type")
             if kind == "progress":
                 self._on_progress(message)
+            elif kind in ("paused", "resumed"):
+                with self._lock:
+                    self._progress = replace(self._progress, paused=kind == "paused", current="")
             elif kind in ("done", "stopped", "failed"):
                 end = message
                 break

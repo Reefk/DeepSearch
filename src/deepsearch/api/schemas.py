@@ -111,6 +111,9 @@ class Indexing(_Model):
     """State ``model``: bytes of the model downloaded so far."""
     model_total: int = 0
     """State ``model``: bytes to download in all (0: not known yet, or loading)."""
+    paused: bool = False
+    """State ``running``: paused while the computer runs on battery (``index.pause_on_battery``);
+    it goes on when plugged in."""
 
 
 class Rebuild(_Model):

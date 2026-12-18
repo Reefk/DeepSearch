@@ -11,6 +11,8 @@
     {%- else %}Preparing the search model{% endif %}
   {%- elif progress.state == "model_failed" -%}
     Model download failed: open Settings
+  {%- elif progress.state == "running" and progress.paused -%}
+    Indexing paused: on battery
   {%- elif progress.state == "running" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing · {{ "{:,}".format(progress.checked) }} files checked
   {%- elif progress.state == "background" -%}

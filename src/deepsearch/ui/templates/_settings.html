@@ -81,6 +81,13 @@
   <section class="group">
     <h3>Index</h3>
     {% include "_indexing.html" %}
+    <label class="switch-row">
+      <input type="checkbox" {% if pause_on_battery %}checked{% endif %} hx-post="/ui/settings/battery" hx-trigger="change"
+             hx-vals='{{ {"on": "false" if pause_on_battery else "true"} | tojson }}'>
+      <span>Pause indexing on battery</span>
+    </label>
+    <p class="hint">Indexing keeps the processor busy and drains a laptop's battery. On: it waits until
+      the computer is plugged in. Search works either way.</p>
     <div class="row delete-row">
       {% if confirm_delete %}
       <span class="confirm" dir="auto">Delete the whole index? Your files stay where they are; only DeepSearch's copy is removed.</span>

@@ -463,6 +463,25 @@ def test_progress_comes_through_the_pipe(settings: Settings, made: list[Indexer]
     assert (done.state, done.message, done.embedded) == ("done", "Up to date.", 3)
 
 
+def test_a_pause_on_battery_shows_until_the_worker_goes_on(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+
+    workers[0].said.put({"type": "paused"})
+    wait_until(lambda: indexer.progress().paused, "the pause")
+    assert indexer.progress().state == "running"  # the page keeps asking
+
+    workers[0].said.put({"type": "resumed"})
+    wait_until(lambda: not indexer.progress().paused, "the run to go on")
+    workers[0].said.put({"type": "done", "summary": "Up to date.", "checked": 1, "read": 1,
+                         "embedded": 1, "failed": 0})  # fmt: skip
+    workers[0].said.put(None)
+    assert wait_for_end(indexer).state == "done"
+
+
 def test_a_worker_that_ends_without_a_word_is_a_plain_failure(
     settings: Settings, made: list[Indexer]
 ) -> None:

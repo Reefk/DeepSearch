@@ -21,7 +21,7 @@ from deepsearch.api.model_setup import ModelSetup
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.api.watcher import Change, Watcher
 from deepsearch.core.config import ConfigError
-from deepsearch.core.settings_file import save_folders
+from deepsearch.core.settings_file import save_folders, save_pause_on_battery
 from deepsearch.ingest.scanner import is_within
 from deepsearch.store import jobs
 from deepsearch.store.db import StoreError, connect
@@ -93,6 +93,23 @@ class Library:
     @property
     def excluded(self) -> list[Path]:
         return list(self._service.settings.index.exclude_folders)
+
+    @property
+    def pause_on_battery(self) -> bool:
+        return self._service.settings.index.pause_on_battery
+
+    def set_pause_on_battery(self, on: bool) -> str:
+        """Saved in config.yaml, where the indexing worker reads it within seconds, even while
+        it is paused."""
+        try:
+            save_pause_on_battery(self.config_file, on)
+        except (ConfigError, OSError) as exc:
+            raise FolderError(f"Couldn't save the settings to {self.config_file}: {exc}") from exc
+        current = self._service.settings.index
+        self._service.update_index_settings(current.model_copy(update={"pause_on_battery": on}))
+        if on:
+            return "Indexing now pauses while this computer runs on battery."
+        return "Indexing now goes on on battery too."
 
     @property
     def always_skipped(self) -> list[str]:

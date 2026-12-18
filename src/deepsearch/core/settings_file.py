@@ -1,6 +1,6 @@
-"""Saving what the app's Settings panel changes (``index.roots``, ``index.exclude_folders`` and
-``desktop.taskbar``) into ``config.yaml`` (owner, 2026-12-13: one file the app, the CLI and the
-user share).
+"""Saving what the app's Settings panel changes (``index.roots``, ``index.exclude_folders``,
+``index.pause_on_battery`` and ``desktop.taskbar``) into ``config.yaml`` (owner, 2026-12-13:
+one file the app, the CLI and the user share).
 
 Only those keys change; every other setting in the file is kept. The file is read and
 written as YAML data, so comments in it are lost: the previous version is kept next to it as
@@ -19,8 +19,9 @@ from deepsearch.core.config import ConfigError
 BACKUP_SUFFIX = ".bak"
 HEADER = (
     "# DeepSearch settings. The app's Settings page rewrites index.roots,\n"
-    "# index.exclude_folders and desktop.taskbar here (comments are not kept); the previous\n"
-    "# version is in config.yaml.bak. See config.yaml.example for every setting.\n"
+    "# index.exclude_folders, index.pause_on_battery and desktop.taskbar here (comments are\n"
+    "# not kept); the previous version is in config.yaml.bak. See config.yaml.example for\n"
+    "# every setting.\n"
 )
 
 
@@ -33,6 +34,13 @@ def save_folders(config_file: Path, roots: Sequence[Path], exclude_folders: Sequ
         index["exclude_folders"] = [str(folder) for folder in exclude_folders]
     else:
         index.pop("exclude_folders", None)
+    _write(config_file, data)
+
+
+def save_pause_on_battery(config_file: Path, on: bool) -> None:
+    """Write ``index.pause_on_battery`` into ``config_file`` (created if missing)."""
+    data = _read(config_file)
+    _section(data, "index", config_file)["pause_on_battery"] = on
     _write(config_file, data)
 
 

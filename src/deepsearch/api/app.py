@@ -201,6 +201,7 @@ def indexing_status(library: Library) -> schemas.Indexing:
         message=progress.message,
         model_done=progress.model_done,
         model_total=progress.model_total,
+        paused=progress.paused,
     )
 
 

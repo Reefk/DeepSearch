@@ -1592,8 +1592,13 @@ unsigned `.exe` is simply blocked.
   transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
   shows those stages are a meaningful share of the time. No parallel embedding sessions on the
   CPU: ONNX Runtime already uses every core.
-- [ ] **Pause on battery** (optional, from Phase 6's initial indexing): the worker waits while
+- [x] **Pause on battery** (optional, from Phase 6's initial indexing): the worker waits while
   the laptop runs on battery.
+  **Done 2026-12-18:** `index.pause_on_battery` (on by default, a switch in Settings → Index).
+  `core/power.py` asks the system (Windows' `GetSystemPowerStatus`, Linux's `/sys/class/power_supply`;
+  unknown counts as plugged in), at most every 5 s. On battery the run stops after the current
+  file (the work so far is saved), the page says "paused", and the run starts over when plugged
+  in. `deepsearch index`, started by hand, never pauses. No new dependency.
 
 **Tests:** the clean-install test (CI, fresh Windows runner); unit and integration tests for any new
 install or model-download code; the build script and the battery check get unit tests, the

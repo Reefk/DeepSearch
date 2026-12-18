@@ -14,6 +14,9 @@ no code page can garble a file name), each with a ``type``:
 
 - ``progress``: ``checked``, ``read``, ``embedded``, ``failed`` so far, and ``current``, the name
   of the file just done (shown only to the user, never logged);
+- ``paused``: the computer runs on battery and ``index.pause_on_battery`` is on (Phase 9); the
+  run stopped after the current file (the work so far is saved) and waits for the charger;
+  ``resumed``: plugged in again, the run starts over (files already done are skipped);
 - at the end, one of ``done`` (with ``summary``), ``stopped``, or ``failed`` (with ``message``).
 
 The app writes commands to the worker's standard input, one per line: ``check`` or ``jobs`` (run,
@@ -68,6 +71,8 @@ LONGEST_RETRY_WAIT = 6 * 60.0
 longest wait between tries is 5 minutes); later ones wait for the next run."""
 WAIT_STEP = 0.5
 """While waiting for a retry, a stop request is checked this often (seconds)."""
+POWER_WAIT = 5.0
+"""While paused on battery, whether to go on is checked this often (seconds)."""
 STOPPED_MESSAGE = "Stopped. The files done so far are saved."
 
 Message = dict[str, Any]
@@ -178,21 +183,28 @@ def work(
     clock: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
     first: str | None = CHECK,
+    on_battery: Callable[[], bool] | None = None,
 ) -> int:
     """Index until nothing is left to do; returns the exit code (0: done or stopped).
 
     ``first``: the run to do (:data:`CHECK` or :data:`JOBS`), then the worker ends. ``None``: the
     app's worker, which waits for its commands, and after each run waits up to
-    ``index.worker_idle_minutes`` for the next one."""
+    ``index.worker_idle_minutes`` for the next one. ``on_battery``: whether the computer runs on
+    battery (:class:`deepsearch.core.power.PowerCheck`); runs pause then, if
+    ``index.pause_on_battery`` is on. ``None``: they never pause."""
     reporter = Reporter(write, control)
     db_path = settings().storage.db_path
 
     def should_stop() -> bool:  # a run checks the stop file itself; a wait between runs can't
         return control.stop.is_set() or run_lock.stop_requested(db_path)
 
+    def paused() -> bool:  # the battery first: cheap, and settings() reads the file again
+        return on_battery is not None and on_battery() and settings().index.pause_on_battery
+
+    runner = _Runner(settings, reporter, should_stop, paused, clock, sleep)
     try:
         with run_lock.worker_lock(db_path):
-            return _work(settings, embedder, control, reporter, should_stop, clock, sleep, first)
+            return _work(settings, embedder, control, runner, first)
     except run_lock.RunLockedError:
         reporter.send({"type": "failed", "message": "Another indexing worker is running."})
         return 1
@@ -202,10 +214,7 @@ def _work(
     settings: Callable[[], Settings],
     embedder: Callable[[], Embedder],
     control: Control,
-    reporter: Reporter,
-    should_stop: Callable[[], bool],
-    clock: Callable[[], float],
-    sleep: Callable[[float], None],
+    runner: "_Runner",
     first: str | None,
 ) -> int:
     started = settings()
@@ -213,54 +222,95 @@ def _work(
     try:
         model = embedder()
     except (ModelError, OSError) as exc:
-        reporter.send({"type": "failed", "message": f"Indexing couldn't start: {exc}"})
+        runner.reporter.send({"type": "failed", "message": f"Indexing couldn't start: {exc}"})
         return 1
-    command = first if first is not None else control.next_run(None, should_stop)
+    command = first if first is not None else control.next_run(None, runner.should_stop)
     while command is not None:
         if settings().models != started.models:  # a new worker loads the new model
             return 0
-        code = _batch(settings, model, reporter, should_stop, clock, sleep, command == JOBS)
+        code = runner.batch(model, command == JOBS)
         if code is not None:
             return code
         if first is not None or control.detached.is_set():
             return 0
-        command = control.next_run(settings().index.worker_idle_minutes * 60, should_stop)
-    if should_stop():
-        reporter.send({"type": "stopped"})
+        command = control.next_run(settings().index.worker_idle_minutes * 60, runner.should_stop)
+    if runner.should_stop():
+        runner.reporter.send({"type": "stopped"})
     return 0
 
 
-def _batch(
-    settings: Callable[[], Settings],
-    model: Embedder,
-    reporter: Reporter,
-    should_stop: Callable[[], bool],
-    clock: Callable[[], float],
-    sleep: Callable[[float], None],
-    only_queued: bool,
-) -> int | None:
-    """One run asked for, with its retries: ``None`` once ``done`` is sent, else the exit code."""
-    while True:
-        outcome = _run_once(settings(), model, reporter, should_stop, only_queued)
-        if isinstance(outcome, int):
-            return outcome
-        report, retry_at = outcome
-        wait = None if retry_at is None else retry_at - clock()
-        if wait is None or wait > LONGEST_RETRY_WAIT:
-            reporter.send(
-                {
-                    "type": "done",
-                    "summary": summary(report),
-                    "checked": report.found,
-                    "read": report.read,
-                    "embedded": report.embedded,
-                    "failed": report.failed,
-                }
+class _Paused:
+    """A run that stopped because the computer went on battery: not the end of it."""
+
+
+PAUSED = _Paused()
+
+
+class _Runner:
+    """One run asked for, with its retries and its pauses on battery."""
+
+    def __init__(
+        self,
+        settings: Callable[[], Settings],
+        reporter: Reporter,
+        should_stop: Callable[[], bool],
+        paused: Callable[[], bool],
+        clock: Callable[[], float],
+        sleep: Callable[[float], None],
+    ) -> None:
+        self.settings = settings
+        self.reporter = reporter
+        self.should_stop = should_stop
+        self.paused = paused
+        self.clock = clock
+        self.sleep = sleep
+
+    def batch(self, model: Embedder, only_queued: bool) -> int | None:
+        """``None`` once ``done`` is sent, else the exit code."""
+        while True:
+            if self.paused() and not self._wait_for_power():
+                self.reporter.send({"type": "stopped"})
+                return 0
+            outcome = _run_once(
+                self.settings(),
+                model,
+                self.reporter,
+                self.should_stop,
+                only_queued,
+                lambda: self.should_stop() or self.paused(),
             )
-            return None
-        if not _wait(max(wait, 0.0), should_stop, sleep):
-            reporter.send({"type": "stopped"})
-            return 0
+            if isinstance(outcome, _Paused):
+                continue  # waits for the charger above, then starts over
+            if isinstance(outcome, int):
+                return outcome
+            report, retry_at = outcome
+            wait = None if retry_at is None else retry_at - self.clock()
+            if wait is None or wait > LONGEST_RETRY_WAIT:
+                self.reporter.send(
+                    {
+                        "type": "done",
+                        "summary": summary(report),
+                        "checked": report.found,
+                        "read": report.read,
+                        "embedded": report.embedded,
+                        "failed": report.failed,
+                    }
+                )
+                return None
+            if not _wait(max(wait, 0.0), self.should_stop, self.sleep):
+                self.reporter.send({"type": "stopped"})
+                return 0
+
+    def _wait_for_power(self) -> bool:
+        """Wait until plugged in (or the setting is turned off). ``False`` if asked to stop."""
+        log.info("Indexing paused: the computer runs on battery")
+        self.reporter.send({"type": "paused"})
+        while self.paused():
+            if not _wait(POWER_WAIT, self.should_stop, self.sleep):
+                return False
+        log.info("Indexing goes on")
+        self.reporter.send({"type": "resumed"})
+        return True
 
 
 def _make_database(settings: Settings) -> None:
@@ -276,9 +326,10 @@ def _run_once(
     reporter: Reporter,
     should_stop: Callable[[], bool],
     only_queued: bool = False,
-) -> int | tuple[IndexReport, float | None]:
-    """One indexing run: its report and when a locked file is due again, or the exit code once
-    the end was sent."""
+    stop_or_pause: Callable[[], bool] | None = None,
+) -> int | _Paused | tuple[IndexReport, float | None]:
+    """One indexing run: its report and when a locked file is due again, :data:`PAUSED` if it
+    stopped for the battery, or the exit code once the end was sent."""
     roots = [Path(root).expanduser().resolve() for root in settings.index.roots]
     try:
         conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
@@ -293,12 +344,14 @@ def _run_once(
             settings=settings,
             on_file=lambda found, report: reporter.progress(report, found.path.name),
             on_embedded=lambda path, report: reporter.progress(report, path.name),
-            should_stop=should_stop,
+            should_stop=stop_or_pause or should_stop,
             prune_outside_roots=True,
             only_queued=only_queued,
         )
         return report, jobs.next_retry_at(conn)
     except IndexingStopped:
+        if stop_or_pause is not None and not should_stop():
+            return PAUSED
         reporter.send({"type": "stopped"})
         return 0
     except (IndexingError, ModelError, StoreError, sqlite3.Error, OSError) as exc:
@@ -337,6 +390,7 @@ def main() -> int:
     """``python -m deepsearch.ingest.worker``: started by the app, never by hand."""
     from deepsearch.core import crash_log, paths
     from deepsearch.core.config import ConfigError, load_settings
+    from deepsearch.core.power import PowerCheck
     from deepsearch.core.priority import lower_priority
     from deepsearch.models.loader import load_embedder
 
@@ -365,7 +419,14 @@ def main() -> int:
         return settings
 
     loaded = settings
-    return work(current, lambda: load_embedder(loaded, lazy=True), control, write, first=None)
+    return work(
+        current,
+        lambda: load_embedder(loaded, lazy=True),
+        control,
+        write,
+        first=None,
+        on_battery=PowerCheck().on_battery,
+    )
 
 
 # --- the app's side ------------------------------------------------------------------------------
@@ -455,9 +516,15 @@ class WorkerThread:
     """The worker's code on a thread of this process, with the given model: same messages, same
     commands (tests, and anything that already holds a model)."""
 
-    def __init__(self, settings: Callable[[], Settings], embedder: Callable[[], Embedder]) -> None:
+    def __init__(
+        self,
+        settings: Callable[[], Settings],
+        embedder: Callable[[], Embedder],
+        on_battery: Callable[[], bool] | None = None,
+    ) -> None:
         self._control = Control()
         self._out: queue.Queue[str | None] = queue.Queue()
+        self._on_battery = on_battery
         self._thread = threading.Thread(
             target=self._run, args=(settings, embedder), name="deepsearch-worker", daemon=True
         )
@@ -465,7 +532,14 @@ class WorkerThread:
 
     def _run(self, settings: Callable[[], Settings], embedder: Callable[[], Embedder]) -> None:
         try:
-            work(settings, embedder, self._control, self._out.put, first=None)
+            work(
+                settings,
+                embedder,
+                self._control,
+                self._out.put,
+                first=None,
+                on_battery=self._on_battery,
+            )
         except Exception:
             log.exception("Indexing failed")
         finally:

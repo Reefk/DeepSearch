@@ -1,4 +1,5 @@
-"""Saving the folder lists and the taskbar switch into config.yaml (core/settings_file.py)."""
+"""Saving the folder lists and the taskbar and battery switches into config.yaml
+(core/settings_file.py)."""
 
 from pathlib import Path
 from typing import Any
@@ -7,7 +8,7 @@ import pytest
 import yaml
 
 from deepsearch.core.config import ConfigError, Settings, load_settings
-from deepsearch.core.settings_file import save_folders, save_taskbar
+from deepsearch.core.settings_file import save_folders, save_pause_on_battery, save_taskbar
 
 
 def read(path: Path) -> dict[str, Any]:
@@ -147,3 +148,20 @@ def test_a_desktop_that_is_not_a_section_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="'desktop'"):
         save_taskbar(config, False)
     assert config.read_text(encoding="utf-8") == "desktop: 3\n"
+
+
+# --- the battery switch ----------------------------------------------------------------------
+
+
+def test_the_battery_switch_is_written_under_index_and_the_rest_is_kept(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("index:\n  roots: [docs]\nsearch:\n  mode: hybrid\n", encoding="utf-8")
+    assert Settings().index.pause_on_battery is True  # on by default
+
+    save_pause_on_battery(config, False)
+
+    assert read(config) == {
+        "index": {"roots": ["docs"], "pause_on_battery": False},
+        "search": {"mode": "hybrid"},
+    }
+    assert load_settings(config, environ={}).index.pause_on_battery is False

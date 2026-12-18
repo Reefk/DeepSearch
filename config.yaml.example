@@ -62,6 +62,9 @@ index:
   watch: true
   settle_seconds: 3
   worker_idle_minutes: 2
+  # The app's background indexing pauses while the computer runs on battery and goes on when
+  # it is plugged in (deepsearch index, started by hand, never pauses).
+  pause_on_battery: true
 
 chunking:
   # Largest chunk, in the embedding model's tokens (32-8192).

@@ -25,6 +25,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Self
 
+from deepsearch.models.registry import ModelError, torch_is_missing, torch_missing_message
+
 log = logging.getLogger(__name__)
 
 MODEL = "dicta-il/dictabert-lex"
@@ -65,8 +67,14 @@ class DictaLemmatizer:
     """DictaBERT-lex on the CPU (or wherever torch puts it). Thread-safe for reading."""
 
     def __init__(self, folder: Path) -> None:
-        import torch
-        from transformers import AutoTokenizer, BertForMaskedLM
+        try:
+            import torch
+            from transformers import AutoTokenizer, BertForMaskedLM
+        except ImportError as exc:
+            if torch_is_missing(exc):
+                message = torch_missing_message('The Hebrew lemma mode "model"')
+                raise ModelError(f"{message} Or set search.hebrew_prefixes to rules.") from exc
+            raise
 
         self._torch: Any = torch
         self._tokenizer: Any = AutoTokenizer.from_pretrained(str(folder))

@@ -23,7 +23,7 @@ from typing import Any, Literal, Protocol
 
 import numpy as np
 
-from deepsearch.models.registry import ModelError
+from deepsearch.models.registry import ModelError, torch_is_missing, torch_missing_message
 
 log = logging.getLogger(__name__)
 
@@ -303,7 +303,9 @@ class TorchReranker:
             import torch
             from sentence_transformers import CrossEncoder
         except ImportError as exc:
-            raise ModelError(f"PyTorch or sentence-transformers is missing: {exc}") from exc
+            if torch_is_missing(exc):
+                raise ModelError(torch_missing_message(f"The reranker {spec.name}")) from exc
+            raise ModelError(f"PyTorch or sentence-transformers can't be loaded: {exc}") from exc
         if threads:
             torch.set_num_threads(threads)
         try:

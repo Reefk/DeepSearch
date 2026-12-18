@@ -161,6 +161,36 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: uv run python -m pytest -m "(integration or model) and not slow"
 
+  # A user's install has no PyTorch (an optional extra, ADR-025): only the default dependencies,
+  # no dev group. Download the model, index a small Hebrew-named folder, search in both languages.
+  base-install:
+    name: base install (${{ matrix.os }}, no PyTorch)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: Install Python 3.12 and the default dependencies only
+        run: uv sync --locked --no-dev
+
+      - name: Hugging Face model cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/huggingface/hub
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+
+      - name: Smoke test (no PyTorch, download, index, search)
+        run: uv run --locked --no-dev python scripts/smoke_install.py
+
   # Search quality must not fall: evaluate the test corpus with the real model and compare with
   # eval/baseline.json (English) and eval/baseline-he.json (Hebrew and cross-language). More than
   # 2 points down on nDCG@10 or Recall@10 fails the run. A baseline changes only deliberately, in

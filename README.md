@@ -195,6 +195,9 @@ flowchart TB
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12. Commands run as `uv run python -m ...`,
 which also works on Windows with Smart App Control on (it blocks the unsigned launcher `.exe`s).
+`uv sync` also installs the dev tools and the optional PyTorch engine; a user's install has only
+the default ONNX engine (`pip install .`), and `[torch]` adds PyTorch
+([ADR-025](docs/adr/ADR-025-portable-build.md)).
 
 ```bash
 uv sync

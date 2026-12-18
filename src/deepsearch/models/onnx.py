@@ -23,6 +23,7 @@ onnxruntime and transformers are imported only when a model is loaded.
 
 import json
 import logging
+import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -280,6 +281,9 @@ def make_session(
 
 
 def load_tokenizer(spec: HubModel, folder: Path) -> Tokenizer:
+    # Without the optional PyTorch (ADR-025), transformers would print an "advice" that models
+    # aren't available on import: only its tokenizers are used here, so the advice is noise.
+    os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
     from transformers import AutoTokenizer
 
     try:

@@ -15,6 +15,25 @@ class ModelError(Exception):
     """A model is unknown, or used in a way it doesn't support."""
 
 
+TORCH_LIBRARIES = frozenset({"torch", "sentence_transformers"})
+"""The optional ``torch`` extra (ADR-025): not in a default or portable install."""
+
+
+def torch_is_missing(exc: ImportError) -> bool:
+    """True when ``exc`` means the optional PyTorch libraries aren't installed, and not that an
+    installed one is blocked or broken (that has its own message)."""
+    name = exc.name or ""
+    return isinstance(exc, ModuleNotFoundError) and name.split(".")[0] in TORCH_LIBRARIES
+
+
+def torch_missing_message(what: str) -> str:
+    """What to tell the user when ``what`` needs PyTorch and it isn't installed."""
+    return (
+        f"{what} needs PyTorch, which is optional and not installed. Install it from the "
+        "source folder with `uv sync --extra torch`; the portable app doesn't include it."
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ModelSpec:
     name: str

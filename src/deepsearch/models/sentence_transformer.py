@@ -23,7 +23,12 @@ from typing import Any, Literal, Protocol
 import numpy as np
 
 from deepsearch.models.embedder import Passage, Vectors, shorten
-from deepsearch.models.registry import ModelError, ModelSpec
+from deepsearch.models.registry import (
+    ModelError,
+    ModelSpec,
+    torch_is_missing,
+    torch_missing_message,
+)
 
 log = logging.getLogger(__name__)
 
@@ -168,6 +173,9 @@ def _load(spec: ModelSpec, *, device: Device, local_files_only: bool) -> LoadedM
         from sentence_transformers import SentenceTransformer
         from transformers.utils import logging as transformers_logging
     except ImportError as exc:
+        if torch_is_missing(exc):
+            message = torch_missing_message("models.backend: torch")
+            raise ModelError(f"{message} Or set models.backend to onnx.") from exc
         raise ModelError(_cant_load(exc)) from exc
 
     log.info("Loading %s at %s", spec.name, spec.revision[:7])

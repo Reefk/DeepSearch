@@ -10,6 +10,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "charset-normalizer>=3.5.3",
     "fastapi>=0.168.0",
+    "huggingface-hub>=2.6.0",
     "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
@@ -19,12 +20,20 @@ dependencies = [
     "pywebview>=6.2",
     "pyyaml>=6.0.4",
     "rich>=15.0.0",
-    "sentence-transformers>=6.3.0",
-    "torch>=2.15.0",
+    "transformers>=5.26.0",
     "typer>=0.29.3",
     "usearch>=2.26.6",
     "uvicorn>=0.56.0",
     "watchdog>=7.1.1",
+]
+
+[project.optional-dependencies]
+# PyTorch, for `models.backend: torch`, the reranker's PyTorch engine and the Hebrew lemma mode
+# "model". Optional since Phase 9 (ADR-025): the default engine is ONNX Runtime (ADR-005), and
+# these take ~700 MB on disk with scipy, scikit-learn and sympy.
+torch = [
+    "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
 ]
 
 [project.scripts]
@@ -112,6 +121,8 @@ branch = true
 
 [dependency-groups]
 dev = [
+    # Development and CI keep PyTorch: the torch engine and its tests stay covered.
+    "deepsearch[torch]",
     "httpx>=0.29.0",
     # Pinned: newer releases ship only a compiled extension, which Windows Smart App Control
     # blocks on the dev machine. 6.155.7 is the last pure-Python release.

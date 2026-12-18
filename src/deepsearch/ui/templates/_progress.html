@@ -1,10 +1,17 @@
 {# The footer's indexing note. While a run goes on it asks again every second; "oob" when it rides
    along with the Settings panel's answer (hx-swap-oob), so a run that starts shows at once.
    "count": the files in the index, sent once a run has ended, to update the footer's number. #}
-<span id="progress" class="progress{% if progress.state == 'failed' %} bad{% endif %}"
+<span id="progress" class="progress{% if progress.state in ('failed', 'model_failed') %} bad{% endif %}"
       {%- if oob %} hx-swap-oob="true"{% endif %}
       {%- if progress.active %} hx-get="/ui/progress" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
-  {%- if progress.state == "running" -%}
+  {%- if progress.state == "model" -%}
+    <span class="spinner" aria-hidden="true"></span>
+    {%- if progress.model_loading %}Loading the search model
+    {%- elif progress.model_total %}Downloading the search model · {{ progress.model_done * 100 // progress.model_total }}%
+    {%- else %}Preparing the search model{% endif %}
+  {%- elif progress.state == "model_failed" -%}
+    Model download failed: open Settings
+  {%- elif progress.state == "running" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing · {{ "{:,}".format(progress.checked) }} files checked
   {%- elif progress.state == "background" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing in the background

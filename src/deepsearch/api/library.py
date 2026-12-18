@@ -16,7 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from deepsearch.api.checks import START_DELAY, Checks
-from deepsearch.api.indexer import Indexer
+from deepsearch.api.indexer import Indexer, Progress
+from deepsearch.api.model_setup import ModelSetup
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.api.watcher import Change, Watcher
 from deepsearch.core.config import ConfigError
@@ -36,16 +37,50 @@ class FolderError(ServiceError):
 
 
 class Library:
-    def __init__(self, service: SearchService, indexer: Indexer, config_file: Path) -> None:
+    def __init__(
+        self,
+        service: SearchService,
+        indexer: Indexer,
+        config_file: Path,
+        model: ModelSetup | None = None,
+    ) -> None:
+        """``model``: the model's download on a first run (ADR-025); ``None`` when it is there."""
         self._service = service
         self._indexer = indexer
         self.config_file = config_file
+        self._model = model
         self._checks: Checks | None = None
         self._watcher: Watcher | None = None
 
     @property
     def indexer(self) -> Indexer:
         return self._indexer
+
+    def progress(self) -> Progress:
+        """What the page shows: the model's download or load while it goes on (a first run),
+        its failure until a run is asked for, else the indexing run's progress."""
+        now = self._indexer.progress()
+        if self._model is None:
+            return now
+        setup = self._model.status()
+        if setup.active:
+            return Progress(
+                state="model",
+                model_done=setup.done,
+                model_total=setup.total,
+                model_loading=setup.state == "loading",
+            )
+        if setup.state == "failed" and not now.active:
+            return Progress(state="model_failed", message=setup.message)
+        return now
+
+    def retry_model(self) -> str:
+        """ "Try again" after the model's download failed."""
+        if self._model is not None:
+            self._model.start()
+        if self.roots:
+            self._indexer.start(again=False)  # waits for the model, then indexes
+        return "Downloading the search model again."
 
     @property
     def roots(self) -> list[Path]:
@@ -134,6 +169,8 @@ class Library:
 
         If the files must be embedded again (the model changed, or such a run was cut short),
         that run starts at once, even with the start-up check turned off (step 9)."""
+        if self._model is not None:
+            self._model.start()  # a first run: the model downloads while folders are added
         if self._checks is None:
             self._start_rebuild()
             self._checks = Checks(
@@ -186,6 +223,13 @@ class Library:
         may have listed that folder already)."""
         if self.roots:
             self._indexer.start()
+
+    def quit(self, timeout: float | None = None) -> bool:
+        """The app or service ends: also end a model download that goes on (a Stop on the page
+        leaves it be: the model is needed whatever is indexed)."""
+        if self._model is not None:
+            self._model.stop()
+        return self.stop(timeout)
 
     def stop(self, timeout: float | None = None) -> bool:
         if self._checks is not None:

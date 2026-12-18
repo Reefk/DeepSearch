@@ -296,6 +296,10 @@ kbd {
 .settings-open .gear { color: var(--accent); background: var(--accent-soft); }
 .run-state { color: var(--text); }
 .run-state .current { margin-top: 4px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+/* The model's first download (ADR-025): the browser's own bar, in the page's colors. */
+.run-state progress.download { display: block; width: 100%; height: 6px; margin-top: 6px; border: 0; border-radius: 3px; background: var(--line); accent-color: var(--accent); }
+.run-state progress.download::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
+.run-state progress.download::-webkit-progress-value { background: var(--accent); border-radius: 3px; }
 .bad { color: var(--error); }
 .progress { display: inline-flex; align-items: center; gap: 6px; }
 .progress:empty { display: none; }

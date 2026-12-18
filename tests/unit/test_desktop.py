@@ -16,6 +16,8 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from deepsearch.api import model_setup
+from deepsearch.api.service import SearchService
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
 from deepsearch.core.config import DesktopSettings, Settings
@@ -445,6 +447,8 @@ def indexed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "data" / "deepsearch.db").write_bytes(b"")
     monkeypatch.setattr(cli_app, "_load_embedder", lambda settings: FakeEmbedder(8))
     monkeypatch.setattr(desktop, "open_running", lambda: False)  # never the user's real app
+    # The model is there, whatever this machine's cache holds (a first run has tests below).
+    monkeypatch.setattr(model_setup, "needs_download", lambda settings: False)
     return tmp_path
 
 
@@ -519,6 +523,55 @@ def test_a_second_start_opens_the_running_app_without_loading_the_model(
 
     assert result.exit_code == 0, result.output
     assert "already running" in result.output
+
+
+def test_a_first_run_starts_without_the_model_and_downloads_it(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: dict[str, object] = {}
+
+    def no_model(settings: Settings) -> object:
+        raise AssertionError("the model isn't there: the app must not wait for it")
+
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        given.update(kwargs, embedder=embedder)
+
+    monkeypatch.setattr(model_setup, "needs_download", lambda settings: True)
+    monkeypatch.setattr(cli_app, "_load_embedder", no_model)
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    result = runner.invoke(app, ["app"])
+
+    assert result.exit_code == 0, result.output
+    assert given["embedder"] is None
+    assert given["model_coming"] is True
+
+
+def test_with_the_model_there_the_app_loads_it_first(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: dict[str, object] = {}
+
+    def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
+        given.update(kwargs, embedder=embedder)
+
+    monkeypatch.setattr(desktop, "run", fake_run)
+
+    runner.invoke(app, ["app"])
+
+    assert isinstance(given["embedder"], FakeEmbedder)
+    assert given["model_coming"] is False
+
+
+def test_the_library_downloads_the_model_only_when_the_service_waits_for_it(
+    indexed: Path,
+) -> None:
+    settings = Settings()
+    waiting = cli_app._library(SearchService(settings, None, model_coming=True))  # pyright: ignore[reportPrivateUsage]
+    ready = cli_app._library(SearchService(settings, FakeEmbedder(8)))  # pyright: ignore[reportPrivateUsage]
+
+    assert waiting.progress().state == "model"  # not started: nothing runs in this test
+    assert ready.progress().state == "idle"
 
 
 # --- the desktop icon ---------------------------------------------------------------------------

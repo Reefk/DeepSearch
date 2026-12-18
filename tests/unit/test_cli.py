@@ -3,6 +3,7 @@
 import dataclasses
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from deepsearch import __version__
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
 from deepsearch.core.config import ModelSettings, Settings, half_the_cores
+from deepsearch.models.download import Bytes
 from deepsearch.models.onnx import OnnxEmbedder
 from deepsearch.models.registry import MODELS, ModelError, ModelSpec
 from deepsearch.models.sentence_transformer import SentenceTransformerEmbedder
@@ -56,9 +58,13 @@ def downloads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[str
     monkeypatch.setattr(
         cli_app, "download_model", lambda spec: requested.append((spec.name, "torch"))
     )
-    monkeypatch.setattr(
-        cli_app, "download_onnx_model", lambda spec, file: requested.append((spec.name, file))
-    )
+
+    def onnx(spec: ModelSpec, file: str, report: Callable[[Bytes], None] | None = None) -> None:
+        assert report is not None  # the CLI shows the download's progress (Phase 9)
+        report(Bytes(done=1, total=2))
+        requested.append((spec.name, file))
+
+    monkeypatch.setattr(cli_app, "download_onnx_model", onnx)
     return requested
 
 
@@ -141,7 +147,7 @@ def test_models_download_says_when_a_model_is_non_commercial(
 def test_models_download_reports_a_failed_download(
     downloads: list[tuple[str, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(spec: ModelSpec, onnx_file: str) -> None:
+    def fail(spec: ModelSpec, onnx_file: str, report: Callable[[Bytes], None]) -> None:
         raise ModelError(f"Could not download {spec.name}: no internet")
 
     monkeypatch.setattr(cli_app, "download_onnx_model", fail)

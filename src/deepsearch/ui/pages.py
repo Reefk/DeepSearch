@@ -210,7 +210,7 @@ def ui_router(
             "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
             "has_settings": library is not None,
             "first_run": library is not None and not library.roots,
-            "progress": library.indexer.progress() if library is not None else Progress(),
+            "progress": library.progress() if library is not None else Progress(),
             "oob": False,
         }
 
@@ -262,6 +262,7 @@ def ui_router(
             named=named,
             rebuild=rebuild,
             no_answer=answer.no_answer,
+            meaning_pending=answer.meaning_pending,
         )
 
     @router.get("/ui/preview/{file_id}")
@@ -341,7 +342,6 @@ def _settings_routes(
     footer's progress piece out of band, so a run that starts shows at once."""
 
     def panel(note: str = "", kind: str = "info", *, confirm_delete: bool = False) -> HTMLResponse:
-        index = library.indexer
         return render(
             "_settings.html",
             note=note,
@@ -350,7 +350,7 @@ def _settings_routes(
             offline=library.offline_roots(),
             excluded=library.excluded,
             always_skipped=library.always_skipped,
-            progress=index.progress(),
+            progress=library.progress(),
             can_pick=window is not None,
             taskbar=window.taskbar if window is not None else None,
             confirm_delete=confirm_delete,
@@ -419,6 +419,10 @@ def _settings_routes(
     async def update() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         return act(library.update)
 
+    @router.post("/ui/model/retry")
+    async def retry_model() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return act(library.retry_model)
+
     @router.post("/ui/index/stop")
     async def stop() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         library.stop()
@@ -435,11 +439,11 @@ def _settings_routes(
 
     @router.get("/ui/settings/indexing")
     async def indexing() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
-        return render("_indexing.html", progress=library.indexer.progress())
+        return render("_indexing.html", progress=library.progress())
 
     @router.get("/ui/progress")
     async def progress() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
-        now = library.indexer.progress()
+        now = library.progress()
         count = None if now.active else files_indexed()  # the run ended: a new number of files
         return render("_progress.html", progress=now, oob=False, count=count)
 

@@ -713,3 +713,68 @@ def test_the_indexer_s_own_waiting_worker_is_not_another_run(
 
     assert (progress.state, progress.read) == ("done", 1)
     assert loads == [1]
+
+
+# --- a first run: the model downloads first (Phase 9, ADR-025) ----------------------------------
+
+
+def test_a_run_waits_for_the_model_then_indexes(settings: Settings, made: list[Indexer]) -> None:
+    arrived = threading.Event()
+    asked: list[bool] = []
+
+    def wait_for_model(should_stop: Callable[[], bool]) -> str | None:
+        asked.append(should_stop())
+        arrived.wait(DEADLINE)
+        return None
+
+    indexer = Indexer(
+        settings=lambda: settings,
+        embedder=lambda: FakeEmbedder(DIMS),
+        wait_for_model=wait_for_model,
+    )
+    made.append(indexer)
+
+    indexer.start()
+    wait_until(lambda: asked == [False], "the run to wait for the model")
+    assert indexer.progress().checked == 0
+    arrived.set()
+
+    assert wait_for_end(indexer).embedded == 3
+
+
+def test_a_model_that_cannot_be_downloaded_fails_the_run_with_the_reason(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    indexer = Indexer(
+        settings=lambda: settings,
+        embedder=lambda: FakeEmbedder(DIMS),
+        wait_for_model=lambda should_stop: "The download of the search model stopped moving.",
+    )
+    made.append(indexer)
+
+    indexer.start()
+
+    progress = wait_for_end(indexer)
+    assert progress.state == "failed"
+    assert progress.message == "The download of the search model stopped moving."
+    assert not settings.storage.db_path.exists()
+
+
+def test_stop_while_waiting_for_the_model_stops_the_run(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    def wait_for_model(should_stop: Callable[[], bool]) -> str | None:
+        wait_until(should_stop, "the stop")
+        return None
+
+    indexer = Indexer(
+        settings=lambda: settings,
+        embedder=lambda: FakeEmbedder(DIMS),
+        wait_for_model=wait_for_model,
+    )
+    made.append(indexer)
+    indexer.start()
+
+    assert indexer.stop(DEADLINE) is True
+    assert indexer.progress().state == "stopped"
+    assert not settings.storage.db_path.exists()

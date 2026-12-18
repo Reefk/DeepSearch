@@ -43,7 +43,19 @@ from deepsearch.store import run_lock
 
 log = logging.getLogger(__name__)
 
-State = Literal["idle", "running", "background", "stopping", "done", "stopped", "failed"]
+State = Literal[
+    "idle",
+    "running",
+    "background",
+    "stopping",
+    "done",
+    "stopped",
+    "failed",
+    "model",
+    "model_failed",
+]
+"""``model`` and ``model_failed``: the model is being downloaded or loaded, or that failed (a
+first run, ADR-025); :meth:`deepsearch.api.library.Library.progress` shows them."""
 
 KILL_WAIT = 10.0
 """Seconds to wait for a worker to end after it was killed."""
@@ -69,10 +81,16 @@ class Progress:
     message: str = ""
     """After a run: what it did, or why it failed, in plain words."""
     finished_at: float | None = None
+    model_done: int = 0
+    """State ``model``: bytes of the model downloaded so far."""
+    model_total: int = 0
+    """State ``model``: bytes to download in all (0: not known yet, or loading)."""
+    model_loading: bool = False
+    """State ``model``: downloaded, now loading."""
 
     @property
     def active(self) -> bool:
-        return self.state in ("running", "background", "stopping")
+        return self.state in ("running", "background", "stopping", "model")
 
 
 class Indexer:
@@ -86,10 +104,15 @@ class Indexer:
         settings: Callable[[], Settings],
         embedder: Callable[[], Embedder] | None = None,
         start_worker: Callable[[], Worker] | None = None,
+        wait_for_model: Callable[[Callable[[], bool]], str | None] | None = None,
     ) -> None:
+        """``wait_for_model``: on a first run, blocks until the model is downloaded (``None``)
+        or says why it can't be (:meth:`deepsearch.api.model_setup.ModelSetup.wait`); a run's
+        worker starts only after it."""
         if start_worker is None and embedder is None:
             raise ValueError("give start_worker or embedder")
         self._settings = settings
+        self._wait_for_model = wait_for_model
         self._start_worker = start_worker
         self._embedder = embedder
         self._lock = threading.Lock()
@@ -228,6 +251,12 @@ class Indexer:
         """Have a worker do ``run`` and follow it to the run's end: the run's last progress. The
         worker waiting since the last run does it if it is still there; else a new one starts.
         A worker that is done stays, waiting for the next run (``index.worker_idle_minutes``)."""
+        if self._wait_for_model is not None:
+            problem = self._wait_for_model(self._is_stopping)
+            if problem is not None:
+                return Progress(state="failed", message=problem)
+            if self._is_stopping():
+                return replace(self._progress, state="stopped", message=STOPPED_MESSAGE)
         with self._lock:
             idle, self._idle = self._idle, None
         if idle is not None and idle.worker.wait(0):  # it has ended meanwhile
@@ -309,6 +338,10 @@ class Indexer:
             return replace(now, state="stopped", current="", message=STOPPED_MESSAGE)
         log.error("The indexing worker ended without a word")
         return Progress(state="failed", message=UNEXPECTED)
+
+    def _is_stopping(self) -> bool:
+        with self._lock:
+            return self._stopping
 
     def _current_worker(self) -> Worker | None:
         with self._lock:

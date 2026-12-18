@@ -26,13 +26,16 @@ import logging
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 import numpy as np
 import numpy.typing as npt
 
 from deepsearch.models.embedder import Passage, Vectors, shorten
 from deepsearch.models.registry import ModelError, ModelSpec
+
+if TYPE_CHECKING:  # the download module imports this one
+    from deepsearch.models.download import Bytes
 
 log = logging.getLogger(__name__)
 
@@ -215,20 +218,22 @@ def pool(
     return (total / np.maximum(weights.sum(axis=1), 1.0)).astype(np.float32)
 
 
-def download_onnx_model(spec: ModelSpec, onnx_file: str) -> None:
+def download_onnx_model(
+    spec: ModelSpec, onnx_file: str, report: Callable[["Bytes"], None] | None = None
+) -> None:
     """Fetch the ONNX file, its weights file if it has a separate one (``<file>_data``), the
-    tokenizer and the pooling settings, at the pinned version; then load them once to prove they
-    work."""
-    from huggingface_hub import snapshot_download  # installed with transformers
+    tokenizer and the pooling settings, at the pinned version (``report`` hears the bytes); then
+    load them once to prove they work."""
+    from deepsearch.models.download import download_files
 
-    try:
-        snapshot_download(spec.name, revision=spec.revision, allow_patterns=_files(onnx_file))
-    except Exception as exc:  # network, missing repository or version: all end the same way
-        raise ModelError(f"Could not download {spec.name}: {exc}") from exc
+    if report is None:
+        download_files(spec.name, onnx_file)
+    else:
+        download_files(spec.name, onnx_file, report)
     OnnxEmbedder.load(spec, onnx_file=onnx_file)
 
 
-def _files(onnx_file: str) -> list[str]:
+def repo_files(onnx_file: str) -> list[str]:
     """What the ONNX engine needs from a model's repository."""
     return [onnx_file, f"{onnx_file}_data", POOLING_FILE, *TOKENIZER_FILES]
 
@@ -245,7 +250,7 @@ def local_folder(spec: HubModel, onnx_file: str) -> Path:
             snapshot_download(
                 spec.name,
                 revision=spec.revision,
-                allow_patterns=_files(onnx_file),
+                allow_patterns=repo_files(onnx_file),
                 local_files_only=True,
             )
         )

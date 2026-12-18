@@ -190,7 +190,7 @@ def _settings_api(app: FastAPI, library: Library) -> None:
 
 
 def indexing_status(library: Library) -> schemas.Indexing:
-    progress = library.indexer.progress()
+    progress = library.progress()
     return schemas.Indexing(
         state=progress.state,
         checked=progress.checked,
@@ -199,6 +199,8 @@ def indexing_status(library: Library) -> schemas.Indexing:
         failed=progress.failed,
         left=progress.left,
         message=progress.message,
+        model_done=progress.model_done,
+        model_total=progress.model_total,
     )
 
 

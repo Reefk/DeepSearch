@@ -2,8 +2,18 @@
    second while a run goes on; once it ends, the last answer shows the summary and Update. #}
 <div id="indexing" class="indexing" hx-target="this" hx-swap="outerHTML"
      {%- if progress.active %} hx-get="/ui/settings/indexing" hx-trigger="every 1s"{% endif %}>
-  <div class="run-state{% if progress.state == 'failed' %} bad{% endif %}" dir="auto">
-    {%- if progress.state == "running" -%}
+  <div class="run-state{% if progress.state in ('failed', 'model_failed') %} bad{% endif %}" dir="auto">
+    {%- if progress.state == "model" -%}
+      <span class="spinner" aria-hidden="true"></span>
+      {%- if progress.model_loading %} Loading the search model…
+      {%- elif progress.model_total %} Downloading the search model (once): {{ "{:,.0f}".format(progress.model_done / 1000000) }} of {{ "{:,.0f}".format(progress.model_total / 1000000) }} MB
+        <progress class="download" max="{{ progress.model_total }}" value="{{ progress.model_done }}"></progress>
+      {%- else %} Getting ready to download the search model…
+      {%- endif %}
+      <div class="current">Meanwhile, search finds files by their words and names.</div>
+    {%- elif progress.state == "model_failed" -%}
+      {{ progress.message }}
+    {%- elif progress.state == "running" -%}
       <span class="spinner" aria-hidden="true"></span>
       Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.read) }} read, {{ "{:,}".format(progress.embedded) }} embedded
       {%- if progress.failed %}, {{ progress.failed }} couldn't be read{% endif %}.
@@ -21,7 +31,11 @@
     {%- endif -%}
   </div>
   <div class="row">
-    {% if progress.active %}
+    {% if progress.state == "model" %}
+    {# nothing to press: the download goes on by itself #}
+    {% elif progress.state == "model_failed" %}
+    <button type="button" class="button primary" hx-post="/ui/model/retry" hx-target="#settings" hx-swap="innerHTML">Try again</button>
+    {% elif progress.active %}
     <button type="button" class="button" hx-post="/ui/index/stop" hx-target="#settings" hx-swap="innerHTML"
             {%- if progress.state == "stopping" %} disabled{% endif %}>Stop</button>
     {% else %}

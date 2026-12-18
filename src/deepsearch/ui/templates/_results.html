@@ -7,6 +7,12 @@
   Words and file names find them all.
 </div>
 {% endif %}
+{# A first run (ADR-025): the model is still downloading, so no meaning search yet. #}
+{% if meaning_pending is defined and meaning_pending %}
+<div class="rebuild-note" role="status">
+  The search model is still downloading: until it is ready, results come from words and file names.
+</div>
+{% endif %}
 {% if problem is defined and problem %}
 <div class="message {{ problem_kind | default('error') }}" dir="auto">{{ problem }}</div>
 {% elif results is none %}

@@ -201,7 +201,7 @@ the default ONNX engine (`pip install .`), and `[torch]` adds PyTorch
 
 ```bash
 uv sync
-uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB)
+uv run python -m deepsearch models download          # once: the embedding model (~0.6 GB); the app does it itself
 uv run python -m deepsearch index "C:\Users\me\Documents"
 uv run python -m deepsearch search "the lease for the apartment on Elm Avenue"
 uv run python -m deepsearch search "INV-2024-11" --mode lexical   # words and names only, no model

@@ -8,17 +8,27 @@ Results go to stdout; progress, warnings and errors go to stderr, so ``deepsearc
 saves only the results.
 """
 
+import contextlib
 import io
 import sqlite3
 import sys
 import time
+from collections.abc import Callable, Iterator
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 from rich.console import Console
-from rich.progress import Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
+from rich.progress import (
+    BarColumn,
+    DownloadColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TransferSpeedColumn,
+)
 from rich.text import Text
 
 from deepsearch import __version__
@@ -60,6 +70,7 @@ from deepsearch.store.db import StoreError, connect
 if TYPE_CHECKING:  # the web stack loads only for the commands that use it
     from deepsearch.api.library import Library
     from deepsearch.api.service import SearchService
+    from deepsearch.models.download import Bytes
 
 EXIT_INTERRUPTED = 130
 """The usual exit code after Ctrl+C."""
@@ -290,7 +301,7 @@ def serve(
         uvicorn.run(api, host="127.0.0.1", port=chosen, access_log=False, log_level="warning")
     finally:
         service_file.remove()
-        library.stop(STOP_TIMEOUT)  # a run in progress saves what it has done
+        library.quit(STOP_TIMEOUT)  # a run in progress saves what it has done
         service.close()
 
 
@@ -317,8 +328,13 @@ def desktop_app(
     if desktop.open_running():  # before the model loads: a second click opens the window at once
         _print(out, [Text("DeepSearch is already running: its window is opening.")])
         return
-    # No index yet is fine: the window opens on Settings to add folders.
-    embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
+    # No index yet is fine: the window opens on Settings to add folders. No model yet is fine
+    # too (a first run, ADR-025): the app downloads it, searching by words and names meanwhile.
+    from deepsearch.api.model_setup import needs_download
+
+    model_coming = factory.needs_model(settings.search) and needs_download(settings)
+    needed = factory.needs_model(settings.search) and not model_coming
+    embedder = _load_model(err, settings) if needed else None
 
     def started(state: desktop.Started) -> None:
         lines = [Text(f"DeepSearch is running. Press {hotkey.label} to search.")]
@@ -341,6 +357,7 @@ def desktop_app(
             start_hidden=hidden,
             on_started=started,
             make_library=_library,
+            model_coming=model_coming,
         )
     except desktop.AppError as exc:
         _fail(err, str(exc))
@@ -510,6 +527,26 @@ def _megabytes(size: int) -> str:
     return f"{size / 1e6:,.1f} MB"
 
 
+@contextlib.contextmanager
+def _download_bar() -> Iterator[Callable[["Bytes"], None]]:
+    """A progress bar for a model download, on stderr; gone once it ends."""
+    _, err = _consoles()
+    columns = (
+        TextColumn("Downloading"),
+        BarColumn(),
+        DownloadColumn(),
+        TransferSpeedColumn(),
+    )
+    with Progress(*columns, console=err, transient=True) as bar:
+        task = bar.add_task("download", total=None)
+
+        def report(now: "Bytes") -> None:
+            if now.total:  # 0: everything is in the cache already
+                bar.update(task, total=now.total, completed=now.shown)
+
+        yield report
+
+
 def _consoles() -> tuple[Console, Console]:
     """stdout for results, stderr for progress and errors. Made per command, so they write to the
     streams of the moment (tests swap them)."""
@@ -566,14 +603,19 @@ def _library(service: "SearchService") -> "Library":
     worker process (ADR-023) that loads the model itself and reads the settings the app saves."""
     from deepsearch.api.indexer import Indexer
     from deepsearch.api.library import Library
+    from deepsearch.api.model_setup import ModelSetup
     from deepsearch.ingest.worker import WorkerProcess, worker_env
 
     config_file = config_file_for_writing()
+    model = None
+    if service.waiting_for_model:  # a first run: the model downloads in the background
+        model = ModelSetup(lambda: service.settings, attach=service.attach_embedder)
     indexer = Indexer(
         settings=lambda: service.settings,
         start_worker=lambda: WorkerProcess(worker_env(config_file)),
+        wait_for_model=model.wait if model is not None else None,
     )
-    return Library(service, indexer, config_file)
+    return Library(service, indexer, config_file, model)
 
 
 def _load_model(err: Console, settings: Settings) -> Embedder:
@@ -903,7 +945,9 @@ def models_download(
             f"license {spec.license}{license_note})..."
         )
         if models.backend == "onnx":
-            download_onnx_model(spec, models.model_copy(update={"embedder": spec.name}).onnx_path)
+            onnx_file = models.model_copy(update={"embedder": spec.name}).onnx_path
+            with _download_bar() as report:
+                download_onnx_model(spec, onnx_file, report)
         else:
             download_model(spec)
     except (ConfigError, ModelError) as exc:

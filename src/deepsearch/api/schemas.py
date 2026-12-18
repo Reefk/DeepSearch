@@ -55,6 +55,9 @@ class SearchResponse(_Model):
     no_answer: bool = False
     """Nothing in the files seems to answer the query (ADR-024): show "No results found". The
     results are still the closest matches, for a "show closest matches" link."""
+    meaning_pending: bool = False
+    """The model is still downloading (first run, ADR-025): these results come from words and
+    file names only."""
 
 
 class FileInfo(_Model):
@@ -79,9 +82,20 @@ class Preview(_Model):
 class Indexing(_Model):
     """The background indexing run (Settings page, ``POST /api/index``)."""
 
-    state: Literal["idle", "running", "background", "stopping", "done", "stopped", "failed"]
+    state: Literal[
+        "idle",
+        "running",
+        "background",
+        "stopping",
+        "done",
+        "stopped",
+        "failed",
+        "model",
+        "model_failed",
+    ]
     """``background``: a run of another process (a worker left to finish, or ``deepsearch
-    index``); only ``left`` is known of it."""
+    index``); only ``left`` is known of it. ``model``: a first run's model download (or load);
+    ``model_failed``: it failed, ``message`` says why (ADR-025)."""
     checked: int
     """Files looked at so far."""
     read: int
@@ -93,6 +107,10 @@ class Indexing(_Model):
     """A run of another process: files still to do, if known."""
     message: str
     """After a run: what it did, or why it failed."""
+    model_done: int = 0
+    """State ``model``: bytes of the model downloaded so far."""
+    model_total: int = 0
+    """State ``model``: bytes to download in all (0: not known yet, or loading)."""
 
 
 class Rebuild(_Model):

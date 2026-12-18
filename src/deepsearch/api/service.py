@@ -16,6 +16,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -101,9 +102,15 @@ class SearchService:
         opener: Callable[[Path], None] = open_with_default_app,
         revealer: Callable[[Path], None] = show_in_folder,
         reachability: Reachability | None = None,
+        model_coming: bool = False,
     ) -> None:
+        """``model_coming``: started without the model, which is being downloaded (ADR-025):
+        until :meth:`attach_embedder` gives it, searches use words and file names only."""
         self._settings = settings
         self._embedder = embedder
+        self._model_coming = model_coming
+        self._arriving: Embedder | None = None
+        self._arriving_lock = threading.Lock()
         self._opener = opener
         self._revealer = revealer
         self._conn: sqlite3.Connection | None = None
@@ -113,6 +120,26 @@ class SearchService:
     @property
     def settings(self) -> Settings:
         return self._settings
+
+    @property
+    def waiting_for_model(self) -> bool:
+        """Started without the model, and it hasn't arrived yet."""
+        with self._arriving_lock:
+            return self._model_coming and self._embedder is None and self._arriving is None
+
+    def attach_embedder(self, embedder: Embedder) -> None:
+        """The downloaded model (:class:`~deepsearch.api.model_setup.ModelSetup`, another thread):
+        taken up by the service's own thread at its next search."""
+        with self._arriving_lock:
+            self._arriving = embedder
+
+    def _take_arriving(self) -> None:
+        with self._arriving_lock:
+            arriving, self._arriving = self._arriving, None
+        if arriving is not None:
+            self._embedder = arriving
+            self._model_coming = False
+            self._searchers.clear()  # opened without meaning search
 
     def update_index_settings(self, index: IndexSettings) -> None:
         """Use a new folder list (the Settings page changed it): opening files and showing them
@@ -142,7 +169,11 @@ class SearchService:
 
     def search(self, request: schemas.SearchRequest) -> schemas.SearchResponse:
         started = time.perf_counter()
+        self._take_arriving()
         mode = request.mode or self._settings.search.mode
+        pending = mode != "lexical" and self._embedder is None and self._model_coming
+        if pending:  # the model is still downloading: words and file names meanwhile
+            mode = "lexical"
         searcher = self._searcher(mode)
         found = factory.ranked(searcher, request.query, _depth(request.top, request.types))
         # Judged on the whole search, before the type filter: "nothing answers this" is about
@@ -151,7 +182,9 @@ class SearchService:
         no_answer = rule is not None and rule.hides(trust.signals(found.lists, found.coverage))
         results = self._shown(found.hits, request.query, request.top, request.types)
         took = (time.perf_counter() - started) * 1000
-        return schemas.SearchResponse(results=results, took_ms=round(took, 2), no_answer=no_answer)
+        return schemas.SearchResponse(
+            results=results, took_ms=round(took, 2), no_answer=no_answer, meaning_pending=pending
+        )
 
     def names(self, query: str, *, top: int, types: Sequence[str] = ()) -> list[schemas.Result]:
         """The files whose *name* matches ``query``: no model, so it answers at once. The search
@@ -322,6 +355,7 @@ class SearchService:
         ``None`` otherwise, or with no index."""
         if self._conn is None and not self._settings.storage.db_path.exists():
             return None
+        self._take_arriving()
         return rebuild_of(self._db(), self._settings, self._embedder)
 
     def needs_rebuild(self) -> bool:

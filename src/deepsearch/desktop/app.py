@@ -381,9 +381,11 @@ def run(
     start_hidden: bool,
     on_started: Callable[[Started], None],
     make_library: Callable[[SearchService], Library] | None = None,
+    model_coming: bool = False,
 ) -> None:
     """Run the app until Quit (tray menu). Blocks: pywebview's GUI loop takes this thread.
-    ``make_library``: folder settings and background indexing for the Settings panel."""
+    ``make_library``: folder settings and background indexing for the Settings panel.
+    ``model_coming``: started without the model, which the library downloads (ADR-025)."""
     if sys.platform != "win32":
         raise AppError(
             "The desktop app runs on Windows for now. On this system, use `deepsearch serve` "
@@ -406,13 +408,13 @@ def run(
         )
     port = settings.service.port
     token = new_token()
-    service = SearchService(settings, embedder)
+    service = SearchService(settings, embedder, model_coming=model_coming)
     library = make_library(service) if make_library is not None else None
     controller = WindowController(taskbar=settings.desktop.taskbar)
 
     def stopped() -> None:  # on the server's thread, after the last request
         if library is not None:
-            library.stop(STOP_TIMEOUT)  # a run in progress saves what it has done
+            library.quit(STOP_TIMEOUT)  # a run in progress saves what it has done
         service.close()
 
     server = BackgroundServer(

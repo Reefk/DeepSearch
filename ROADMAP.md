@@ -70,7 +70,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
-| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | 🚧 |
+| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | ⬜ |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |

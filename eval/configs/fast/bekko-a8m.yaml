@@ -1,0 +1,9 @@
+# Phase 9 fast-indexing round 2: bekko-embedding-v1-a8m through ONNX Runtime (onnx/model.onnx),
+# full-length vectors. The "No results found" rule is off: its cut-off is tuned to arctic's
+# scores. Compared with eval/configs/cross/arctic-norule.yaml (arctic, same search otherwise).
+models:
+  embedder: hotchpotch/bekko-embedding-v1-a8m
+  backend: onnx
+  onnx_file: onnx/model.onnx
+search:
+  no_answer: false

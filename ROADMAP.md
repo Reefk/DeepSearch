@@ -71,7 +71,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice, usability test | 1–1.5 weeks | 🚧 |
+| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test | 1–1.5 weeks | 🚧 |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
@@ -1556,7 +1556,7 @@ unsigned `.exe` is simply blocked.
   search works. Done 2026-12-18: `portable.yml`, nightly and by hand: the zip unpacked into a
   folder with a Hebrew name, no model cache, then index + English and Hebrew search with the
   zip's own Python; first run 31 s (model download 15 s on the runner's network).
-- [ ] **Fast-indexing choice** (owner, 2026-12-14, from the external review): a smaller embedding model as an option, so a
+- [x] **Fast-indexing choice** (owner, 2026-12-14, from the external review): a smaller embedding model as an option, so a
   first index on an ordinary PC takes minutes. ADR-011 keeps it separate from the Economy profile
   (all profiles use the same model), so only this choice moves forward; Economy stays in Phase 13.
   Uses Phase 2's pass rules. Candidates (moved from Phase 5; proposed 2026-12-12, kept by the owner
@@ -1570,6 +1570,12 @@ unsigned `.exe` is simply blocked.
   Round 2 (private corpus + Hebrew queries): Phase 2's pass rule (at most ~0.02 lower nDCG@10, no
   real drop on cross-lingual). arctic-m already failed that rule, so a smaller model may only
   qualify as a "fast indexing" or Economy option, not the default (no Matryoshka).
+  **Measured 2026-12-19, not offered for now (owner, ADR-026):** all four candidates that passed
+  round 0 were 2x+ faster; in round 2 only Horizon multilingual-embedding-small passed (−0.018
+  nDCG@10 overall, −0.045 on the owner's Hebrew, within noise), with the smallest gain (2.2-3.5x)
+  and vectors twice arctic's size on disk (1,024 numbers, ~740 vs ~375 MB per GB of text). The
+  choice in Settings moved to [Future additions](#future-additions); the candidates stay in the
+  registry and `eval/configs/fast/`.
 - [ ] **Usability test** (owner, 2026-12-14, from the external review): 3–5 people, ~10 "find the file that…" tasks each,
   DeepSearch vs Windows Search; record the success rate and the time per task in the vault
   (`Metrics.md`).
@@ -1968,6 +1974,16 @@ file ID is a hint, not the identity: it changes on FAT32/exFAT USB drives, netwo
 between drives and "safe saves" (Word writes a new file and swaps it in). The content hash stays
 the fallback. Tests if built: a rename found by file ID reads no file; a matching file ID with a
 different size or time falls back to the hash.
+
+### Fast-indexing model choice (moved here from Phase 9, owner, 2026-12-19)
+A smaller model as a "faster indexing" choice in Settings → Index, for a quicker first index on an
+ordinary PC. Measured in Phase 9 and not offered for now (ADR-026): the one candidate that kept
+quality, Horizon multilingual-embedding-small, was only 2.2-3.5x faster and doubles the vectors on
+disk. Pick it up again when a small model passes Phase 2's rule **and** stores no more than
+arctic (512 numbers or fewer), or for Phase 13's Economy profile. Built then: the choice saved to
+`config.yaml`, switching without a restart (download with progress, then the existing re-embedding
+of every file while search goes on, ADR-023 step 9), a one-line trade-off under it (speed,
+quality, disk per GB of text), and unit, integration and UI tests.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

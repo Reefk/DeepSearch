@@ -1220,7 +1220,9 @@ def test_an_index_from_before_the_cap_is_capped_where_needed(
 
     report = run(root, conn, capped(settings, 2))
 
-    assert (report.recapped, report.embedded, report.capped) == (1, 1, 1)
+    # Read again with the same text: its first two chunks keep their vectors (ADR-017).
+    assert (report.recapped, report.embedded, report.capped) == (1, 0, 1)
+    assert (report.reused, report.chunks) == (2, 0)
 
 
 # --- cap on stored text per file (owner, 2026-12-12) ------------------------------------------
@@ -1269,7 +1271,8 @@ def test_a_new_text_cap_reads_again_only_the_files_it_affects(
 
     lowered = run(root, conn, text_capped(settings, small))
 
-    assert (lowered.text_recapped, lowered.embedded, lowered.text_cut) == (1, 1, 1)
+    assert (lowered.text_recapped, lowered.embedded, lowered.text_cut) == (1, 0, 1)
+    assert lowered.reused == 1  # the chunk that stays keeps its vector (ADR-017)
     assert chunk_sizes(conn, long_notes) == full[:1]
     assert run(root, conn, text_capped(settings, small)).text_recapped == 0  # recorded
 
@@ -1932,3 +1935,111 @@ def test_a_temporary_index_file_left_by_a_crash_is_deleted(
     run(root, conn, settings)
 
     assert not leftover.exists()
+
+
+# --- a changed file's unchanged chunks keep their vectors (ADR-017) ------------------------------
+
+ADDED = "\n\nParagraph 7 was added later: a short summary that ties every topic of the notes."
+
+
+def texts_of(conn: sqlite3.Connection, path: Path) -> list[str]:
+    rows = conn.execute(
+        "SELECT chunks.text, chunks.text_zlib FROM chunks"
+        " JOIN files ON files.content_id = chunks.content_id"
+        " WHERE files.path = ? ORDER BY chunks.ordinal",
+        (str(path),),
+    )
+    return [chunk_text.unpack(text, packed) for text, packed in rows]
+
+
+def kept_positions(old: Sequence[str], new: Sequence[str]) -> list[int]:
+    """Positions in ``new`` whose text ``old`` had: the first chunk only from the old first."""
+    return [i for i, text in enumerate(new) if (text == old[0] if i == 0 else text in old[1:])]
+
+
+def test_an_edited_file_embeds_only_its_changed_chunks(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    run(root, conn, settings)
+    path = root / "study" / "long_notes.txt"
+    old_texts = texts_of(conn, path)
+    old_vectors = saved_index(settings).vectors(chunk_ids_of(conn, path))
+    write(path, LONG_NOTES + ADDED)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    new_ids, new_texts = chunk_ids_of(conn, path), texts_of(conn, path)
+    kept = kept_positions(old_texts, new_texts)
+    assert 0 in kept and 2 <= len(kept) < len(new_texts)  # the start kept, the end changed
+    assert report.reused == len(kept)
+    assert (report.embedded, report.chunks) == (1, len(new_texts) - len(kept))
+    changed = [text for i, text in enumerate(new_texts) if i not in kept]
+    assert [passage.text for passage in embedder.calls[0]] == changed
+    index = saved_index(settings)
+    for i in kept:
+        old = old_vectors[old_texts.index(new_texts[i])]
+        np.testing.assert_allclose(index.vectors([new_ids[i]])[0], old, atol=1e-3)
+    assert title_path(conn, path) == str(path)
+    assert best_file(conn, settings, "a summary that ties every topic") == "long_notes.txt"
+    assert_in_step(conn, settings)
+
+
+def test_an_edited_copy_embeds_its_first_chunk_again_with_its_own_name(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    copy = write(root / "backup" / "long_notes.txt", LONG_NOTES)
+    run(root, conn, settings)
+    original = root / "study" / "long_notes.txt"
+    named = title_path(conn, original)  # the shared first chunk carries one copy's name
+    edited, unedited = (copy, original) if named == str(original) else (original, copy)
+    write(edited, LONG_NOTES + ADDED)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    first = embedder.calls[0][0]
+    assert first.text == texts_of(conn, edited)[0]
+    assert first.title is not None and edited.parent.name in first.title
+    kept = kept_positions(texts_of(conn, unedited), texts_of(conn, edited))
+    assert 0 in kept and report.reused == len(kept) - 1  # all but the first
+    assert report.reused >= 1
+    assert title_path(conn, edited) == str(edited)
+    assert_in_step(conn, settings)
+
+
+def test_a_file_edited_before_its_first_embedding_is_embedded_whole(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    # The old chunks have no vectors yet (the model broke on the file): nothing to copy.
+    path = root / "study" / "long_notes.txt"
+    with pytest.raises(RuntimeError):
+        run(root, conn, settings, RecordingEmbedder(fail_on="Paragraph 1 of the study notes"))
+    write(path, LONG_NOTES + ADDED)
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert report.reused == 0
+    assert [passage.text for passage in embedder.call_for("Paragraph 1")] == texts_of(conn, path)
+    assert_in_step(conn, settings)
+
+
+def test_a_file_left_pending_with_saved_vectors_embeds_only_its_first_chunk(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    # A run cut short after a save, before its files were marked: their vectors are saved. Only
+    # the first chunk's may carry another file's name, so only it is embedded again.
+    run(root, conn, settings)
+    path = root / "study" / "long_notes.txt"
+    content_id = conn.execute("SELECT content_id FROM files WHERE path = ?", (str(path),))
+    catalog.mark_pending(conn, [content_id.fetchone()[0]])
+    embedder = RecordingEmbedder()
+
+    report = run(root, conn, settings, embedder)
+
+    assert [len(call) for call in embedder.calls] == [1]
+    first = embedder.calls[0][0]
+    assert first.text == texts_of(conn, path)[0] and first.title is not None
+    assert (report.embedded, report.chunks, report.reused) == (1, 1, 0)
+    assert_in_step(conn, settings)

@@ -19,7 +19,7 @@ plain rows below, so search can read the database without importing them.
 
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -108,6 +108,10 @@ class WrittenFile:
     """The new chunks, in order: their vectors are added under these ids."""
     content_id: int | None = None
     """The content the file now holds; ``None`` for a failed file."""
+    reusable: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
+    """``(new chunk id, old chunk id)``: new chunks with the same text as a chunk the file held
+    before, whose vector (if the vector index has it) can be copied instead of embedding the text
+    again (ADR-017). Read before the old chunks go, so the caller copies before it removes."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -430,6 +434,8 @@ def write_file(
     With chunks, the file is ``pending`` until :func:`mark_indexed`; without, it is ``empty``. If
     other files hold the same content, its chunks are replaced for them too, and they take the
     same state.
+
+    New chunks whose text the file held before are listed in ``reusable`` (ADR-017).
     """
     if file.content_hash is None:
         raise ValueError(f"a file whose text was read needs its content hash: {file.path}")
@@ -438,10 +444,17 @@ def write_file(
     with transaction(conn):
         previous = _content_of(conn, file.path)
         content_id = _content_id(conn, file.content_hash)
+        first, rest = _reusable(conn, file.path, {previous, content_id})
         removed = _delete_chunks(conn, content_id)
         new_ids = [
             _insert_chunk(conn, content_id, ordinal, chunk, text_store)
             for ordinal, chunk in enumerate(chunks)
+        ]
+        reusable = [
+            (new_id, old_id)
+            for ordinal, (new_id, chunk) in enumerate(zip(new_ids, chunks, strict=True))
+            if chunk.vector
+            and (old_id := (first if ordinal == 0 else rest).get(chunk.text)) is not None
         ]
         keywords.add(conn, ((i, c.text, c.lang) for i, c in zip(new_ids, chunks, strict=True)))
         file_id = _upsert(conn, file, status, error=None, indexed_at=done_at, content_id=content_id)
@@ -451,7 +464,7 @@ def write_file(
             (status.value, done_at, content_id, file_id),
         )
         removed += _release(conn, previous, keep=content_id)
-    return WrittenFile(file_id, status, removed, new_ids, content_id)
+    return WrittenFile(file_id, status, removed, new_ids, content_id, reusable)
 
 
 def link_file(conn: sqlite3.Connection, file: FileFacts, content_id: int) -> WrittenFile:
@@ -728,6 +741,35 @@ def _release(
     removed = _delete_chunks(conn, content_id)
     conn.execute("DELETE FROM contents WHERE id = ?", (content_id,))
     return removed
+
+
+def _reusable(
+    conn: sqlite3.Connection, path: str, content_ids: set[int | None]
+) -> tuple[dict[str, int], dict[str, int]]:
+    """The chunks with a vector of these contents (what the file at ``path`` held, and what is
+    stored for its new content), by text: ``(first chunks, other chunks)``.
+
+    A first chunk's vector also carries a file's name and folder (its title), so it is offered
+    only where it carries this file's (``contents.title_path``); the other chunks' vectors depend
+    on their text alone. Chunk ids are never reused and every change of model or chunk settings
+    starts an empty vector index, so a vector stored under one of these ids is that text's.
+    """
+    first: dict[str, int] = {}
+    rest: dict[str, int] = {}
+    for content_id in sorted(c for c in content_ids if c is not None):
+        rows = conn.execute(
+            "SELECT chunks.id, chunks.ordinal, chunks.text, chunks.text_zlib,"
+            "  contents.title_path = ? AS titled"
+            " FROM chunks JOIN contents ON contents.id = chunks.content_id"
+            " WHERE chunks.content_id = ? AND chunks.vector = 1",
+            (path, content_id),
+        )
+        for chunk_id, ordinal, text, packed, titled in rows:
+            if ordinal != 0:
+                rest.setdefault(chunk_text.unpack(text, packed), int(chunk_id))
+            elif titled:
+                first.setdefault(chunk_text.unpack(text, packed), int(chunk_id))
+    return first, rest
 
 
 def _delete_chunks(conn: sqlite3.Connection, content_id: int) -> list[int]:

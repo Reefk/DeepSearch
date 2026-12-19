@@ -29,7 +29,10 @@ One run of :func:`index_folders` (ADR-023):
      content's chunks and vectors and takes its state, without being read (ADR-016);
    - otherwise: read, cut into chunks and stored as ``pending``, so keyword search finds it at
      once. Only the first ``chunking.max_chunks_per_file`` chunks will get a vector; the rest of a
-     long file is kept for keyword search (ADR-004 amendment).
+     long file is kept for keyword search (ADR-004 amendment). A changed file's chunks whose text
+     didn't change keep their vectors (copied to the new chunks), so the embedding pass embeds
+     only the changed part (ADR-017); the first chunk only if its vector carries this file's
+     name.
 
    A file that can't be read is recorded as ``failed`` and tried again when it changes. One that
    can't be opened (another program has it locked) is tried again later (``store/jobs.py``) and
@@ -188,6 +191,9 @@ class IndexReport:
     """Chunks whose stored text was repacked because ``storage.chunk_text`` changed (ADR-018)."""
     chunks: int = 0
     """Chunks embedded."""
+    reused: int = 0
+    """Chunks of changed files whose text didn't change: they kept their vectors instead of
+    being embedded again (ADR-017)."""
     empty: int = 0
     failed: int = 0
     deleted: int = 0
@@ -341,6 +347,9 @@ class _Run:
         self._titles: dict[int, str] = {}
         """Contents whose first chunk was embedded in this run, and with which file's name:
         recorded once the vectors are saved."""
+        self._reused: set[int] = set()
+        """Chunks whose vector this run copied from an unchanged chunk of the same file
+        (ADR-017): not embedded again."""
         self._left: set[int] = set()
         """Jobs this run leaves in the queue: their drive isn't plugged in, or their folder isn't
         one of this run's."""
@@ -383,13 +392,14 @@ class _Run:
             log.info("Every file has vectors of the new settings again")
         self.report.waiting = jobs.count(self._conn)
         log.info(
-            "Indexing done: %d files found, %d read, %d embedded (%d chunks), %d copies, "
-            "%d unchanged, %d touched, %d empty, %d failed, %d deleted, %d saves (%d merged), "
-            "%d jobs waiting",
+            "Indexing done: %d files found, %d read, %d embedded (%d chunks, %d reused), "
+            "%d copies, %d unchanged, %d touched, %d empty, %d failed, %d deleted, "
+            "%d saves (%d merged), %d jobs waiting",
             self.report.found,
             self.report.read,
             self.report.embedded,
             self.report.chunks,
+            self.report.reused,
             self.report.copies,
             self.report.unchanged,
             self.report.touched,
@@ -859,6 +869,7 @@ class _Run:
         ]
         with self._timed("db_write"):
             written = catalog.write_file(self._conn, facts, rows, text_store=self._text_store)
+        self._reuse(written.reusable)  # before the old vectors go
         self._forget(written.removed_chunk_ids)
         self.report.read += 1
         if not chunks:
@@ -940,18 +951,48 @@ class _Run:
             if self._save_due():
                 self._save()
 
+    def _reuse(self, pairs: Sequence[tuple[int, int]]) -> None:
+        """Copy the vectors of a changed file's unchanged chunks to their new ids (ADR-017):
+        ``(new id, old id)`` pairs from :func:`catalog.write_file`. Old chunks without a vector
+        (not embedded yet) are left out; their new chunks are embedded as usual."""
+        found = [(new, old) for new, old in pairs if old in self._index]
+        if not found:
+            return
+        new_ids = [new for new, _ in found]
+        with self._timed("vector_save"):
+            # ``restore``: the stored vectors are already rounded to the index's precision, so
+            # their length is a little off 1, and rounding them again changes nothing.
+            self._index.restore(new_ids, self._index.vectors([old for _, old in found]))
+        self._note_added(new_ids)
+        self._reused.update(new_ids)
+        self.report.reused += len(new_ids)
+
+    def _has_vector(self, chunk: catalog.ChunkToEmbed) -> bool:
+        """Whether a pending chunk already has its vector: copied by :meth:`_reuse`, or saved by
+        an earlier run cut short before its file was marked. A first chunk's saved vector may
+        carry another file's name (a copy's), so only one this run copied counts."""
+        if chunk.id not in self._index:
+            return False
+        return chunk.ordinal != 0 or chunk.id in self._reused
+
     def _embed(self, pending: PendingFile, root: Path) -> None:
         with self._timed("db_write"):
             chunks = catalog.chunks_to_embed(self._conn, pending.content_id)
+        stored = chunks
+        chunks = [chunk for chunk in chunks if not self._has_vector(chunk)]
         if not chunks:  # nothing to embed: searchable as it is
             self._unsaved.append(pending.id)
+            if stored:  # every vector was reused, the first one with this file's name
+                self._titles[pending.content_id] = pending.path
             return
         path = Path(pending.path)
-        with self._timed("chunk"):  # the tokenizer
-            title = _fit_title(name_and_folder(path, root), chunks[0].text, self._embedder)
+        title = None
+        if chunks[0].ordinal == 0:
+            with self._timed("chunk"):  # the tokenizer
+                title = _fit_title(name_and_folder(path, root), chunks[0].text, self._embedder)
         passages = [Passage(chunk.text, title if chunk.ordinal == 0 else None) for chunk in chunks]
         ids = [chunk.id for chunk in chunks]
-        # Vectors of these chunks may be saved already (a crash after a save, before the files
+        # A first chunk's vector may be saved already (a crash after a save, before the files
         # were marked): replaced, not added twice.
         self._forget(ids)
         with self._timed("embed"):

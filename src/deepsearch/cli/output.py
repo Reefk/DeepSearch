@@ -86,6 +86,7 @@ def index_report(report: IndexReport, seconds: float) -> list[Text]:
     counts = [
         (report.read, "read and stored (searchable by keyword at once)"),
         (report.embedded, f"embedded ({report.chunks:,} chunks)"),
+        (report.reused, "unchanged chunks of changed files kept their vectors"),
         (report.copies, "copies of other files (they share their chunks: nothing embedded)"),
         (report.unchanged, "unchanged"),
         (report.touched, "same content, new date (nothing redone)"),

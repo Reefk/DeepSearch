@@ -1582,7 +1582,7 @@ unsigned `.exe` is simply blocked.
 
 **Moved from Phase 6** (owner, 2026-12-16, at its close; each built only if measured worth it):
 
-- [ ] **Chunk-level embedding cache** (proposed 2026-12-12, kept by the owner 2026-12-14; from an
+- [x] **Chunk-level embedding cache** (proposed 2026-12-12, kept by the owner 2026-12-14; from an
   outside review of v0.2.0; ADR-017): a changed file re-embeds only the chunks whose text is new, and
   boilerplate repeated across different files is embedded once. Key: hash of the chunk text +
   model + revision + vector size + the title prefix (the first chunk carries the file name).
@@ -1591,6 +1591,12 @@ unsigned `.exe` is simply blocked.
   the vectors:** the cache maps a key to an existing chunk whose vector is reused, so the index
   stays small. Needs a schema migration. **First, measure the hit rate** from chunk-text hashes
   alone (no model) on the private corpus and the owner's real index; built only if it is worth it.
+  **Done 2026-12-19, within edited files only (owner, ADR-017):** measured with
+  `scripts/bench_chunk_cache.py`: simulated edits keep 81-93% of a file's text in unchanged chunks
+  (paragraph-first chunking keeps the cuts), while text repeated across different files is 3-10% of
+  an index (mostly near-copies). So a changed file's unchanged chunks keep their vectors (copied to
+  the new chunks; a first chunk only if it carries this file's name) and only the changed part is
+  embedded. No new column, no migration, no disk cost; the cross-file cache is not built.
 - Rename detection by file ID: moved to [Future additions](#future-additions) (owner, 2026-12-18).
 - [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
   review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,

@@ -31,6 +31,7 @@ from deepsearch.store.catalog import (
     mark_indexed,
     mark_pending,
     searchable_chunk_rows,
+    set_title_paths,
     status_counts,
     summary,
     update_stat,
@@ -528,3 +529,73 @@ def test_chunks_past_the_cap_are_kept_but_need_no_vector(db: sqlite3.Connection)
     assert contents_longer_than(db, 3) == []
     result = summary(db)
     assert (result.chunks, result.keyword_only) == (4, 1)
+
+
+# --- reusing the vectors of a changed file's unchanged chunks (ADR-017) --------------------------
+
+
+def test_a_changed_file_offers_its_unchanged_chunks_for_reuse(db: sqlite3.Connection) -> None:
+    old = write_file(db, facts(), chunks("intro", "middle", "end"))
+    set_title_paths(db, [(content(old), "C:/docs/a.txt")])
+
+    new = write_file(db, facts(content_hash="edited"), chunks("intro", "middle 2", "end", "more"))
+
+    intro, _, end = old.chunk_ids
+    assert new.reusable == [(new.chunk_ids[0], intro), (new.chunk_ids[2], end)]
+    assert new.removed_chunk_ids == old.chunk_ids  # the old chunks still go
+
+
+def test_a_first_chunk_is_offered_only_with_this_file_s_name(db: sqlite3.Connection) -> None:
+    # Its vector also carries the file name it was embedded with: here the copy's, or none yet.
+    old = write_file(db, facts(), chunks("intro", "end"))
+    link_file(db, facts("C:/docs/copy.txt", content_hash=HASH), content(old))
+    set_title_paths(db, [(content(old), "C:/docs/copy.txt")])
+
+    new = write_file(db, facts(content_hash="edited"), chunks("intro", "end"))
+
+    assert new.reusable == [(new.chunk_ids[1], old.chunk_ids[1])]
+    assert new.removed_chunk_ids == []  # the copy still holds the old content
+
+
+def test_a_first_chunk_is_not_offered_where_no_name_is_recorded(db: sqlite3.Connection) -> None:
+    write_file(db, facts(), chunks("intro", "end"))  # never embedded: no title recorded
+
+    new = write_file(db, facts(content_hash="edited"), chunks("intro", "end", "more"))
+
+    assert [new_id for new_id, _ in new.reusable] == [new.chunk_ids[1]]
+
+
+def test_a_chunk_is_never_matched_with_a_first_chunk(db: sqlite3.Connection) -> None:
+    old = write_file(db, facts(), chunks("intro", "end"))
+    set_title_paths(db, [(content(old), "C:/docs/a.txt")])
+
+    new = write_file(db, facts(content_hash="edited"), chunks("new intro", "intro"))
+
+    assert new.reusable == []
+
+
+def test_chunks_without_a_vector_are_never_offered(db: sqlite3.Connection) -> None:
+    kept = NewChunk("kept for keywords", "page", 2, 2, "en", False)
+    old = write_file(db, facts(), [*chunks("intro"), kept])
+    set_title_paths(db, [(content(old), "C:/docs/a.txt")])
+
+    new = write_file(db, facts(content_hash="edited"), [*chunks("intro", "kept for keywords")])
+
+    assert new.reusable == [(new.chunk_ids[0], old.chunk_ids[0])]
+
+
+def test_the_same_content_read_again_offers_its_own_chunks(db: sqlite3.Connection) -> None:
+    # A file read again with the same bytes (a new cap, say): its chunks are written anew.
+    old = write_file(db, facts(), chunks("intro", "middle", "end"))
+
+    new = write_file(db, facts(), chunks("intro", "middle"))
+
+    assert new.reusable == [(new.chunk_ids[1], old.chunk_ids[1])]
+
+
+def test_another_file_s_chunks_are_never_offered(db: sqlite3.Connection) -> None:
+    write_file(db, facts("C:/docs/other.txt"), chunks("intro", "shared paragraph"))
+
+    new = write_file(db, facts(), chunks("intro", "shared paragraph"))
+
+    assert new.reusable == []

@@ -6,6 +6,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- **Editing a file re-embeds only what changed** (Phase 9, ADR-017): chunks whose text didn't
+  change keep their vectors, so saving a long document costs seconds of background work instead
+  of a minute. A lower cap on chunks or stored text now embeds nothing. `deepsearch index` shows
+  how many chunks kept their vectors. No extra disk space.
+
 ## [0.8.0] - 2026-12-18
 Phase 8: a reranker was measured first and left off (ADR-009). Six models were timed on a laptop
 CPU; only 5 files fit the 1-second budget, every model lost points on its own, and blended with

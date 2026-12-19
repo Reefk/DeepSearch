@@ -1579,6 +1579,13 @@ unsigned `.exe` is simply blocked.
 - [ ] **Usability test** (owner, 2026-12-14, from the external review): 3–5 people, ~10 "find the file that…" tasks each,
   DeepSearch vs Windows Search; record the success rate and the time per task in the vault
   (`Metrics.md`).
+  **Kit ready 2026-12-19** (owner: run on the owner's laptop; installing is measured by the
+  clean-install test): `scripts/usability_kit.py` (`prepare`: the synthetic corpus as one demo
+  folder in Documents, so Windows indexes it, and a DeepSearch profile of its own that indexes
+  only it; `start`; `summarize`), guide `docs/usability-test.md`. Ten tasks in two sets of five
+  with the same kinds (code inside a file, two described in other words, Hebrew, Hebrew need for
+  an English file), the tool order and set rotating per tester, two minutes a task. **Left:** the
+  owner runs it with 3-5 people and records the results.
 
 **Moved from Phase 6** (owner, 2026-12-16, at its close; each built only if measured worth it):
 

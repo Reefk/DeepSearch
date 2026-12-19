@@ -1609,12 +1609,17 @@ unsigned `.exe` is simply blocked.
   the new chunks; a first chunk only if it carries this file's name) and only the changed part is
   embedded. No new column, no migration, no disk cost; the cross-file cache is not built.
 - Rename detection by file ID: moved to [Future additions](#future-additions) (owner, 2026-12-18).
-- [ ] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
+- [x] **Overlapped pipeline** (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside
   review of v0.2.0): hashing, extraction and chunking run in the background while the model embeds,
   with a bounded queue and separate processes for PDFs (PDFium is not thread-safe). The per-file
   transaction and crash-safety rules stay unchanged. Built only if Phase 3's indexing profile
   shows those stages are a meaningful share of the time. No parallel embedding sessions on the
   CPU: ONNX Runtime already uses every core.
+  **Measured 2026-12-19, not built (owner):** no fast model was chosen (ADR-026), and
+  `deepsearch index --profile` on today's build (the 128 test files, from scratch, dev laptop)
+  still puts embedding at 98.9% of the time; scan, hash, extract, chunk and both writes are 1.1%
+  together (2.9 of 256 s), so overlapping them could save about 1%. Moved to
+  [Future additions](#future-additions).
 - [x] **Pause on battery** (optional, from Phase 6's initial indexing): the worker waits while
   the laptop runs on battery.
   **Done 2026-12-18:** `index.pause_on_battery` (on by default, a switch in Settings → Index).
@@ -2001,6 +2006,13 @@ arctic (512 numbers or fewer), or for Phase 13's Economy profile. Built then: th
 `config.yaml`, switching without a restart (download with progress, then the existing re-embedding
 of every file while search goes on, ADR-023 step 9), a one-line trade-off under it (speed,
 quality, disk per GB of text), and unit, integration and UI tests.
+
+### Overlapped pipeline (moved here from Phase 9, owner, 2026-12-19)
+Hashing, extraction and chunking in the background while the model embeds (a bounded queue,
+separate processes for PDFs, the per-file transaction unchanged). Not built: embedding is
+~98-99% of indexing time (Phase 3: 97.7% on the owner's folders; Phase 9: 98.9% on the test
+files), so it would save about 1-2%. Pick it up again only if embedding gets several times faster
+(a smaller model, a GPU) and `deepsearch index --profile` shows the other stages above ~10%.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

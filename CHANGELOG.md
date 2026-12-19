@@ -6,7 +6,29 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Portable Windows zip** (Phase 9, ADR-025): each GitHub release carries a zip (127 MB, 357 MB
+  unpacked) built by `scripts/build_portable.py` on python.org's embeddable Python, whose programs
+  are signed by the Python Software Foundation, so Smart App Control lets it run; there is no
+  `.exe` of our own to sign. Unzip, double-click, search. Guide: `docs/INSTALL.md`, and a
+  `Read me.txt` in the zip.
+- **The model downloads on first start** in the app (Phase 9), with progress, a retry over plain
+  HTTP when the download stalls, and "Try again". It is not in the zip.
+- **Clean-install test** (Phase 9): a nightly workflow unpacks the zip on a fresh Windows runner,
+  into a folder with a Hebrew name and with no model cached, then indexes and searches in English
+  and Hebrew with the zip's own Python. First run: 31 s, 15 s of it the model download.
+- **Indexing pauses on battery** (Phase 9): on by default, a switch in Settings -> Index. The run
+  stops after the current file, the page says "paused", and it starts again when the laptop is
+  plugged in. `deepsearch index`, started by hand, never pauses.
+- **Usability test kit** (Phase 9): `scripts/usability_kit.py` prepares a made-up demo folder, a
+  DeepSearch profile that searches only it, task cards, a facilitator sheet and a results table,
+  for testing DeepSearch against Windows Search with 3-5 people; `summarize` turns the results
+  into success rates and times. Guide: `docs/usability-test.md`.
+
 ### Changed
+- **PyTorch is optional** (Phase 9): the `torch` extra adds it (`docs/INSTALL.md`). The default ONNX
+  engine doesn't need it, and leaving out torch and its companions saves ~700 MB. It is needed
+  only for `models.backend: torch`, the reranker and the `model` Hebrew lemma mode.
 - **Editing a file re-embeds only what changed** (Phase 9, ADR-017): chunks whose text didn't
   change keep their vectors, so saving a long document costs seconds of background work instead
   of a minute. A lower cap on chunks or stored text now embeds nothing. `deepsearch index` shows

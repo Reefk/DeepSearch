@@ -1584,8 +1584,12 @@ unsigned `.exe` is simply blocked.
   folder in Documents, so Windows indexes it, and a DeepSearch profile of its own that indexes
   only it; `start`; `summarize`), guide `docs/usability-test.md`. Ten tasks in two sets of five
   with the same kinds (code inside a file, two described in other words, Hebrew, Hebrew need for
-  an English file), the tool order and set rotating per tester, two minutes a task. **Left:** the
-  owner runs it with 3-5 people and records the results.
+  an English file), the tool order and set rotating per tester, two minutes a task.
+  **Prepared on the owner's laptop 2026-12-19** (demo folder, test profile indexed in 48 s). Windows
+  Search had not indexed the demo folder 90 minutes later: its indexer had stopped picking up new
+  files that morning while reporting "complete", so the guide now says how to check and fix that
+  (restart, then rebuild). **Left:** the owner fixes Windows' index, runs the test with 3-5 people
+  and records the results.
 
 **Moved from Phase 6** (owner, 2026-12-16, at its close; each built only if measured worth it):
 

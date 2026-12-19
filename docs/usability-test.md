@@ -9,7 +9,9 @@ Everything the testers see is made up: the demo folder is the synthetic test cor
 results hold no names: testers are T1, T2, ...
 
 The kit is `scripts/usability_kit.py`. It runs on the facilitator's PC (Windows), from the
-repository folder.
+repository folder. To get a terminal there without typing its path (a pasted Hebrew path can
+come out reversed in the Windows terminal): open the folder in File Explorer, click the address
+bar, type `cmd` and press Enter.
 
 ## Once, before the first tester
 
@@ -36,7 +38,15 @@ repository folder.
 
 3. **Check that Windows can search inside the files.** In File Explorer, open the demo folder,
    type `descaling` in the search box at the top right and wait. `espresso-machine-manual.pdf`
-   should appear: that word is only inside the PDF. If it doesn't, Windows on this PC can't read
+   should appear: that word is only inside the PDF.
+
+   If no file of the demo folder appears at all, even by name, Windows has not indexed the folder
+   yet. Its indexer can stop picking up new files while still saying "Indexing complete" (seen on
+   the dev laptop). Restart the PC and wait 15 minutes; if the files are still missing, open
+   Indexing Options (Win+R, `control srchadmin.dll`), then Advanced → Rebuild (admin; search is
+   slow for an hour or two while it rebuilds).
+
+   If the files appear by name but `descaling` finds nothing, Windows on this PC can't search inside
    PDFs; run the test anyway and write it down, since that is what a user of this PC would get.
 
 ## Before each tester

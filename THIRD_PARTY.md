@@ -28,6 +28,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
+| pillow | 13.0.0 | MIT-CMU | Phase 10 (owner, 2026-12-20): opens photos (jpg, png, webp), reads their EXIF date, makes thumbnails. Was already here for the PDF test fixtures (via reportlab). Compiled; import-tested under Smart App Control (webp and jpg support present). |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Vectors (float32 arrays) and their math. Compiled; import-tested under Smart App Control. |
 | sentence-transformers | 6.3.0 | Apache-2.0 | **Optional `torch` extra** (ADR-025): the PyTorch engine (`models.backend: torch`) and the reranker's PyTorch engine. Phase 1 D3. |
 | torch | 2.15.0+cpu | Apache-2.0 AND BSD-2/3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib (all permissive) | **Optional `torch` extra** (ADR-025; ~700 MB with scipy, scikit-learn and sympy): the neural-network runtime. CPU-only build from download.pytorch.org (the PyPI Linux build pulls several GB of CUDA). Loads under Smart App Control. |
@@ -97,7 +98,6 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
 | reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
-| pillow | 13.0.0 | MIT-CMU | (via reportlab) image support. Compiled; import-tested under Smart App Control. |
 | coverage | 7.18.0 | Apache-2.0 | (via pytest-cov) |
 | iniconfig | 2.3.1 | MIT | (via pytest) |
 | pluggy | 1.7.0 | MIT | (via pytest) plugin system |

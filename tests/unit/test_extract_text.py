@@ -152,9 +152,9 @@ def test_clean_text_keeps_every_script_and_accent() -> None:
 
 
 def test_an_unknown_file_type_is_an_extraction_error(tmp_path: Path) -> None:
-    (tmp_path / "photo.jpg").write_bytes(b"\xff\xd8")
-    with pytest.raises(ExtractionError, match=r"No extractor for \.jpg"):
-        extract(tmp_path / "photo.jpg")
+    (tmp_path / "photo.heic").write_bytes(b"\xff\xd8")
+    with pytest.raises(ExtractionError, match=r"No extractor for \.heic"):
+        extract(tmp_path / "photo.heic")
 
 
 def test_a_missing_file_is_an_extraction_error(tmp_path: Path) -> None:

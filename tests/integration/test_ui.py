@@ -37,7 +37,7 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "Notes on <script>alert('soup')</script> & other markup in soup recipes.",
         encoding="utf-8",
     )
-    (root / "holiday.jpg").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
+    (root / "holiday.heic").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
     return root.resolve()
 
 
@@ -274,7 +274,7 @@ def test_the_type_filter_keeps_only_that_type(browser: TestClient) -> None:
     none = browser.get("/ui/names", params={"q": "holiday", "type": "pdf"}).text
     results = browser.get("/ui/results", params={"q": "soup", "type": "pdf"}).text
 
-    assert "holiday.jpg" in names
+    assert "holiday.heic" in names
     assert none == ""
     assert "No files match" in results
 
@@ -286,14 +286,14 @@ def test_when_only_a_file_found_by_name_matches_the_list_says_no_other_files(
     names = browser.get("/ui/names", params={"q": "holiday", "type": "images"}).text
     results = browser.get("/ui/results", params={"q": "holiday", "type": "images"}).text
 
-    assert "holiday.jpg" in names
+    assert "holiday.heic" in names
     assert "No other files match." in results
 
 
 def test_an_unknown_type_means_all_types(browser: TestClient) -> None:
     piece = browser.get("/ui/names", params={"q": "holiday", "type": "nonsense"}).text
 
-    assert "holiday.jpg" in piece
+    assert "holiday.heic" in piece
 
 
 def test_an_empty_query_clears_the_sections(browser: TestClient) -> None:
@@ -323,12 +323,12 @@ def test_the_preview_shows_the_passage_with_the_words_marked(browser: TestClient
 
 
 def test_a_file_found_by_name_only_has_no_passage(browser: TestClient) -> None:
-    file_id, chunk = ids(browser, "holiday")["holiday.jpg"]
+    file_id, chunk = ids(browser, "holiday")["holiday.heic"]
     assert chunk is None
 
     piece = browser.get(f"/ui/preview/{file_id}").text
 
-    assert "<bdi>holiday</bdi>.jpg" in piece
+    assert "<bdi>holiday</bdi>.heic" in piece
     assert "Found by its name" in piece
 
 

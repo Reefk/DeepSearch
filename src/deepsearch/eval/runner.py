@@ -26,9 +26,11 @@ from deepsearch.eval.metrics import ndcg_at, percentile, recall_at, reciprocal_r
 from deepsearch.eval.queries import EvalQuery
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.reranker import Reranker
 from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import Searcher
+from deepsearch.search.photos import Translate
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
 
@@ -143,9 +145,13 @@ def run_eval(
     queries_file: str,
     clock: Callable[[], float] = time.perf_counter,
     reranker: Reranker | None = None,
+    image_model: ImageEmbedder | None = None,
+    translate: Translate | None = None,
 ) -> EvalResult:
     """Index ``corpus`` into ``settings.storage``, search every query and score the results.
-    With ``reranker`` (and ``rerank.enabled``), the timing includes reranking."""
+    With ``reranker`` (and ``rerank.enabled``), the timing includes reranking. With
+    ``image_model``, photos get vectors and are found by what they show (``translate``: Hebrew
+    queries to English for that part, Phase 10)."""
     if not queries:
         raise ValueError("there are no queries to run")
     corpus = corpus.expanduser().resolve()
@@ -154,7 +160,9 @@ def run_eval(
     conn = connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes)
     try:
         start = clock()
-        report = index_folders([corpus], conn=conn, embedder=embedder, settings=settings)
+        report = index_folders(
+            [corpus], conn=conn, embedder=embedder, settings=settings, image_model=image_model
+        )
         seconds = clock() - start
         summary = catalog.summary(conn)
         index = IndexFacts(
@@ -163,7 +171,14 @@ def run_eval(
             embedded=report.embedded,
             seconds=round(seconds, 2),
         )
-        search = factory.open_search(conn, settings, embedder, reranker=reranker)
+        search = factory.open_search(
+            conn,
+            settings,
+            embedder,
+            reranker=reranker,
+            image_model=image_model,
+            translate=translate,
+        )
         rule = factory.no_answer_rule(settings, embedder)
         results = _search_all(search, queries, corpus, clock, rule)
     finally:

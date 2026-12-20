@@ -381,8 +381,20 @@ class RerankSettings(_Section):
 
 
 class ImageSettings(_Section):
-    """Photos (Phase 10, ``ingest/extract/image.py``)."""
+    """Photos (Phase 10, ``ingest/extract/image.py``, ``ingest/photos.py``, ADR-008)."""
 
+    search: bool = True
+    """Find photos by what they show: indexing gives each photo a vector from the image model
+    (downloaded the first time photos are found, ~0.9 GB), and search compares the query with
+    them. Off: photos are found by their name and folder only."""
+    model: str = "onnx-community/siglip2-large-patch16-256-ONNX"
+    """The image model (from ``models/image_model.py``'s registry)."""
+    translate_hebrew: bool = True
+    """A Hebrew search is translated to English for the photo part (the image model reads
+    English far better); the translator downloads at the first Hebrew photo search (~365 MB)."""
+    min_similarity: float = Field(default=0.08, ge=-1, le=1)
+    """A photo counts as found only from this similarity to the query up: below it, the image
+    model is only guessing. Measured per model (ADR-008)."""
     decode_budget_mb: float = Field(default=400, gt=0)
     """The most memory one photo may take to decode. A JPEG is decoded at a reduced size, so
     almost any photo fits; a larger image (such as a huge scanned PNG) is skipped with an error

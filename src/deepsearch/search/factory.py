@@ -6,13 +6,25 @@ from dataclasses import replace
 
 from deepsearch.core.config import RerankSettings, SearchSettings, Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.reranker import Reranker, load_reranker
 from deepsearch.search import trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
-from deepsearch.search.hybrid import MEANING, NAME, WORDS, HybridSearch, Ranked, Searcher
+from deepsearch.search.hybrid import (
+    DEPTH,
+    MEANING,
+    NAME,
+    PHOTO,
+    WORDS,
+    HybridSearch,
+    Ranked,
+    Searcher,
+)
 from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.photos import PhotoSearch, Translate, blend
 from deepsearch.search.rerank import RerankedSearch
+from deepsearch.search.results import FileHit
 from deepsearch.search.routing import CODE, CROSS, PLAIN, Router
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
@@ -102,8 +114,31 @@ def load_configured_reranker(settings: Settings) -> Reranker | None:
     )
 
 
+class WithPhotos:
+    """Another search, with photos found by what they show merged in by rank (Phase 10,
+    :mod:`deepsearch.search.photos`). Its lists are the other search's, plus :data:`PHOTO`."""
+
+    def __init__(self, base: Searcher, photos: PhotoSearch, *, depth: int = DEPTH) -> None:
+        self.base = base
+        self.photos = photos
+        self._depth = depth
+
+    def search(self, query: str, top: int = 10) -> list[FileHit]:
+        return ranked(self, query, top).hits
+
+    def ranked(self, query: str, top: int = 10) -> Ranked:
+        depth = max(self._depth, top)
+        found = ranked(self.base, query, depth)
+        photos = self.photos.search(query, depth)
+        return replace(
+            found, hits=blend(found.hits, photos, top), lists={**found.lists, PHOTO: photos}
+        )
+
+
 def vector_index_kind(searcher: Searcher) -> str:
     """Which vector index the search opened: ``exact``, ``hnsw``, or ``none`` for keyword search."""
+    if isinstance(searcher, WithPhotos):
+        searcher = searcher.base
     if isinstance(searcher, RerankedSearch) and isinstance(searcher.base, HybridSearch):
         searcher = searcher.base
     if isinstance(searcher, HybridSearch):
@@ -116,6 +151,8 @@ def ranked(searcher: Searcher, query: str, top: int = 10) -> Ranked:
     """``searcher``'s results with the lists behind them, for any search the factory builds (a
     single search is its own only list), and the query's word coverage when keyword search is
     part of it (:mod:`deepsearch.search.trust`)."""
+    if isinstance(searcher, WithPhotos):
+        return searcher.ranked(query, top)
     if isinstance(searcher, HybridSearch | RerankedSearch):
         found = searcher.ranked(query, top)
         words = searcher.words
@@ -148,6 +185,8 @@ def open_search(
     *,
     strict: bool = True,
     reranker: Reranker | None = None,
+    image_model: ImageEmbedder | None = None,
+    translate: Translate | None = None,
 ) -> Searcher:
     """The search ``settings.search`` asks for. ``embedder`` may be None only for keyword search.
 
@@ -157,7 +196,26 @@ def open_search(
 
     With ``reranker`` and ``rerank.enabled``, hybrid search's best files are re-ordered by it
     (:mod:`deepsearch.search.rerank`); other modes aren't reranked.
+
+    With ``image_model`` and ``images.search``, photos found by what they show are merged in
+    (:class:`WithPhotos`); ``translate`` turns a Hebrew query into English for that part.
     """
+    found = _open_text_search(conn, settings, embedder, strict=strict, reranker=reranker)
+    if image_model is None or not settings.images.search:
+        return found
+    return WithPhotos(
+        found, PhotoSearch(conn, settings, image_model, translate), depth=settings.search.depth
+    )
+
+
+def _open_text_search(
+    conn: sqlite3.Connection,
+    settings: Settings,
+    embedder: Embedder | None,
+    *,
+    strict: bool,
+    reranker: Reranker | None,
+) -> Searcher:
     search = settings.search
     searchers: dict[str, Searcher] = {}
     if search.mode != "lexical":

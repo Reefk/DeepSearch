@@ -27,9 +27,11 @@ from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.hybrid import Searcher
+from deepsearch.search.photos import Translate
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
 from deepsearch.store import catalog, maintenance
@@ -103,9 +105,16 @@ class SearchService:
         revealer: Callable[[Path], None] = show_in_folder,
         reachability: Reachability | None = None,
         model_coming: bool = False,
+        image_model: ImageEmbedder | None = None,
+        translate: Translate | None = None,
     ) -> None:
         """``model_coming``: started without the model, which is being downloaded (ADR-025):
-        until :meth:`attach_embedder` gives it, searches use words and file names only."""
+        until :meth:`attach_embedder` gives it, searches use words and file names only.
+
+        ``image_model``: photos are also found by what they show (Phase 10), Hebrew searches
+        translated by ``translate`` for that part. Without it, by name and folder only."""
+        self._image_model = image_model
+        self._translate = translate
         self._settings = settings
         self._embedder = embedder
         self._model_coming = model_coming
@@ -224,7 +233,14 @@ class SearchService:
             raise ServiceError(f"{mode} search needs the model, and this service runs without it.")
         # Not strict: an index of another model leaves meaning search out until the worker has
         # saved the new model's vectors, instead of failing every search.
-        searcher = factory.open_search(self._db(), settings, self._embedder, strict=False)
+        searcher = factory.open_search(
+            self._db(),
+            settings,
+            self._embedder,
+            strict=False,
+            image_model=self._image_model,
+            translate=self._translate,
+        )
         self._searchers[mode] = (searcher, stamp)
         return searcher
 

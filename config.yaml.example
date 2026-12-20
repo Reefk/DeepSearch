@@ -174,8 +174,17 @@ rerank:
   weight: 1.0           # the reranker's share of the order; the rest is the fast search's score
 
 images:
-  # Photos (jpg, png, webp; Phase 10). The most memory one photo may take to decode: a JPEG is
-  # decoded at a reduced size, so almost any photo fits; a larger image is skipped with an error.
+  # Photos (jpg, png, webp; Phase 10, ADR-008). Find photos by what they show: indexing gives each
+  # photo a vector from the image model (downloaded the first time photos are found, ~0.9 GB).
+  # false: photos are found by their name and folder only.
+  search: true
+  model: onnx-community/siglip2-large-patch16-256-ONNX
+  # Translate a Hebrew search to English for the photo part (downloads ~365 MB the first time).
+  translate_hebrew: true
+  # A photo counts as found only from this similarity to the query up (measured per model).
+  min_similarity: 0.08
+  # The most memory one photo may take to decode: a JPEG is decoded at a reduced size, so
+  # almost any photo fits; a larger image is skipped with an error.
   decode_budget_mb: 400
 
 service:

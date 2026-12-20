@@ -27,7 +27,7 @@ file) stays, since it really is close in meaning.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from deepsearch.search.hybrid import MEANING, WORDS
+from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
 from deepsearch.search.results import FileHit
 
 GAP_DEPTH = 10
@@ -46,6 +46,9 @@ class Signals:
     coverage: float | None = None
     """The share of the query's words found anywhere in the index; None without keyword search
     or for a query without words."""
+    top_photo: float | None = None
+    """The best photo's similarity to the query (Phase 10); None when photo search found none
+    over its own cut-off (``images.min_similarity``)."""
 
 
 def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = None) -> Signals:
@@ -53,7 +56,9 @@ def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = Non
     query's word ``coverage`` (:func:`deepsearch.store.keywords.coverage`)."""
     meaning = list(lists.get(MEANING, ()))
     words = list(lists.get(WORDS, ()))
+    photos = list(lists.get(PHOTO, ()))
     return Signals(
+        top_photo=photos[0].score if photos else None,
         top_meaning=meaning[0].score if meaning else None,
         top_words=words[0].score if words else None,
         gap_meaning=_gap(meaning),
@@ -71,9 +76,12 @@ class NoAnswerRule:
 
     def hides(self, found: Signals) -> bool:
         """True when a word of the query is in none of the files and the best meaning match is
-        weak. Never without both signs: no keyword search, or no meaning search, hides nothing."""
+        weak. Never without both signs: no keyword search, or no meaning search, hides nothing.
+        Never when photo search found a photo: it has its own cut-off, and a photo's text (its
+        name and "Photo") is too short for the meaning cut-off (Phase 10)."""
         return (
-            found.coverage is not None
+            found.top_photo is None
+            and found.coverage is not None
             and found.coverage < 1
             and found.top_meaning is not None
             and found.top_meaning < self.max_meaning

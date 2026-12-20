@@ -1,0 +1,127 @@
+"""Photo search: photos found by what they show, merged into the one result list (Phase 10).
+
+:class:`PhotoSearch` turns the query into a vector with the image model's text half and finds the
+closest photo vectors (``ingest/photos.py`` made them). A Hebrew query is translated to English
+first, because the image model reads English far better (ADR-008). Only photos at least
+``images.min_similarity`` close count as found: below it the model is guessing, and a guess would
+put a photo in every result list.
+
+:func:`blend` adds that list to another search's (usually hybrid search) by rank: reciprocal rank
+fusion, ``1 / (60 + rank)`` from each list, because the image model's similarities and the other
+search's scores are on different scales (ROADMAP Phase 10). A file in both lists (a photo found by
+its folder name *and* by what it shows) adds both. With no photo found, the other search's order
+is kept as it was.
+"""
+
+import logging
+import sqlite3
+import threading
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from pathlib import Path
+
+from deepsearch.core.config import Settings
+from deepsearch.ingest.photos import IMAGE_MODEL_KEY, index_settings
+from deepsearch.models.image_model import ImageEmbedder
+from deepsearch.search.fusion import RRF_K
+from deepsearch.search.hybrid import PHOTO
+from deepsearch.search.results import FileHit, best_chunk_per_file
+from deepsearch.store.db import get_meta
+from deepsearch.store.vectors import VectorIndex, VectorIndexError, image_index_path, load_index
+from deepsearch.text.lang import detect
+
+log = logging.getLogger(__name__)
+
+Translate = Callable[[str], str | None]
+"""Hebrew to English; None when the translator isn't ready (the query is used as it is)."""
+
+
+class PhotoSearch:
+    """Searches the photo vector file. Cheap to make: the file loads at the first search, and
+    again whenever the indexer saves a new one; the model loads at the first search of a
+    non-empty file."""
+
+    def __init__(
+        self,
+        conn: sqlite3.Connection,
+        settings: Settings,
+        model: ImageEmbedder,
+        translate: Translate | None = None,
+    ) -> None:
+        self._conn = conn
+        self._model = model
+        self._translate = translate if settings.images.translate_hebrew else None
+        self._min = settings.images.min_similarity
+        self._path = image_index_path(settings.storage.vectors_path)
+        self._settings = index_settings(settings)
+        self._index: VectorIndex | None = None
+        self._stamp: tuple[int, int] | None = None
+        self._lock = threading.Lock()
+
+    def search(self, query: str, top: int = 10) -> list[FileHit]:
+        """The photos closest to ``query``, best first, each at least ``min_similarity``."""
+        if top < 1:
+            raise ValueError(f"top must be at least 1, got {top}")
+        if not query.strip():
+            return []
+        index = self._current()
+        if index is None or len(index) == 0:
+            return []  # without running the model
+        vector = self._model.embed_texts([self.english(query)])[0]
+        neighbours = index.search(vector, min(len(index), top * 2))
+        close = [(n.chunk_id, n.score) for n in neighbours if n.score >= self._min]
+        found = best_chunk_per_file(self._conn, close)[:top]
+        return [replace(hit, matched_by=(PHOTO,)) for hit in found]
+
+    def english(self, query: str) -> str:
+        """What the image model reads: the query, translated when it isn't English."""
+        if self._translate is None or detect(query) == "en":
+            return query
+        translated = self._translate(query)
+        return translated or query
+
+    def _current(self) -> VectorIndex | None:
+        """The saved photo vectors, loaded again when the file changed; None when there are none
+        of this model (nothing indexed yet, or another image model's)."""
+        with self._lock:
+            stamp = _stamp(self._path)
+            if stamp is None or get_meta(self._conn, IMAGE_MODEL_KEY) != self._model.key:
+                self._index, self._stamp = None, None
+                return None
+            if stamp != self._stamp:
+                try:
+                    self._index = load_index(
+                        self._path, dims=self._model.dims, settings=self._settings
+                    )
+                    self._stamp = stamp
+                except VectorIndexError as exc:
+                    log.warning("Can't load the photo vectors: %s", exc)
+            return self._index
+
+
+def _stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def blend(base: Sequence[FileHit], photos: Sequence[FileHit], top: int) -> list[FileHit]:
+    """One list from the other search's and the photo search's, by reciprocal rank fusion."""
+    if not photos:
+        return list(base[:top])
+    scores: dict[str, float] = {}
+    hits: dict[str, FileHit] = {}
+    for rank, hit in enumerate(base, start=1):
+        scores[hit.path] = 1 / (RRF_K + rank)
+        hits[hit.path] = hit
+    for rank, hit in enumerate(photos, start=1):
+        scores[hit.path] = scores.get(hit.path, 0.0) + 1 / (RRF_K + rank)
+        known = hits.get(hit.path)
+        if known is None:
+            hits[hit.path] = hit
+        elif PHOTO not in known.matched_by:
+            hits[hit.path] = replace(known, matched_by=(*known.matched_by, PHOTO))
+    order = sorted(scores, key=lambda path: (-scores[path], path))
+    return [replace(hits[path], score=scores[path]) for path in order[:top]]

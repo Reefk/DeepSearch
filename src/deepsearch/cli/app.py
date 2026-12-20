@@ -56,9 +56,10 @@ from deepsearch.eval.pool import (
 from deepsearch.eval.queries import QueryFileError, load_queries
 from deepsearch.eval.report import read_json, safe_name, write_report
 from deepsearch.eval.runner import run_eval
+from deepsearch.ingest.photos import PhotoReport
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
-from deepsearch.models.loader import load_embedder
+from deepsearch.models.loader import load_embedder, load_image_model, load_translator
 from deepsearch.models.onnx import download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import download_model
@@ -218,7 +219,14 @@ def search(
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     conn = _open_database(err, settings)
     try:
-        found = factory.ranked(factory.open_search(conn, settings, embedder), query, top)
+        search = factory.open_search(
+            conn,
+            settings,
+            embedder,
+            image_model=load_image_model(settings),
+            translate=load_translator(settings, background=False),
+        )
+        found = factory.ranked(search, query, top)
     except (SearchError, StoreError, sqlite3.Error) as exc:
         _fail(err, str(exc))
     finally:
@@ -283,7 +291,12 @@ def serve(
     # No index yet is fine: the page's Settings panel adds folders and builds it.
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     token = new_token()
-    service = SearchService(settings, embedder)
+    service = SearchService(
+        settings,
+        embedder,
+        image_model=load_image_model(settings),
+        translate=load_translator(settings, background=True),
+    )
     library = _library(service)
     api = create_app(service, token=token, port=chosen, library=library)
     service_file.write(chosen, token)
@@ -655,6 +668,9 @@ def _index_with_progress(
         def show(path: Path, report: IndexReport) -> None:
             progress.update(task, description=output.progress(path, report))
 
+        def show_photos(photos: PhotoReport) -> None:
+            progress.update(task, description=f"Photos: {photos.embedded} looked at")
+
         return index_folders(
             roots,
             conn=conn,
@@ -662,6 +678,8 @@ def _index_with_progress(
             settings=settings,
             on_file=lambda found, report: show(found.path, report),
             on_embedded=show,
+            image_model=load_image_model(settings),
+            on_photo=show_photos,
         )
 
 
@@ -757,6 +775,8 @@ def evaluate(
                 name=run_name,
                 queries_file=queries.name,
                 reranker=reranker,
+                image_model=load_image_model(settings),
+                translate=load_translator(settings, background=False),
             )
         _, report_path = write_report(result, out if out is not None else base / "reports")
     except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:

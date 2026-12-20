@@ -139,6 +139,14 @@ def usearch_problem() -> str | None:
     return None
 
 
+IMAGE_INDEX_NAME = "image-vectors.index"
+
+
+def image_index_path(vectors_path: Path) -> Path:
+    """The photo vector file, beside the text one (Phase 10, ``ingest/photos.py``)."""
+    return vectors_path.with_name(IMAGE_INDEX_NAME)
+
+
 def new_index(dims: int, settings: VectorIndexSettings | None = None) -> VectorIndex:
     """An empty index of the kind ``settings.kind`` asks for (see the module docstring)."""
     settings = VectorIndexSettings() if settings is None else settings

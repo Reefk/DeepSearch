@@ -1,8 +1,14 @@
-"""Load the configured embedding model: shared by the commands and the indexing worker."""
+"""Load the configured models: shared by the commands, the indexing worker and the service."""
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from deepsearch.core.config import Settings
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.registry import get_model
+
+if TYPE_CHECKING:
+    from deepsearch.models.image_model import ImageEmbedder
 
 
 def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
@@ -34,3 +40,33 @@ def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
     return SentenceTransformerEmbedder.load(
         spec, dims=models.dims, device=models.device, threads=models.cpu_threads
     )
+
+
+def load_image_model(settings: Settings, *, download: bool = True) -> "ImageEmbedder | None":
+    """The configured image model (Phase 10, ADR-008), or None when photo search is off
+    (``images.search``). Nothing loads now: each half loads at its first use, and with
+    ``download`` it is fetched then if it isn't in the local cache (~0.9 GB, once)."""
+    if not settings.images.search:
+        return None
+    from deepsearch.models.image_model import OnnxImageEmbedder, get_image_model
+
+    spec = get_image_model(settings.images.model)
+    return OnnxImageEmbedder(spec, threads=settings.models.cpu_threads, download=download)
+
+
+def load_translator(
+    settings: Settings, *, background: bool
+) -> "Callable[[str], str | None] | None":
+    """Hebrew to English for photo search, or None when it is off (``images.search`` or
+    ``images.translate_hebrew``). It loads at its first use, downloading once (~365 MB) if
+    needed; ``background``: that first use doesn't wait, the query is searched untranslated
+    until it is ready (the app). Without it, the first use waits (a command, the evaluation)."""
+    if not (settings.images.search and settings.images.translate_hebrew):
+        return None
+    from deepsearch.models.translator import LazyTranslator, OnnxTranslator
+
+    threads = settings.models.cpu_threads
+    lazy = LazyTranslator(
+        lambda: OnnxTranslator.load(threads=threads, download=True), background=background
+    )
+    return lazy.translate

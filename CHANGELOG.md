@@ -10,7 +10,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Photos are indexed** (Phase 10): jpg, jpeg, png and webp are now in `index.extensions` by
   default. Each photo gets one short chunk, "Photo taken on 3 April 2025" (from EXIF) or "Photo",
   embedded with its cleaned name and folder, so `Trips/2025-04 Dead Sea/IMG_5121.jpg` is found by
-  "Dead Sea". Results show it as "photo". Search by what a photo shows comes next (ADR-008).
+  "Dead Sea". Results show it as "photo".
+- **Photos are found by what they show** (Phase 10, ADR-008): "a dog running in a field" finds the
+  photo of a dog in a field. Indexing gives each photo a vector from the SigLIP 2 image model
+  (downloaded the first time photos are found, ~0.9 GB; about 0.2 s a photo), kept in a vector
+  file of its own. Photos join the one result list by rank. Hebrew searches are translated to
+  English for the photos (opus-mt, downloaded at the first Hebrew photo search, ~365 MB). New
+  settings: `images.search`, `images.model`, `images.translate_hebrew`, `images.min_similarity`.
 - **A memory limit for opening photos**, `images.decode_budget_mb` (400): JPEGs are decoded at a
   reduced size; a larger image is skipped with an error instead of filling the memory.
 

@@ -46,6 +46,9 @@ One run of :func:`index_folders` (ADR-023):
    atomically. Only then are the files whose vectors it holds marked ``indexed``. Ctrl+C or a stop
    request saves first, then stops; the jobs not done yet stay in the queue.
 
+7. **Photo pass** (Phase 10, ADR-008, :mod:`deepsearch.ingest.photos`): with an image model, each
+   indexed photo without a vector from it gets one, in a vector file of its own.
+
 **Deleted files.** Files in the database that weren't found under a folder that was scanned to the
 end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is left as
 it is, and so are files that OneDrive made online-only (Windows frees up files not opened for a
@@ -72,7 +75,9 @@ import numpy as np
 from deepsearch.core.config import Settings
 from deepsearch.ingest import user_folders
 from deepsearch.ingest.extract import ExtractionError, Segment, extract
+from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.ingest.fs import fs_path
+from deepsearch.ingest.photos import PhotoReport, embed_photos
 from deepsearch.ingest.scanner import (
     FoundFile,
     ScanRules,
@@ -84,6 +89,7 @@ from deepsearch.ingest.scanner import (
     scan,
 )
 from deepsearch.models.embedder import Embedder, Passage
+from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.store import catalog, chunk_text, delta, jobs
 from deepsearch.store.catalog import (
     LEGACY_ENGINE,
@@ -220,6 +226,8 @@ class IndexReport:
     """What the scanner left out, by reason."""
     stage_seconds: dict[str, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     """Wall-clock seconds spent in each of :data:`STAGES`, added up over the run."""
+    photos: PhotoReport | None = None
+    """What the photo pass did; None when the run had no image model."""
 
 
 def index_folders(
@@ -237,6 +245,8 @@ def index_folders(
     wall_clock: Callable[[], float] = time.time,
     only_queued: bool = False,
     first_folders: Sequence[Path] | None = None,
+    image_model: ImageEmbedder | None = None,
+    on_photo: Callable[[PhotoReport], None] | None = None,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
@@ -259,6 +269,9 @@ def index_folders(
 
     ``first_folders``: files in these folders go before the others (after the recently changed
     ones); by default the user's Documents and Desktop (:func:`user_folders.first_folders`).
+
+    ``image_model``: give photos vectors from it at the end (:mod:`deepsearch.ingest.photos`);
+    ``on_photo`` is called after each one. Without it, photos are indexed by name and folder only.
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
@@ -285,6 +298,8 @@ def index_folders(
                 first_folders=(
                     user_folders.first_folders() if first_folders is None else first_folders
                 ),
+                image_model=image_model,
+                on_photo=on_photo,
             )
             return run.run(roots, prune_outside_roots=prune_outside_roots, only_queued=only_queued)
     except RunLockedError as exc:
@@ -308,7 +323,11 @@ class _Run:
         on_embedded: Callable[[Path, IndexReport], None] | None = None,
         wall_clock: Callable[[], float] = time.time,
         first_folders: Sequence[Path] = (),
+        image_model: ImageEmbedder | None = None,
+        on_photo: Callable[[PhotoReport], None] | None = None,
     ) -> None:
+        self._image_model = image_model
+        self._on_photo = on_photo
         self._timer = timer
         self._first_folders = tuple(first_folders)
         self._should_stop = should_stop
@@ -390,6 +409,8 @@ class _Run:
         self._save(last=True)
         if catalog.end_rebuild(self._conn):
             log.info("Every file has vectors of the new settings again")
+        if self._image_model is not None:
+            self._photo_pass(self._image_model)
         self.report.waiting = jobs.count(self._conn)
         log.info(
             "Indexing done: %d files found, %d read, %d embedded (%d chunks, %d reused), "
@@ -417,6 +438,27 @@ class _Run:
             ),
         )
         return self.report
+
+    def _photo_pass(self, model: ImageEmbedder) -> None:
+        found = embed_photos(
+            self._conn,
+            self._settings,
+            model,
+            should_stop=self._should_stop or (lambda: False),
+            clock=self._clock,
+            on_photo=self._on_photo,
+        )
+        self.report.photos = found
+        log.info(
+            "Photo pass: %d embedded, %d failed, %d waiting, %d removed (%.1f s)",
+            found.embedded,
+            found.failed,
+            found.waiting,
+            found.removed,
+            found.seconds,
+        )
+        if found.stopped:
+            raise IndexingStopped
 
     # --- before the scan: settings and repair ----------------------------------------------------
 
@@ -1129,6 +1171,7 @@ def _facts(found: FoundFile, content_hash: str | None, lang: str = "en") -> File
         mtime_ns=found.mtime_ns,
         content_hash=content_hash,
         lang=lang,
+        category="image" if found.ext in IMAGE_EXTENSIONS else "document",
     )
 
 

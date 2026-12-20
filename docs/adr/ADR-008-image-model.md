@@ -92,3 +92,30 @@ loaded with Smart App Control on.
 - Revisit if a multilingual image model with a working ONNX export reaches large-256's English
   quality at a similar speed (e.g. a faster EmbeddingGemma 2 export, or Mistral's multimodal
   embedding model, on the radar), which would drop the translator.
+
+## Amendment (2026-12-20): where photo vectors live and how photos join the results
+Approved by the owner with the visual-search task.
+
+- **A second vector file** (`image-vectors.index`, beside the text one), always an exact index,
+  keyed by the id of the photo's chunk. The image model's 1024-dim vectors can't share the text
+  index (512 dims, another model), and an exact search over a few thousand photos takes
+  milliseconds. Not copied into SQLite (ADR-003). Deleting or moving an index takes it along.
+- **Photos are embedded during indexing**, in a pass after the text model's
+  (`ingest/photos.py`). The image model loads only when a photo needs a vector, and downloads
+  then, the first time. What needs a vector is worked out from the database and the file each
+  run, so nothing about the pass is stored: a stop or a crash costs only unsaved vectors. A photo
+  that can't be decoded is recorded in the `image_failures` table (migration 10) until it changes;
+  one that can't be opened now (locked) is tried again next run. A change of image model
+  (`meta.image_model`) deletes the file and embeds every photo again.
+- **The translator never runs during indexing.** It loads at the first Hebrew photo search: in
+  the app in the background (that search reads the Hebrew as it is), in a command or the
+  evaluation it waits. Queries are capped at 16 words.
+- **Photos join the one result list by rank** (reciprocal rank fusion, k = 60, as the ROADMAP
+  decided), since a SigLIP similarity and the hybrid score are on different scales. A file found
+  both ways (by its folder name and by what it shows) adds both.
+- **A photo threshold of its own** (`images.min_similarity`): below it the image model is guessing
+  and a guess would put a photo in every result list. When a photo passes it, the document
+  "no answer" rule (ADR-024) doesn't hide the results: a photo's own text ("Photo taken on ...")
+  is too short for the meaning cut-off.
+- **Settings:** `images.search` (off: photos by name and folder only), `images.model`,
+  `images.translate_hebrew`, `images.min_similarity`.

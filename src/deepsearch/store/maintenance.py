@@ -22,6 +22,7 @@ from pathlib import Path
 from deepsearch.store import keywords
 from deepsearch.store.delta import delta_path
 from deepsearch.store.run_lock import lock_path
+from deepsearch.store.vectors import image_index_path
 
 WAL_SUFFIX = "-wal"
 SHM_SUFFIX = "-shm"
@@ -48,7 +49,8 @@ def move_index(old_db: Path, old_vectors: Path, new_db: Path, new_vectors: Path)
     """Move an index (the database and the vector index) to new paths. Nothing is deleted: the
     write-ahead log is folded into the database first, and its files move along. Refuses if an
     index is already at the new place, so one index never overwrites another."""
-    taken = [path for path in (new_db, new_vectors, delta_path(new_vectors)) if path.exists()]
+    news = (new_db, new_vectors, delta_path(new_vectors), image_index_path(new_vectors))
+    taken = [path for path in news if path.exists()]
     if taken:
         raise FileExistsError(f"There is already an index at {taken[0]}; nothing was moved.")
     conn = sqlite3.connect(old_db)
@@ -67,6 +69,8 @@ def move_index(old_db: Path, old_vectors: Path, new_db: Path, new_vectors: Path)
         shutil.move(old_vectors, new_vectors)
     if delta_path(old_vectors).exists():
         shutil.move(delta_path(old_vectors), delta_path(new_vectors))
+    if image_index_path(old_vectors).exists():
+        shutil.move(image_index_path(old_vectors), image_index_path(new_vectors))
 
 
 def index_files(db_path: Path, vectors_path: Path) -> list[Path]:
@@ -77,15 +81,17 @@ def index_files(db_path: Path, vectors_path: Path) -> list[Path]:
         db_path.with_name(db_path.name + SHM_SUFFIX),
         vectors_path,
         delta_path(vectors_path),
+        image_index_path(vectors_path),
         lock_path(db_path),
     ]
 
 
 def delete_index_files(db_path: Path, vectors_path: Path) -> list[Path]:
     """Delete an index: the database with its side files, the vector index with its changes
-    file, and the indexing lock file. Never anything else. Returns the files deleted. Every
-    connection to the database must be closed first; on Windows an open file can't be deleted
-    (``PermissionError``), and the database goes first, so a refusal leaves the index whole."""
+    file, the photo vectors, and the indexing lock file. Never anything else. Returns the files
+    deleted. Every connection to the database must be closed first; on Windows an open file
+    can't be deleted (``PermissionError``), and the database goes first, so a refusal leaves the
+    index whole."""
     deleted: list[Path] = []
     for path in index_files(db_path, vectors_path):
         if path.exists():

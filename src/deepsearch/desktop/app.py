@@ -41,6 +41,7 @@ from deepsearch.core import paths
 from deepsearch.core.config import Settings
 from deepsearch.desktop.hotkey import Hotkey
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.loader import load_image_model, load_translator
 
 log = logging.getLogger(__name__)
 
@@ -408,7 +409,13 @@ def run(
         )
     port = settings.service.port
     token = new_token()
-    service = SearchService(settings, embedder, model_coming=model_coming)
+    service = SearchService(
+        settings,
+        embedder,
+        model_coming=model_coming,
+        image_model=load_image_model(settings),
+        translate=load_translator(settings, background=True),
+    )
     library = make_library(service) if make_library is not None else None
     controller = WindowController(taskbar=settings.desktop.taskbar)
 

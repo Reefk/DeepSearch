@@ -1670,7 +1670,7 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   *Done 2026-12-20: `ingest/extract/image.py` and `images.decode_budget_mb`. A JPEG is decoded at
   1/2-1/8 of its size (48 MP: 87 ms, +8 MB); an image over the budget is skipped with an error. The
   pipeline starts using it in the visual-search task.*
-- [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
+- [x] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
   loading it needs torchvision: check its license and Smart App Control before adopting; radar
   2026-12-20: an ONNX export exists, which avoids torchvision if its CPU kernels and preprocessing check out);
@@ -1679,17 +1679,25 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   trained on images that contain text, tables and charts, which also matters for Phase 12's scanned
   pages). **One model or two** (text and images) is decided here with the image queries; Phase 2
   already prefers a text model that also embeds images. *Decided in [ADR-008](docs/adr/ADR-008-image-model.md): two models, SigLIP 2
-  large-256 for images.*
-- [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
-  scores from different models are not comparable.
+  large-256 for images.* *Done 2026-12-20: photo vectors in a file of their own
+  (`image-vectors.index`, exact, ADR-008 amendment), made in a pass after the text model
+  (`ingest/photos.py`, ~0.2 s a photo); photo search with its own threshold, `images.min_similarity`
+  0.08 (no-answer questions peak at 0.065, right photos start at 0.095). Image questions, nDCG@10:
+  0.041 -> 0.913 EN, 0.000 -> 0.902 HE; documents unchanged.*
+- [x] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
+  scores from different models are not comparable. *Done 2026-12-20: `search/photos.py` `blend`
+  (k = 60); a file found both ways adds both; a photo found keeps results the no-answer rule
+  would hide.*
 - [x] **Image names:** an extra short text vector per image for its cleaned file name and folder path
   (the folder often carries the meaning when the file is `IMG_2034`).
   *Done 2026-12-20: photos are in `index.extensions`; each gets one chunk, "Photo taken on <date>"
   or "Photo" (`image` locator), embedded with its cleaned name and folder. Names alone on the
   image questions: nDCG@10 0.041 EN, 0.000 HE (most names are `IMG_####`; short chunks score under
   the no-answer rule's 0.33, so visual search must not be hidden by that rule).*
-- [ ] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
+- [x] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
   than on English, translate the query to English with a small local model, for image search only.
+  *Done 2026-12-20: it is (Crossmodal-3600, ADR-008); opus-mt translates a Hebrew query for the
+  photo part only, loaded at the first Hebrew photo search (in the app in the background).*
 - [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
 - [ ] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
   list, with thumbnails and the same "why it matched" line. Code files stay unindexed (owner's earlier decision).

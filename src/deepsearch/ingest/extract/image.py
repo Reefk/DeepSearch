@@ -56,6 +56,11 @@ _DECODE_BYTES_PER_PIXEL = 8
 same time."""
 
 
+class UnreadableNowError(ExtractionError):
+    """The file couldn't be opened (gone, locked by another program, no permission): unlike a
+    damaged photo, trying again later may work."""
+
+
 @dataclass(frozen=True, slots=True)
 class ImageInfo:
     """What a photo's header says, without decoding it."""
@@ -140,7 +145,7 @@ def _open(path: Path) -> Image.Image:
     except (SyntaxError, ValueError) as exc:  # a header Pillow recognised but can't parse
         raise ExtractionError(f"Damaged image: {exc}") from exc
     except OSError as exc:
-        raise ExtractionError(f"Can't read the file: {exc.strerror or exc}") from exc
+        raise UnreadableNowError(f"Can't read the file: {exc.strerror or exc}") from exc
 
 
 def _exif(im: Image.Image) -> Image.Exif:

@@ -50,6 +50,8 @@ from typing import Any, Protocol
 from deepsearch.core.config import Settings
 from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.image_model import ImageEmbedder
+from deepsearch.models.loader import load_image_model
 from deepsearch.models.registry import ModelError
 from deepsearch.store import jobs, run_lock
 from deepsearch.store.db import StoreError, connect
@@ -320,6 +322,25 @@ def _make_database(settings: Settings) -> None:
         connect(settings.storage.db_path, hebrew_prefixes=settings.search.hebrew_prefixes).close()
 
 
+_image_models: dict[str, ImageEmbedder] = {}
+"""The image model per name, kept between runs: its vision half stays loaded while the worker
+waits for the next run, like the text model."""
+
+
+def _image_model(settings: Settings) -> ImageEmbedder | None:
+    """The configured image model (Phase 10), made once per worker; None when photo search is
+    off. It loads (and downloads, the first time) only when a photo needs a vector."""
+    if not settings.images.search:
+        return None
+    name = settings.images.model
+    if name not in _image_models:
+        model = load_image_model(settings)
+        if model is None:
+            return None
+        _image_models[name] = model
+    return _image_models[name]
+
+
 def _run_once(
     settings: Settings,
     model: Embedder,
@@ -347,6 +368,7 @@ def _run_once(
             should_stop=stop_or_pause or should_stop,
             prune_outside_roots=True,
             only_queued=only_queued,
+            image_model=_image_model(settings),
         )
         return report, jobs.next_retry_at(conn)
     except IndexingStopped:

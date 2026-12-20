@@ -22,6 +22,8 @@ deeper list costs time and rarely changes the top 10)."""
 MEANING = "meaning"
 WORDS = "words"
 NAME = "name"
+PHOTO = "photo"
+"""Photos found by what they show (Phase 10, :mod:`deepsearch.search.photos`)."""
 
 
 class Searcher(Protocol):

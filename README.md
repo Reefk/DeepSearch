@@ -36,9 +36,9 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.8.0](CHANGELOG.md) is out: a question in one language for a
-> file in the other finds it more often (0.692 → 0.757 nDCG@10), and a reranker was measured
-> and left off, because it was too slow on a laptop for what it added. See
+> 🚧 **Early development.** [v0.9.0](CHANGELOG.md) is out: a portable Windows zip that needs no
+> Python installed (unzip, double-click, search; first search in 31 s on a fresh PC), and a
+> first usability pilot against Windows Search (9 of 10 files found against 4 of 10). See
 > [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
@@ -120,7 +120,9 @@ small made-up code project).
 | Photos, code and other files by name and folder, with a type filter | ✅ done (v0.3.0, filter v0.4.0) |
 | Keeping the index up to date by itself (folder watcher, start-up check, unplugged drives) | ✅ done (v0.6.0) |
 | "No results found" when nothing matches; codes lean on exact words | ✅ done (v0.7.0) |
-| An installer that needs no Python | ⬜ planned (Phase 9) |
+| A portable Windows zip that needs no Python; the model downloads on first start | ✅ done (v0.9.0, [ADR-025](docs/adr/ADR-025-portable-build.md)) |
+| A smaller model for a faster first index | measured, not offered (v0.9.0, [ADR-026](docs/adr/ADR-026-fast-indexing-model.md)) |
+| Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
 | Photos by what they show, in the same result list | ⬜ planned (Phase 10) |
 | Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
 
@@ -414,6 +416,30 @@ The same four question sets, nDCG@10 with the paired bootstrap's 95% range
   languages, 2x the index; arctic stays), a boost for recent files and a penalty for deep folders
   (flat or worse).
 
+### v0.9.0: a first usability pilot against Windows Search
+Twenty "find the file that…" tasks on a made-up demo folder of 128 English and Hebrew files,
+each task done in one tool only, two minutes a task (`scripts/usability_kit.py`,
+[guide](docs/usability-test.md)). **A pilot with one tester, the developer**, so it leans
+toward DeepSearch; a test with other people is still to come.
+
+| Tool | Found | Median time when found |
+|---|---|---|
+| **DeepSearch** | **9 of 10** | **4 s** |
+| Windows Search (File Explorer) | 4 of 10 | 12 s |
+
+- **Hebrew, and Hebrew searches for English files:** DeepSearch 4 of 4, Windows 0 of 4. Windows
+  doesn't strip Hebrew prefixes (רכב doesn't match a file named …לרכב) and can't match across
+  languages.
+- **Windows' finds came from file names**, often after a few tries; it didn't read inside
+  Markdown files at all on the test PC.
+- **DeepSearch's one miss:** "coffee maker clean" put the coffee grinder's manual first and the
+  espresso machine's, the right one, second.
+
+Also in v0.9.0: four small embedding models were 2x+ faster to index, but only one kept the
+quality bar, with the smallest speed gain and twice the disk space, so none is offered
+([ADR-026](docs/adr/ADR-026-fast-indexing-model.md)). Overlapping extraction with embedding was
+measured and not built: embedding is 98.9% of indexing time.
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -427,18 +453,18 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Install, speed<br>+ usability"]
     end
     subgraph now["🚧 Next"]
-        P9["9 · Install, speed<br>+ usability"]
+        P10["10 · Image search"]
     end
     subgraph next["⬜ Then"]
         direction TB
-        P10["10 · Image search"]
+        P11["11 · Query<br>understanding"]
     end
     subgraph later["⬜ Later"]
         direction TB
-        P11["11 · Query<br>understanding"] --> P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
+        P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
     end
     done --> now --> next --> later
 ```
@@ -454,7 +480,7 @@ flowchart LR
 | 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | a portable Windows build, a fast-indexing choice, a usability test | ⬜ |
+| 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | a text query finds photos, in the same result list | ⬜ |
 | 11 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | ⬜ |

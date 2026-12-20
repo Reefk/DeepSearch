@@ -6,6 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+Phase 9: DeepSearch can be installed on an ordinary Windows PC without Python: a portable zip on
+the PSF-signed embeddable Python, so Smart App Control lets it run (ADR-025); a clean-install test
+on a fresh runner reaches its first search in 31 s. A first usability pilot against Windows Search
+(one tester, the developer, 20 tasks on a made-up folder): DeepSearch found 9 of 10 files, median
+4 s; Windows Search 4 of 10, median 12 s, and none of the 4 Hebrew tasks. Four smaller embedding
+models were measured for a faster first index and none is offered (ADR-026); overlapping
+extraction with embedding was measured (embedding is 98.9% of the time) and not built.
+
 ### Added
 - **Portable Windows zip** (Phase 9, ADR-025): each GitHub release carries a zip (127 MB, 357 MB
   unpacked) built by `scripts/build_portable.py` on python.org's embeddable Python, whose programs
@@ -22,8 +31,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   plugged in. `deepsearch index`, started by hand, never pauses.
 - **Usability test kit** (Phase 9): `scripts/usability_kit.py` prepares a made-up demo folder, a
   DeepSearch profile that searches only it, task cards, a facilitator sheet and a results table,
-  for testing DeepSearch against Windows Search with 3-5 people; `summarize` turns the results
-  into success rates and times. Guide: `docs/usability-test.md`.
+  for testing DeepSearch against Windows Search; `summarize` turns the results into success rates
+  and times. Guide: `docs/usability-test.md`, now with how to check that Windows has indexed the
+  demo folder, and how to fix it when its indexer stops seeing new files (a rebuild did it).
 
 ### Changed
 - **PyTorch is optional** (Phase 9): the `torch` extra adds it (`docs/INSTALL.md`). The default ONNX
@@ -625,7 +635,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0

@@ -1576,7 +1576,7 @@ unsigned `.exe` is simply blocked.
   and vectors twice arctic's size on disk (1,024 numbers, ~740 vs ~375 MB per GB of text). The
   choice in Settings moved to [Future additions](#future-additions); the candidates stay in the
   registry and `eval/configs/fast/`.
-- [ ] **Usability test** (owner, 2026-12-14, from the external review): 3–5 people, ~10 "find the file that…" tasks each,
+- [x] **Usability test** (owner, 2026-12-14, from the external review): 3–5 people, ~10 "find the file that…" tasks each,
   DeepSearch vs Windows Search; record the success rate and the time per task in the vault
   (`Metrics.md`).
   **Kit ready 2026-12-19** (owner: run on the owner's laptop; installing is measured by the
@@ -1588,8 +1588,14 @@ unsigned `.exe` is simply blocked.
   **Prepared on the owner's laptop 2026-12-19** (demo folder, test profile indexed in 48 s). Windows
   Search had not indexed the demo folder 90 minutes later: its indexer had stopped picking up new
   files that morning while reporting "complete", so the guide now says how to check and fix that
-  (restart, then rebuild). **Left:** the owner fixes Windows' index, runs the test with 3-5 people
-  and records the results.
+  (restart, then rebuild). **Done 2026-12-20 as a pilot with one tester, the developer (owner:
+  no other testers available; "done as pilot"):** a restart didn't fix Windows' index, a rebuild
+  did. Twenty tasks (the kit's ten + ten new ones of the same kinds), each in one tool only:
+  DeepSearch found 9 of 10 (median 4 s), Windows Search 4 of 10 (median 12 s when found); the
+  Hebrew and Hebrew→English tasks 4 of 4 against 0 of 4. Windows had no content filter for `.md`
+  and doesn't strip Hebrew prefixes; DeepSearch's miss put a coffee grinder's manual above the
+  espresso machine's. The tester built DeepSearch, so the result leans its way. Results in
+  `Metrics.md` (vault).
 
 **Moved from Phase 6** (owner, 2026-12-16, at its close; each built only if measured worth it):
 

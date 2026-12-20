@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Photos are indexed** (Phase 10): jpg, jpeg, png and webp are now in `index.extensions` by
+  default. Each photo gets one short chunk, "Photo taken on 3 April 2025" (from EXIF) or "Photo",
+  embedded with its cleaned name and folder, so `Trips/2025-04 Dead Sea/IMG_5121.jpg` is found by
+  "Dead Sea". Results show it as "photo". Search by what a photo shows comes next (ADR-008).
+- **A memory limit for opening photos**, `images.decode_budget_mb` (400): JPEGs are decoded at a
+  reduced size; a larger image is skipped with an error instead of filling the memory.
+
 ## [0.9.0] - 2026-12-20
 Phase 9: DeepSearch can be installed on an ordinary Windows PC without Python: a portable zip on
 the PSF-signed embeddable Python, so Smart App Control lets it run (ADR-025); a clean-install test

@@ -47,7 +47,7 @@ index:
   build_folders: [build, dist, out, target, bin, obj]
   project_files: [package.json, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, gradlew, pom.xml, Cargo.toml, go.mod, pyproject.toml, setup.py, CMakeLists.txt, Makefile, "*.sln", "*.csproj", "*.fsproj", "*.vbproj", "*.vcxproj"]
   # File types to index.
-  extensions: [txt, md, docx, pdf]
+  extensions: [txt, md, docx, pdf, jpg, jpeg, png, webp]
   # Larger files are skipped.
   max_file_size_mb: 50
   # The app checks the folders for changes shortly after it starts (files added, changed or

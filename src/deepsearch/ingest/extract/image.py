@@ -1,7 +1,11 @@
 """Photos (jpg, png, webp): their size, the date they were taken, and their pixels (Phase 10).
 
-Unlike the other extractors this one returns no text: a photo is one unit, found later by what it
-shows (ADR-008) and by its name. Reading is done in two steps, so the cheap one stays cheap:
+A photo has no text of its own: it is one unit, found by what it shows (ADR-008) and by its name.
+:func:`extract_image` gives the pipeline its one short segment, "Photo taken on 25 December 2024"
+(or just "Photo"), with an ``image`` locator. Like every file's first chunk it is embedded with the
+cleaned file name and folder in front (``text/names.py``), so
+``Trips/2025-04 Dead Sea/IMG_5121.jpg`` is found by "dead sea trip" even before its pixels are
+looked at. Reading is done in two steps, so the cheap one stays cheap:
 
 * :func:`read_image_info` reads only the file's header: width, height and the EXIF date. No pixels
   are decoded.
@@ -24,7 +28,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from deepsearch.ingest.extract.base import ExtractionError
+from deepsearch.ingest.extract.base import ExtractionError, Locator, Segment
 from deepsearch.ingest.fs import fs_path
 
 IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
@@ -70,6 +74,16 @@ class LoadedImage:
     info: ImageInfo
     pixels: Image.Image
     """RGB, upright, no side longer than the ``max_side`` it was loaded with."""
+
+
+def extract_image(path: Path) -> list[Segment]:
+    """A photo's one segment: "Photo", and the date it was taken if the file says.
+
+    Reads the header only. Raises :class:`ExtractionError` if the file isn't an image.
+    """
+    taken = read_image_info(path).taken
+    text = f"Photo taken on {taken.day} {taken:%B %Y}" if taken else "Photo"
+    return [Segment(text, Locator("image", 1, 1))]
 
 
 def read_image_info(path: Path) -> ImageInfo:

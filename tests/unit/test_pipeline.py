@@ -20,6 +20,7 @@ import pytest
 from hypothesis import given
 from hypothesis import settings as hypothesis_settings
 from hypothesis import strategies as st
+from PIL import Image
 from usearch_check import require_usearch
 
 from deepsearch.core.config import (
@@ -1426,6 +1427,47 @@ def test_a_file_of_another_type_is_kept_by_name_only(
     assert run(root, conn, settings).name_only == 0  # unchanged: nothing to do
     os.utime(root / "photos" / "beach_trip.heic", ns=(1, 1))
     assert run(root, conn, settings).name_only == 1  # changed: stored again
+    assert_in_step(conn, settings)
+
+
+def test_a_photo_gets_one_chunk_with_its_name_and_folder(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """Phase 10: a photo's chunk is "Photo taken on ...", embedded with its cleaned name and
+    folder in front, so the trip's folder name finds ``IMG_5121.jpg``."""
+    path = root / "Trips" / "2025-04 Dead Sea" / "IMG_5121.jpg"
+    path.parent.mkdir(parents=True)
+    exif = Image.Exif()
+    exif.get_ifd(0x8769)[0x9003] = "2025:04:03 10:00:00"  # DateTimeOriginal
+    Image.new("RGB", (64, 48), (200, 180, 120)).save(path, exif=exif)
+    embedder = RecordingEmbedder()
+
+    run(root, conn, settings, embedder)
+
+    assert statuses(conn, root)["Trips/2025-04 Dead Sea/IMG_5121.jpg"] == "indexed"
+    passages = embedder.call_for("Photo taken on")
+    assert [(p.text, p.title) for p in passages] == [
+        ("Photo taken on 3 April 2025", "IMG 5121 (Trips / 2025 04 Dead Sea)")
+    ]
+    (chunk_id,) = chunk_ids_of(conn, path)
+    locator = conn.execute(
+        "SELECT locator_kind, locator_start, locator_end FROM chunks WHERE id = ?", (chunk_id,)
+    ).fetchone()
+    assert tuple(locator) == ("image", 1, 1)
+    assert_in_step(conn, settings)
+
+
+def test_a_file_named_jpg_that_is_not_a_photo_fails_and_is_found_by_name(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    (root / "photos").mkdir()
+    (root / "photos" / "beach_trip.jpg").write_bytes(b"\xff\xd8 not really a photo")
+
+    report = run(root, conn, settings)
+
+    assert statuses(conn, root)["photos/beach_trip.jpg"] == "failed"
+    assert report.failed == 1
+    assert paths_found_by_name(conn, "beach") == [str(root / "photos" / "beach_trip.jpg")]
     assert_in_step(conn, settings)
 
 

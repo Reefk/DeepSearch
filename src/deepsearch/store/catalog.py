@@ -88,7 +88,7 @@ class FileFacts:
 class NewChunk:
     text: str
     locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"."""
+    """What the locator counts: "page", "paragraph", "line" or "image" (a photo: one unit)."""
     locator_start: int
     locator_end: int
     lang: str

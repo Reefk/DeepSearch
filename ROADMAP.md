@@ -1682,8 +1682,12 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   large-256 for images.*
 - [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
   scores from different models are not comparable.
-- [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
+- [x] **Image names:** an extra short text vector per image for its cleaned file name and folder path
   (the folder often carries the meaning when the file is `IMG_2034`).
+  *Done 2026-12-20: photos are in `index.extensions`; each gets one chunk, "Photo taken on <date>"
+  or "Photo" (`image` locator), embedded with its cleaned name and folder. Names alone on the
+  image questions: nDCG@10 0.041 EN, 0.000 HE (most names are `IMG_####`; short chunks score under
+  the no-answer rule's 0.33, so visual search must not be hidden by that rule).*
 - [ ] **Hebrew queries for images:** only if the evaluation shows the image model is weaker on Hebrew
   than on English, translate the query to English with a small local model, for image search only.
 - [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.

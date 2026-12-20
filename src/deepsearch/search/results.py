@@ -29,10 +29,12 @@ _PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
 
 
 def place(kind: str, start: int, end: int) -> str:
-    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"; "name only" for a file found by
-    its name that has no text to show."""
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24"; "photo" for a photo's one chunk;
+    "name only" for a file found by its name that has no text to show."""
     if kind == NAME_LOCATOR:
         return "name only"
+    if kind == "image":  # a photo is one unit: no page or line to point to
+        return "photo"
     if start == end:
         return f"{kind} {start}"
     return f"{_PLURALS.get(kind, kind)} {start}-{end}"
@@ -48,8 +50,8 @@ class FileHit:
     similarity for meaning search, BM25 for keyword search."""
     chunk_id: int
     locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"; :data:`NAME_LOCATOR` for a file
-    found by name that has no chunk."""
+    """What the locator counts: "page", "paragraph" or "line"; "image" for a photo (one unit);
+    :data:`NAME_LOCATOR` for a file found by name that has no chunk."""
     locator_start: int
     locator_end: int
     text: str

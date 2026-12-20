@@ -28,7 +28,7 @@ _NAME_CHARS = 50
 
 
 def locator(kind: str, start: int, end: int) -> str:
-    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24", or "name only"."""
+    """Where a chunk is: "page 3", "pages 3-4", "lines 10-24", "photo", or "name only"."""
     return place(kind, start, end)
 
 

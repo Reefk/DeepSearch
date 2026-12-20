@@ -9,13 +9,14 @@ import pytest
 from PIL import Image
 
 from deepsearch.core.config import ImageSettings
-from deepsearch.ingest.extract import ExtractionError
+from deepsearch.ingest.extract import EXTRACTORS, ExtractionError, Locator, Segment, extract
 from deepsearch.ingest.extract.image import (
     IMAGE_EXTENSIONS,
     load_image,
     parse_exif_date,
     read_image_info,
 )
+from deepsearch.search.results import place
 
 PHOTOS = Path(__file__).parents[1] / "fixtures" / "images" / "photos"
 MB = 2**20
@@ -283,3 +284,21 @@ def test_the_default_budget_is_400_mb() -> None:
     assert ImageSettings().decode_budget_mb == 400
     with pytest.raises(ValueError, match="greater than 0"):
         ImageSettings(decode_budget_mb=0)
+
+
+def test_a_photo_is_one_segment_with_its_date(tmp_path: Path) -> None:
+    path = save(tmp_path / "p.jpg", camera={DATE_TIME_ORIGINAL: "2025:04:03 10:00:00"})
+    assert extract(path) == [Segment("Photo taken on 3 April 2025", Locator("image", 1, 1))]
+
+
+@pytest.mark.parametrize("name", ["p.png", "p.WEBP", "P.JPEG"])
+def test_a_photo_without_a_date_is_just_photo(tmp_path: Path, name: str) -> None:
+    assert extract(save(tmp_path / name)) == [Segment("Photo", Locator("image", 1, 1))]
+
+
+def test_every_photo_type_has_an_extractor() -> None:
+    assert EXTRACTORS.keys() >= IMAGE_EXTENSIONS
+
+
+def test_a_photo_result_says_photo() -> None:
+    assert place("image", 1, 1) == "photo"

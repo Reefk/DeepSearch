@@ -38,6 +38,7 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         encoding="utf-8",
     )
     (root / "holiday.heic").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
+    (root / "seating-plan.csv").write_text("name,table\n", encoding="utf-8")  # by name only too
     return root.resolve()
 
 
@@ -192,7 +193,7 @@ def test_the_page_shows_the_search_box_and_the_file_count(browser: TestClient) -
     page = browser.get("/").text
 
     assert re.search(r'<input id="q"[^>]*dir="auto"', page)
-    assert "4 files" in page
+    assert "5 files" in page
     assert "hybrid search" in page
     assert "Type to search" in page
 
@@ -270,11 +271,11 @@ def test_text_from_files_is_escaped(browser: TestClient) -> None:
 
 
 def test_the_type_filter_keeps_only_that_type(browser: TestClient) -> None:
-    names = browser.get("/ui/names", params={"q": "holiday", "type": "images"}).text
-    none = browser.get("/ui/names", params={"q": "holiday", "type": "pdf"}).text
+    names = browser.get("/ui/names", params={"q": "tomato", "type": "documents"}).text
+    none = browser.get("/ui/names", params={"q": "tomato", "type": "pdf"}).text
     results = browser.get("/ui/results", params={"q": "soup", "type": "pdf"}).text
 
-    assert "holiday.heic" in names
+    assert "tomato_soup.md" in names
     assert none == ""
     assert "No files match" in results
 
@@ -283,10 +284,10 @@ def test_when_only_a_file_found_by_name_matches_the_list_says_no_other_files(
     browser: TestClient,
 ) -> None:
     """The file is listed above, under "Names"; "No files match" would contradict it."""
-    names = browser.get("/ui/names", params={"q": "holiday", "type": "images"}).text
-    results = browser.get("/ui/results", params={"q": "holiday", "type": "images"}).text
+    names = browser.get("/ui/names", params={"q": "seating", "type": "sheets"}).text
+    results = browser.get("/ui/results", params={"q": "seating", "type": "sheets"}).text
 
-    assert "holiday.heic" in names
+    assert "seating-plan.csv" in names
     assert "No other files match." in results
 
 

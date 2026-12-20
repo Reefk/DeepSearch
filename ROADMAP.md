@@ -1675,7 +1675,8 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
   trained on images that contain text, tables and charts, which also matters for Phase 12's scanned
   pages). **One model or two** (text and images) is decided here with the image queries; Phase 2
-  already prefers a text model that also embeds images.
+  already prefers a text model that also embeds images. *Decided in [ADR-008](docs/adr/ADR-008-image-model.md): two models, SigLIP 2
+  large-256 for images.*
 - [ ] **Merging:** text and image result lists are merged by rank (RRF), not by raw score, because
   scores from different models are not comparable.
 - [ ] **Image names:** an extra short text vector per image for its cleaned file name and folder path
@@ -1685,8 +1686,10 @@ no candidate publishes Hebrew image scores, so they are measured here first.
 - [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
 - [ ] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
   list, with thumbnails and the same "why it matched" line. Code files stay unindexed (owner's earlier decision).
-- [ ] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
-  queries in English and Hebrew. ADR-008: image model choice.
+- [x] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
+  queries in English and Hebrew. ADR-008: image model choice. *Done 2026-12-20: 58 public-domain photos,
+  60 questions per language; [ADR-008](docs/adr/ADR-008-image-model.md): SigLIP 2 large-256 for photos, plus
+  opus-mt-tc-big-he-en translating Hebrew image queries (owner's option A, confirmed on Crossmodal-3600).*
 
 **Tests**
 - Unit: RRF merge of text and image lists, image-name cleaning, thumbnail cache.

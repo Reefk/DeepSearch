@@ -1,0 +1,94 @@
+# ADR-008 — Image search: SigLIP 2 large for photos, a small translator for Hebrew image queries
+
+- **Status:** accepted
+- **Date:** 2026-12-20
+- **Phase:** 10
+
+## Context
+Phase 10 adds search inside photos: a text query ("a dog running in a field") must find the photo
+`IMG_2034.jpg` even when its name says nothing. That needs a model that puts text and images in
+**one vector space**. Decided at the phase start (owner, 2026-12-20): arctic-embed-l-v2.0 stays the
+model for documents, and a separate image model handles photos and, for image search only, the
+query (D1); the two result lists are merged by rank (RRF).
+
+Constraints: local and CPU only; runs on ordinary laptops, not only the owner's; no PyTorch needed
+(it is optional since ADR-025), so the model must have a working ONNX export; no GPL/AGPL; Hebrew
+and English queries. No candidate publishes Hebrew image-search scores, so they were measured here.
+
+## Options considered
+All int8 ONNX, laptop CPU, the 58 fixture photos (`tests/fixtures/images/photos/`) and 57 answered
+image questions per language (`eval/queries/images-en.jsonl`, `images-he.jsonl`).
+
+| Model | Seconds per photo | EN top-1 | HE top-1 | Download | Notes |
+|---|---|---|---|---|---|
+| EmbeddingGemma 2 (280 image tokens) | 9.1 | 100% | 77.6% | ~0.5 GB | the best Hebrew without help, far too slow to index |
+| EmbeddingGemma 2 (70 image tokens) | 1.9–2.6 | 100% | 77.6% | ~0.5 GB | still ~10× slower than SigLIP 2 |
+| jina-clip-v2 | 3.8 | 93.1% | 67.2% | | CC BY-NC 4.0; preprocessing needs code from its page |
+| SigLIP 2 base-224 | 0.068 | 89.7% | 60.3% | ~0.38 GB | |
+| SigLIP 2 base-256 / base-384 | 0.071 / 0.175 | 91.4% / 87.9% | 51.7% / 53.4% | | no gain over base-224 |
+| **SigLIP 2 large-256** | **0.204** | **100%** | 39.7% | ~0.89 GB | weak Hebrew on its own |
+| SigLIP 2 so400m-256 | 0.251 | 77.6% | 34.5% | | probably hurt by int8 |
+
+Every SigLIP 2 model is weaker in Hebrew than in English, so the ROADMAP's fallback was tried: the
+Hebrew query is translated to English with a small local model, for image search only.
+opus-mt-tc-big-he-en (int8 ONNX, greedy decoding, our own ~40-line loop) translates a short query
+in a median **154 ms**. With translated Hebrew queries: base-224 top-1 84.5%, **large-256 top-1
+96.6%** (nDCG@10 0.969).
+
+Three options were put to the owner:
+- **A.** SigLIP 2 large-256 + the translator for Hebrew image queries (~1.25 GB to download).
+- **B.** SigLIP 2 base-224 + the translator (~0.75 GB): 3× faster to index, lower quality.
+- **C.** EmbeddingGemma 2, no translator (~0.5 GB): best Hebrew alone, ~10–40× slower to index.
+
+## Decision
+**A** (owner, 2026-12-20): `onnx-community/siglip2-large-patch16-256-ONNX` embeds photos and image
+queries (1024 dims); Hebrew image queries are first translated to English by
+`opus-mt-tc-big-he-en` (int8 ONNX). Document search is unchanged. The owner asked for a
+Crossmodal-3600 check before this ADR; it confirmed A (below).
+
+## Evidence
+**Crossmodal-3600** (3,600 photos from 36 countries, human captions, CC BY 4.0; downloaded for the
+check, never committed). Each photo's first caption is the question, all 3,600 photos are the
+candidates, so it is much harder than the fixtures. Recall@k = the right photo is in the top k.
+
+| | large-256 R@1 / R@5 / R@10 | base-224 R@1 / R@5 / R@10 |
+|---|---|---|
+| English captions, all 3,600 | **0.523 / 0.783 / 0.854** | 0.311 / 0.556 / 0.651 |
+| Hebrew captions, all 3,600 | 0.045 / 0.114 / 0.152 | 0.084 / 0.186 / 0.249 |
+| Hebrew captions, 500-photo sample | 0.050 / 0.120 / 0.162 | 0.086 / 0.200 / 0.254 |
+| **Hebrew translated to English**, same 500 | **0.702 / 0.906 / 0.950** | 0.402 / 0.642 / 0.742 |
+
+Only 500 Hebrew captions were translated (a fixed random sample, seed 0): full captions are long
+sentences and take a median 4.6 s each, so all 3,600 would have taken hours. The 500 are still
+searched against all 3,600 photos. On the same sample, English and Hebrew without translation
+score as on the full set (rows 2 and 3), so the sample is representative.
+
+Reading: large beats base by ~0.2 R@1 in every comparable row. Without translation both are close
+to useless on Hebrew; with it, large on Hebrew is as good as on English. (Translated Hebrew scores
+higher than the English captions, but they are different captions written by different people,
+so that is not a like-for-like comparison.)
+
+Licences: SigLIP 2 (google/siglip2-large-patch16-256 @ `787800c8990e`) Apache 2.0; the ONNX export
+(@ `c03fb63ddd5f`) states none and is built from Google's model. opus-mt-tc-big-he-en
+(Helsinki-NLP @ `134c5a850dca`) and its ONNX export (OpenVoiceOS-Model-Exports @ `7e4fa5edaff9`)
+CC BY 4.0, credit required. The translator's tokenizer needs `sentencepiece` (Apache 2.0); it
+loaded with Smart App Control on.
+
+## Consequences
+- Photos are found by what they show, in English and in Hebrew, without PyTorch.
+- **Download:** about 1.25 GB more on first use of image search (vision 319 MB, text 568 MB,
+  translator ~365 MB). The text half and the translator load only at query time; the
+  translator only for Hebrew queries.
+- **Indexing:** 0.20 s per photo on a free CPU (decoding a full-size JPEG with Pillow's draft mode
+  takes 0.006 s), so 10,000 photos take about 35 minutes. In the benchmark process, which also held
+  the translator, it was 0.76 s: likely ONNX Runtime thread pools competing. The extractor task
+  measures this again and keeps the translator out of the indexing process.
+- **Disk:** one 1024-dim vector per photo (4 KB as float32) plus its thumbnail (10–20 KB).
+- **Query time:** about 0.1 s for the image text model, plus ~0.15 s to translate a short Hebrew
+  query. Long Hebrew queries take seconds to translate, so the translation length is capped.
+- **Translation errors** on ambiguous words: ישנים → "old" (meant: sleeping), מדבר → "talking"
+  (meant: desert), קבלה → "reception" (meant: receipt). The image-name text chunk and keyword search
+  still match these files by name; a word list for such cases can be added if they hurt.
+- Revisit if a multilingual image model with a working ONNX export reaches large-256's English
+  quality at a similar speed (e.g. a faster EmbeddingGemma 2 export, or Mistral's multimodal
+  embedding model, on the radar), which would drop the translator.

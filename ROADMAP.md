@@ -71,7 +71,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test | 1–1.5 weeks | 🚧 |
+| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
@@ -1641,7 +1641,9 @@ first-run download screen an `e2e_ui` test.
 **Acceptance:** install-to-first-search under 10 minutes for a non-developer; the results of the
 usability test written up.
 
-**Definition of Done:** the acceptance above, all tests green, `v0.9.0`.
+**Definition of Done:** the acceptance above, all tests green, `v0.9.0`. **Met 2026-12-20:**
+install to first search 31 s on a clean runner; the usability test written up as a pilot with
+one tester (owner's choice); 2,663 tests pass, coverage 94%; search quality unchanged from v0.8.0.
 
 ---
 

@@ -11,15 +11,20 @@ def search(page: Page, query: str) -> None:
 
 
 def test_an_image_search_shows_the_right_photo_with_its_thumbnail(page: Page) -> None:
+    # "car" is also a word in a travel note: the note and the photo both rank first in their own
+    # list, so their order in the merged list isn't what this test checks.
     search(page, "a red car")
 
-    first = page.locator("#results .hit").first
-    expect(first).to_contain_text("IMG_0001.jpg")
-    expect(first.locator(".why-photo")).to_have_text("picture")
-    thumb = first.locator("img.thumb")
+    red = page.locator("#results .hit").filter(has_text="IMG_0001.jpg")
+    expect(red).to_have_count(1)
+    expect(page.locator("#results .hit").filter(has_text="IMG_0002.jpg")).to_have_count(0)
+    expect(page.locator("#results .hit").filter(has_text="IMG_0003.jpg")).to_have_count(0)
+    expect(red.locator(".why-photo")).to_have_text("picture")
+    thumb = red.locator("img.thumb")
     expect(thumb).to_be_visible()
     page.wait_for_function("document.querySelector('#results img.thumb').naturalWidth > 0")
     assert thumb.evaluate("img => img.naturalWidth") == 256  # the stored 256 px thumbnail
+    red.click()
     expect(page.locator("#preview img.preview-image")).to_be_visible()
     page.wait_for_function("document.querySelector('#preview img.preview-image').naturalWidth > 0")
 
@@ -47,7 +52,7 @@ def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> N
 def test_other_types_stay_a_list(page: Page) -> None:
     search(page, "a red car")
 
-    expect(page.locator("#results .hit").first).to_contain_text("IMG_0001.jpg")
+    expect(page.locator("#results .hit").filter(has_text="IMG_0001.jpg")).to_have_count(1)
     expect(page.locator("#results .list.grid")).to_have_count(0)
 
 

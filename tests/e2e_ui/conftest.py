@@ -39,11 +39,12 @@ RESULTS = Path(__file__).parents[2] / "test-results"
 TOKEN = "e2e-ui-token"
 DIMS = 64
 PHOTOS = {
-    "IMG_0001.jpg": (220, 20, 20),
-    "IMG_0002.jpg": (20, 200, 30),
-    "IMG_0003.jpg": (20, 30, 220),
+    "IMG_0001.jpg": (230, 0, 0),
+    "IMG_0002.jpg": (0, 210, 0),
+    "IMG_0003.jpg": (0, 0, 230),
 }
-"""Photos by colour: red, green, blue. Named like a camera does, so only their colour finds them."""
+"""Photos by colour: red, green, blue. Named like a camera does, so only their colour finds them.
+Pure colours: the fake image model scores a red photo near 0 for "green", under the threshold."""
 _REPORTS = pytest.StashKey[dict[str, pytest.TestReport]]()
 
 

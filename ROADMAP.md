@@ -72,7 +72,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
-| 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | ⬜ |
+| 10 | Image search + unified results | text query → photos, in the same result list | 1–1.5 weeks | 🚧 |
 | 11 | Query understanding | en/he rules + local LLM to JSON | 1–2 weeks | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
 | 13 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
@@ -1651,13 +1651,26 @@ one tester (owner's choice); 2,663 tests pass, coverage 94%; search quality unch
 **Goal:** a text query like "a dog running in a field" (English or Hebrew) finds matching photos, next
 to the matching documents.
 
+**Owner's choices at the phase start (2026-12-20):** radar the same day: ONNX exports exist for
+EmbeddingGemma 2 and jina-clip-v2, so images can work without PyTorch (optional since Phase 9);
+no candidate publishes Hebrew image scores, so they are measured here first.
+- **Two models:** arctic stays for documents; the image model embeds photos and, for image search
+  only, the query.
+- **Pillow** (MIT-CMU) decodes images, reads EXIF and makes thumbnails, after an import test with
+  Smart App Control on.
+- **Thumbnails at indexing time, with a size cap** (oldest dropped first); about 10-20 KB a photo.
+- **Crossmodal-3600** (3,600 photos, captions in 36 languages including Hebrew, CC BY 4.0) is the
+  public image benchmark, run on GitHub like Kol-Zchut, next to the fixture photos.
+- Order: evaluation set and model choice (speed first) before the extractor and the UI.
+
 **Tasks**
 - [ ] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
   present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
   so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
-  loading it needs torchvision: check its license and Smart App Control before adopting);
+  loading it needs torchvision: check its license and Smart App Control before adopting; radar
+  2026-12-20: an ONNX export exists, which avoids torchvision if its CPU kernels and preprocessing check out);
   fallback: SigLIP 2 (Apache 2.0). One vector per image, in the HNSW index.
   Third candidate: jina-clip-v2 (CC BY-NC 4.0, allowed by ADR-014; Matryoshka 64–1024, 89 languages,
   trained on images that contain text, tables and charts, which also matters for Phase 12's scanned

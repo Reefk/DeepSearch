@@ -378,6 +378,15 @@ class RerankSettings(_Section):
     whole chunk, which the model cuts at its own limit."""
 
 
+class ImageSettings(_Section):
+    """Photos (Phase 10, ``ingest/extract/image.py``)."""
+
+    decode_budget_mb: float = Field(default=400, gt=0)
+    """The most memory one photo may take to decode. A JPEG is decoded at a reduced size, so
+    almost any photo fits; a larger image (such as a huge scanned PNG) is skipped with an error
+    instead of using up the computer's memory."""
+
+
 class Settings(_Section):
     index: IndexSettings = Field(default_factory=IndexSettings)
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
@@ -386,6 +395,7 @@ class Settings(_Section):
     vector_index: VectorIndexSettings = Field(default_factory=VectorIndexSettings)
     search: SearchSettings = Field(default_factory=SearchSettings)
     rerank: RerankSettings = Field(default_factory=RerankSettings)
+    images: ImageSettings = Field(default_factory=ImageSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
     desktop: DesktopSettings = Field(default_factory=DesktopSettings)
 

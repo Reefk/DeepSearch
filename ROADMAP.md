@@ -1664,9 +1664,12 @@ no candidate publishes Hebrew image scores, so they are measured here first.
 - Order: evaluation set and model choice (speed first) before the extractor and the UI.
 
 **Tasks**
-- [ ] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
+- [x] **Image extractor:** common formats (jpg, png, webp), one unit per image, and the EXIF date when
   present. Decoded images are held to a memory budget (starting value ~400 MB, in `config.yaml`),
   so a folder of large photos can't use up the RAM (from the Kensaku review, 2026-12-07).
+  *Done 2026-12-20: `ingest/extract/image.py` and `images.decode_budget_mb`. A JPEG is decoded at
+  1/2-1/8 of its size (48 MP: 87 ms, +8 MB); an image over the budget is skipped with an error. The
+  pipeline starts using it in the visual-search task.*
 - [ ] **Visual search:** the text query and the images must be embedded in the **same vector space**.
   First candidate: EmbeddingGemma 2 (Apache 2.0, one 768-dim space for text and images, runs on CPU;
   loading it needs torchvision: check its license and Smart App Control before adopting; radar

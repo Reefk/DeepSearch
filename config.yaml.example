@@ -173,6 +173,11 @@ rerank:
   passage_chars: null   # cut passages to this many characters around the query's words
   weight: 1.0           # the reranker's share of the order; the rest is the fast search's score
 
+images:
+  # Photos (jpg, png, webp; Phase 10). The most memory one photo may take to decode: a JPEG is
+  # decoded at a reduced size, so almost any photo fits; a larger image is skipped with an error.
+  decode_budget_mb: 400
+
 service:
   # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.
   # It answers only on this computer (127.0.0.1), with a new secret token at every start.

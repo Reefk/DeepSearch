@@ -30,7 +30,7 @@ from typing import Protocol
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from jinja2 import Environment, PackageLoader, StrictUndefined
 from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
@@ -42,6 +42,7 @@ from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
 from deepsearch.search.semantic import SearchError
+from deepsearch.store import thumbnails
 from deepsearch.store.db import StoreError
 from deepsearch.text.lang import direction
 
@@ -71,7 +72,9 @@ TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 """The type filter's choices: a label and the extensions it keeps (the service takes up to 20)."""
 
-WHY = {"meaning": "meaning", "words": "words", "name": "name"}
+GRID_TYPE = "images"
+"""The type filter that shows results as a grid of thumbnails (owner, 2026-12-20)."""
+WHY = {"meaning": "meaning", "words": "words", "name": "name", "photo": "picture"}
 """How each search that found a result is named on the page."""
 
 _GROUP_OF = {ext: group for group, (_, exts) in TYPE_GROUPS.items() for ext in exts}
@@ -229,7 +232,7 @@ def ui_router(
     @router.get("/ui/names")
     async def names(q: str = "", type: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         query = q.strip()[: schemas.MAX_QUERY_CHARS]
-        if not query:
+        if not query or type == GRID_TYPE:  # the photo grid shows name matches among the rest
             return HTMLResponse("")
         try:
             found = service.names(query, top=NAMES_SHOWN, types=_types(type))
@@ -243,8 +246,13 @@ def ui_router(
         if not query:
             return render("_results.html", results=None, took=None)
         types = _types(type)
+        grid = type == GRID_TYPE
         try:
-            by_name = {r.file_id for r in service.names(query, top=NAMES_SHOWN, types=types)}
+            by_name = (
+                set[int]()
+                if grid
+                else {r.file_id for r in service.names(query, top=NAMES_SHOWN, types=types)}
+            )
             request = schemas.SearchRequest(
                 query=query, top=RESULTS_SHOWN + len(by_name), types=list(types)
             )
@@ -263,6 +271,7 @@ def ui_router(
             rebuild=rebuild,
             no_answer=answer.no_answer,
             meaning_pending=answer.meaning_pending,
+            grid=grid,
         )
 
     @router.get("/ui/preview/{file_id}")
@@ -287,6 +296,17 @@ def ui_router(
             size=human_size(info.size),
             modified=modified,
         )
+
+    @router.get("/ui/thumb/{file_id}")
+    async def thumb(file_id: int) -> Response:  # pyright: ignore[reportUnusedFunction]
+        """A photo's thumbnail, from the index database (never read from the photo itself)."""
+        try:
+            data = service.thumbnail(file_id)
+        except (ServiceError, StoreError):
+            data = None
+        if data is None:
+            return Response(status_code=404)
+        return Response(data, media_type=thumbnails.MEDIA_TYPE)
 
     @router.post("/ui/open/{file_id}")
     async def open_file(file_id: int) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

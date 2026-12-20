@@ -8,7 +8,8 @@ migration 5: files kept by name only, ``migration_5.sql``, and the name index,
 ``migration_7.sql``: the indexing queue, :mod:`deepsearch.store.jobs`, ADR-023;
 ``migration_8.sql``: which file's name the first chunk's vector carries, ADR-023; migration 9:
 the queue's priority numbers make room for files in the user's folders, ADR-023;
-``migration_10.sql``: photos the image model couldn't read, ADR-008). A
+``migration_10.sql``: photos the image model couldn't read, ADR-008; ``migration_11.sql``:
+photo thumbnails). A
 later change is added as a new migration, never by editing a released one;
 ``meta.schema_version`` records how far a database has been upgraded. A migration is SQL, or a
 Python function when it needs more than SQL (migration 4 normalizes the stored text).
@@ -74,6 +75,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     # jobs.py Priority): "the rest" moves from 2 to 3, so a job queued before keeps its place.
     "UPDATE jobs SET priority = 3 WHERE priority = 2;",
     _read_sql("migration_10.sql"),  # photos the image model couldn't read (Phase 10, ADR-008)
+    _read_sql("migration_11.sql"),  # photo thumbnails (Phase 10, ADR-008 amendment)
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 

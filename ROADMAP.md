@@ -1698,9 +1698,14 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   than on English, translate the query to English with a small local model, for image search only.
   *Done 2026-12-20: it is (Crossmodal-3600, ADR-008); opus-mt translates a Hebrew query for the
   photo part only, loaded at the first Hebrew photo search (in the app in the background).*
-- [ ] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
-- [ ] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
+- [x] **UI:** thumbnails, generated at indexing time and cached, and an image filter.
+  *Done 2026-12-20: 256 px WebP (~6 KB) in the index database, made from the same decode as the
+  vector, capped by `images.thumbnails_mb`; the Images filter shows a grid worked with the arrow
+  keys (ADR-008 amendment). The photo vectors stay at 1024: 512 lost ~9 points of Recall@1 on
+  Crossmodal-3600 to save 5 MB per 10,000 photos.*
+- [x] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
   list, with thumbnails and the same "why it matched" line. Code files stay unindexed (owner's earlier decision).
+  *Done 2026-12-20: photos merge into the list by rank, with a thumbnail and a "picture" reason.*
 - [x] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
   queries in English and Hebrew. ADR-008: image model choice. *Done 2026-12-20: 58 public-domain photos,
   60 questions per language; [ADR-008](docs/adr/ADR-008-image-model.md): SigLIP 2 large-256 for photos, plus

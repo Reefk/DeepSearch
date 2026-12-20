@@ -2,6 +2,7 @@
 the merge into one list (search/photos.py, search/factory.py). FakeImageEmbedder: a photo's
 vector is its colour, and "red" finds the red photos."""
 
+import io
 import sqlite3
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -9,10 +10,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from deepsearch.api.schemas import SearchRequest
+from deepsearch.api.service import SearchService
 from deepsearch.core.config import ImageSettings, Settings, StorageSettings, VectorIndexSettings
 from deepsearch.ingest import photos
 from deepsearch.ingest.extract.image import LoadedImage, UnreadableNowError, load_image
-from deepsearch.ingest.photos import IMAGE_MODEL_KEY, PhotoReport, embed_photos
+from deepsearch.ingest.photos import IMAGE_MODEL_KEY, PhotoReport, photo_pass
 from deepsearch.ingest.pipeline import IndexingStopped, index_folders
 from deepsearch.models.embedder import Vectors
 from deepsearch.models.fake import FakeEmbedder
@@ -23,7 +26,7 @@ from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
 from deepsearch.search.photos import PhotoSearch, blend
 from deepsearch.search.results import FileHit
-from deepsearch.store import maintenance
+from deepsearch.store import maintenance, thumbnails
 from deepsearch.store.db import connect, get_meta, set_meta
 from deepsearch.store.vectors import image_index_path, load_index
 
@@ -146,12 +149,21 @@ def test_photos_are_recorded_as_images(
     ]
 
 
-def test_without_an_image_model_photos_have_no_vectors(
+def test_without_an_image_model_photos_get_thumbnails_but_no_vectors(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
-    assert index(root, conn, settings, None) is None
+    report = index(root, conn, settings, None)
+
+    assert report is not None
+    assert (report.embedded, report.thumbnails) == (0, 3)
     assert not image_index_path(settings.storage.vectors_path).exists()
     assert len(photo_chunks(conn)) == 3  # still found by name and folder
+
+
+def test_without_a_model_or_thumbnails_the_photo_pass_doesnt_run(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    assert index(root, conn, with_images(settings, thumbnails_mb=0), None) is None
 
 
 def test_copies_of_one_photo_are_embedded_once(
@@ -251,7 +263,7 @@ def test_a_stop_keeps_the_photos_done_so_far(
     index(root, conn, settings, None)
     model = FakeImageEmbedder()
 
-    report = embed_photos(conn, settings, model, should_stop=lambda: model.images_embedded >= 1)
+    report = photo_pass(conn, settings, model, should_stop=lambda: model.images_embedded >= 1)
 
     assert report.stopped
     assert (report.embedded, report.waiting, report.saves) == (1, 2, 1)
@@ -469,3 +481,145 @@ def test_a_photo_found_keeps_the_results_that_the_no_answer_rule_would_hide() ->
 def test_the_photo_threshold_must_be_a_similarity() -> None:
     with pytest.raises(ValueError):
         ImageSettings(min_similarity=2)
+
+
+# --- thumbnails ----------------------------------------------------------------------------------
+
+
+def file_id(conn: sqlite3.Connection, path: Path) -> int:
+    return int(conn.execute("SELECT id FROM files WHERE path = ?", (str(path),)).fetchone()[0])
+
+
+def thumbnail_rows(conn: sqlite3.Connection) -> list[tuple[int, bool]]:
+    rows = conn.execute("SELECT chunk_id, data IS NOT NULL FROM thumbnails ORDER BY chunk_id")
+    return [(int(chunk_id), bool(has)) for chunk_id, has in rows]
+
+
+def test_every_photo_gets_a_small_webp_thumbnail_once(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    photo(root / "Big" / "IMG_0009.jpg", RED, size=(1200, 800))
+
+    first = index(root, conn, settings, FakeImageEmbedder())
+    second = index(root, conn, settings, FakeImageEmbedder())
+
+    assert first is not None and second is not None
+    assert (first.thumbnails, second.thumbnails) == (4, 0)
+    data = thumbnails.of_file(conn, file_id(conn, root / "Big" / "IMG_0009.jpg"))
+    assert data is not None
+    with Image.open(io.BytesIO(data)) as picture:
+        assert picture.format == "WEBP"
+        assert picture.size == (256, 171)
+        red, green, blue = picture.convert("RGB").getpixel((128, 85))  # type: ignore[misc]
+        assert red > 180 > green and blue < 80
+    assert len(data) < 4096  # one colour packs small; photos average ~6 KB
+
+
+def test_copies_of_a_photo_share_one_thumbnail(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    copy = root / "Backup" / "IMG_0001.jpg"
+    copy.parent.mkdir()
+    copy.write_bytes((root / "Trips" / "IMG_0001.jpg").read_bytes())
+
+    report = index(root, conn, settings, None)
+
+    original = file_id(conn, root / "Trips" / "IMG_0001.jpg")
+    assert report is not None and report.thumbnails == 3
+    assert thumbnails.of_file(conn, original) == thumbnails.of_file(conn, file_id(conn, copy))
+    notes = file_id(conn, root / "notes.txt")
+    assert thumbnails.files_with(conn, [original, file_id(conn, copy), notes]) == {
+        original,
+        file_id(conn, copy),
+    }
+
+
+def test_a_changed_or_deleted_photo_takes_its_thumbnail_along(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(root, conn, settings, None)
+    photo(root / "Trips" / "IMG_0001.jpg", BLUE, size=(80, 60))
+    (root / "Home" / "IMG_0003.webp").unlink()
+
+    report = index(root, conn, settings, None)
+
+    assert report is not None and report.thumbnails == 1
+    assert {chunk for chunk, _ in thumbnail_rows(conn)} == photo_chunks(conn)
+
+
+def test_past_the_cap_the_oldest_thumbnails_are_dropped_and_not_made_again(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(root, conn, settings, None)
+    sizes = [len(row[0]) for row in conn.execute("SELECT data FROM thumbnails ORDER BY chunk_id")]
+    newest_two = (sizes[1] + sizes[2]) / 2**20
+    capped = with_images(settings, thumbnails_mb=newest_two)
+    photo(root / "New" / "IMG_0004.jpg", GREEN, size=(60, 40))
+
+    first = index(root, conn, capped, None)
+    second = index(root, conn, capped, None)
+
+    assert first is not None and second is not None
+    assert first.thumbnails == 1 and first.dropped >= 1
+    assert (second.thumbnails, second.dropped) == (0, 0)
+    assert thumbnails.total_bytes(conn) <= newest_two * 2**20
+    kept = [has for _, has in thumbnail_rows(conn)]
+    assert kept[0] is False and kept[-1] is True  # the oldest went first
+    assert len(kept) == 4  # a dropped one keeps its row, so it isn't made every run
+
+
+def test_no_thumbnails_when_their_cap_is_zero(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    report = index(root, conn, with_images(settings, thumbnails_mb=0), FakeImageEmbedder())
+
+    assert report is not None and (report.embedded, report.thumbnails) == (3, 0)
+    assert thumbnail_rows(conn) == []
+
+
+def test_thumbnails_are_made_even_when_the_image_model_cant_load(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    class Offline(FakeImageEmbedder):
+        def embed_images(self, images: Sequence[Image.Image]) -> Vectors:
+            raise ModelError("no network for the first download")
+
+    report = index(root, conn, settings, Offline())
+
+    assert report is not None
+    assert (report.thumbnails, report.embedded, report.waiting) == (3, 0, 3)
+
+
+def test_a_large_picture_is_shrunk_before_it_is_stored() -> None:
+    data = thumbnails.encode(Image.new("RGB", (900, 300), BLUE))
+
+    with Image.open(io.BytesIO(data)) as picture:
+        assert picture.size == (256, 85)
+
+
+# --- the app's search service --------------------------------------------------------------------
+
+
+def test_the_service_marks_photos_with_a_thumbnail_and_warms_the_model_up(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    service = SearchService(settings, FakeEmbedder(), image_model=model)
+    try:
+        assert service.warm_up() is None  # nothing indexed yet: nothing to load
+        index(root, conn, settings, model)
+
+        warming = service.warm_up()
+        assert warming is not None
+        warming.join(5)
+        assert model.texts_embedded == ["photo"]
+
+        answer = service.search(SearchRequest(query="a red car", top=5))
+        by_name = {Path(r.path).name: r for r in answer.results}
+        assert by_name["IMG_0001.jpg"].thumbnail
+        assert "photo" in by_name["IMG_0001.jpg"].matched_by
+        assert service.file_info(by_name["IMG_0001.jpg"].file_id).thumbnail
+        notes = service.names("notes", top=5)
+        assert [r.thumbnail for r in notes] == [False]
+    finally:
+        service.close()

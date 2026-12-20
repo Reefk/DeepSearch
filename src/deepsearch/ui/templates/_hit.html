@@ -1,6 +1,10 @@
 <li class="hit{% if r.offline %} offline{% endif %}" id="hit-{{ r.file_id }}" role="option" aria-selected="false" tabindex="-1"
     data-file="{{ r.file_id }}" data-chunk="{{ r.chunk_id if r.chunk_id is not none else '' }}">
+  {% if r.thumbnail %}
+  <img class="thumb" src="/ui/thumb/{{ r.file_id }}" alt="" loading="lazy" decoding="async">
+  {% else %}
   <span class="badge t-{{ type_group(r.extension) }}">{{ (r.extension or "file")[:4]|upper }}</span>
+  {% endif %}
   <div class="hit-body">
     <div class="hit-head">
       <span class="name" dir="ltr">{{ name_html(r.name) }}</span>

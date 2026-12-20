@@ -1,9 +1,12 @@
-"""The photo pass: each photo gets a vector from the image model (Phase 10, ADR-008).
+"""The photo pass: each photo gets a vector from the image model and a thumbnail (Phase 10,
+ADR-008).
 
 It runs at the end of every indexing run, after the embedding pass. By then each photo has one
 chunk in the database ("Photo taken on ...", embedded by the text model with the photo's name and
 folder: ``ingest/extract/image.py``). This pass adds the photo's *pixels*: the image model's vector
-of what it shows, so "a dog running in a field" finds ``IMG_2034.jpg``.
+of what it shows, so "a dog running in a field" finds ``IMG_2034.jpg``, and a thumbnail for the
+app (``store/thumbnails.py``). Each photo is decoded once for both. Thumbnails are made also
+without an image model (``images.search`` off), unless ``images.thumbnails_mb`` is 0.
 
 **Where the vectors live.** In a vector file of their own beside the text one
 (``store.vectors.image_index_path``), keyed by the id of the photo's chunk: the image model's
@@ -41,6 +44,7 @@ from deepsearch.ingest.extract import ExtractionError
 from deepsearch.ingest.extract.image import UnreadableNowError, load_image
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.registry import ModelError
+from deepsearch.store import thumbnails
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.vectors import (
     VectorIndex,
@@ -67,13 +71,17 @@ def index_settings(settings: Settings) -> VectorIndexSettings:
 class PhotoReport:
     embedded: int = 0
     """Photos given a vector."""
+    thumbnails: int = 0
+    """Photos given a thumbnail."""
     failed: int = 0
     """Photos that couldn't be decoded (recorded, not tried again until they change)."""
     waiting: int = 0
-    """Photos left without a vector for now: they couldn't be opened, or weren't reached (a stop,
-    or the model couldn't be loaded). The next run tries them."""
+    """Photos left without their vector or thumbnail for now: they couldn't be opened, or weren't
+    reached (a stop, or the model couldn't be loaded). The next run tries them."""
     removed: int = 0
     """Vectors removed: their photo changed or is gone."""
+    dropped: int = 0
+    """Thumbnails dropped to stay under ``images.thumbnails_mb``."""
     saves: int = 0
     stopped: bool = False
     model_problem: str | None = None
@@ -81,64 +89,101 @@ class PhotoReport:
     seconds: float = 0.0
 
 
-def embed_photos(
+@dataclass
+class _Todo:
+    chunk_id: int
+    file: str
+    vector: bool
+    thumbnail: bool
+
+
+def photo_pass(
     conn: sqlite3.Connection,
     settings: Settings,
-    model: ImageEmbedder,
+    model: ImageEmbedder | None,
     *,
     should_stop: Callable[[], bool] = lambda: False,
     clock: Callable[[], float] = time.monotonic,
     on_photo: Callable[[PhotoReport], None] | None = None,
 ) -> PhotoReport:
-    """Bring the photo vector file up to date with the database (see the module docstring)."""
+    """Give every photo its vector (with ``model``) and its thumbnail (unless
+    ``images.thumbnails_mb`` is 0), decoding each photo once for both (see the module docstring)."""
     started = clock()
     report = PhotoReport()
     path = image_index_path(settings.storage.vectors_path)
-    if get_meta(conn, IMAGE_MODEL_KEY) != model.key:
-        _start_over(conn, path, model)
-    index = _open(path, model, settings)
+    index: VectorIndex | None = None
+    if model is not None:
+        if get_meta(conn, IMAGE_MODEL_KEY) != model.key:
+            _start_over(conn, path, model)
+        index = _open(path, model, settings)
     photos = _photo_chunks(conn)
-    stale = [chunk_id for chunk_id in index.chunk_ids() if chunk_id not in photos]
-    report.removed = index.remove(stale)
-    todo = sorted(
-        (chunk_id, file) for chunk_id, file in photos.items() if file and chunk_id not in index
-    )
+    if index is not None:
+        report.removed = index.remove([c for c in index.chunk_ids() if c not in photos])
+    cap = int(settings.images.thumbnails_mb * 2**20)
+    have_thumbnail = thumbnails.made(conn) if cap > 0 else set[int]()
+    todo = [
+        _Todo(
+            chunk_id,
+            file,
+            index is not None and chunk_id not in index,
+            cap > 0 and chunk_id not in have_thumbnail,
+        )
+        for chunk_id, file in sorted(photos.items())
+        if file is not None
+    ]
+    todo = [item for item in todo if item.vector or item.thumbnail]
     budget = int(settings.images.decode_budget_mb * 2**20)
     save_every = settings.vector_index.save_every_minutes * 60
     unsaved = report.removed > 0
+    embedding = index is not None and model is not None
     last_save = clock()
+    done = 0
     try:
-        for chunk_id, file in todo:
+        for item in todo:
             if should_stop():
                 report.stopped = True
                 break
             try:
-                pixels = load_image(Path(file), max_side=PIXELS, budget_bytes=budget).pixels
+                pixels = load_image(Path(item.file), max_side=PIXELS, budget_bytes=budget).pixels
             except UnreadableNowError as exc:
-                log.debug("Photo %d can't be opened now: %s", chunk_id, exc)
+                log.debug("Photo %d can't be opened now: %s", item.chunk_id, exc)
                 continue  # counted as waiting: tried again at the next run
             except ExtractionError as exc:
-                _record_failure(conn, chunk_id, str(exc))
+                _record_failure(conn, item.chunk_id, str(exc))
                 report.failed += 1
                 continue
-            index.add([chunk_id], model.embed_images([pixels]))
-            report.embedded += 1
-            unsaved = True
+            if item.thumbnail:
+                thumbnails.put(conn, item.chunk_id, thumbnails.encode(pixels))
+                report.thumbnails += 1
+            if item.vector:
+                if not embedding or index is None or model is None:
+                    continue  # the model failed: this photo waits for its vector
+                try:
+                    index.add([item.chunk_id], model.embed_images([pixels]))
+                except ModelError as exc:
+                    log.warning("The image model isn't available; photos wait: %s", exc)
+                    report.model_problem = str(exc)
+                    embedding = False  # thumbnails go on without it
+                    continue
+                report.embedded += 1
+                unsaved = True
+            done += 1
             if on_photo is not None:
                 on_photo(report)
             if clock() - last_save >= save_every:
-                index.save(path)
-                report.saves += 1
-                unsaved = False
+                if unsaved and index is not None:
+                    index.save(path)
+                    report.saves += 1
+                    unsaved = False
+                report.dropped += thumbnails.drop_oldest(conn, cap)
                 last_save = clock()
-    except ModelError as exc:
-        log.warning("The image model isn't available; photos wait for the next run: %s", exc)
-        report.model_problem = str(exc)
     finally:
-        if unsaved:
+        if unsaved and index is not None:
             index.save(path)
             report.saves += 1
-        report.waiting = len(todo) - report.embedded - report.failed
+        if cap > 0:
+            report.dropped += thumbnails.drop_oldest(conn, cap)
+        report.waiting = len(todo) - done - report.failed
         report.seconds = clock() - started
     return report
 

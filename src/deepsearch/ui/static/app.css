@@ -170,7 +170,36 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .t-images { background: #8b6aa8; }
 .t-code { background: #4d8584; }
 
+/* Photos (Phase 10): a thumbnail in place of the badge, from the index (GET /ui/thumb/<id>). */
+.thumb {
+  flex: none; width: 38px; height: 38px; object-fit: cover; border-radius: 7px;
+  background: var(--line);
+}
+.hit.offline .thumb { opacity: 0.55; }
+
+/* The Images filter: a grid of thumbnails, the name under each. */
+.list.grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px;
+  padding: 4px;
+}
+.grid .hit { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; }
+.grid .hit[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.grid .thumb, .grid .badge {
+  width: 100%; height: auto; aspect-ratio: 1; margin: 0; border-radius: 8px;
+}
+.grid .badge { display: grid; place-items: center; padding: 0; font-size: 14px; }
+.grid .name {
+  display: block; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.grid .hit-head { display: block; }
+.grid .place, .grid .folder, .grid .snippet, .grid .copies, .grid .reveal { display: none; }
+.grid .why { display: inline-block; margin-top: 3px; }
+
 /* --- preview --------------------------------------------------------------------------------- */
+.preview-image {
+  align-self: center; max-width: 100%; max-height: 256px; border-radius: 10px;
+  background: var(--line);
+}
 .preview-head { display: flex; gap: 12px; align-items: center; }
 .preview-head .name { font-size: 15px; }
 .preview-head .folder { white-space: normal; word-break: break-all; }  /* fill each line; a path has no words */

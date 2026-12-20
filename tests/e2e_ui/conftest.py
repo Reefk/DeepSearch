@@ -1,7 +1,8 @@
 """The search page in a real browser (Playwright's Chromium) against a real server: uvicorn on its
 own thread, as in the desktop app, searching an index of the synthetic corpus (made-up files in
 ``tests/fixtures/corpus/``: English, Hebrew and mixed) built with the fake model, so nothing is
-downloaded.
+downloaded. Three one-colour photos (red, green, blue) are indexed too, with the fake image model:
+a search for "red" finds the red one by what it shows.
 
 Plain Playwright, not the pytest-playwright plugin: the plugin needs python-slugify, whose
 dependency text-unidecode is offered under a GPL licence, which the project's licence check
@@ -17,6 +18,7 @@ from collections.abc import Generator, Iterator
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from playwright.sync_api import Browser, Page, Playwright, sync_playwright
 from ui_site import Recorded, Site
 
@@ -28,6 +30,7 @@ from deepsearch.core.config import IndexSettings, SearchSettings, Settings, Stor
 from deepsearch.desktop.app import BackgroundServer
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.image_model import FakeImageEmbedder
 from deepsearch.store.db import connect
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
@@ -35,6 +38,12 @@ HEBREW_CORPORA = [CORPUS.parent / "he", CORPUS.parent / "mixed"]
 RESULTS = Path(__file__).parents[2] / "test-results"
 TOKEN = "e2e-ui-token"
 DIMS = 64
+PHOTOS = {
+    "IMG_0001.jpg": (220, 20, 20),
+    "IMG_0002.jpg": (20, 200, 30),
+    "IMG_0003.jpg": (20, 30, 220),
+}
+"""Photos by colour: red, green, blue. Named like a camera does, so only their colour finds them."""
 _REPORTS = pytest.StashKey[dict[str, pytest.TestReport]]()
 
 
@@ -47,7 +56,11 @@ def free_port() -> int:
 @pytest.fixture(scope="session")
 def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     data = tmp_path_factory.mktemp("index")
-    roots = [folder.resolve() for folder in (CORPUS, *HEBREW_CORPORA)]
+    photos = tmp_path_factory.mktemp("photos") / "Camera Roll"
+    photos.mkdir()
+    for name, colour in PHOTOS.items():
+        Image.new("RGB", (320, 240), colour).save(photos / name)
+    roots = [folder.resolve() for folder in (CORPUS, *HEBREW_CORPORA, photos)]
     settings = Settings(
         index=IndexSettings(roots=roots),
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),
@@ -58,7 +71,13 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     )
     conn = connect(settings.storage.db_path)
     try:
-        index_folders(roots, conn=conn, embedder=FakeEmbedder(DIMS), settings=settings)
+        index_folders(
+            roots,
+            conn=conn,
+            embedder=FakeEmbedder(DIMS),
+            settings=settings,
+            image_model=FakeImageEmbedder(),
+        )
     finally:
         conn.close()
     return settings
@@ -72,6 +91,7 @@ def site(settings: Settings, tmp_path_factory: pytest.TempPathFactory) -> Iterat
         FakeEmbedder(DIMS),
         opener=recorded.opened.append,
         revealer=recorded.revealed.append,
+        image_model=FakeImageEmbedder(),
     )
     indexer = Indexer(settings=lambda: service.settings, embedder=lambda: FakeEmbedder(DIMS))
     config_file = tmp_path_factory.mktemp("config") / "config.yaml"

@@ -47,6 +47,8 @@ class Result(_Model):
     offline: bool = False
     """Its folder can't be reached right now (an unplugged drive): kept in the index, not
     openable until it is back."""
+    thumbnail: bool = False
+    """A photo with a thumbnail to show (``GET /ui/thumb/<file id>``, Phase 10)."""
 
 
 class SearchResponse(_Model):
@@ -68,6 +70,8 @@ class FileInfo(_Model):
     size: int
     modified_ns: int
     status: str
+    thumbnail: bool = False
+    """A photo with a thumbnail to show (``GET /ui/thumb/<file id>``, Phase 10)."""
 
 
 class Preview(_Model):

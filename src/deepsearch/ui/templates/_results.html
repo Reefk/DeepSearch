@@ -34,7 +34,7 @@
 </div>
 {% else %}
 <h2 class="section">Best matches</h2>
-<ol class="list">
+<ol class="list{% if grid | default(false) %} grid{% endif %}">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}

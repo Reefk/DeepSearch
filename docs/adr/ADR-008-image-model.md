@@ -119,3 +119,25 @@ Approved by the owner with the visual-search task.
   is too short for the meaning cut-off.
 - **Settings:** `images.search` (off: photos by name and folder only), `images.model`,
   `images.translate_hebrew`, `images.min_similarity`.
+
+## Amendment (2026-12-20): photo vector size, thumbnails and the photo grid
+Decided by the owner from the measurements below.
+
+- **Photo vectors stay at 1024 numbers.** On Crossmodal-3600 (int8 as stored; 1,800 photos
+  searched, PCA fitted on the other 1,800), keeping the first 512 numbers dropped English Recall@1
+  from 0.613 to 0.523 and Recall@10 from 0.909 to 0.861, and translated-Hebrew Recall@1 from 0.773
+  to 0.684. PCA to 512 was no better (0.483). SigLIP 2 isn't trained to be cut (it isn't a
+  Matryoshka model). The saving would be 5 MB per 10,000 photos.
+- **Thumbnails in the index database** (`thumbnails` table, migration 11), keyed by the photo's
+  chunk: one file to move, delete or back up; copies share one; a thumbnail goes with its photo.
+  A folder of small files was rejected: thousands of tiny files are slow on Windows, antivirus
+  scans each, and each takes at least 4 KB.
+- **256 px WebP, quality 70**: 5.9 KB average on the fixture photos (192 px: 3.6 KB but soft in
+  the preview; 256 px JPEG: 8.8 KB). Made by the photo pass from the same decode as the vector,
+  also when photo search is off. All thumbnails stay under `images.thumbnails_mb` (500 MB, about
+  85,000 photos): past it the oldest photos' thumbnails are dropped and not made again until the
+  photo changes. Served by `GET /ui/thumb/<file id>` from the database, never from the photo,
+  behind the same token, and not cached, like every answer with the user's data.
+- **The Images filter shows a grid** of thumbnails; Left/Right move one photo and Up/Down one row
+  (Ctrl or Shift with Left/Right still edit the search text). Photos found by name join the grid.
+- Thumbnails and vectors take ~70 MB per 10,000 photos (~60 MB thumbnails, ~10 MB vectors).

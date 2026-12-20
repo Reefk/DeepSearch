@@ -5,6 +5,9 @@
     <div class="folder">{{ folder_html(folder) }}</div>
   </div>
 </div>
+{% if info.thumbnail %}
+<img class="preview-image" src="/ui/thumb/{{ info.file_id }}" alt="">
+{% endif %}
 <div class="meta">
   {% if passage %}<span>{{ passage.place }}</span>{% endif %}
   <span>{{ size }}</span><span>modified {{ modified }}</span>

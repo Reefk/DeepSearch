@@ -183,6 +183,9 @@ images:
   translate_hebrew: true
   # A photo counts as found only from this similarity to the query up (measured per model).
   min_similarity: 0.08
+  # The most disk all photo thumbnails may take (~6 KB each); past it the oldest are dropped.
+  # 0: no thumbnails.
+  thumbnails_mb: 500
   # The most memory one photo may take to decode: a JPEG is decoded at a reduced size, so
   # almost any photo fits; a larger image is skipped with an error.
   decode_budget_mb: 400

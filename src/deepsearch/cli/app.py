@@ -297,6 +297,7 @@ def serve(
         image_model=load_image_model(settings),
         translate=load_translator(settings, background=True),
     )
+    service.warm_up()
     library = _library(service)
     api = create_app(service, token=token, port=chosen, library=library)
     service_file.write(chosen, token)

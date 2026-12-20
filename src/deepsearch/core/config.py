@@ -395,6 +395,10 @@ class ImageSettings(_Section):
     min_similarity: float = Field(default=0.08, ge=-1, le=1)
     """A photo counts as found only from this similarity to the query up: below it, the image
     model is only guessing. Measured per model (ADR-008)."""
+    thumbnails_mb: float = Field(default=500, ge=0)
+    """The most disk all photo thumbnails may take together, in the index database (256 px WebP,
+    ~6 KB each, so 500 MB holds about 85,000 photos). Past it, the oldest photos' thumbnails
+    are dropped and show a file badge instead. 0: no thumbnails."""
     decode_budget_mb: float = Field(default=400, gt=0)
     """The most memory one photo may take to decode. A JPEG is decoded at a reduced size, so
     almost any photo fits; a larger image (such as a huge scanned PNG) is skipped with an error

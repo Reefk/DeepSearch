@@ -291,6 +291,17 @@ def test_when_only_a_file_found_by_name_matches_the_list_says_no_other_files(
     assert "No other files match." in results
 
 
+def test_the_images_filter_shows_name_matches_in_its_grid(browser: TestClient) -> None:
+    """Phase 10: the Images filter shows one grid of photos, those found by name among them,
+    not a separate "Names" list above it."""
+    names = browser.get("/ui/names", params={"q": "holiday", "type": "images"}).text
+    results = browser.get("/ui/results", params={"q": "holiday", "type": "images"}).text
+
+    assert names == ""
+    assert 'class="list grid"' in results
+    assert "<bdi>holiday</bdi>.heic" in results
+
+
 def test_an_unknown_type_means_all_types(browser: TestClient) -> None:
     piece = browser.get("/ui/names", params={"q": "holiday", "type": "nonsense"}).text
 

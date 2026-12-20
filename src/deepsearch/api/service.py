@@ -12,6 +12,7 @@ come from words and names, and meaning search then covers the files embedded so 
 All calls come from one thread (the service's event loop), which SQLite connections require.
 """
 
+import logging
 import os
 import sqlite3
 import subprocess
@@ -26,6 +27,7 @@ from deepsearch.api import schemas
 from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
+from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
@@ -34,10 +36,13 @@ from deepsearch.search.hybrid import Searcher
 from deepsearch.search.photos import Translate
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
-from deepsearch.store import catalog, maintenance
+from deepsearch.store import catalog, maintenance, thumbnails
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
+from deepsearch.store.vectors import image_index_path
 from deepsearch.text.snippets import make_snippet, mark_words
+
+log = logging.getLogger(__name__)
 
 TYPE_FILTER_DEPTH = 5
 """With a type filter, search ``top * 5`` files (at least 50) and keep the matching ones."""
@@ -130,6 +135,26 @@ class SearchService:
     def settings(self) -> Settings:
         return self._settings
 
+    def warm_up(self) -> threading.Thread | None:
+        """Load the image model's text half in the background when there are photo vectors, so
+        the first photo search doesn't wait for it (~5 s, 568 MB). None when there is nothing to
+        load. A search meanwhile waits for the same load; it never loads twice."""
+        model = self._image_model
+        if model is None or not self._settings.images.search:
+            return None
+        if not image_index_path(self._settings.storage.vectors_path).exists():
+            return None
+
+        def load() -> None:
+            try:
+                model.embed_texts(["photo"])
+            except Exception:  # the first search reports the problem; this is only a head start
+                log.debug("Couldn't load the image model ahead of time", exc_info=True)
+
+        thread = threading.Thread(target=load, name="image-model-warm-up", daemon=True)
+        thread.start()
+        return thread
+
     @property
     def waiting_for_model(self) -> bool:
         """Started without the model, and it hasn't arrived yet."""
@@ -216,9 +241,17 @@ class SearchService:
             hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
         hits = hits[:top]
         ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
+        # Photos found by name too (their hit has no chunk), not only by what they show.
+        pictured = thumbnails.files_with(
+            self._db(), [ids[h.path] for h in hits if _is_photo(h.path) and h.path in ids]
+        )
         # A file the worker removed between the search and this lookup (renamed or deleted a
         # moment ago) is left out: it isn't there any more.
-        return [self._result(hit, ids[hit.path], query) for hit in hits if hit.path in ids]
+        return [
+            self._result(hit, ids[hit.path], query, thumbnail=ids[hit.path] in pictured)
+            for hit in hits
+            if hit.path in ids
+        ]
 
     def _searcher(self, mode: str) -> Searcher:
         """The open search for ``mode``, opened again if the vector index changed on disk."""
@@ -248,7 +281,9 @@ class SearchService:
         path = self._settings.storage.vectors_path
         return path.stat().st_mtime if path.exists() else 0.0
 
-    def _result(self, hit: FileHit, file_id: int, query: str) -> schemas.Result:
+    def _result(
+        self, hit: FileHit, file_id: int, query: str, *, thumbnail: bool = False
+    ) -> schemas.Result:
         path = Path(hit.path)
         if hit.has_text:
             found = make_snippet(hit.text, query)
@@ -270,6 +305,7 @@ class SearchService:
             also_at=list(hit.also_at),
             score=round(hit.score, 4),
             offline=self._offline(path),
+            thumbnail=thumbnail,
         )
 
     def offline_roots(self) -> list[Path]:
@@ -282,6 +318,10 @@ class SearchService:
 
     # --- files ----------------------------------------------------------------------------------
 
+    def thumbnail(self, file_id: int) -> bytes | None:
+        """The thumbnail of the photo in file ``file_id`` (WebP); None when it has none."""
+        return thumbnails.of_file(self._db(), file_id)
+
     def file_info(self, file_id: int) -> schemas.FileInfo:
         record = self._record(file_id)
         path = Path(record.path)
@@ -293,6 +333,7 @@ class SearchService:
             size=record.size,
             modified_ns=record.mtime_ns,
             status=record.status.value,
+            thumbnail=bool(thumbnails.files_with(self._db(), [record.id])),
         )
 
     def preview(self, file_id: int, chunk_id: int, query: str) -> schemas.Preview:
@@ -394,6 +435,10 @@ class SearchService:
                 raise ServiceError(NOTHING_INDEXED)
             self._conn = connect(path, hebrew_prefixes=self._settings.search.hebrew_prefixes)
         return self._conn
+
+
+def _is_photo(path: str) -> bool:
+    return Path(path).suffix.lower().lstrip(".") in IMAGE_EXTENSIONS
 
 
 def _wanted(types: Sequence[str]) -> set[str]:

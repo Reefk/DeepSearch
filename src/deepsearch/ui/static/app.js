@@ -1,6 +1,8 @@
 // DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
+// In the photo grid (the Images filter), Left/Right move one photo and Up/Down one row; Ctrl or
+// Shift with Left/Right still edit the search text.
 // In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
 // another window, a file opened, the minimize button. The app does the hiding (POST
 // /ui/window/hide). F11, like the full screen button, switches the window to full screen and back.
@@ -84,6 +86,19 @@
     select(list[next]);
   }
 
+  function inGrid() {
+    const hit = selected() || allHits()[0];
+    return Boolean(hit && hit.closest(".list.grid"));
+  }
+
+  function columns() {
+    // Photos on the first row of the grid: those as high up as the first one.
+    const list = allHits();
+    if (!list.length) return 1;
+    const top = list[0].offsetTop;
+    return Math.max(1, list.filter((hit) => hit.offsetTop === top).length);
+  }
+
   function clearPreview() {
     document.getElementById("preview").innerHTML =
       '<div class="empty">Select a result to see its passage here.</div>';
@@ -96,12 +111,18 @@
 
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && settingsOpen()) return; // the settings close (below)
-    if (event.key === "ArrowDown") {
+    const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    if (sideways && inGrid() && !event.ctrlKey && !event.shiftKey && !event.metaKey) {
       event.preventDefault();
-      move(1);
+      // In a right-to-left page the first photo is on the right: Left then moves forward.
+      const forward = (event.key === "ArrowRight") !== (getComputedStyle(hits).direction === "rtl");
+      move(forward ? 1 : -1);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      move(inGrid() ? columns() : 1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(-1);
+      move(inGrid() ? -columns() : -1);
     } else if (event.key === "Enter") {
       event.preventDefault();
       openSelected(event.ctrlKey || event.metaKey ? "reveal" : "open");

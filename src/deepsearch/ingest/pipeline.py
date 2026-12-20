@@ -46,8 +46,8 @@ One run of :func:`index_folders` (ADR-023):
    atomically. Only then are the files whose vectors it holds marked ``indexed``. Ctrl+C or a stop
    request saves first, then stops; the jobs not done yet stay in the queue.
 
-7. **Photo pass** (Phase 10, ADR-008, :mod:`deepsearch.ingest.photos`): with an image model, each
-   indexed photo without a vector from it gets one, in a vector file of its own.
+7. **Photo pass** (Phase 10, ADR-008, :mod:`deepsearch.ingest.photos`): each indexed photo gets a
+   thumbnail, and with an image model a vector from it, in a vector file of its own.
 
 **Deleted files.** Files in the database that weren't found under a folder that was scanned to the
 end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is left as
@@ -77,7 +77,7 @@ from deepsearch.ingest import user_folders
 from deepsearch.ingest.extract import ExtractionError, Segment, extract
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.ingest.fs import fs_path
-from deepsearch.ingest.photos import PhotoReport, embed_photos
+from deepsearch.ingest.photos import PhotoReport, photo_pass
 from deepsearch.ingest.scanner import (
     FoundFile,
     ScanRules,
@@ -227,7 +227,7 @@ class IndexReport:
     stage_seconds: dict[str, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     """Wall-clock seconds spent in each of :data:`STAGES`, added up over the run."""
     photos: PhotoReport | None = None
-    """What the photo pass did; None when the run had no image model."""
+    """What the photo pass did; None when it didn't run (no image model and no thumbnails)."""
 
 
 def index_folders(
@@ -270,8 +270,9 @@ def index_folders(
     ``first_folders``: files in these folders go before the others (after the recently changed
     ones); by default the user's Documents and Desktop (:func:`user_folders.first_folders`).
 
-    ``image_model``: give photos vectors from it at the end (:mod:`deepsearch.ingest.photos`);
-    ``on_photo`` is called after each one. Without it, photos are indexed by name and folder only.
+    ``image_model``: give photos vectors from it at the end (:mod:`deepsearch.ingest.photos`), as
+    well as thumbnails; ``on_photo`` is called after each photo. Without it, photos are found by
+    name and folder only (and still get thumbnails).
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
@@ -409,7 +410,7 @@ class _Run:
         self._save(last=True)
         if catalog.end_rebuild(self._conn):
             log.info("Every file has vectors of the new settings again")
-        if self._image_model is not None:
+        if self._image_model is not None or self._settings.images.thumbnails_mb > 0:
             self._photo_pass(self._image_model)
         self.report.waiting = jobs.count(self._conn)
         log.info(
@@ -439,8 +440,8 @@ class _Run:
         )
         return self.report
 
-    def _photo_pass(self, model: ImageEmbedder) -> None:
-        found = embed_photos(
+    def _photo_pass(self, model: ImageEmbedder | None) -> None:
+        found = photo_pass(
             self._conn,
             self._settings,
             model,
@@ -450,8 +451,9 @@ class _Run:
         )
         self.report.photos = found
         log.info(
-            "Photo pass: %d embedded, %d failed, %d waiting, %d removed (%.1f s)",
+            "Photo pass: %d embedded, %d thumbnails, %d failed, %d waiting, %d removed (%.1f s)",
             found.embedded,
+            found.thumbnails,
             found.failed,
             found.waiting,
             found.removed,

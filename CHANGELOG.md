@@ -17,6 +17,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   file of its own. Photos join the one result list by rank. Hebrew searches are translated to
   English for the photos (opus-mt, downloaded at the first Hebrew photo search, ~365 MB). New
   settings: `images.search`, `images.model`, `images.translate_hebrew`, `images.min_similarity`.
+- **Photo thumbnails and an Images grid** (Phase 10): photos show a thumbnail in the results and
+  a larger one in the preview; choosing "Images" shows the results as a grid of thumbnails, moved
+  through with the arrow keys. Thumbnails (256 px WebP, ~6 KB) are made while indexing and kept
+  in the index, all under `images.thumbnails_mb` (500 MB). The first photo search no longer
+  waits for the image model: the app loads it in the background at start.
 - **A memory limit for opening photos**, `images.decode_budget_mb` (400): JPEGs are decoded at a
   reduced size; a larger image is skipped with an error instead of filling the memory.
 

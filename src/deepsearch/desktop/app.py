@@ -416,6 +416,7 @@ def run(
         image_model=load_image_model(settings),
         translate=load_translator(settings, background=True),
     )
+    service.warm_up()
     library = make_library(service) if make_library is not None else None
     controller = WindowController(taskbar=settings.desktop.taskbar)
 

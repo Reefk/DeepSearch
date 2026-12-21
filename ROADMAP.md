@@ -1712,6 +1712,10 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   queries in English and Hebrew. ADR-008: image model choice. *Done 2026-12-20: 58 public-domain photos,
   60 questions per language; [ADR-008](docs/adr/ADR-008-image-model.md): SigLIP 2 large-256 for photos, plus
   opus-mt-tc-big-he-en translating Hebrew image queries (owner's option A, confirmed on Crossmodal-3600).*
+  *2026-12-21: Crossmodal-3600 runs on GitHub like Kol-Zchut (`.github/workflows/crossmodal.yml`,
+  `scripts/crossmodal.py`): weekly at night, by hand and before a release, with the product's own
+  photo decoding, int8 vectors and translator. The real image model test runs nightly, and the
+  portable clean-install test indexes and searches photos.*
 
 **Tests**
 - Unit: RRF merge of text and image lists, image-name cleaning, thumbnail cache.

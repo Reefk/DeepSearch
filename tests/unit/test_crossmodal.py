@@ -2,6 +2,7 @@
 files (the real photos and captions are downloaded at run time, never in the repo)."""
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +10,7 @@ import pytest
 from PIL import Image
 
 from deepsearch.eval import crossmodal
-from deepsearch.eval.crossmodal import Photo, load_photos, markdown, recall, score
+from deepsearch.eval.crossmodal import Photo, Vectors, load_photos, markdown, recall, score
 from deepsearch.models.image_model import FakeImageEmbedder
 
 COLOURS = {"aa01": ("red", "אדום", (220, 20, 20)), "bb02": ("green", "ירוק", (20, 200, 20))}
@@ -141,3 +142,51 @@ def test_download_does_nothing_when_the_files_are_there(
     monkeypatch.setattr(crossmodal, "_fetch", no_network)
 
     crossmodal.download(folder)
+
+
+def test_captions_go_to_the_image_model_in_small_batches(tmp_path: Path) -> None:
+    """All 3,600 at once ran a GitHub runner out of memory."""
+    sizes: list[int] = []
+
+    class Counting(FakeImageEmbedder):
+        def embed_texts(self, texts: Sequence[str]) -> Vectors:
+            sizes.append(len(texts))
+            return super().embed_texts(texts)
+
+    texts = [f"a red thing {i}" for i in range(crossmodal.TEXT_BATCH * 2 + 5)]
+
+    vectors = crossmodal.text_vectors(Counting(), texts)
+
+    assert sizes == [crossmodal.TEXT_BATCH, crossmodal.TEXT_BATCH, 5]
+    assert vectors.shape == (len(texts), 8)
+
+
+def test_prepare_saves_the_slow_part_so_scoring_needs_neither_photos_nor_translator(
+    tmp_path: Path,
+) -> None:
+    folder = _folder(tmp_path)
+    photos = load_photos(folder / "captions.jsonl")
+    crossmodal.prepare(
+        photos,
+        folder / "images",
+        FakeImageEmbedder(),
+        HEBREW_TO_ENGLISH.__getitem__,
+        folder / "cache",
+        budget_mb=50,
+    )
+    for photo in (folder / "images").iterdir():
+        photo.unlink()
+
+    def no_translator(text: str) -> str:
+        raise AssertionError(text)
+
+    result = score(
+        photos,
+        folder / "images",
+        FakeImageEmbedder(),
+        no_translator,
+        folder / "cache",
+        budget_mb=50,
+    )
+
+    assert result["hebrew_translated"] == {"R@1": 1.0, "R@5": 1.0, "R@10": 1.0}

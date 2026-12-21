@@ -41,6 +41,9 @@ IMAGES_URL = "https://open-images-dataset.s3.amazonaws.com/crossmodal-3600/image
 KS = (1, 5, 10)
 BLOCK = 200
 """Photos embedded between two saves."""
+TEXT_BATCH = 64
+"""Captions given to the image model at once: all 3,600 at once needed more memory than a GitHub
+runner has (the run was killed)."""
 
 Vectors = npt.NDArray[np.float32]
 
@@ -166,6 +169,22 @@ def translations(
     return [done[i] for i in range(len(texts))], seconds
 
 
+def prepare(
+    photos: Sequence[Photo],
+    images: Path,
+    model: ImageEmbedder,
+    translate: Callable[[str], str],
+    cache: Path,
+    *,
+    budget_mb: float,
+) -> tuple[Vectors, list[str], list[float]]:
+    """The slow part, all saved under ``cache``: the photo vectors, the Hebrew captions in English,
+    and the seconds each new translation took."""
+    found = photo_vectors(photos, images, model, cache / "photos", budget_mb=budget_mb)
+    english, seconds = translations([p.hebrew for p in photos], translate, cache / "he-en.jsonl")
+    return found, english, seconds
+
+
 def score(
     photos: Sequence[Photo],
     images: Path,
@@ -177,18 +196,27 @@ def score(
 ) -> dict[str, object]:
     """Recall@k for the English captions, the Hebrew ones translated (as shipped), and the Hebrew
     ones as typed (what a search without the translator would get)."""
-    found = photo_vectors(photos, images, model, cache / "photos", budget_mb=budget_mb)
-    english, seconds = translations([p.hebrew for p in photos], translate, cache / "he-en.jsonl")
+    found, english, seconds = prepare(photos, images, model, translate, cache, budget_mb=budget_mb)
     result: dict[str, object] = {
         "photos": len(photos),
         "image_model": model.key,
-        "english": recall(model.embed_texts([p.english for p in photos]), found),
-        "hebrew_translated": recall(model.embed_texts(english), found),
-        "hebrew_as_typed": recall(model.embed_texts([p.hebrew for p in photos]), found),
+        "english": recall(text_vectors(model, [p.english for p in photos]), found),
+        "hebrew_translated": recall(text_vectors(model, english), found),
+        "hebrew_as_typed": recall(text_vectors(model, [p.hebrew for p in photos]), found),
     }
     if seconds:
         result["translate_median_s"] = round(float(np.median(seconds)), 3)
     return result
+
+
+def text_vectors(model: ImageEmbedder, texts: Sequence[str]) -> Vectors:
+    """``texts`` through the image model's text half, :data:`TEXT_BATCH` at a time."""
+    if not texts:
+        return np.zeros((0, model.dims), dtype=np.float32)
+    batches = [
+        model.embed_texts(texts[i : i + TEXT_BATCH]) for i in range(0, len(texts), TEXT_BATCH)
+    ]
+    return np.concatenate(batches)
 
 
 ROWS = (

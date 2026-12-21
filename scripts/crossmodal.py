@@ -7,8 +7,9 @@ Downloads the captions (17 MB) and the 3,600 photos (316 MB) into ``data/benchma
 ``crossmodal.json`` and ``crossmodal.md`` into ``--out`` (default ``data/benchmarks/reports``).
 
 The whole run takes one to two hours on a laptop CPU (photos ~0.8 s each, translations ~0.4 s
-each); stopped, it goes on from where it was. ``--limit 50`` checks the whole path in minutes
-(the scores are then out of 50 photos, not 3,600). Runs on GitHub by hand and at night:
+each); stopped, it goes on from where it was. ``--prepare`` does only that slow part (saved),
+with no scores; GitHub saves its cache between the two. ``--limit 50`` checks the whole path in
+minutes (the scores are then out of 50 photos, not 3,600). Runs on GitHub by hand and at night:
 ``.github/workflows/crossmodal.yml``.
 """
 
@@ -33,19 +34,24 @@ def main() -> None:
     parser.add_argument("--folder", type=Path, default=DEFAULT_FOLDER)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--limit", type=int, help="only the first N photos (a quick check)")
+    parser.add_argument(
+        "--prepare",
+        action="store_true",
+        help="only embed the photos and translate (saved), no scores",
+    )
     args = parser.parse_args()
 
     crossmodal.download(args.folder)
     photos = crossmodal.load_photos(args.folder / "captions.jsonl", args.limit)
     model = OnnxImageEmbedder.load(get_image_model(DEFAULT_IMAGE_MODEL), download=True)
     translator = OnnxTranslator.load(download=True)
+    images, cache = args.folder / "images", args.folder / "cache"
+    budget_mb = load_settings().images.decode_budget_mb
+    if args.prepare:
+        crossmodal.prepare(photos, images, model, translator.translate, cache, budget_mb=budget_mb)
+        return
     result = crossmodal.score(
-        photos,
-        args.folder / "images",
-        model,
-        translator.translate,
-        args.folder / "cache",
-        budget_mb=load_settings().images.decode_budget_mb,
+        photos, images, model, translator.translate, cache, budget_mb=budget_mb
     )
     args.out.mkdir(parents=True, exist_ok=True)
     name = "crossmodal" if args.limit is None else f"crossmodal-first{args.limit}"

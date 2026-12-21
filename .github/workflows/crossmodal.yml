@@ -67,17 +67,21 @@ jobs:
 
       # SIGINT is Ctrl+C: what was made is already saved. Python is started without `uv run`,
       # which would pass the signal on a second time.
-      - name: Embed, translate and score
+      - name: Embed the photos and translate the Hebrew captions
         run: >
-          timeout --signal=INT --kill-after=5m 330m .venv/bin/python scripts/crossmodal.py
-          --folder "$DATA" --out eval-crossmodal
+          timeout --signal=INT --kill-after=5m 300m .venv/bin/python scripts/crossmodal.py
+          --folder "$DATA" --prepare
 
+      # Saved before scoring: if scoring fails, the next run only scores.
       - name: Save the vectors and translations
         if: always()
         uses: actions/cache/save@v6
         with:
           path: ${{ env.DATA }}/cache
           key: crossmodal-work-${{ hashFiles('src/deepsearch/models/image_model.py', 'src/deepsearch/models/translator.py', 'src/deepsearch/ingest/photos.py', 'src/deepsearch/ingest/extract/image.py', 'src/deepsearch/eval/crossmodal.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Score
+        run: .venv/bin/python scripts/crossmodal.py --folder "$DATA" --out eval-crossmodal
 
       - name: Show the scores on the run page
         run: cat eval-crossmodal/crossmodal.md >> "$GITHUB_STEP_SUMMARY"

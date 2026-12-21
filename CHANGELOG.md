@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
 ### Added
 - **Photos are indexed** (Phase 10): jpg, jpeg, png and webp are now in `index.extensions` by
   default. Each photo gets one short chunk, "Photo taken on 3 April 2025" (from EXIF) or "Photo",
@@ -672,7 +674,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0
 [0.9.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0

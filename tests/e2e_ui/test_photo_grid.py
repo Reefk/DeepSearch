@@ -29,6 +29,24 @@ def test_an_image_search_shows_the_right_photo_with_its_thumbnail(page: Page) ->
     page.wait_for_function("document.querySelector('#preview img.preview-image').naturalWidth > 0")
 
 
+def test_a_hebrew_search_shows_what_the_photos_were_searched_for(page: Page) -> None:
+    search(page, "מכונית אדומה")
+
+    red = page.locator("#results .hit").filter(has_text="IMG_0001.jpg")
+    expect(red).to_have_count(1)
+    expect(page.locator("#results .searched-as q")).to_have_text("car red")  # quoted by <q>
+    picture = red.locator(".why-photo")
+    expect(picture).to_have_attribute("title", "Found by what the photo shows")
+    expect(red.locator(".why-meaning")).to_have_count(0)  # its tiny text isn't the reason
+
+
+def test_an_english_search_has_no_searched_as_line(page: Page) -> None:
+    search(page, "a red car")
+
+    expect(page.locator("#results .hit").filter(has_text="IMG_0001.jpg")).to_have_count(1)
+    expect(page.locator("#results .searched-as")).to_have_count(0)
+
+
 def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> None:
     page.locator("#type").select_option("images")
     search(page, "white")  # the fake model: every photo is a little white

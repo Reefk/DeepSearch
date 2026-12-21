@@ -148,14 +148,20 @@ class WithPhotos:
     def ranked(self, query: str, top: int = 10, *, photos_wanted: bool = False) -> Ranked:
         depth = max(self._depth, top)
         found = ranked(self.base, query, depth)
-        photos = self.photos.search(query, depth)
+        photo_hits = self.photos.find(query, depth)
+        photos = photo_hits.hits
         if photos_wanted:
             hits = blend(found.hits, photos, top)
         else:
             photos = [photo for photo in photos if photo.score >= self._floor]
             keep = self._keep if self._documents_sure(found) else 0
             hits = blend(found.hits, photos, top, keep=keep)
-        return replace(found, hits=hits, lists={**found.lists, PHOTO: photos})
+        return replace(
+            found,
+            hits=hits,
+            lists={**found.lists, PHOTO: photos},
+            photo_query=photo_hits.searched_as,
+        )
 
     def _documents_sure(self, found: Ranked) -> bool:
         meaning = found.lists.get(MEANING)

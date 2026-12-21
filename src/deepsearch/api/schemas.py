@@ -60,6 +60,9 @@ class SearchResponse(_Model):
     meaning_pending: bool = False
     """The model is still downloading (first run, ADR-025): these results come from words and
     file names only."""
+    photos_searched_as: str | None = None
+    """The English words photo search looked for, when the query was translated (a Hebrew
+    search); only when a photo is among the results or the search is for photos."""
 
 
 class FileInfo(_Model):

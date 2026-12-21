@@ -122,6 +122,9 @@ body { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
   font-size: 11px; padding: 1px 7px; border-radius: 999px;
   color: var(--accent-text); background: var(--accent-soft);
 }
+.why[title] { cursor: help; }
+.searched-as { margin: 0 10px 6px; font-size: 12px; color: var(--muted); }
+.searched-as q { color: var(--text); }
 .folder {
   font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis;

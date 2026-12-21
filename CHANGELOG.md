@@ -17,6 +17,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   file of its own. Photos join the one result list by rank. Hebrew searches are translated to
   English for the photos (opus-mt, downloaded at the first Hebrew photo search, ~365 MB). New
   settings: `images.search`, `images.model`, `images.translate_hebrew`, `images.min_similarity`.
+- **Why a photo matched** (Phase 10): for a Hebrew search, the results say what the photos were
+  searched for in English ("Photos searched as: "a dog running in the field""), so a wrong
+  translation is visible. A photo found by what it shows is labelled "picture" only, with hover
+  text, not also "meaning" (that came from its file name, not from the picture).
 - **Photos no longer push documents down** (Phase 10): a photo joins the results only when it
   matches well (`images.list_min_similarity`, 0.11), and when the documents clearly match, the
   first three results stay documents (`images.keep_documents`). The Images filter still shows

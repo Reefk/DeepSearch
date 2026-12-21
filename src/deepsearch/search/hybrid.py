@@ -101,3 +101,6 @@ class Ranked:
     route: str | None = None
     """The query's kind, if it was routed (``code``, ``cross`` or ``plain``,
     :mod:`deepsearch.search.routing`); None when every query is fused alike."""
+    photo_query: str | None = None
+    """The English words photo search looked for, when the query was translated (Phase 10,
+    :class:`deepsearch.search.photos.PhotoHits`); None otherwise."""

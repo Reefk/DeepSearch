@@ -11,7 +11,7 @@
       {% if r.offline %}<span class="offline-note">Drive not connected</span>{% endif %}
       {% if not compact %}
       <span class="place">{{ r.place }}</span>
-      {% for m in r.matched_by %}<span class="why why-{{ m }}">{{ why.get(m, m) }}</span>{% endfor %}
+      {% for m in r.matched_by %}<span class="why why-{{ m }}"{% if m in why_title %} title="{{ why_title[m] }}"{% endif %}>{{ why.get(m, m) }}</span>{% endfor %}
       {% endif %}
     </div>
     <div class="folder">{{ folder_html(r.folder) }}</div>

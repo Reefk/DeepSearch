@@ -31,6 +31,7 @@ from deepsearch.desktop.app import BackgroundServer
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.image_model import FakeImageEmbedder
+from deepsearch.models.translator import FakeTranslator
 from deepsearch.store.db import connect
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
@@ -93,6 +94,7 @@ def site(settings: Settings, tmp_path_factory: pytest.TempPathFactory) -> Iterat
         opener=recorded.opened.append,
         revealer=recorded.revealed.append,
         image_model=FakeImageEmbedder(),
+        translate=FakeTranslator({"מכונית": "car", "אדומה": "red"}).translate,
     )
     indexer = Indexer(settings=lambda: service.settings, embedder=lambda: FakeEmbedder(DIMS))
     config_file = tmp_path_factory.mktemp("config") / "config.yaml"

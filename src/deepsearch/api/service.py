@@ -32,7 +32,7 @@ from deepsearch.models.embedder import Embedder
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
-from deepsearch.search.hybrid import Searcher
+from deepsearch.search.hybrid import MEANING, PHOTO, Searcher
 from deepsearch.search.photos import Translate
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
@@ -209,20 +209,23 @@ class SearchService:
         if pending:  # the model is still downloading: words and file names meanwhile
             mode = "lexical"
         searcher = self._searcher(mode)
+        photos_wanted = _wants_photos(request.types)
         found = factory.ranked(
-            searcher,
-            request.query,
-            _depth(request.top, request.types),
-            photos_wanted=_wants_photos(request.types),
+            searcher, request.query, _depth(request.top, request.types), photos_wanted=photos_wanted
         )
         # Judged on the whole search, before the type filter: "nothing answers this" is about
         # the files, not about one type of them.
         rule = factory.no_answer_rule(self._settings, self._embedder)
         no_answer = rule is not None and rule.hides(trust.signals(found.lists, found.coverage))
         results = self._shown(found.hits, request.query, request.top, request.types)
+        photos_shown = photos_wanted or any(PHOTO in r.matched_by for r in results)
         took = (time.perf_counter() - started) * 1000
         return schemas.SearchResponse(
-            results=results, took_ms=round(took, 2), no_answer=no_answer, meaning_pending=pending
+            results=results,
+            took_ms=round(took, 2),
+            no_answer=no_answer,
+            meaning_pending=pending,
+            photos_searched_as=found.photo_query if photos_shown else None,
         )
 
     def names(self, query: str, *, top: int, types: Sequence[str] = ()) -> list[schemas.Result]:
@@ -306,7 +309,7 @@ class SearchService:
             chunk_id=hit.chunk_id if hit.has_text else None,
             snippet=snippet,
             marks=marks,
-            matched_by=list(hit.matched_by),
+            matched_by=_reasons(hit),
             also_at=list(hit.also_at),
             score=round(hit.score, 4),
             offline=self._offline(path),
@@ -444,6 +447,16 @@ class SearchService:
 
 def _is_photo(path: str) -> bool:
     return Path(path).suffix.lower().lstrip(".") in IMAGE_EXTENSIONS
+
+
+def _reasons(hit: FileHit) -> list[str]:
+    """Why ``hit`` matched, as shown. A photo found by what it shows doesn't also say "meaning":
+    the text behind that match is only "Photo" and its name, so "picture" is the real reason. A
+    photo found only by the meaning of its name or folder keeps it."""
+    reasons = list(hit.matched_by)
+    if PHOTO in reasons and MEANING in reasons:
+        reasons.remove(MEANING)
+    return reasons
 
 
 def _wants_photos(types: Sequence[str]) -> bool:

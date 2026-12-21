@@ -23,7 +23,7 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from deepsearch.core.config import Settings
@@ -40,6 +40,17 @@ log = logging.getLogger(__name__)
 
 Translate = Callable[[str], str | None]
 """Hebrew to English; None when the translator isn't ready (the query is used as it is)."""
+
+
+@dataclass(frozen=True)
+class PhotoHits:
+    """What :meth:`PhotoSearch.find` found."""
+
+    hits: list[FileHit]
+    """The photos, best first."""
+    searched_as: str | None = None
+    """The English words the image model read, when the query was translated (shown to the
+    user: a wrong translation explains odd photos); None when it read the query as typed."""
 
 
 class PhotoSearch:
@@ -66,18 +77,24 @@ class PhotoSearch:
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         """The photos closest to ``query``, best first, each at least ``min_similarity``."""
+        return self.find(query, top).hits
+
+    def find(self, query: str, top: int = 10) -> PhotoHits:
+        """:meth:`search`, and what the image model read when the query was translated."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
         if not query.strip():
-            return []
+            return PhotoHits([])
         index = self._current()
         if index is None or len(index) == 0:
-            return []  # without running the model
-        vector = self._model.embed_texts([self.english(query)])[0]
+            return PhotoHits([])  # without running the model (or the translator)
+        english = self.english(query)
+        vector = self._model.embed_texts([english])[0]
         neighbours = index.search(vector, min(len(index), top * 2))
         close = [(n.chunk_id, n.score) for n in neighbours if n.score >= self._min]
         found = best_chunk_per_file(self._conn, close)[:top]
-        return [replace(hit, matched_by=(PHOTO,)) for hit in found]
+        hits = [replace(hit, matched_by=(PHOTO,)) for hit in found]
+        return PhotoHits(hits, english if english != query else None)
 
     def english(self, query: str) -> str:
         """What the image model reads: the query, translated when it isn't English."""

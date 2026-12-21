@@ -402,6 +402,19 @@ def test_no_photo_search_before_indexing_or_with_another_models_vectors(
     assert model.texts_embedded == []  # the model isn't run for nothing
 
 
+def test_photo_search_says_what_it_searched_for_when_it_translated(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    index(root, conn, settings, model)
+    photos = search(conn, settings, model, FakeTranslator({"אדום": "red"}))
+
+    hebrew, english = photos.find("אדום"), photos.find("red")
+
+    assert (names(hebrew.hits), hebrew.searched_as) == (["IMG_0001.jpg"], "red")
+    assert (names(english.hits), english.searched_as) == (["IMG_0001.jpg"], None)
+
+
 def test_photo_search_refuses_a_top_under_one(conn: sqlite3.Connection, settings: Settings) -> None:
     with pytest.raises(ValueError, match="top"):
         search(conn, settings, FakeImageEmbedder()).search("red", top=0)
@@ -519,6 +532,34 @@ def test_the_images_filter_shows_every_photo_found(
 
     assert pictured(everything.results) == {"IMG_0001.jpg"}
     assert pictured(pictures.results) == {"IMG_0001.jpg", "IMG_0002.png", "IMG_0003.webp"}
+
+
+def test_results_say_what_photo_search_looked_for_and_why_a_photo_matched(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    index(root, conn, settings, model)
+    translator = FakeTranslator({"אדום": "red", "רשימת": "shopping", "קניות": "list"})
+    service = SearchService(
+        settings, FakeEmbedder(), image_model=model, translate=translator.translate
+    )
+    try:
+        red = service.search(SearchRequest(query="אדום", top=10))
+        listing = service.search(SearchRequest(query="רשימת קניות", top=10))
+        pictures = service.search(SearchRequest(query="רשימת קניות", top=10, types=["jpg"]))
+        english = service.search(SearchRequest(query="red", top=10))
+    finally:
+        service.close()
+    searcher = factory.open_search(conn, settings, FakeEmbedder(), image_model=model)
+    behind = {Path(h.path).name: h.matched_by for h in factory.ranked(searcher, "red").hits}
+
+    assert red.photos_searched_as == "red"
+    assert listing.photos_searched_as is None  # no photo among the results: no line
+    assert pictures.photos_searched_as == "shopping list"  # the Images filter: always
+    assert english.photos_searched_as is None  # not translated
+    assert behind["IMG_0001.jpg"] == (MEANING, PHOTO)  # its tiny text matched by meaning too
+    shown = {Path(r.path).name: r.matched_by for r in english.results}
+    assert shown["IMG_0001.jpg"] == [PHOTO]  # shown: "picture" is the reason
 
 
 def test_the_configured_search_finds_photos_and_documents_in_one_list(

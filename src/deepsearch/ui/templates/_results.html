@@ -34,6 +34,10 @@
 </div>
 {% else %}
 <h2 class="section">Best matches</h2>
+{# A translated search (Phase 10): what the photo part really looked for. #}
+{% if searched_as | default(none) %}
+<p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
+{% endif %}
 <ol class="list{% if grid | default(false) %} grid{% endif %}">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>

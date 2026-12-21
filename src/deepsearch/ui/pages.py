@@ -75,6 +75,8 @@ TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
 GRID_TYPE = "images"
 """The type filter that shows results as a grid of thumbnails (owner, 2026-12-20)."""
 WHY = {"meaning": "meaning", "words": "words", "name": "name", "photo": "picture"}
+WHY_TITLE = {"photo": "Found by what the photo shows"}
+"""Hover text for a match reason that needs it."""
 """How each search that found a result is named on the page."""
 
 _GROUP_OF = {ext: group for group, (_, exts) in TYPE_GROUPS.items() for ext in exts}
@@ -153,6 +155,7 @@ def _environment() -> Environment:
         name_html=name_html,
         text_dir=direction,
         why=WHY,
+        why_title=WHY_TITLE,
         groups=TYPE_GROUPS,
     )
     return env
@@ -272,6 +275,7 @@ def ui_router(
             no_answer=answer.no_answer,
             meaning_pending=answer.meaning_pending,
             grid=grid,
+            searched_as=answer.photos_searched_as,
         )
 
     @router.get("/ui/preview/{file_id}")

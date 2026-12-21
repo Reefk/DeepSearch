@@ -1705,7 +1705,9 @@ no candidate publishes Hebrew image scores, so they are measured here first.
   Crossmodal-3600 to save 5 MB per 10,000 photos.*
 - [x] **One result list** (owner, 2026-12-14, from the external review): images join the existing single result
   list, with thumbnails and the same "why it matched" line. Code files stay unindexed (owner's earlier decision).
-  *Done 2026-12-20: photos merge into the list by rank, with a thumbnail and a "picture" reason.*
+  *Done 2026-12-20: photos merge into the list by rank, with a thumbnail and a "picture" reason.
+  2026-12-21: a photo joins only when it matches well and clearly matching documents keep the top 3
+  (ADR-008 amendment); a Hebrew search shows the English words the photos were searched for.*
 - [x] **Evaluation:** fixture photos (self-made, or public domain with the source recorded) and `image`
   queries in English and Hebrew. ADR-008: image model choice. *Done 2026-12-20: 58 public-domain photos,
   60 questions per language; [ADR-008](docs/adr/ADR-008-image-model.md): SigLIP 2 large-256 for photos, plus

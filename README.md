@@ -32,13 +32,13 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | Kind of file | Works today | Coming |
 |---|---|---|
 | 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English | searches that read dates and types ("PDFs from last week", Phase 11) |
-| 🖼️ Pictures | ✅ by name and folder, with an Images filter | by what they show (Phase 10); text in scans and screenshots (OCR, Phase 12) |
+| 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in scans and screenshots (OCR, Phase 12) |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.9.0](CHANGELOG.md) is out: a portable Windows zip that needs no
-> Python installed (unzip, double-click, search; first search in 31 s on a fresh PC), and a
-> first usability pilot against Windows Search (9 of 10 files found against 4 of 10). See
+> 🚧 **Early development.** [v0.10.0](CHANGELOG.md) is out: photos are found by what they show
+> ("a dog running in a field", in English or Hebrew), in the same result list as documents, with
+> thumbnails. v0.9.0 brought a portable Windows zip that needs no Python installed. See
 > [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
@@ -64,8 +64,8 @@ a local search by meaning, fast, and not only by the exact name.
 ## Goals
 - **Hybrid search**: semantic (embeddings) + lexical (BM25), in English, in Hebrew and across the
   two languages.
-- **Every kind of file in one list**: documents by content, photos by what they show (planned,
-  Phase 10), code and everything else by name.
+- **Every kind of file in one list**: documents by content, photos by what they show, code and
+  everything else by name.
 - **Measured**: every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation
   table.
 - **Private by design**: everything runs locally; no paid APIs; your files never leave your
@@ -80,6 +80,11 @@ a local search by meaning, fast, and not only by the exact name.
 - **Says "No results found"** (v0.7.0) when no word of the search is in your files and nothing
   is close in meaning, instead of showing the least-bad file. The closest matches are one click
   away.
+- **Finds photos by what they show** (v0.10.0). "a dog running in a field" finds the dog photo
+  named `IMG_2034.jpg`, and so does the same search in Hebrew: a small local model translates the
+  photo part of a Hebrew search to English, and the page shows the English words it used. Photos
+  join the one result list only when they match well, and documents that clearly match keep the
+  first places. The Images filter shows a grid of thumbnails, made when a photo is indexed.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
@@ -97,17 +102,17 @@ a local search by meaning, fast, and not only by the exact name.
   own process, so search stays quick. Copies of a file are stored once, and chunk text is
   compressed.
 
-| Pictures (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
+| Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
 |---|---|---|
-| ![The query "kitchen renovation" with the Images filter on: two kitchen photos, before and after, found by name.](docs/images/search-images.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with its Hebrew text marked in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
+| ![The query "food on a plate" with the Images filter on: a grid of photo thumbnails, a salad, a plate of falafel and slices of bread first, each marked "picture"; the preview shows the salad photo.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with its Hebrew text marked in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
 
-| Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
-|---|---|
-| ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+| A Hebrew photo search | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
+|---|---|---|
+| ![The Hebrew query for "a dog running in a field" with the Images filter on: the line "Photos searched as: A dog running in the field" and three dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
 The page has a warm cream design, with a matching dark theme that follows the system setting.
 Screenshots come from a demo index of made-up files (the test corpus, plus made-up photos and a
-small made-up code project).
+small made-up code project); the photo searches use the public-domain test photos.
 
 ### Feature status
 | Feature | Status |
@@ -123,14 +128,14 @@ small made-up code project).
 | A portable Windows zip that needs no Python; the model downloads on first start | ✅ done (v0.9.0, [ADR-025](docs/adr/ADR-025-portable-build.md)) |
 | A smaller model for a faster first index | measured, not offered (v0.9.0, [ADR-026](docs/adr/ADR-026-fast-indexing-model.md)) |
 | Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
-| Photos by what they show, in the same result list | ⬜ planned (Phase 10) |
+| Photos by what they show, in English and Hebrew, in the same result list | ✅ done (v0.10.0, [ADR-008](docs/adr/ADR-008-image-model.md)) |
 | Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
 
 ## How it works
 
 ```mermaid
 flowchart TB
-    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF<br>photos, code, anything else: by name")]
+    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF<br>photos by what they show and by name<br>code, anything else: by name")]
 
     subgraph indexing["1 · Indexing (folder watcher + background worker, or deepsearch index)"]
         direction LR
@@ -139,11 +144,13 @@ flowchart TB
         chunk --> embed["Embed (meaning)<br>models/onnx.py"]
         chunk --> words["Normalize words, en + he<br>text/normalize.py"]
         scan --> names["Clean file names<br>text/names.py"]
+        scan --> photo["Embed photos + thumbnails<br>ingest/photos.py"]
     end
 
     subgraph store["2 · Index (per-user folder)"]
         direction LR
         vec[("Vector index<br>store/exact.py")]
+        pvec[("Photo vectors<br>image-vectors.index")]
         db[("SQLite: files, chunks (zlib),<br>FTS5 keyword + name indexes")]
     end
 
@@ -152,6 +159,8 @@ flowchart TB
         sem["Meaning<br>search/semantic.py"] --> fuse["Fusion, min-max<br>search/fusion.py"]
         lex["Words, BM25<br>search/lexical.py"] --> fuse
         byname["Names, typo-tolerant<br>search/by_name.py"] --> fuse
+        pics["Photos (Hebrew translated)<br>search/photos.py"] --> blend["Photos join by rank<br>search/photos.py"]
+        fuse --> blend
     end
 
     subgraph apps["4 · Ways to search"]
@@ -165,10 +174,12 @@ flowchart TB
     embed --> vec
     words --> db
     names --> db
+    photo --> pvec
     vec --> sem
+    pvec --> pics
     db --> lex
     db --> byname
-    fuse --> service
+    blend --> service
 ```
 
 - **Meaning search.** Each chunk of text becomes a vector (a list of numbers) with a multilingual
@@ -182,6 +193,12 @@ flowchart TB
   match gets a bonus.
 - **Fusion.** The three lists are scaled to 0-1 (min-max) and added with weights, so a file found
   by several searches rises ([ADR-006](docs/adr/ADR-006-search-mode.md)).
+- **Photos by what they show.** A second model, SigLIP 2 (ONNX, 1024 numbers a photo), puts
+  photos and short texts in one space, so a search's text finds the photos closest to it. It reads
+  English, so a Hebrew search is first translated by opus-mt (a small local translator, loaded at
+  the first Hebrew photo search). The two models' scores can't be compared, so photos join the
+  list by rank, and only when they are close; documents that clearly match keep the first three
+  places ([ADR-008](docs/adr/ADR-008-image-model.md)).
 - **One index, one copy.** Vectors live only in their own file
   ([ADR-003](docs/adr/ADR-003-vector-index.md)), copies of a file share one set
   ([ADR-016](docs/adr/ADR-016-shared-duplicates.md)), and chunk text is stored compressed
@@ -440,10 +457,35 @@ quality bar, with the smallest speed gain and twice the disk space, so none is o
 ([ADR-026](docs/adr/ADR-026-fast-indexing-model.md)). Overlapping extraction with embedding was
 measured and not built: embedding is 98.9% of indexing time.
 
+### v0.10.0: photos by what they show
+58 public-domain test photos named like a phone names them (`IMG_2034.jpg`), with 60 English and
+60 Hebrew questions such as "a dog running in a field", two of them with no right photo (nDCG@10,
+the shipped models):
+
+| Photo questions | By name only (v0.9.0) | By what they show (v0.10.0) |
+|---|---|---|
+| English | 0.041 | **0.898** |
+| Hebrew (translated for the photo part) | 0.000 | **0.835** |
+
+On **Crossmodal-3600**, a public set of 3,600 photos from 36 countries with human captions, the
+right photo among all 3,600 is first for 52% of English captions and 72% of Hebrew ones
+(translated), and in the top 10 for 85% and 94%. Without the translator, Hebrew was close to
+useless (15% in the top 10), so translating is what makes Hebrew photo search work. It runs on
+GitHub weekly and before each release
+([workflow](.github/workflows/crossmodal.yml)).
+
+Documents didn't lose ground: photos join the list only when they match well, and documents
+that clearly match keep the first three places. Before that rule, a photo came first on every
+document question once 3,658 photos were indexed. Document questions stay at 0.980 English and
+0.872 Hebrew; on the developer's private files, 0.892 (−0.003). A new install's photo search is
+also tested every night from the portable zip, which has no PyTorch.
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
 uv run python -m deepsearch eval --queries eval/queries/fixture-he.jsonl --corpus tests/fixtures/corpus
+uv run python -m deepsearch eval --queries eval/queries/images-en.jsonl --corpus tests/fixtures/images/photos
+uv run python scripts/crossmodal.py                 # Crossmodal-3600: downloads 333 MB, 1-2 hours
 uv run python -m deepsearch eval compare old.json new.json      # the change in every metric
 ```
 
@@ -453,20 +495,16 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Install, speed<br>+ usability"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Install, speed<br>+ usability"] --> P10["10 · Photo search"]
     end
     subgraph now["🚧 Next"]
-        P10["10 · Image search"]
-    end
-    subgraph next["⬜ Then"]
-        direction TB
         P11["11 · Query<br>understanding"]
     end
     subgraph later["⬜ Later"]
         direction TB
         P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
     end
-    done --> now --> next --> later
+    done --> now --> later
 ```
 
 | # | Phase | What it adds | Status |
@@ -481,7 +519,7 @@ flowchart LR
 | 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
 | 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
-| 10 | Image search + unified results | a text query finds photos, in the same result list | ⬜ |
+| 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
 | 12 | OCR (optional) | text from scanned PDFs and images | ⬜ |
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
@@ -493,8 +531,9 @@ code and everything else by name, all in one result list. Each step is measured 
 the default.
 
 ## Privacy and security
-- **Local only.** No cloud and no paid APIs. The model is downloaded once; after that,
-  `index` and `search` never use the network.
+- **Local only.** No cloud and no paid APIs. The models are downloaded once (the photo model
+  and the translator only if you have photos); after that, `index` and `search` never use the
+  network.
 - **The service listens on 127.0.0.1 only**, never on the network. A new secret token is made at
   every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
   rebinding ([ADR-019](docs/adr/ADR-019-local-service-security.md)).
@@ -507,6 +546,7 @@ the default.
 
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
+SigLIP 2 (photos) + opus-mt (Hebrew → English for photo searches) · Pillow ·
 FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) ·
 watchdog (folder watcher) · pytest ·
 Playwright (UI tests) · GitHub Actions (Ubuntu + Windows)
@@ -533,6 +573,7 @@ Key decisions: [ADR-001](docs/adr/ADR-001-english-first.md) English first ·
 [ADR-005](docs/adr/ADR-005-embedding-model.md) embedding model ·
 [ADR-006](docs/adr/ADR-006-search-mode.md) hybrid search ·
 [ADR-007](docs/adr/ADR-007-hebrew-keyword-analysis.md) Hebrew keyword search ·
+[ADR-008](docs/adr/ADR-008-image-model.md) photo search ·
 [ADR-015](docs/adr/ADR-015-desktop-window.md) desktop window ·
 [ADR-019](docs/adr/ADR-019-local-service-security.md) local service security
 
@@ -545,7 +586,11 @@ exact search against HNSW at desktop scale, never indexing files that hold secre
 file-name tier, and look-alike matching for OCR errors. No Kensaku code is used.
 
 Screenshots use the synthetic test corpus in `tests/fixtures/corpus/` plus made-up photos and a
-made-up code project (all invented content).
+made-up code project (all invented content). The test photos are public domain (CC0 and public
+domain, from Wikimedia Commons; each one's source is in `tests/fixtures/images/sources.json`).
+Photo search uses Google's SigLIP 2 (Apache 2.0) and the opus-mt-tc-big-he-en translator by
+Helsinki-NLP (CC BY 4.0); Crossmodal-3600 is by Thapliyal et al., EMNLP 2022 (CC BY 4.0). Full
+list: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 [MIT](LICENSE). Third-party dependencies and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

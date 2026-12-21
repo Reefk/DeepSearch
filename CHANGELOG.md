@@ -17,6 +17,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   file of its own. Photos join the one result list by rank. Hebrew searches are translated to
   English for the photos (opus-mt, downloaded at the first Hebrew photo search, ~365 MB). New
   settings: `images.search`, `images.model`, `images.translate_hebrew`, `images.min_similarity`.
+- **Photos no longer push documents down** (Phase 10): a photo joins the results only when it
+  matches well (`images.list_min_similarity`, 0.11), and when the documents clearly match, the
+  first three results stay documents (`images.keep_documents`). The Images filter still shows
+  every photo found. On the private sets this brings nDCG@10 back from 0.776 to 0.892 (English;
+  0.894 without photo search). The quality gate now indexes the test photos with the documents.
 - **Photo thumbnails and an Images grid** (Phase 10): photos show a thumbnail in the results and
   a larger one in the preview; choosing "Images" shows the results as a grid of thumbnails, moved
   through with the arrow keys. Thumbnails (256 px WebP, ~6 KB) are made while indexing and kept

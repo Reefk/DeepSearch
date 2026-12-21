@@ -441,6 +441,86 @@ def test_blend_without_photos_keeps_the_order_and_scores() -> None:
     assert blend(base, [], top=1) == base[:1]
 
 
+def test_blend_keeps_the_first_files_first_and_the_scores_going_down() -> None:
+    """A photo the other search found too adds both its ranks, and without ``keep`` it would
+    pass the first documents (ADR-008 amendment of 2026-12-21)."""
+    base = [
+        hit("a.pdf", 0.9, MEANING),
+        hit("b.txt", 0.8, MEANING),
+        hit("c.txt", 0.7, WORDS),
+        hit("d.jpg", 0.6, WORDS),
+    ]
+    found = [hit("d.jpg", 0.3, PHOTO), hit("e.jpg", 0.2, PHOTO)]
+
+    merged = blend(base, found, top=10, keep=3)
+
+    assert names(blend(base, found, top=10))[0] == "d.jpg"
+    assert names(merged) == ["a.pdf", "b.txt", "c.txt", "d.jpg", "e.jpg"]
+    assert merged[3].matched_by == (WORDS, PHOTO)
+    assert merged[3].score == pytest.approx(1 / 64 + 1 / 64)  # the photo's rank counts from 4
+    scores = [h.score for h in merged]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_in_the_results_of_all_types_only_close_photos_join(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    loose = with_images(settings, min_similarity=0.0, list_min_similarity=0.5)
+    index(root, conn, loose, model)
+    searcher = factory.open_search(conn, loose, FakeEmbedder(), image_model=model)
+
+    everything = factory.ranked(searcher, "red", 10)
+    photos_only = factory.ranked(searcher, "red", 10, photos_wanted=True)
+
+    assert names(everything.lists[PHOTO]) == ["IMG_0001.jpg"]  # the others score ~0.1
+    assert names([h for h in everything.hits if PHOTO in h.matched_by]) == ["IMG_0001.jpg"]
+    assert set(names(photos_only.lists[PHOTO])) == {"IMG_0001.jpg", "IMG_0002.png", "IMG_0003.webp"}
+
+
+def test_when_the_documents_clearly_match_the_first_ones_stay_first(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    index(root, conn, settings, model)
+    text = factory.open_search(conn, settings, FakeEmbedder())
+    query = "red shopping list"
+    documents = factory.ranked(text, query, 10).hits
+
+    sure = factory.WithPhotos(text, search(conn, settings, model), keep=1, sure=-1.0)
+    never = factory.WithPhotos(text, search(conn, settings, model), keep=1, sure=None)
+
+    assert names(documents)[0] == "notes.txt"
+    assert names(sure.search(query))[:2] == ["notes.txt", "IMG_0001.jpg"]
+    assert names(never.search(query))[0] == "IMG_0001.jpg"  # tied with notes.txt, first by path
+
+
+def test_the_documents_sure_score_is_per_model() -> None:
+    assert trust.sure_for("Snowflake/snowflake-arctic-embed-l-v2.0", 512) == 0.28
+    assert trust.sure_for("Snowflake/snowflake-arctic-embed-l-v2.0", 256) is None
+    assert trust.sure_for("some/new-model", 512) is None
+
+
+def test_the_images_filter_shows_every_photo_found(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    loose = with_images(settings, min_similarity=0.0, list_min_similarity=0.5)
+    index(root, conn, loose, model)
+    service = SearchService(loose, FakeEmbedder(), image_model=model)
+    try:
+        everything = service.search(SearchRequest(query="red", top=10))
+        pictures = service.search(SearchRequest(query="red", top=10, types=["jpg", "png", "webp"]))
+    finally:
+        service.close()
+
+    def pictured(results: Sequence[object]) -> set[str]:
+        return {Path(r.path).name for r in results if PHOTO in r.matched_by}  # type: ignore[attr-defined]
+
+    assert pictured(everything.results) == {"IMG_0001.jpg"}
+    assert pictured(pictures.results) == {"IMG_0001.jpg", "IMG_0002.png", "IMG_0003.webp"}
+
+
 def test_the_configured_search_finds_photos_and_documents_in_one_list(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
@@ -481,6 +561,10 @@ def test_a_photo_found_keeps_the_results_that_the_no_answer_rule_would_hide() ->
 def test_the_photo_threshold_must_be_a_similarity() -> None:
     with pytest.raises(ValueError):
         ImageSettings(min_similarity=2)
+    with pytest.raises(ValueError):
+        ImageSettings(list_min_similarity=-2)
+    with pytest.raises(ValueError):
+        ImageSettings(keep_documents=-1)
 
 
 # --- thumbnails ----------------------------------------------------------------------------------

@@ -47,8 +47,8 @@ class Signals:
     """The share of the query's words found anywhere in the index; None without keyword search
     or for a query without words."""
     top_photo: float | None = None
-    """The best photo's similarity to the query (Phase 10); None when photo search found none
-    over its own cut-off (``images.min_similarity``)."""
+    """The best photo's similarity to the query (Phase 10); None when no photo joined the
+    results (``images.list_min_similarity``; ``images.min_similarity`` for the Images filter)."""
 
 
 def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = None) -> Signals:
@@ -107,6 +107,26 @@ CUTOFFS: dict[tuple[str, int], float] = {
 the model and with shorter vectors, so a pair without a measured value has no rule: a new model
 shows results as before until it is calibrated (ROADMAP Phase 7: re-calibrate on every model
 change)."""
+
+
+SURE: dict[tuple[str, int], float] = {
+    # ADR-008 amendment, 2026-12-21: English test files + 58 and + 3,658 photos, 70 questions
+    # about documents and 58 about photos. Under it: 76% of photo questions, 20% of document
+    # questions (whose photo must still pass images.list_min_similarity to join).
+    ("Snowflake/snowflake-arctic-embed-l-v2.0", 512): 0.28,
+    # The CI model, on the quality gate's sets (test files + 58 photos): documents within 0.006
+    # (English) and 0.002 (Hebrew) of their scores without photos; 0.83 kept them whole but cost
+    # photo questions 0.03-0.04, and no value at all cost documents 0.016 and 0.025.
+    ("intfloat/multilingual-e5-small", 384): 0.84,
+}
+"""Per model and vector size, the meaning score from which the documents clearly match the query,
+so the first ``images.keep_documents`` results stay documents (``factory.WithPhotos``). Measured
+like :data:`CUTOFFS`; a pair without a value keeps no document first."""
+
+
+def sure_for(model: str, dims: int) -> float | None:
+    """:data:`SURE` for this model at this vector size; None when none was measured."""
+    return SURE.get((model, dims))
 
 
 def rule_for(model: str, dims: int) -> NoAnswerRule | None:

@@ -209,7 +209,12 @@ class SearchService:
         if pending:  # the model is still downloading: words and file names meanwhile
             mode = "lexical"
         searcher = self._searcher(mode)
-        found = factory.ranked(searcher, request.query, _depth(request.top, request.types))
+        found = factory.ranked(
+            searcher,
+            request.query,
+            _depth(request.top, request.types),
+            photos_wanted=_wants_photos(request.types),
+        )
         # Judged on the whole search, before the type filter: "nothing answers this" is about
         # the files, not about one type of them.
         rule = factory.no_answer_rule(self._settings, self._embedder)
@@ -439,6 +444,12 @@ class SearchService:
 
 def _is_photo(path: str) -> bool:
     return Path(path).suffix.lower().lstrip(".") in IMAGE_EXTENSIONS
+
+
+def _wants_photos(types: Sequence[str]) -> bool:
+    """Whether the type filter asks for photos (the Images filter): then every photo found is
+    shown, not only those close enough to join the results of all types."""
+    return not _wanted(types).isdisjoint(IMAGE_EXTENSIONS)
 
 
 def _wanted(types: Sequence[str]) -> set[str]:

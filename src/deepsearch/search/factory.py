@@ -116,23 +116,50 @@ def load_configured_reranker(settings: Settings) -> Reranker | None:
 
 class WithPhotos:
     """Another search, with photos found by what they show merged in by rank (Phase 10,
-    :mod:`deepsearch.search.photos`). Its lists are the other search's, plus :data:`PHOTO`."""
+    :mod:`deepsearch.search.photos`). Its lists are the other search's, plus :data:`PHOTO`: the
+    photos that joined the results.
 
-    def __init__(self, base: Searcher, photos: PhotoSearch, *, depth: int = DEPTH) -> None:
+    In the list of all types, a photo joins only from ``floor`` up, and when the documents
+    clearly match (meaning search's best score at least ``sure``; None: never, for a model
+    without a measured value), the other search's first ``keep`` files stay first. Without this,
+    a photo came first for most questions about documents (ADR-008 amendment of 2026-12-21).
+    With ``photos_wanted`` (the Images filter), every photo found joins, by rank."""
+
+    def __init__(
+        self,
+        base: Searcher,
+        photos: PhotoSearch,
+        *,
+        depth: int = DEPTH,
+        floor: float = 0.0,
+        keep: int = 0,
+        sure: float | None = None,
+    ) -> None:
         self.base = base
         self.photos = photos
         self._depth = depth
+        self._floor = floor
+        self._keep = keep
+        self._sure = sure
 
     def search(self, query: str, top: int = 10) -> list[FileHit]:
         return ranked(self, query, top).hits
 
-    def ranked(self, query: str, top: int = 10) -> Ranked:
+    def ranked(self, query: str, top: int = 10, *, photos_wanted: bool = False) -> Ranked:
         depth = max(self._depth, top)
         found = ranked(self.base, query, depth)
         photos = self.photos.search(query, depth)
-        return replace(
-            found, hits=blend(found.hits, photos, top), lists={**found.lists, PHOTO: photos}
-        )
+        if photos_wanted:
+            hits = blend(found.hits, photos, top)
+        else:
+            photos = [photo for photo in photos if photo.score >= self._floor]
+            keep = self._keep if self._documents_sure(found) else 0
+            hits = blend(found.hits, photos, top, keep=keep)
+        return replace(found, hits=hits, lists={**found.lists, PHOTO: photos})
+
+    def _documents_sure(self, found: Ranked) -> bool:
+        meaning = found.lists.get(MEANING)
+        return self._sure is not None and bool(meaning) and meaning[0].score >= self._sure
 
 
 def vector_index_kind(searcher: Searcher) -> str:
@@ -147,12 +174,13 @@ def vector_index_kind(searcher: Searcher) -> str:
     return searcher.vector_index_kind if isinstance(searcher, SemanticSearch) else "none"
 
 
-def ranked(searcher: Searcher, query: str, top: int = 10) -> Ranked:
+def ranked(searcher: Searcher, query: str, top: int = 10, *, photos_wanted: bool = False) -> Ranked:
     """``searcher``'s results with the lists behind them, for any search the factory builds (a
     single search is its own only list), and the query's word coverage when keyword search is
-    part of it (:mod:`deepsearch.search.trust`)."""
+    part of it (:mod:`deepsearch.search.trust`). ``photos_wanted``: the search is for photos
+    (:class:`WithPhotos`)."""
     if isinstance(searcher, WithPhotos):
-        return searcher.ranked(query, top)
+        return searcher.ranked(query, top, photos_wanted=photos_wanted)
     if isinstance(searcher, HybridSearch | RerankedSearch):
         found = searcher.ranked(query, top)
         words = searcher.words
@@ -203,8 +231,14 @@ def open_search(
     found = _open_text_search(conn, settings, embedder, strict=strict, reranker=reranker)
     if image_model is None or not settings.images.search:
         return found
+    images = settings.images
     return WithPhotos(
-        found, PhotoSearch(conn, settings, image_model, translate), depth=settings.search.depth
+        found,
+        PhotoSearch(conn, settings, image_model, translate),
+        depth=settings.search.depth,
+        floor=images.list_min_similarity,
+        keep=images.keep_documents,
+        sure=None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims),
     )
 
 

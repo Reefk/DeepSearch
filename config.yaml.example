@@ -183,6 +183,12 @@ images:
   translate_hebrew: true
   # A photo counts as found only from this similarity to the query up (measured per model).
   min_similarity: 0.08
+  # In the results of all types, a photo joins only from this similarity up (the Images filter
+  # shows every photo from min_similarity up).
+  list_min_similarity: 0.11
+  # When the documents clearly match, the first this many results stay documents. 0: merged by
+  # rank alone.
+  keep_documents: 3
   # The most disk all photo thumbnails may take (~6 KB each); past it the oldest are dropped.
   # 0: no thumbnails.
   thumbnails_mb: 500

@@ -394,7 +394,15 @@ class ImageSettings(_Section):
     English far better); the translator downloads at the first Hebrew photo search (~365 MB)."""
     min_similarity: float = Field(default=0.08, ge=-1, le=1)
     """A photo counts as found only from this similarity to the query up: below it, the image
-    model is only guessing. Measured per model (ADR-008)."""
+    model is only guessing. The Images filter shows every photo from here up. Measured per model
+    (ADR-008)."""
+    list_min_similarity: float = Field(default=0.11, ge=-1, le=1)
+    """In the results of all types, a photo joins only from this similarity up. Higher than
+    ``min_similarity``, because the best photo for a question about documents scores higher the
+    more photos there are (ADR-008 amendment of 2026-12-21)."""
+    keep_documents: int = Field(default=3, ge=0)
+    """When the documents clearly match the search, its first this many results stay documents,
+    before any photo. 0: photos and documents are merged by rank alone."""
     thumbnails_mb: float = Field(default=500, ge=0)
     """The most disk all photo thumbnails may take together, in the index database (256 px WebP,
     ~6 KB each, so 500 MB holds about 85,000 photos). Past it, the oldest photos' thumbnails

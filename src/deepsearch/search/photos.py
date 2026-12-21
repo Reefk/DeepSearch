@@ -3,14 +3,20 @@
 :class:`PhotoSearch` turns the query into a vector with the image model's text half and finds the
 closest photo vectors (``ingest/photos.py`` made them). A Hebrew query is translated to English
 first, because the image model reads English far better (ADR-008). Only photos at least
-``images.min_similarity`` close count as found: below it the model is guessing, and a guess would
-put a photo in every result list.
+``images.min_similarity`` close count as found: below it the model is only guessing.
 
 :func:`blend` adds that list to another search's (usually hybrid search) by rank: reciprocal rank
 fusion, ``1 / (60 + rank)`` from each list, because the image model's similarities and the other
 search's scores are on different scales (ROADMAP Phase 10). A file in both lists (a photo found by
 its folder name *and* by what it shows) adds both. With no photo found, the other search's order
 is kept as it was.
+
+In the one result list of all types, fewer photos join (``factory.WithPhotos``, ADR-008 amendment
+of 2026-12-21): the best photo for a question about documents scores higher the more photos there
+are (median 0.085 among 58 photos, 0.110 among 3,600), so only photos from
+``images.list_min_similarity`` up join, and when the documents clearly match, the first
+``images.keep_documents`` stay first (``keep``). A search for photos only (the Images filter)
+gets every photo found.
 """
 
 import logging
@@ -107,8 +113,14 @@ def _stamp(path: Path) -> tuple[int, int] | None:
     return stat.st_mtime_ns, stat.st_size
 
 
-def blend(base: Sequence[FileHit], photos: Sequence[FileHit], top: int) -> list[FileHit]:
-    """One list from the other search's and the photo search's, by reciprocal rank fusion."""
+def blend(
+    base: Sequence[FileHit], photos: Sequence[FileHit], top: int, *, keep: int = 0
+) -> list[FileHit]:
+    """One list from the other search's and the photo search's, by reciprocal rank fusion.
+
+    The other search's first ``keep`` files stay first, in its order. The rest follow by fused
+    score, with the photos' ranks counted from ``keep + 1``, so the scores still go down the
+    list (a kept file gets at least the score of the file after it)."""
     if not photos:
         return list(base[:top])
     scores: dict[str, float] = {}
@@ -117,11 +129,16 @@ def blend(base: Sequence[FileHit], photos: Sequence[FileHit], top: int) -> list[
         scores[hit.path] = 1 / (RRF_K + rank)
         hits[hit.path] = hit
     for rank, hit in enumerate(photos, start=1):
-        scores[hit.path] = scores.get(hit.path, 0.0) + 1 / (RRF_K + rank)
+        scores[hit.path] = scores.get(hit.path, 0.0) + 1 / (RRF_K + keep + rank)
         known = hits.get(hit.path)
         if known is None:
             hits[hit.path] = hit
         elif PHOTO not in known.matched_by:
             hits[hit.path] = replace(known, matched_by=(*known.matched_by, PHOTO))
-    order = sorted(scores, key=lambda path: (-scores[path], path))
-    return [replace(hits[path], score=scores[path]) for path in order[:top]]
+    kept = [hit.path for hit in base[:keep]]
+    rest = sorted(set(scores) - set(kept), key=lambda path: (-scores[path], path))
+    merged = [replace(hits[path], score=scores[path]) for path in (kept + rest)[:top]]
+    for i in range(len(kept) - 1, -1, -1):  # the kept files, from the last one up
+        if i + 1 < len(merged) and merged[i].score < merged[i + 1].score:
+            merged[i] = replace(merged[i], score=merged[i + 1].score)
+    return merged

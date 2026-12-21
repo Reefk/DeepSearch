@@ -141,3 +141,38 @@ Decided by the owner from the measurements below.
 - **The Images filter shows a grid** of thumbnails; Left/Right move one photo and Up/Down one row
   (Ctrl or Shift with Left/Right still edit the search text). Photos found by name join the grid.
 - Thumbnails and vectors take ~70 MB per 10,000 photos (~60 MB thumbnails, ~10 MB vectors).
+
+## Amendment (2026-12-21): photos must not push documents down
+
+**Problem.** Merging the photo list by plain RRF put the best photo level with the best document,
+and the 0.08 cut-off had been set on photo questions only. On the owner's private sets nDCG@10
+fell from 0.894 to 0.776 (English) and from 0.739 to 0.661 (Hebrew), with 7 photos in the index.
+The best photo for a question *about documents* also scores higher the more photos there are
+(median 0.085 among 58 photos, 0.101 among 1,000, 0.110 among 3,600), so with 3,658 photos a
+photo came first for all 70 English document questions. CI's quality gate couldn't see it: its
+corpus had no photos.
+
+**Decision (owner, 2026-12-21).**
+- In the results of all types, a photo joins only from `images.list_min_similarity` (0.11) up.
+- When the documents clearly match (meaning search's best score at least a per-model value,
+  `trust.SURE`: 0.28 for arctic at 512 dims, 0.84 for the CI model), the first
+  `images.keep_documents` (3) results stay documents. The photos' ranks then count from 4.
+- A search for photos only (the Images filter, or any type filter with a photo extension) gets
+  every photo from `images.min_similarity` (0.08) up, merged by rank as before.
+- The quality gate indexes the test photos with the documents and asks the photo questions too.
+
+**Measured** (English test files + photos; nDCG@10; arctic, the release model):
+
+| | Documents | Photo questions |
+|---|---|---|
+| 58 photos, plain RRF / new rule | 0.684 / **0.970** (0.970 without photos) | 0.947 / 0.818 |
+| 3,658 photos, plain RRF / new rule | 0.587 / **0.935** (0.956 without photos) | 0.754 / 0.646 |
+| Private sets, new rule | English 0.892 (0.894), Hebrew 0.738 (0.739) | — |
+
+Rejected: a floor alone (0.10 kept 58 of 70 photos first at 3,658 photos; 0.14 halved photo
+questions), weighting the photo list down in RRF, how far the best photo stands out from the
+rest, and how much a question reads like a caption. None separated photo questions from document
+questions at scale. Photos only under Images would have undone the "one result list" decision.
+
+**Limit.** The gate compares the score over all questions, so a small loss on documents could be
+hidden by a gain on photos; the reports keep the scores by question type to look.

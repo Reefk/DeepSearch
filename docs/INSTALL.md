@@ -12,8 +12,9 @@ only to download the search model once.
 ## The portable zip (Windows)
 
 **You need:** Windows 10 or 11 (64-bit), about 0.4 GB for the app, about 0.6 GB for the search
-model (downloaded on the first start), and the Microsoft Edge WebView2 Runtime, which is part of
-Windows 11 and of Windows 10 with current updates.
+model (downloaded on the first start), about 1.3 GB more if your folders have photos (the
+picture model and the Hebrew translator, downloaded when first needed), and the Microsoft Edge
+WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current updates.
 
 1. Download `DeepSearch-<version>-windows-x64.zip` from the
    [latest release](https://github.com/Reefk/DeepSearch/releases/latest) (the first one with the
@@ -33,6 +34,11 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
   Then DeepSearch reads your folder in the background; you can keep searching while it does.
   On a laptop, this pauses while it runs on battery and goes on when plugged in (a switch in
   Settings → Index).
+- If the folder has photos (JPEG, PNG, WebP), the picture model downloads the first time they are
+  read (about 0.9 GB), so a photo can be found by what it shows ("a dog on the beach"). The first
+  Hebrew search that looks for photos downloads a small translator (about 365 MB): the picture
+  model reads English, so the photo part of a Hebrew search is translated. To find photos by
+  their name only, set `images: search: false` in `%LOCALAPPDATA%\DeepSearch\config.yaml`.
 - An icon is added to the Desktop and to the Start menu. DeepSearch waits in the tray (by the
   clock): press **Ctrl+Shift+Space** anywhere to open the search window.
 
@@ -50,6 +56,8 @@ Security → App & browser control → Smart App Control settings**.
 | The app | the `DeepSearch` folder you extracted | ~0.4 GB |
 | The index and your settings | `%LOCALAPPDATA%\DeepSearch` | roughly 1.7 GB per GB of plain *text* (an estimate; documents hold much less text than their file size, so the index is usually far smaller than your folders) |
 | The search model | `%USERPROFILE%\.cache\huggingface\hub` | ~0.6 GB |
+| The picture model and the translator (only with photos) | `%USERPROFILE%\.cache\huggingface\hub` | ~1.3 GB |
+| Photo thumbnails | inside the index | ~6 KB per photo, at most 500 MB (`images.thumbnails_mb`) |
 
 ### Updating
 Quit DeepSearch (tray icon → Quit), extract the new zip, and delete the old `DeepSearch` folder.
@@ -59,7 +67,10 @@ Your index and settings stay; the icons are made again for the new folder on its
 1. Quit DeepSearch (tray icon → Quit).
 2. Delete the `DeepSearch` folder you extracted.
 3. Delete `%LOCALAPPDATA%\DeepSearch` (the index and settings).
-4. Delete the model: `%USERPROFILE%\.cache\huggingface\hub\models--Snowflake--snowflake-arctic-embed-l-v2.0`.
+4. Delete the models, in `%USERPROFILE%\.cache\huggingface\hub`:
+   `models--Snowflake--snowflake-arctic-embed-l-v2.0`, and if you had photos
+   `models--onnx-community--siglip2-large-patch16-256-ONNX` and
+   `models--OpenVoiceOS-Model-Exports--opus-mt-tc-big-he-en-onnx`.
 5. Delete the DeepSearch icons on the Desktop and in the Start menu.
 
 Your own files are never changed, so nothing else needs cleaning up.

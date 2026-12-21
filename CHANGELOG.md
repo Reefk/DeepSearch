@@ -17,6 +17,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   file of its own. Photos join the one result list by rank. Hebrew searches are translated to
   English for the photos (opus-mt, downloaded at the first Hebrew photo search, ~365 MB). New
   settings: `images.search`, `images.model`, `images.translate_hebrew`, `images.min_similarity`.
+- **Photo search checked on a clean install** (Phase 10): the nightly install test unpacks the
+  portable zip (no PyTorch) and indexes three test photos, so the picture model and the
+  translator download as on a new user's first run; a photo must then be found by what it shows,
+  in English and in Hebrew. The real image model test runs nightly too. The install guide lists
+  the photo downloads (~1.3 GB, only with photos), where they are kept and how to remove them.
 - **Why a photo matched** (Phase 10): for a Hebrew search, the results say what the photos were
   searched for in English ("Photos searched as: "a dog running in the field""), so a wrong
   translation is visible. A photo found by what it shows is labelled "picture" only, with hover

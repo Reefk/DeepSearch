@@ -468,9 +468,9 @@ the shipped models):
 | Hebrew (translated for the photo part) | 0.000 | **0.835** |
 
 On **Crossmodal-3600**, a public set of 3,600 photos from 36 countries with human captions, the
-right photo among all 3,600 is first for 52% of English captions and 72% of Hebrew ones
-(translated), and in the top 10 for 85% and 94%. Without the translator, Hebrew was close to
-useless (15% in the top 10), so translating is what makes Hebrew photo search work. It runs on
+right photo among all 3,600 is first for 52% of English captions and 70% of Hebrew ones
+(translated), and in the top 10 for 85% and 94%. Without the translator, Hebrew is close to
+useless (16% in the top 10), so translating is what makes Hebrew photo search work. It runs on
 GitHub weekly and before each release
 ([workflow](.github/workflows/crossmodal.yml)).
 

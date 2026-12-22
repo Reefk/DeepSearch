@@ -43,10 +43,26 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface/hub
-          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+          key: hf-gate-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py', 'src/deepsearch/models/image_model.py', 'src/deepsearch/models/translator.py') }}
+          restore-keys: hf-gate-${{ runner.os }}-
 
       - name: Download the model (deepsearch models download)
         run: uv run python -m deepsearch models download
+
+      - name: Download the image model and the translator
+        run: >
+          uv run python -c "from deepsearch.models import image_model, translator;
+          image_model.ensure_downloaded(image_model.get_image_model(image_model.DEFAULT_IMAGE_MODEL));
+          translator.ensure_downloaded()"
+
+      # The same questions and folder as the quality gate in ci.yml, so the run compares with
+      # eval/baseline.json (documents and photos since Phase 10).
+      - name: Join the test documents and photos
+        shell: bash
+        run: |
+          mkdir -p gate/queries gate/documents-photos-en
+          cp -r tests/fixtures/corpus/en/. tests/fixtures/images/photos/. gate/documents-photos-en/
+          cat eval/queries/fixture-en.jsonl eval/queries/images-en.jsonl > gate/queries/ci-en.jsonl
 
       - name: Evaluate the test corpus (offline)
         shell: bash
@@ -55,7 +71,7 @@ jobs:
           INDEX: ${{ matrix.index }}
         run: >
           uv run python -m deepsearch eval
-          --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
+          --queries gate/queries/ci-en.jsonl --corpus gate/documents-photos-en
           --config "eval/configs/$INDEX.yaml" --name "nightly-$INDEX" --out eval-nightly
 
       - name: Compare with the baseline

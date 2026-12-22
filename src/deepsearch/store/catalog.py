@@ -18,7 +18,7 @@ plain rows below, so search can read the database without importing them.
 """
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Container, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -251,25 +251,28 @@ def summary(conn: sqlite3.Connection, *, failed_limit: int = 10) -> IndexSummary
 
 
 def searchable_chunk_rows(
-    conn: sqlite3.Connection, chunk_ids: Sequence[int]
+    conn: sqlite3.Connection, chunk_ids: Sequence[int], *, files: Container[int] | None = None
 ) -> dict[int, ChunkRow]:
     """The chunks with these ids that belong to searchable files, by id, each with the paths of
     all its files: ``indexed`` files, and ``pending`` ones, which keyword search finds before their
-    vectors are saved (ADR-023). Other ids are left out: leftovers of a crash."""
+    vectors are saved (ADR-023). Other ids are left out: leftovers of a crash. With ``files``, only
+    those files count: a chunk keeps the paths that are among them."""
     found: dict[int, tuple[Any, ...]] = {}
     paths: dict[int, list[str]] = {}
     for start in range(0, len(chunk_ids), _BATCH):
         batch = chunk_ids[start : start + _BATCH]
         cursor = conn.execute(
             "SELECT chunks.id, chunks.content_id, files.path, chunks.locator_kind,"
-            " chunks.locator_start, chunks.locator_end, chunks.text, chunks.text_zlib"
+            " chunks.locator_start, chunks.locator_end, chunks.text, chunks.text_zlib, files.id"
             " FROM chunks JOIN files ON files.content_id = chunks.content_id"
             " WHERE files.status IN ('indexed', 'pending')"
             f" AND chunks.id IN ({', '.join('?' * len(batch))})"
             " ORDER BY chunks.id, files.path",
             tuple(batch),
         )
-        for chunk_id, content_id, path, kind, first, last, text, packed in cursor:
+        for chunk_id, content_id, path, kind, first, last, text, packed, file_id in cursor:
+            if files is not None and file_id not in files:
+                continue
             if chunk_id not in found:
                 found[chunk_id] = (content_id, kind, first, last, text, packed)
             paths.setdefault(chunk_id, []).append(path)

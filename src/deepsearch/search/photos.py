@@ -33,6 +33,7 @@ from deepsearch.search.fusion import RRF_K
 from deepsearch.search.hybrid import PHOTO
 from deepsearch.search.results import FileHit, best_chunk_per_file
 from deepsearch.store.db import get_meta
+from deepsearch.store.filters import Scope, chunks_in
 from deepsearch.store.vectors import VectorIndex, VectorIndexError, image_index_path, load_index
 from deepsearch.text.lang import detect
 
@@ -75,11 +76,11 @@ class PhotoSearch:
         self._stamp: tuple[int, int] | None = None
         self._lock = threading.Lock()
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         """The photos closest to ``query``, best first, each at least ``min_similarity``."""
-        return self.find(query, top).hits
+        return self.find(query, top, scope=scope).hits
 
-    def find(self, query: str, top: int = 10) -> PhotoHits:
+    def find(self, query: str, top: int = 10, *, scope: Scope | None = None) -> PhotoHits:
         """:meth:`search`, and what the image model read when the query was translated."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
@@ -88,11 +89,14 @@ class PhotoSearch:
         index = self._current()
         if index is None or len(index) == 0:
             return PhotoHits([])  # without running the model (or the translator)
+        among = None if scope is None else chunks_in(self._conn, scope)
+        if among is not None and not among:
+            return PhotoHits([])
         english = self.english(query)
         vector = self._model.embed_texts([english])[0]
-        neighbours = index.search(vector, min(len(index), top * 2))
+        neighbours = index.search(vector, min(len(index), top * 2), among=among)
         close = [(n.chunk_id, n.score) for n in neighbours if n.score >= self._min]
-        found = best_chunk_per_file(self._conn, close)[:top]
+        found = best_chunk_per_file(self._conn, close, scope=scope)[:top]
         hits = [replace(hit, matched_by=(PHOTO,)) for hit in found]
         return PhotoHits(hits, english if english != query else None)
 

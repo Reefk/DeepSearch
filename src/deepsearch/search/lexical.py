@@ -16,6 +16,7 @@ import sqlite3
 
 from deepsearch.search.results import FileHit, best_chunk_per_file
 from deepsearch.store import keywords
+from deepsearch.store.filters import Scope
 
 log = logging.getLogger(__name__)
 
@@ -32,13 +33,15 @@ class LexicalSearch:
         self._conn = conn
         self._candidates = candidates
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         """The ``top`` files whose words best match ``query``, best first. A query without words
         finds nothing."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
-        hits = keywords.match(self._conn, query, limit=max(self._candidates, top))
-        files = best_chunk_per_file(self._conn, ((hit.chunk_id, hit.score) for hit in hits))
+        hits = keywords.match(self._conn, query, limit=max(self._candidates, top), scope=scope)
+        files = best_chunk_per_file(
+            self._conn, ((hit.chunk_id, hit.score) for hit in hits), scope=scope
+        )
         log.debug("Keyword search: %d files from %d chunks", len(files), len(hits))
         return files[:top]
 

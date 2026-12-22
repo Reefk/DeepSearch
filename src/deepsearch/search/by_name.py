@@ -22,6 +22,7 @@ import sqlite3
 from deepsearch.search.results import NAME_LOCATOR, FileHit, best_chunk_per_file
 from deepsearch.store import name_index
 from deepsearch.store.catalog import FileStatus
+from deepsearch.store.filters import Scope
 from deepsearch.text.names import clean_name
 from deepsearch.text.normalize import get_normalizer
 
@@ -45,11 +46,11 @@ class NameSearch:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         """The ``top`` files whose name best matches ``query``, best first."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
-        ids = name_index.candidates(self._conn, query)
+        ids = name_index.candidates(self._conn, query, scope=scope)
         if not ids:
             return []
         normalizer = get_normalizer(None, name_index.NAME_PREFIXES)
@@ -66,7 +67,7 @@ class NameSearch:
                 by_chunk.append((first, score))
             else:
                 by_name.append(FileHit(path, score, 0, NAME_LOCATOR, 0, 0, ""))
-        hits = best_chunk_per_file(self._conn, by_chunk) + by_name
+        hits = best_chunk_per_file(self._conn, by_chunk, scope=scope) + by_name
         return sorted(hits, key=lambda hit: (-hit.score, hit.path))[:top]
 
     def _files(self, ids: list[int]) -> list[tuple[str, str, int | None]]:

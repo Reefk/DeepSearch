@@ -13,12 +13,15 @@ There are two answers, because a file's chunks belong to its *content*, which id
   chunks that meaning and keyword search look at.
 
 No filter means no work: both return ``None`` for an empty filter, meaning "every file".
+:func:`scope_of` asks both at once: the :class:`Scope` every search takes (``scope=``).
 
 Dates are calendar days in the user's local time, both ends included: "until September 30" keeps
 a file changed at 23:59 that evening, as Windows Explorer would show it.
 """
 
+import json
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
@@ -66,6 +69,44 @@ def matching_contents(
         f"SELECT DISTINCT content_id FROM files WHERE content_id IS NOT NULL AND {sql}", params
     )
     return frozenset(int(row[0]) for row in rows)
+
+
+@dataclass(frozen=True)
+class Scope:
+    """The files one search may return: everything else is left out *before* ranking."""
+
+    files: frozenset[int]
+    contents: frozenset[int]
+
+
+def scope_of(
+    conn: sqlite3.Connection, file_filter: FileFilter, *, tz: tzinfo | None = None
+) -> Scope | None:
+    """What ``file_filter`` lets a search see; ``None`` (every file) when it is empty."""
+    where = _where(file_filter, tz)
+    if where is None:
+        return None
+    sql, params = where
+    rows = conn.execute(f"SELECT id, content_id FROM files WHERE {sql}", params).fetchall()
+    return Scope(
+        files=frozenset(int(row[0]) for row in rows),
+        contents=frozenset(int(row[1]) for row in rows if row[1] is not None),
+    )
+
+
+def chunks_in(conn: sqlite3.Connection, scope: Scope) -> list[int]:
+    """The ids of the chunks a search within ``scope`` may match."""
+    rows = conn.execute(
+        "SELECT id FROM chunks WHERE content_id IN (SELECT value FROM json_each(?))",
+        (id_list(scope.contents),),
+    )
+    return [int(row[0]) for row in rows]
+
+
+def id_list(ids: Iterable[int]) -> str:
+    """``ids`` as one SQL parameter, read back with ``json_each(?)``: SQLite limits how many
+    parameters a statement has, and a filter can keep any number of files."""
+    return json.dumps(sorted(ids))
 
 
 def _where(file_filter: FileFilter, tz: tzinfo | None) -> tuple[str, list[object]] | None:

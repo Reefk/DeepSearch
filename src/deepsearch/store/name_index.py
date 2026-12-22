@@ -20,6 +20,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import PurePath
 
 from deepsearch.store.db import get_meta, set_meta, transaction
+from deepsearch.store.filters import Scope, id_list
 from deepsearch.store.keywords import build_query
 from deepsearch.text.hebrew import PrefixMode
 from deepsearch.text.names import bare_name, name_words
@@ -87,25 +88,31 @@ def remove(conn: sqlite3.Connection, file_ids: Sequence[int]) -> None:
         conn.executemany(f"DELETE FROM {table} WHERE rowid = ?", ((i,) for i in file_ids))
 
 
-def candidates(conn: sqlite3.Connection, query: str, *, limit: int = CANDIDATES) -> list[int]:
+def candidates(
+    conn: sqlite3.Connection, query: str, *, limit: int = CANDIDATES, scope: Scope | None = None
+) -> list[int]:
     """Ids of the files whose name shares a word or a 3-letter piece with ``query``: the best
-    ``limit`` of each kind (BM25), words first. Scoring them is the caller's job."""
+    ``limit`` of each kind (BM25), words first. Scoring them is the caller's job. With
+    ``scope``, only its files."""
+    # "+rowid": see store/keywords.py (without the plus, one name search per file in the scope).
+    within = "" if scope is None else " AND +rowid IN (SELECT value FROM json_each(?))"
+    only = () if scope is None else (id_list(scope.files),)
     normalizer = get_normalizer(None, NAME_PREFIXES)
     found: dict[int, None] = {}  # ordered, no repeats
     words = normalizer.terms(query)
     if words:
         rows = conn.execute(
-            "SELECT rowid FROM names_words WHERE names_words MATCH ?"
+            f"SELECT rowid FROM names_words WHERE names_words MATCH ?{within}"
             " ORDER BY bm25(names_words), rowid LIMIT ?",
-            (build_query(words), limit),
+            (build_query(words), *only, limit),
         )
         found.update((int(row[0]), None) for row in rows)
     query_pieces = sorted(pieces(normalizer.normalize(query)))
     if query_pieces:
         rows = conn.execute(
-            "SELECT rowid FROM names_tri WHERE names_tri MATCH ?"
+            f"SELECT rowid FROM names_tri WHERE names_tri MATCH ?{within}"
             " ORDER BY bm25(names_tri), rowid LIMIT ?",
-            (build_query(query_pieces), limit),
+            (build_query(query_pieces), *only, limit),
         )
         found.update((int(row[0]), None) for row in rows)
     return list(found)

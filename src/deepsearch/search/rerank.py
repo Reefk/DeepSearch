@@ -28,6 +28,7 @@ from typing import Protocol
 from deepsearch.models.reranker import Reranker
 from deepsearch.search.hybrid import MEANING, WORDS, Ranked, Searcher
 from deepsearch.search.results import FileHit
+from deepsearch.store.filters import Scope
 from deepsearch.text.snippets import make_snippet
 
 CANDIDATES = 20
@@ -44,7 +45,7 @@ class RankedSearch(Protocol):
     @property
     def words(self) -> Searcher | None: ...
 
-    def ranked(self, query: str, top: int = 10) -> Ranked: ...
+    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> Ranked: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,12 +97,12 @@ class RerankedSearch:
     def reranker(self) -> Reranker:
         return self._reranker
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
-        return self.ranked(query, top).hits
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
+        return self.ranked(query, top, scope=scope).hits
 
-    def ranked(self, query: str, top: int = 10) -> Ranked:
+    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> Ranked:
         """The fast search's results with its top ``candidates`` re-ordered; ``top`` of them."""
-        found = self._base.ranked(query, max(top, self._candidates))
+        found = self._base.ranked(query, max(top, self._candidates), scope=scope)
         hits = rerank(
             query,
             found.hits,

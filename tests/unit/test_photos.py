@@ -28,6 +28,7 @@ from deepsearch.search.photos import PhotoSearch, blend
 from deepsearch.search.results import FileHit
 from deepsearch.store import maintenance, thumbnails
 from deepsearch.store.db import connect, get_meta, set_meta
+from deepsearch.store.filters import FileFilter, scope_of
 from deepsearch.store.vectors import image_index_path, load_index
 
 RED = (220, 20, 20)
@@ -334,6 +335,22 @@ def test_a_photo_is_found_by_what_it_shows(
     assert names(hits) == ["IMG_0001.jpg"]
     assert hits[0].matched_by == (PHOTO,)
     assert hits[0].score > 0.9
+
+
+def test_only_photos_in_the_scope_are_found(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    model = FakeImageEmbedder()
+    index(root, conn, settings, model)
+    searcher = PhotoSearch(conn, with_images(settings, min_similarity=-1.0), model)
+
+    everything = searcher.search("red", 10)
+    png = searcher.search("red", 10, scope=scope_of(conn, FileFilter(ext=("png",))))
+    none = searcher.search("red", 10, scope=scope_of(conn, FileFilter(ext=("pdf",))))
+
+    assert len(everything) == 3
+    assert [hit.path for hit in png] == [h.path for h in everything if h.path.endswith(".png")]
+    assert none == []
 
 
 def test_photos_below_the_threshold_are_not_found(

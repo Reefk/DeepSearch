@@ -20,6 +20,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from deepsearch.store import catalog
+from deepsearch.store.filters import Scope
 
 NAME_LOCATOR = "name"
 """``FileHit.locator_kind`` of a file found by its name that has no chunk (no text to show)."""
@@ -75,12 +76,18 @@ class FileHit:
 
 
 def best_chunk_per_file(
-    conn: sqlite3.Connection, scored_chunks: Iterable[tuple[int, float]]
+    conn: sqlite3.Connection,
+    scored_chunks: Iterable[tuple[int, float]],
+    *,
+    scope: Scope | None = None,
 ) -> list[FileHit]:
-    """Files ranked by their best chunk, from ``(chunk_id, score)`` pairs in any order."""
+    """Files ranked by their best chunk, from ``(chunk_id, score)`` pairs in any order. With
+    ``scope``, only its files (a copy outside it isn't named either)."""
     # Between equal scores, the first chunk of a file stands for it: the earliest passage.
     ranked = sorted(scored_chunks, key=lambda pair: (-pair[1], pair[0]))
-    rows = catalog.searchable_chunk_rows(conn, [chunk_id for chunk_id, _ in ranked])
+    rows = catalog.searchable_chunk_rows(
+        conn, [chunk_id for chunk_id, _ in ranked], files=None if scope is None else scope.files
+    )
     best: dict[int, FileHit] = {}  # by content id, in the order first seen: best first
     for chunk_id, score in ranked:
         row = rows.get(chunk_id)

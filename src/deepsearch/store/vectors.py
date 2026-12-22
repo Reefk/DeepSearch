@@ -109,8 +109,11 @@ class VectorIndex(Protocol):
         so they differ slightly from the vectors added (rounded to the stored precision)."""
         ...
 
-    def search(self, query: npt.NDArray[np.float32], k: int) -> list[Neighbour]:
-        """The ``k`` chunks closest to ``query``, best first."""
+    def search(
+        self, query: npt.NDArray[np.float32], k: int, *, among: Sequence[int] | None = None
+    ) -> list[Neighbour]:
+        """The ``k`` chunks closest to ``query``, best first. With ``among``, only those chunks
+        count (ids that aren't here are ignored), and each is compared: exact in every index."""
         ...
 
     def rebuilt(self) -> "VectorIndex":
@@ -220,6 +223,19 @@ def checked_query(query: npt.NDArray[np.float32], k: int, dims: int) -> npt.NDAr
     if k < 1:
         raise ValueError(f"k must be at least 1, got {k}")
     return vector
+
+
+def best_of(ids: npt.NDArray[np.int64], scores: npt.NDArray[np.float32], k: int) -> list[Neighbour]:
+    """The ``k`` best scores, best first and, between equal scores, the smaller chunk id first:
+    the same order every run, whatever order the vectors were added in."""
+    k = min(k, len(ids))
+    if k == 0:
+        return []
+    # Every chunk scoring at least the k-th best score, so ties at the cut are all seen.
+    kth_best = np.partition(scores, len(ids) - k)[len(ids) - k]
+    candidates = np.flatnonzero(scores >= kth_best)
+    order = candidates[np.lexsort((ids[candidates], -scores[candidates]))][:k]
+    return [Neighbour(int(ids[row]), float(scores[row])) for row in order]
 
 
 def keys_of(chunk_ids: Sequence[int]) -> npt.NDArray[np.uint64]:

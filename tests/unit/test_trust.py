@@ -8,6 +8,7 @@ from deepsearch.search.fusion import Linear
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.results import FileHit
 from deepsearch.search.trust import NoAnswerRule, Signals, rule_for, signals
+from deepsearch.store.filters import Scope
 
 
 def hit(path: str, score: float) -> FileHit:
@@ -20,7 +21,7 @@ class Fixed:
     def __init__(self, hits: Sequence[FileHit]) -> None:
         self._hits = list(hits)
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         return self._hits[:top]
 
 

@@ -21,6 +21,7 @@ read, or, after a merge rewrote the whole index, the whole index is loaded again
 import logging
 import sqlite3
 import threading
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +34,7 @@ from deepsearch.store import catalog, delta
 from deepsearch.store.catalog import FileStatus, IndexModel
 from deepsearch.store.delta import Replayed
 from deepsearch.store.exact import ExactIndex
+from deepsearch.store.filters import Scope, chunks_in
 from deepsearch.store.vectors import (
     VectorIndex,
     VectorIndexError,
@@ -116,19 +118,24 @@ class SemanticSearch:
         """Which kind of vector index is open: ``exact`` or ``hnsw`` (reports name it)."""
         return "exact" if isinstance(self._index, ExactIndex) else "hnsw"
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         """The ``top`` files closest to ``query``, best first. A blank query finds nothing."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
         if not query.strip() or self._size() == 0:
             return []  # without running the model
+        among = None if scope is None else chunks_in(self._conn, scope)
+        if among is not None and not among:
+            return []
         vector = self._embedder.embed_queries([query])[0]
         with self._lock:  # one at a time: catching up changes the index in place
             self._catch_up()
             total = len(self._index)
             if total == 0:
                 return []
-            return self._closest_files(self._index, vector, top, total)
+            if among is not None:
+                total = min(total, len(among))
+            return self._closest_files(self._index, vector, top, total, scope, among)
 
     def _size(self) -> int:
         """How many vectors the index holds, after catching up with the saved changes."""
@@ -141,12 +148,20 @@ class SemanticSearch:
             self._index = self._follow.caught_up(self._index)
 
     def _closest_files(
-        self, index: VectorIndex, vector: npt.NDArray[np.float32], top: int, total: int
+        self,
+        index: VectorIndex,
+        vector: npt.NDArray[np.float32],
+        top: int,
+        total: int,
+        scope: Scope | None,
+        among: Sequence[int] | None,
     ) -> list[FileHit]:
         wanted = min(total, top * _CHUNKS_PER_FILE)
         while True:
-            neighbours = index.search(vector, wanted)
-            files = best_chunk_per_file(self._conn, ((n.chunk_id, n.score) for n in neighbours))
+            neighbours = index.search(vector, wanted, among=among)
+            files = best_chunk_per_file(
+                self._conn, ((n.chunk_id, n.score) for n in neighbours), scope=scope
+            )
             # The closest chunks, grouped by file, already rank the files exactly: a file not among
             # them has no chunk closer than the last one fetched.
             if len(files) >= top or wanted >= total:

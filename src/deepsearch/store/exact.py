@@ -53,6 +53,7 @@ from deepsearch.store.vectors import (
     Neighbour,
     Precision,
     VectorIndexError,
+    best_of,
     checked_query,
     checked_rows,
     keys_of,
@@ -234,20 +235,19 @@ class ExactIndex:
             raise VectorIndexError(f"Not in the vector index: chunk ids {missing[:5]}")
         return self._rows[[self._row[chunk_id] for chunk_id in ids]].copy()
 
-    def search(self, query: npt.NDArray[np.float32], k: int) -> list[Neighbour]:
+    def search(
+        self, query: npt.NDArray[np.float32], k: int, *, among: Sequence[int] | None = None
+    ) -> list[Neighbour]:
         vector = checked_query(query, k, self._dims)
         if self._count == 0:
             return []
-        scores = self._rows[: self._count] @ vector
         ids = self._ids[: self._count]
-        k = min(k, self._count)
-        # Every chunk scoring at least the k-th best score, so ties at the cut are all seen, then
-        # best first and, between equal scores, the smaller chunk id first: the same order every
-        # run, whatever order the vectors were added in.
-        kth_best = np.partition(scores, self._count - k)[self._count - k]
-        candidates = np.flatnonzero(scores >= kth_best)
-        order = candidates[np.lexsort((ids[candidates], -scores[candidates]))][:k]
-        return [Neighbour(int(ids[row]), float(scores[row])) for row in order]
+        scores = self._rows[: self._count] @ vector
+        if among is not None:
+            # Scoring every vector is quicker than copying out the rows of a wide filter.
+            allowed = np.isin(ids, keys_of(among).astype(np.int64))
+            ids, scores = ids[allowed], scores[allowed]
+        return best_of(ids, scores, k)
 
     def rebuilt(self) -> "ExactIndex":
         """A copy that takes no more memory than its vectors need."""

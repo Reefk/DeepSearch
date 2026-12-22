@@ -28,6 +28,7 @@ from deepsearch.search.results import FileHit
 from deepsearch.search.routing import CODE, CROSS, PLAIN, Router
 from deepsearch.search.semantic import SemanticSearch
 from deepsearch.search.trust import NoAnswerRule
+from deepsearch.store.filters import Scope
 
 
 def needs_model(search: SearchSettings) -> bool:
@@ -142,13 +143,20 @@ class WithPhotos:
         self._keep = keep
         self._sure = sure
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
-        return ranked(self, query, top).hits
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
+        return ranked(self, query, top, scope=scope).hits
 
-    def ranked(self, query: str, top: int = 10, *, photos_wanted: bool = False) -> Ranked:
+    def ranked(
+        self,
+        query: str,
+        top: int = 10,
+        *,
+        photos_wanted: bool = False,
+        scope: Scope | None = None,
+    ) -> Ranked:
         depth = max(self._depth, top)
-        found = ranked(self.base, query, depth)
-        photo_hits = self.photos.find(query, depth)
+        found = ranked(self.base, query, depth, scope=scope)
+        photo_hits = self.photos.find(query, depth, scope=scope)
         photos = photo_hits.hits
         if photos_wanted:
             hits = blend(found.hits, photos, top)
@@ -180,18 +188,25 @@ def vector_index_kind(searcher: Searcher) -> str:
     return searcher.vector_index_kind if isinstance(searcher, SemanticSearch) else "none"
 
 
-def ranked(searcher: Searcher, query: str, top: int = 10, *, photos_wanted: bool = False) -> Ranked:
+def ranked(
+    searcher: Searcher,
+    query: str,
+    top: int = 10,
+    *,
+    photos_wanted: bool = False,
+    scope: Scope | None = None,
+) -> Ranked:
     """``searcher``'s results with the lists behind them, for any search the factory builds (a
     single search is its own only list), and the query's word coverage when keyword search is
     part of it (:mod:`deepsearch.search.trust`). ``photos_wanted``: the search is for photos
-    (:class:`WithPhotos`)."""
+    (:class:`WithPhotos`). ``scope``: only these files are ranked."""
     if isinstance(searcher, WithPhotos):
-        return searcher.ranked(query, top, photos_wanted=photos_wanted)
+        return searcher.ranked(query, top, photos_wanted=photos_wanted, scope=scope)
     if isinstance(searcher, HybridSearch | RerankedSearch):
-        found = searcher.ranked(query, top)
+        found = searcher.ranked(query, top, scope=scope)
         words = searcher.words
     else:
-        hits = searcher.search(query, top)
+        hits = searcher.search(query, top, scope=scope)
         if isinstance(searcher, SemanticSearch):
             found = Ranked(hits=hits, lists={MEANING: hits})
         elif isinstance(searcher, LexicalSearch):

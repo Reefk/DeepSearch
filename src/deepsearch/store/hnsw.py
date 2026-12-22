@@ -37,6 +37,7 @@ from deepsearch.store.vectors import (
     Neighbour,
     Precision,
     VectorIndexError,
+    best_of,
     checked_query,
     checked_rows,
     keys_of,
@@ -145,10 +146,19 @@ class HnswIndex:
     def vectors(self, chunk_ids: Sequence[int]) -> Vectors:
         return self._read(keys_of(chunk_ids))
 
-    def search(self, query: npt.NDArray[np.float32], k: int) -> list[Neighbour]:
+    def search(
+        self, query: npt.NDArray[np.float32], k: int, *, among: Sequence[int] | None = None
+    ) -> list[Neighbour]:
         vector = checked_query(query, k, self._dims)
         if len(self._index) == 0:
             return []
+        if among is not None:
+            # The graph can't skip chunks from Python, and asking it for more until enough pass
+            # can miss some: compare the query with each of them instead.
+            keys = keys_of(among)
+            if len(keys):
+                keys = keys[np.asarray(self._index.contains(keys), dtype=bool)]
+            return best_of(keys.astype(np.int64), self._read(keys) @ vector, k)
         matches = self._index.search(vector, k)
         # usearch reports a distance, 1 - inner product, smallest first.
         return [

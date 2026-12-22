@@ -9,6 +9,7 @@ from deepsearch.models.reranker import FakeReranker, RerankerSpec
 from deepsearch.search.hybrid import MEANING, NAME, WORDS, Ranked, Searcher
 from deepsearch.search.rerank import RerankedSearch, candidates_of, rerank
 from deepsearch.search.results import NAME_LOCATOR, FileHit
+from deepsearch.store.filters import Scope
 
 
 def hit(path: str, text: str, chunk: int, score: float = 1.0) -> FileHit:
@@ -42,7 +43,7 @@ class Base:
     def words(self) -> Searcher | None:
         return None
 
-    def ranked(self, query: str, top: int = 10) -> Ranked:
+    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> Ranked:
         self.asked.append(top)
         return Ranked(hits=self.found.hits[:top], lists=self.found.lists, coverage=0.5)
 

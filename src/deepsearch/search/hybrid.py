@@ -14,6 +14,7 @@ from typing import Protocol
 from deepsearch.search.fusion import Fusion
 from deepsearch.search.results import FileHit
 from deepsearch.search.routing import Router
+from deepsearch.store.filters import Scope
 
 DEPTH = 50
 """Files taken from each search before fusion: a starting value, checked in the ablation (a
@@ -27,9 +28,10 @@ PHOTO = "photo"
 
 
 class Searcher(Protocol):
-    """Anything that ranks files for a query: meaning, keyword, name or hybrid search."""
+    """Anything that ranks files for a query: meaning, keyword, name or hybrid search. With
+    ``scope``, only the files in it are ranked (Phase 11, :mod:`deepsearch.store.filters`)."""
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]: ...
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]: ...
 
 
 class HybridSearch:
@@ -65,18 +67,19 @@ class HybridSearch:
         """The keyword search inside, if any (it tells which query words the index has)."""
         return self._searchers.get(WORDS)
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
-        return self.ranked(query, top).hits
+        return self.ranked(query, top, scope=scope).hits
 
-    def ranked(self, query: str, top: int = 10) -> "Ranked":
+    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> "Ranked":
         """Like :meth:`search`, and each search's own list too, with its raw scores (fusion
         replaces them; the "no answer" signs need them, :mod:`deepsearch.search.trust`)."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
         depth = max(self._depth, top)
         lists: dict[str, Sequence[FileHit]] = {
-            name: searcher.search(query, depth) for name, searcher in self._searchers.items()
+            name: searcher.search(query, depth, scope=scope)
+            for name, searcher in self._searchers.items()
         }
         fusion, route = self._fusion, None
         if self._router is not None:

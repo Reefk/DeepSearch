@@ -10,6 +10,7 @@ from deepsearch.search.fusion import RRF, Fusion, Linear, ZScore
 from deepsearch.search.hybrid import HybridSearch
 from deepsearch.search.results import NAME_LOCATOR, FileHit
 from deepsearch.search.routing import Router
+from deepsearch.store.filters import Scope
 
 
 def hit(path: str, score: float, chunk_id: int = 0) -> FileHit:
@@ -138,7 +139,7 @@ class Fixed:
         self.hits = hits
         self.asked: list[int] = []
 
-    def search(self, query: str, top: int = 10) -> list[FileHit]:
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
         self.asked.append(top)
         return self.hits[:top]
 

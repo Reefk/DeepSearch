@@ -27,6 +27,7 @@ from importlib.resources import files
 
 from deepsearch.store import chunk_text
 from deepsearch.store.db import get_meta, set_meta, transaction
+from deepsearch.store.filters import Scope, id_list
 from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, PREFIX_MODES, PrefixMode
 from deepsearch.text.normalize import Normalizer, get_normalizer
 
@@ -108,18 +109,32 @@ def build_query(words: Sequence[str]) -> str:
 
 
 def match(
-    conn: sqlite3.Connection, query: str, *, lang: str | None = None, limit: int = 200
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    lang: str | None = None,
+    limit: int = 200,
+    scope: Scope | None = None,
 ) -> list[KeywordHit]:
     """The ``limit`` chunks that best match ``query``'s words, best first. Ties are ordered by
     chunk id, so the same query always gives the same order. A query without words finds
-    nothing."""
+    nothing. With ``scope``, only its files' chunks count."""
     words = _normalizer(conn).terms(query)
     if not words or limit < 1:
         return []
+    within, params = "", [build_query(words)]
+    if scope is not None:
+        # "+rowid": match the words once, then check each match. Without the plus, SQLite runs the
+        # word search again for every id in the list (100x slower with a few hundred files).
+        within = (
+            " AND +rowid IN (SELECT id FROM chunks WHERE content_id IN"
+            " (SELECT value FROM json_each(?)))"
+        )
+        params.append(id_list(scope.contents))
     rows = conn.execute(
         "SELECT rowid, bm25(chunks_fts) AS rank FROM chunks_fts WHERE chunks_fts MATCH ?"
-        " ORDER BY rank, rowid LIMIT ?",
-        (build_query(words), limit),
+        f"{within} ORDER BY rank, rowid LIMIT ?",
+        (*params, limit),
     )
     return [KeywordHit(int(chunk_id), -float(rank)) for chunk_id, rank in rows]
 

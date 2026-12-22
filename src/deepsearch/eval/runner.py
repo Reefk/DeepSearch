@@ -7,6 +7,9 @@
    embedding the query and searching. One untimed search first loads what loads lazily.
 3. Each result's path is made relative to the corpus folder, with ``/``, to compare it with the
    query's relevant files, and the metrics (``metrics.py``) are computed per query.
+   A query with a file type or a date in it is answered as in the app (Phase 11,
+   ``search/filtered.py``): the files asked for, related types, then good matches outside the
+   filter. ``today`` is the day the dates in the queries are relative to.
 4. The averages are reported overall and split by language, query type and author.
 
 ``no_answer`` queries get no quality score, but the signs of "no answer" are kept for every query
@@ -15,10 +18,11 @@ between queries with and without an answer shows where a threshold could go (``n
 """
 
 import logging
+import sqlite3
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from deepsearch.core.config import Settings
@@ -29,8 +33,11 @@ from deepsearch.models.embedder import Embedder
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.reranker import Reranker
 from deepsearch.search import factory, trust
-from deepsearch.search.hybrid import Searcher
+from deepsearch.search.filtered import search_filtered
+from deepsearch.search.hybrid import Ranked, Searcher
 from deepsearch.search.photos import Translate
+from deepsearch.search.query_parser import parse
+from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 from deepsearch.store import catalog
 from deepsearch.store.db import connect
 
@@ -41,6 +48,14 @@ TOP = 50
 compare with public benchmarks that publish it (Kol-Zchut, ``kolzchut.py``). Recall@50 looks at
 all of them: the pool a reranker re-orders (Phase 8), so it says how often the answer is there to
 be moved up at all."""
+
+
+FILTERED_TOP = 10
+"""The list's length for a query with filters: related types and matches outside the filter are
+placed for a list as long as the app's, so a longer one would score them lower than users see."""
+
+Answer = Callable[[str], tuple[Ranked, Ranked | None]]
+"""A query's results as shown, and the lists "no answer" is judged on (None: not judged)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,11 +162,12 @@ def run_eval(
     reranker: Reranker | None = None,
     image_model: ImageEmbedder | None = None,
     translate: Translate | None = None,
+    today: date | None = None,
 ) -> EvalResult:
     """Index ``corpus`` into ``settings.storage``, search every query and score the results.
     With ``reranker`` (and ``rerank.enabled``), the timing includes reranking. With
     ``image_model``, photos get vectors and are found by what they show (``translate``: Hebrew
-    queries to English for that part, Phase 10)."""
+    queries to English for that part, Phase 10). ``today``: default, the real date."""
     if not queries:
         raise ValueError("there are no queries to run")
     corpus = corpus.expanduser().resolve()
@@ -180,7 +196,15 @@ def run_eval(
             translate=translate,
         )
         rule = factory.no_answer_rule(settings, embedder)
-        results = _search_all(search, queries, corpus, clock, rule)
+        answer = _answer_as_shown(
+            conn,
+            search,
+            settings,
+            trust.sure_for(embedder.spec.name, embedder.dims),
+            today or date.today(),
+        )
+        search.search(queries[0].query, TOP)  # untimed: the first search loads what loads lazily
+        results = _search_all(answer, queries, corpus, clock, rule)
     finally:
         conn.close()
     log.info("Evaluated %d queries on %d indexed files", len(results), index.files)
@@ -257,21 +281,42 @@ def summarize(results: Sequence[QueryResult]) -> Summary:
     )
 
 
-def _search_all(
+def _answer_as_shown(
+    conn: sqlite3.Connection,
     search: Searcher,
+    settings: Settings,
+    sure: float | None,
+    today: date,
+) -> Answer:
+    """How the app answers a query: with its filters, if it has any (``search.understand``)."""
+
+    def answer(query: str) -> tuple[Ranked, Ranked | None]:
+        parsed = parse(query, today) if settings.search.understand else None
+        if parsed is None or parsed.file_filter().is_empty:
+            ranked = factory.ranked(search, query, TOP)
+            return ranked, ranked
+        photos = not set(parsed.ext).isdisjoint(CATEGORY_EXTENSIONS["image"])
+        shown = search_filtered(conn, search, parsed, FILTERED_TOP, sure=sure, photos_wanted=photos)
+        return replace(shown.found, hits=shown.found.hits + shown.outside), shown.everything
+
+    return answer
+
+
+def _search_all(
+    answer: Answer,
     queries: Sequence[EvalQuery],
     corpus: Path,
     clock: Callable[[], float],
     rule: trust.NoAnswerRule | None = None,
 ) -> list[QueryResult]:
-    search.search(queries[0].query, TOP)  # untimed: the first search loads what loads lazily
     results: list[QueryResult] = []
     for query in queries:
         start = clock()
-        ranked = factory.ranked(search, query.query, TOP)
+        ranked, judged = answer(query.query)
         latency_ms = (clock() - start) * 1000
-        signs = trust.signals(ranked.lists, ranked.coverage)
-        hidden = rule.hides(signs) if rule is not None else None
+        judged_on = judged or ranked
+        signs = trust.signals(judged_on.lists, judged_on.coverage)
+        hidden = None if rule is None else judged is not None and rule.hides(signs)
         hits = [] if hidden else ranked.hits
         # Copies count as separate files, next to each other, as before they were merged
         # (ADR-016): the numbers stay comparable with earlier runs.

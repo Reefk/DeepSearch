@@ -1,0 +1,3 @@
+# Types and dates in a query are only words, as before Phase 11: what the filters are compared with.
+search:
+  understand: false

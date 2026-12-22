@@ -14,7 +14,7 @@ import sqlite3
 import sys
 import time
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
@@ -770,6 +770,14 @@ def evaluate(
             "only in their search settings can share one, e.g. in an ablation.",
         ),
     ] = None,
+    today: Annotated[
+        datetime | None,
+        typer.Option(
+            "--today",
+            formats=["%Y-%m-%d"],
+            help='The day "last week" in a query is counted from. Default: the real date.',
+        ),
+    ] = None,
 ) -> None:
     """Index the corpus, run every query and write a report (Markdown + JSON).
 
@@ -812,6 +820,7 @@ def evaluate(
                 reranker=reranker,
                 image_model=load_image_model(settings),
                 translate=load_translator(settings, background=False),
+                today=None if today is None else today.date(),
             )
         _, report_path = write_report(result, out if out is not None else base / "reports")
     except (ValueError, SearchError, IndexingError, StoreError, sqlite3.Error, OSError) as exc:

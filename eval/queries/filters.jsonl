@@ -1,0 +1,32 @@
+{"id": "en-701", "query": "invoices from November 2024", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/invoices/invoice-INV-2024-11.docx": 2}}
+{"id": "en-702", "query": "invoice pdf", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/invoices/invoice-INV-2025-03.pdf": 2}}
+{"id": "en-703", "query": "city council minutes from last month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/community/city-council-minutes-bike-lanes.pdf": 2}}
+{"id": "en-704", "query": "city council minutes from May", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/community/city-council-minutes-parking.pdf": 2}}
+{"id": "en-705", "query": "itinerary I saved last week", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/travel/lisbon-weekend-itinerary.md": 2}}
+{"id": "en-706", "query": "itinerary I wrote in June 2025", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/travel/iceland-road-trip-itinerary.md": 2}}
+{"id": "en-707", "query": "meeting notes from last week", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/meetings/one-on-one-notes-priya.txt": 2, "mixed/work/סיכום-פגישה-Acme.txt": 1}}
+{"id": "en-708", "query": "meeting notes from October 2025", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/meetings/meeting-notes-q4-planning.txt": 2}}
+{"id": "en-709", "query": "meeting minutes word document", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/meetings/board-meeting-minutes-2025-03.docx": 2}}
+{"id": "en-710", "query": "lab report from last week", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/study/biology/lab-report-photosynthesis.docx": 2}}
+{"id": "en-711", "query": "lab reports from last month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/study/biology/lab-report-enzyme-activity.docx": 2}}
+{"id": "en-712", "query": "lecture pdf from this month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/study/ml/lecture-convolutional-networks.pdf": 2}}
+{"id": "en-713", "query": "lecture pdf from last year", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/study/ml/lecture-decision-trees.pdf": 2}}
+{"id": "en-714", "query": "recipe from yesterday", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/recipes/recipe-banana-bread.txt": 2}}
+{"id": "en-715", "query": "recipe I saved last month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/recipes/recipe-vegan-chili.txt": 2, "he/home/recipes/מרק-עדשים.txt": 1}}
+{"id": "en-716", "query": "insurance policy pdf from January 2025", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/insurance/home-insurance-policy.pdf": 2}}
+{"id": "en-717", "query": "insurance word file", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/insurance/travel-insurance-certificate.docx": 2}}
+{"id": "en-718", "query": "expense report from last month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/finance/expense-report-berlin-trip.docx": 2}}
+{"id": "en-719", "query": "pdf of the freelance contract for web design", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/work/contracts/freelance-contract-web-design.docx": 2}}
+{"id": "en-720", "query": "pdf of the thesis proposal", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/study/thesis/thesis-proposal-data-pipelines.docx": 2}}
+{"id": "en-721", "query": "sourdough recipe from last month", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/recipes/recipe-sourdough-bread.txt": 2}}
+{"id": "en-722", "query": "electricity use in January", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/home/apartment/utility-bill-electricity-2025-01.txt": 2}}
+{"id": "en-723", "query": "goals for this year", "lang": "en", "type": "filter", "author": "claude", "relevant": {"en/personal/new-year-goals-2025.md": 2}}
+{"id": "he-701", "query": "חשבוניות מיולי 2025", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/work/חשבוניות/חשבונית-INV-HE-2025-07.docx": 2}}
+{"id": "he-702", "query": "קובץ PDF של חוזה השכירות", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/home/apartment/חוזה-שכירות.pdf": 2, "en/home/apartment/apartment-lease-summary.docx": 1}}
+{"id": "he-703", "query": "סיכום פגישה מהשבוע שעבר", "lang": "he", "type": "filter", "author": "claude", "relevant": {"mixed/work/סיכום-פגישה-Acme.txt": 2, "en/work/meetings/one-on-one-notes-priya.txt": 1}}
+{"id": "he-704", "query": "סיכום מהחודש שעבר", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/study/astronomy/סיכום-הרצאה-מערכת-השמש.pdf": 2}}
+{"id": "he-705", "query": "סיכום מהשבוע", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/work/סיכום-ראיון-עבודה.txt": 2}}
+{"id": "he-706", "query": "מתכון ששמרתי בחודש שעבר", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/home/recipes/מרק-עדשים.txt": 2, "en/home/recipes/recipe-vegan-chili.txt": 1}}
+{"id": "he-707", "query": "מסלול טיול ששמרתי בשבוע שעבר", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/travel/מסלול-טיול-בגליל.md": 2, "en/travel/lisbon-weekend-itinerary.md": 2}}
+{"id": "he-708", "query": "קובץ וורד של התקציב המשפחתי", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/home/finance/תקציב-משפחתי-2026.docx": 2, "en/personal/finance/personal-budget-2026.docx": 1}}
+{"id": "he-709", "query": "פרוטוקול ישיבה ממרץ", "lang": "he", "type": "filter", "author": "claude", "relevant": {"he/work/ישיבות/פרוטוקול-ישיבת-צוות-מרץ.txt": 2}}

@@ -1,0 +1,51 @@
+# When each file of the test corpus was "last changed", for the filter questions
+# (eval/queries/filters.jsonl, ROADMAP Phase 11). git doesn't keep file dates, so
+# scripts/date_corpus.py puts these on a copy. Files not listed get a fixed made-up date between
+# January 2024 and September 2026, worked out from their path. The questions are asked on `today`.
+
+today: 2026-12-22 # a Tuesday
+dates:
+  en/work/invoices/invoice-INV-2024-11.docx: 2024-11-28
+  en/work/invoices/invoice-INV-2024-12.docx: 2024-12-30
+  en/work/invoices/invoice-INV-2025-03.pdf: 2025-03-31
+  en/work/invoices/receipt-office-chairs.txt: 2026-11-10
+  en/community/city-council-minutes-bike-lanes.pdf: 2026-11-12
+  en/community/city-council-minutes-parking.pdf: 2026-05-14
+  en/travel/iceland-road-trip-itinerary.md: 2025-06-20
+  en/travel/packing-list-iceland.txt: 2025-06-25
+  en/travel/kyoto-itinerary.md: 2026-03-10
+  en/travel/lisbon-weekend-itinerary.md: 2026-12-16
+  en/travel/travel-journal-portugal.txt: 2026-12-21
+  en/work/meetings/meeting-notes-q3-planning.txt: 2025-07-02
+  en/work/meetings/meeting-notes-q4-planning.txt: 2025-10-01
+  en/work/meetings/one-on-one-notes-priya.txt: 2026-12-15
+  en/work/meetings/board-meeting-minutes-2025-03.docx: 2025-03-20
+  en/work/meetings/retrospective-checkout-launch.md: 2026-11-24
+  en/study/biology/lab-report-enzyme-activity.docx: 2026-11-05
+  en/study/biology/lab-report-photosynthesis.docx: 2026-12-14
+  en/study/ml/lecture-neural-networks.pdf: 2026-11-17
+  en/study/ml/lecture-convolutional-networks.pdf: 2026-12-08
+  en/study/ml/lecture-decision-trees.pdf: 2025-12-02
+  en/home/recipes/recipe-banana-bread.txt: 2026-12-21
+  en/home/recipes/recipe-sourdough-bread.txt: 2024-02-10
+  en/home/recipes/recipe-tomato-soup.md: 2025-11-02
+  en/home/recipes/recipe-vegan-chili.txt: 2026-11-29
+  en/home/insurance/car-insurance-policy.pdf: 2026-01-15
+  en/home/insurance/home-insurance-policy.pdf: 2025-01-15
+  en/home/insurance/travel-insurance-certificate.docx: 2026-12-15
+  en/work/finance/expense-report-berlin-trip.docx: 2026-11-18
+  mixed/work/expense-report-Q3-2025.txt: 2025-10-05
+  en/home/garden/growing-tomatoes.md: 2025-05-10
+  he/home/garden/גידול-עגבניות.md: 2026-05-10
+  he/home/apartment/חוזה-שכירות.pdf: 2024-08-01
+  en/home/apartment/apartment-lease-summary.docx: 2026-12-01
+  he/work/ישיבות/פרוטוקול-ישיבת-צוות-מרץ.txt: 2026-03-15
+  mixed/work/סיכום-פגישה-Acme.txt: 2026-12-17
+  he/study/astronomy/סיכום-הרצאה-מערכת-השמש.pdf: 2026-11-20
+  he/work/סיכום-ראיון-עבודה.txt: 2026-12-20
+  he/work/חשבוניות/חשבונית-INV-HE-2025-07.docx: 2025-07-31
+  he/home/finance/תקציב-משפחתי-2026.docx: 2026-01-02
+  he/home/recipes/מרק-עדשים.txt: 2026-11-08
+  he/home/recipes/מתכון-שקשוקה.md: 2025-02-11
+  he/travel/מסלול-טיול-בגליל.md: 2026-12-14
+  he/study/statistics/תרגיל-3-סטטיסטיקה.docx: 2026-11-30

@@ -240,6 +240,16 @@ def no_answer() -> list[Text]:
     ]
 
 
+def understood(type_label: str, date_label: str) -> list[Text]:
+    """The filters read in the query, before its results."""
+    parts = [("Type", type_label), ("Date", date_label)]
+    shown = " · ".join(f"{name}: {label}" for name, label in parts if label)
+    return [Text(f"{shown}  (--no-filters searches for these words instead)", style="dim")]
+
+
+OUTSIDE = Text("Outside this filter:", style="bold")
+
+
 def hits(results: Sequence[FileHit], query: str = "") -> list[Text]:
     """Search results: name, place, score and which searches found it, then the full path, the
     copies' paths and a snippet of the best chunk with ``query``'s words marked."""

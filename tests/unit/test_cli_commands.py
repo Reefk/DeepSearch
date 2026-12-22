@@ -498,7 +498,9 @@ class FakeServiceClient:
         self.no_answer = no_answer
         self.searches: list[tuple[str, int, str | None]] = []
 
-    def answer(self, query: str, *, top: int = 10, mode: str | None = None) -> SearchResponse:
+    def answer(
+        self, query: str, *, top: int = 10, mode: str | None = None, filters: bool = True
+    ) -> SearchResponse:
         self.searches.append((query, top, mode))
         if self.fail:
             raise ServiceUnavailableError("connection reset")
@@ -567,6 +569,18 @@ def test_search_here_says_no_results_found_when_nothing_answers(
 
     assert lasagna.index("No results found") < lasagna.index("tomato_soup.md")  # still listed
     assert "No results found" not in soup
+
+
+def test_search_here_says_which_filters_it_read(docs: Path, loader: FakeLoader) -> None:
+    run("index", str(docs))
+
+    shown = visible(run("search", "markdown about tomato soup").stdout)
+    plain = visible(run("search", "markdown about tomato soup", "--no-filters").stdout)
+
+    assert "Type: MD" in shown
+    assert shown.index("Type: MD") < shown.index("tomato_soup.md")
+    assert "Type: MD" not in plain
+    assert "tomato_soup.md" in plain
 
 
 def test_search_falls_back_to_searching_here_when_the_service_fails(

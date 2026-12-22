@@ -342,6 +342,9 @@ class SearchSettings(_Section):
     """The keyword list's weight for a cross-language query: Hebrew words, English best match by
     meaning, or the other way round (Phase 8, ADR-009: cross-language 0.692 -> 0.757 nDCG@10 on
     the four test sets; 0.1 scored the same)."""
+    understand: bool = True
+    """Read file types and dates in a query as filters ("PDFs from last week", Phase 11,
+    ``search/query_parser.py``). Off: every word is searched for."""
     no_answer: bool = True
     """Say "No results found" when nothing in the files answers the query: a word of it is in
     none of them and the best meaning match is weak (ADR-024). Works only for a model whose

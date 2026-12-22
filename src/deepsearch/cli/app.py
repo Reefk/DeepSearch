@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import time
 from collections.abc import Callable, Iterator
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
@@ -64,6 +65,9 @@ from deepsearch.models.onnx import download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import download_model
 from deepsearch.search import factory, trust
+from deepsearch.search.filtered import date_label, search_filtered, type_label
+from deepsearch.search.query_parser import parse
+from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 from deepsearch.search.semantic import SearchError
 from deepsearch.store import catalog, maintenance
 from deepsearch.store.db import StoreError, connect
@@ -198,6 +202,10 @@ def search(
         bool,
         typer.Option("--no-service", help="Search here even when `deepsearch serve` is running."),
     ] = False,
+    no_filters: Annotated[
+        bool,
+        typer.Option("--no-filters", help='Search for types and dates ("PDF", "last week") too.'),
+    ] = False,
 ) -> None:
     """Find the files that best match QUERY, best first: by meaning, by words, or both.
 
@@ -210,12 +218,20 @@ def search(
         settings = settings.model_copy(update={"search": chosen})
     _require_database(err, settings)  # before loading the model, which takes seconds
     if not no_service and top <= MAX_TOP:
-        answer = _search_through_service(settings, query, top, mode)
+        answer = _search_through_service(settings, query, top, mode, filters=not no_filters)
         if answer is not None:
+            if answer.understood is not None:
+                labels = answer.understood.type_label, answer.understood.date_label
+                _print(out, output.understood(*labels))
             if answer.no_answer and answer.results:
                 _print(out, output.no_answer())
             _print(out, output.service_hits(answer.results))
+            if answer.outside:
+                _print(out, [output.OUTSIDE, *output.service_hits(answer.outside)])
             return
+    parsed = parse(query, date.today())
+    filtered = settings.search.understand and not no_filters
+    filtered = filtered and not parsed.file_filter().is_empty
     embedder = _load_model(err, settings) if factory.needs_model(settings.search) else None
     conn = _open_database(err, settings)
     try:
@@ -226,15 +242,33 @@ def search(
             image_model=load_image_model(settings),
             translate=load_translator(settings, background=False),
         )
-        found = factory.ranked(search, query, top)
+        if filtered:
+            sure = None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims)
+            wanted = not set(parsed.ext).isdisjoint(CATEGORY_EXTENSIONS["image"])
+            answered = search_filtered(conn, search, parsed, top, sure=sure, photos_wanted=wanted)
+            found, judged, outside = answered.found, answered.everything, answered.outside
+        else:
+            found = judged = factory.ranked(search, query, top)
+            outside = []
     except (SearchError, StoreError, sqlite3.Error) as exc:
         _fail(err, str(exc))
     finally:
         conn.close()
     rule = factory.no_answer_rule(settings, embedder)
-    if found.hits and rule is not None and rule.hides(trust.signals(found.lists, found.coverage)):
+    words = parsed.text if filtered else query
+    if filtered:
+        dates = date_label(parsed.date_from, parsed.date_to)
+        _print(out, output.understood(type_label(parsed.ext), dates))
+    no_answer = (
+        rule is not None
+        and judged is not None
+        and rule.hides(trust.signals(judged.lists, judged.coverage))
+    )
+    if found.hits and no_answer:
         _print(out, output.no_answer())
-    _print(out, output.hits(found.hits, query))
+    _print(out, output.hits(found.hits, words))
+    if outside and not no_answer:
+        _print(out, [output.OUTSIDE, *output.hits(outside, words)])
 
 
 @app.command()
@@ -574,7 +608,7 @@ def _fail(err: Console, message: str) -> NoReturn:
 
 
 def _search_through_service(
-    settings: Settings, query: str, top: int, mode: "SearchMode | None"
+    settings: Settings, query: str, top: int, mode: "SearchMode | None", *, filters: bool = True
 ) -> SearchResponse | None:
     """The results from a running service on this index, or ``None`` to search here: no service,
     another index, or any failure (a crashed service never breaks the command)."""
@@ -582,7 +616,7 @@ def _search_through_service(
     if client is None:
         return None
     try:
-        return client.answer(query, top=top, mode=mode.value if mode else None)
+        return client.answer(query, top=top, mode=mode.value if mode else None, filters=filters)
     except ServiceUnavailableError:
         return None
 

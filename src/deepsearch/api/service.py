@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 
 from deepsearch import __version__
@@ -32,13 +33,16 @@ from deepsearch.models.embedder import Embedder
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
+from deepsearch.search.filtered import date_label, search_filtered, type_label
 from deepsearch.search.hybrid import MEANING, PHOTO, Searcher
 from deepsearch.search.photos import Translate
+from deepsearch.search.query_parser import FilterKind, ParsedQuery, parse
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
 from deepsearch.store import catalog, maintenance, thumbnails
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
+from deepsearch.store.filters import FileFilter, scope_of
 from deepsearch.store.vectors import image_index_path
 from deepsearch.text.snippets import make_snippet, mark_words
 
@@ -209,6 +213,9 @@ class SearchService:
         if pending:  # the model is still downloading: words and file names meanwhile
             mode = "lexical"
         searcher = self._searcher(mode)
+        parsed = self._understand(request.query, request.types, request.ignore)
+        if parsed is not None:
+            return self._answer_filtered(request, parsed, searcher, pending, started)
         photos_wanted = _wants_photos(request.types)
         found = factory.ranked(
             searcher, request.query, _depth(request.top, request.types), photos_wanted=photos_wanted
@@ -228,9 +235,87 @@ class SearchService:
             photos_searched_as=found.photo_query if photos_shown else None,
         )
 
-    def names(self, query: str, *, top: int, types: Sequence[str] = ()) -> list[schemas.Result]:
+    def _understand(
+        self, query: str, types: Sequence[str], ignore: Sequence[FilterKind]
+    ) -> ParsedQuery | None:
+        """The query's filters; None when it has none (or ``search.understand`` is off). The type
+        menu wins: with ``types``, a type word in the query is searched for like any other."""
+        if not self._settings.search.understand:
+            return None
+        parsed = parse(query, date.today(), ignore={*ignore, "type"} if types else ignore)
+        return None if parsed.file_filter().is_empty else parsed
+
+    def _answer_filtered(
+        self,
+        request: schemas.SearchRequest,
+        parsed: ParsedQuery,
+        searcher: Searcher,
+        pending: bool,
+        started: float,
+    ) -> schemas.SearchResponse:
+        """The answer to a query with filters (:mod:`deepsearch.search.filtered`)."""
+        photos_wanted = _wants_photos(request.types or parsed.ext)
+        embedder = self._embedder
+        answer = search_filtered(
+            self._db(),
+            searcher,
+            parsed,
+            request.top,
+            ext=sorted(_wanted(request.types)),
+            sure=None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims),
+            photos_wanted=photos_wanted,
+        )
+        rule = factory.no_answer_rule(self._settings, embedder)
+        every = answer.everything  # judged on all the files, like a search without filters
+        no_answer = (
+            rule is not None
+            and every is not None
+            and rule.hides(trust.signals(every.lists, every.coverage))
+        )
+        results = self._shown(answer.found.hits, parsed.text, request.top, ())
+        photos_shown = photos_wanted or any(PHOTO in r.matched_by for r in results)
+        outside = [] if no_answer else self._shown(answer.outside, parsed.text, request.top, ())
+        return schemas.SearchResponse(
+            results=results,
+            took_ms=round((time.perf_counter() - started) * 1000, 2),
+            no_answer=no_answer,
+            meaning_pending=pending,
+            photos_searched_as=answer.found.photo_query if photos_shown else None,
+            understood=schemas.Understood(
+                text=parsed.text,
+                types=list(parsed.ext),
+                related=list(parsed.related_ext()),
+                date_from=parsed.date_from,
+                date_to=parsed.date_to,
+                type_label=type_label(parsed.ext),
+                date_label=date_label(parsed.date_from, parsed.date_to),
+            ),
+            outside=outside,
+        )
+
+    def names(
+        self,
+        query: str,
+        *,
+        top: int,
+        types: Sequence[str] = (),
+        ignore: Sequence[FilterKind] = (),
+    ) -> list[schemas.Result]:
         """The files whose *name* matches ``query``: no model, so it answers at once. The search
-        page shows these first, while the full search is still running."""
+        page shows these first, while the full search is still running. The query's filters
+        apply here too; a query that is only filters has no name to look for."""
+        parsed = self._understand(query, types, ignore)
+        if parsed is not None:
+            wanted = FileFilter(
+                ext=tuple(sorted(_wanted(types))) or parsed.ext,
+                date_from=parsed.date_from,
+                date_to=parsed.date_to,
+            )
+            if not parsed.text:
+                return []
+            scope = scope_of(self._db(), wanted)
+            hits = NameSearch(self._db()).search(parsed.text, top, scope=scope)
+            return self._shown(hits, parsed.text, top, ())
         return self._filtered(NameSearch(self._db()), query, top, types)
 
     def _filtered(

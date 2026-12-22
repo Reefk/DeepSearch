@@ -26,6 +26,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import numpy as np
+import numpy.typing as npt
+
 from deepsearch.core.config import Settings
 from deepsearch.ingest.photos import IMAGE_MODEL_KEY, index_settings
 from deepsearch.models.image_model import ImageEmbedder
@@ -74,6 +77,7 @@ class PhotoSearch:
         self._settings = index_settings(settings)
         self._index: VectorIndex | None = None
         self._stamp: tuple[int, int] | None = None
+        self._last: tuple[str, str, npt.NDArray[np.float32]] | None = None
         self._lock = threading.Lock()
 
     def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
@@ -92,13 +96,25 @@ class PhotoSearch:
         among = None if scope is None else chunks_in(self._conn, scope)
         if among is not None and not among:
             return PhotoHits([])
-        english = self.english(query)
-        vector = self._model.embed_texts([english])[0]
+        english, vector = self._read(query)
         neighbours = index.search(vector, min(len(index), top * 2), among=among)
         close = [(n.chunk_id, n.score) for n in neighbours if n.score >= self._min]
         found = best_chunk_per_file(self._conn, close, scope=scope)[:top]
         hits = [replace(hit, matched_by=(PHOTO,)) for hit in found]
         return PhotoHits(hits, english if english != query else None)
+
+    def _read(self, query: str) -> tuple[str, npt.NDArray[np.float32]]:
+        """What the image model reads and its vector, kept until another query comes (a search
+        with filters asks up to three times). Not kept when a translation wasn't ready: the next
+        search tries again."""
+        last = self._last
+        if last is not None and last[0] == query:
+            return last[1], last[2]
+        english = self.english(query)
+        vector = self._model.embed_texts([english])[0]
+        waiting = self._translate is not None and english == query and detect(query) != "en"
+        self._last = None if waiting else (query, english, vector)
+        return english, vector
 
     def english(self, query: str) -> str:
         """What the image model reads: the query, translated when it isn't English."""

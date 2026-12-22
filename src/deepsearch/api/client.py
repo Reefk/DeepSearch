@@ -36,10 +36,18 @@ class ServiceClient:
         return self.answer(query, top=top, mode=mode).results
 
     def answer(
-        self, query: str, *, top: int = 10, mode: str | None = None
+        self, query: str, *, top: int = 10, mode: str | None = None, filters: bool = True
     ) -> schemas.SearchResponse:
-        """The whole answer: the results, and whether nothing seems to answer the query."""
-        body = schemas.SearchRequest.model_validate({"query": query, "top": top, "mode": mode})
+        """The whole answer: the results, and whether nothing seems to answer the query.
+        ``filters=False``: types and dates in the query are only words."""
+        body = schemas.SearchRequest.model_validate(
+            {
+                "query": query,
+                "top": top,
+                "mode": mode,
+                "ignore": [] if filters else ["date", "type"],
+            }
+        )
         answer = self._call("POST", "/api/search", body.model_dump(), timeout=SEARCH_TIMEOUT)
         return schemas.SearchResponse.model_validate(answer)
 

@@ -1,6 +1,7 @@
 """What the local service's endpoints take and return. FastAPI checks every request against these
 models and builds the OpenAPI description (``/docs``) from them."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,6 +22,24 @@ class SearchRequest(_Model):
     """Default: ``search.mode`` in config.yaml."""
     types: list[str] = Field(default_factory=list[str], max_length=20)
     """Only files with these extensions, e.g. ``["pdf", "docx"]``; empty means all."""
+    ignore: list[Literal["date", "type"]] = Field(default_factory=list[Literal["date", "type"]])
+    """Filters the user removed: their words are searched for instead."""
+
+
+class Understood(_Model):
+    """The filters read in the query (Phase 11)."""
+
+    text: str
+    """The words searched for; empty when the query is only filters."""
+    types: list[str]
+    related: list[str]
+    """Types close to those asked for: their files come after them."""
+    date_from: date | None
+    date_to: date | None
+    type_label: str
+    """For people: "PDF", "Image"; empty without a type filter."""
+    date_label: str
+    """For people: "November 2026"; empty without a date filter."""
 
 
 class Mark(_Model):
@@ -63,6 +82,10 @@ class SearchResponse(_Model):
     photos_searched_as: str | None = None
     """The English words photo search looked for, when the query was translated (a Hebrew
     search); only when a photo is among the results or the search is for photos."""
+    understood: Understood | None = None
+    """The filters read in the query, already applied to ``results``; None when there are none."""
+    outside: list[Result] = Field(default_factory=list[Result])
+    """A few good matches those filters leave out, so nothing is hidden silently."""
 
 
 class FileInfo(_Model):

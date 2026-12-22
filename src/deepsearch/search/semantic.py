@@ -70,6 +70,7 @@ class SemanticSearch:
         self._index = index
         self._embedder = embedder
         self._follow = follow
+        self._last: tuple[str, npt.NDArray[np.float32]] | None = None
         self._lock = threading.Lock()  # searches run on several threads; catching up changes
 
     @classmethod
@@ -127,7 +128,7 @@ class SemanticSearch:
         among = None if scope is None else chunks_in(self._conn, scope)
         if among is not None and not among:
             return []
-        vector = self._embedder.embed_queries([query])[0]
+        vector = self._vector_of(query)
         with self._lock:  # one at a time: catching up changes the index in place
             self._catch_up()
             total = len(self._index)
@@ -136,6 +137,15 @@ class SemanticSearch:
             if among is not None:
                 total = min(total, len(among))
             return self._closest_files(self._index, vector, top, total, scope, among)
+
+    def _vector_of(self, query: str) -> npt.NDArray[np.float32]:
+        """The query's vector, kept until another query comes: a search with filters looks for
+        the same words up to three times (:mod:`deepsearch.search.filtered`)."""
+        last = self._last
+        if last is None or last[0] != query:
+            last = (query, self._embedder.embed_queries([query])[0])
+            self._last = last
+        return last[1]
 
     def _size(self) -> int:
         """How many vectors the index holds, after catching up with the saved changes."""

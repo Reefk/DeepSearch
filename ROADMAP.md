@@ -1788,6 +1788,10 @@ the parser on; the filter questions score better with filters than without; `v0.
 plan, 2026-12-06).
 **Needs:** Phase 10 (the image model) and Phase 6 (the background queue).
 
+**Paused for v0.11.1 (owner, 2026-12-22):** HEIC photos (pi-heif, ADR-028), photos as a grid in every
+search, thumbnails before embedding, and Hebrew prefixes in file and folder names. Found by using
+the app; OCR goes on after it.
+
 **Plan (owner, 2026-12-22)**
 - Smart App Control blocks Tesseract's Python package (tesserocr 2.13.0) on the dev machine, and
   RapidOCR has no Hebrew model. The engine to test is **paddleocr-hebrew** (Apache-2.0, ONNX Runtime).

@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-22
+
 ### Added
 - **HEIC photos** (what iPhones save) are opened, get a thumbnail and are found by what they show.
   Until now they were found only by name. The next start reads them, by itself. New dependency:

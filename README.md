@@ -84,7 +84,8 @@ a local search by meaning, fast, and not only by the exact name.
   named `IMG_2034.jpg`, and so does the same search in Hebrew: a small local model translates the
   photo part of a Hebrew search to English, and the page shows the English words it used. Photos
   join the one result list only when they match well, and documents that clearly match keep the
-  first places. The Images filter shows a grid of thumbnails, made when a photo is indexed.
+  first places. Photos show as a grid of pictures (v0.11.1), and iPhone photos (HEIC)
+  are read too ([ADR-028](docs/adr/ADR-028-heic-photos.md)).
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.

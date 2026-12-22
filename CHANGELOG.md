@@ -720,7 +720,9 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.1
+[0.11.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0
 [0.9.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0
 [0.8.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0

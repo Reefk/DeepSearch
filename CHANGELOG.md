@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-22
+
+### Fixed
+- **Indexing in the background is no longer slowed down by Windows' efficiency mode.** Windows 11
+  could run it at a fraction of its speed (measured on one PC: 3.5 s a photo instead of 0.16 s for
+  the image model). It still runs at low priority, so other programs go first. On a laptop,
+  Settings → Index → "Pause indexing on battery" saves the battery.
+
 ## [0.11.2] - 2026-12-22
 
 ### Added
@@ -737,7 +745,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.3...HEAD
+[0.11.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.3
 [0.11.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.2
 [0.11.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.1
 [0.11.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0

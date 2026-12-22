@@ -1766,8 +1766,8 @@ summaries I saved last month") becomes filters plus text.
   "Outside this filter". A query that is only filters ("PDFs from last week") lists the files newest first.
 - [x] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
   removed.
-- [ ] About 30 filter questions (English and Hebrew) with fixed file dates, in the evaluation and CI.
-- [ ] ADR-027: how filters behave.
+- [x] About 30 filter questions (English and Hebrew) with fixed file dates, in the evaluation and CI.
+- [x] ADR-027: how filters behave.
 - [x] ADR-010: rules only; an LLM only if measured (2026-12-16).
 
 **Tests**

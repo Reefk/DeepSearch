@@ -31,7 +31,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 
 | Kind of file | Works today | Coming |
 |---|---|---|
-| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English | searches that read dates and types ("PDFs from last week", Phase 11) |
+| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English; types and dates in the search are filters ("PDFs from last week") | — |
 | 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in scans and screenshots (OCR, Phase 12) |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
@@ -88,6 +88,10 @@ a local search by meaning, fast, and not only by the exact name.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
+- **Understands types and dates.** "PDFs from last week about taxes" searches only last week's PDFs,
+  in English and Hebrew. The page shows each filter it read, with an ✕ to remove it. Good matches
+  that a filter leaves out are listed under it, so a wrong guess never hides a file
+  ([ADR-027](docs/adr/ADR-027-filters-in-the-query.md)).
 - **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
   marked, and which searches found it (`meaning`, `words` or both).
 - **Searches in Hebrew** (v0.5.0). "בית" also finds "ובבית", with or without niqqud;
@@ -129,6 +133,7 @@ small made-up code project); the photo searches use the public-domain test photo
 | A smaller model for a faster first index | measured, not offered (v0.9.0, [ADR-026](docs/adr/ADR-026-fast-indexing-model.md)) |
 | Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
 | Photos by what they show, in English and Hebrew, in the same result list | ✅ done (v0.10.0, [ADR-008](docs/adr/ADR-008-image-model.md)) |
+| Types and dates in the search as filters, in English and Hebrew | ✅ done (Phase 11, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
 | Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
 
 ## How it works

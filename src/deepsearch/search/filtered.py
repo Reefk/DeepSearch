@@ -5,7 +5,9 @@ in up to three parts, so that a filter never hides a file silently (owner, 2026-
 
 1. **The files asked for**: only PDFs from last week are ranked (``scope``).
 2. **Related types** (Word files from last week), after them: up to :data:`EXTRA_SHOWN` good
-   matches keep a place even when the list is full, and more of them fill a short list.
+   matches keep a place even when the list is full, and more of them fill a short list. PDFs that
+   aren't good matches themselves come after those: "pdf of the thesis proposal" shows the Word
+   file with the proposal before PDFs about something else.
 3. **Outside the filter**: up to :data:`EXTRA_SHOWN` good matches of any type and date, shown
    apart.
 
@@ -24,13 +26,12 @@ from deepsearch.search.hybrid import MEANING, NAME, Ranked, Searcher
 from deepsearch.search.query_parser import ParsedQuery
 from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 from deepsearch.search.results import NAME_LOCATOR, FileHit
+from deepsearch.search.trust import ALL_WORDS
 from deepsearch.store import catalog
 from deepsearch.store.filters import FileFilter, Scope, id_list, scope_of
 
 EXTRA_SHOWN = 3
 """How many related and how many outside matches are shown at least and at most (see above)."""
-ALL_WORDS = 1.0
-"""Name search's score when every word of the query is in the name."""
 
 
 @dataclass(frozen=True)
@@ -84,7 +85,7 @@ def search_filtered(
     ]
     return Filtered(
         found=Ranked(
-            hits=_with_related(found.hits, close_hits, top),
+            hits=_with_related(found.hits, close_hits, top, good=_good(found, sure)),
             lists=found.lists,
             coverage=found.coverage,
             route=found.route,
@@ -124,12 +125,24 @@ def _scope(conn: sqlite3.Connection, parsed: ParsedQuery, ext: Sequence[str]) ->
     return scope
 
 
-def _with_related(asked: list[FileHit], related: list[FileHit], top: int) -> list[FileHit]:
+def _with_related(
+    asked: list[FileHit],
+    related: list[FileHit],
+    top: int,
+    good: Sequence[FileHit] | None = None,
+) -> list[FileHit]:
     """``asked`` first; ``related`` after it, in the room left or in at least
-    :data:`EXTRA_SHOWN` places (never more than half of the list)."""
+    :data:`EXTRA_SHOWN` places (never more than half of the list). With ``good`` (the good
+    matches in ``asked``), ``related`` comes right after the last of those instead of at the end;
+    the order within ``asked`` never changes."""
     places = max(top - len(asked), min(EXTRA_SHOWN, top // 2))
     extra = related[:places]
-    return asked[: top - len(extra)] + extra
+    kept = asked[: top - len(extra)]
+    after = len(kept)
+    if good is not None:
+        paths = {hit.path for hit in good}
+        after = max((place for place, hit in enumerate(kept, 1) if hit.path in paths), default=0)
+    return kept[:after] + extra + kept[after:]
 
 
 def _good(found: Ranked, sure: float | None) -> list[FileHit]:

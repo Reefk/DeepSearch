@@ -88,7 +88,7 @@ a local search by meaning, fast, and not only by the exact name.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
-- **Understands types and dates.** "PDFs from last week about taxes" searches only last week's PDFs,
+- **Understands types and dates** (v0.11.0). "PDFs from last week about taxes" searches only last week's PDFs,
   in English and Hebrew. The page shows each filter it read, with an ✕ to remove it. Good matches
   that a filter leaves out are listed under it, so a wrong guess never hides a file
   ([ADR-027](docs/adr/ADR-027-filters-in-the-query.md)).
@@ -133,7 +133,7 @@ small made-up code project); the photo searches use the public-domain test photo
 | A smaller model for a faster first index | measured, not offered (v0.9.0, [ADR-026](docs/adr/ADR-026-fast-indexing-model.md)) |
 | Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
 | Photos by what they show, in English and Hebrew, in the same result list | ✅ done (v0.10.0, [ADR-008](docs/adr/ADR-008-image-model.md)) |
-| Types and dates in the search as filters, in English and Hebrew | ✅ done (Phase 11, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
+| Types and dates in the search as filters, in English and Hebrew | ✅ done (v0.11.0, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
 | Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
 
 ## How it works
@@ -485,6 +485,19 @@ document question once 3,658 photos were indexed. Document questions stay at 0.9
 0.872 Hebrew; on the developer's private files, 0.892 (−0.003). A new install's photo search is
 also tested every night from the portable zip, which has no PyTorch.
 
+### v0.11.0: types and dates in a search
+32 questions such as "invoices from November 2024" and "סיכום פגישה מהשבוע שעבר" (a meeting summary
+from last week), on the test files with fixed dates (nDCG@10):
+
+| Filters off | Filters on |
+|---|---|
+| 0.635 | **0.950** (+0.315, 95% range +0.147 to +0.484) |
+
+This is optimistic: the questions and the rules have the same author, and two bugs were found and
+fixed on these questions. A harder check is 2,949 real Hebrew questions (Kol-Zchut), which should
+get no filter: 17 did at first, 2 after a fix. Searches without a type or a date score the same as
+in v0.10.0 ([ADR-027](docs/adr/ADR-027-filters-in-the-query.md)).
+
 ### Evaluate it yourself
 ```bash
 uv run python -m deepsearch eval --queries eval/queries/fixture-en.jsonl --corpus tests/fixtures/corpus/en
@@ -525,7 +538,7 @@ flowchart LR
 | 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
-| 11 | Query understanding | "PDFs from last summer about budgets" becomes filters + text | ⬜ |
+| 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and images | ⬜ |
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
 | 14 | Polish & release | demo, performance, v1.0 | ⬜ |

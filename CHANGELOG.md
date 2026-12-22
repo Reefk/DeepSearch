@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
 ### Added
 - **Types and dates in a search are filters** (Phase 11), in English and Hebrew: "PDFs from last
   week about taxes" searches only last week's PDFs. The app shows each filter it read, with an ✕ to
@@ -13,7 +15,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   for, and up to 3 good matches the filters leave out are listed under "Outside this filter". A
   search that is only filters lists the newest files first.
 - A date is a filter only next to a clear sign that it is about the file: "errors in March" is still
-  searched as words. `search.understand: false` switches filters off; `--no-filters` in the CLI.
+  searched as words, and so is a date inside a question. `search.understand: false` switches filters
+  off; `--no-filters` in the CLI.
 - **32 filter questions** (English and Hebrew) with fixed file dates, in the evaluation and the CI
   quality gate: nDCG@10 0.95 with filters, 0.64 without (ADR-027). `deepsearch eval --today`.
 

@@ -11,7 +11,9 @@ risk is one-sided: a filter that is missed costs a few extra results, a wrong on
 
 ## Decision (owner, 2026-12-22)
 1. **A date is a filter only next to a clear sign that it is about the file**: "from", "saved",
-   "last changed", a word for a file. "Electricity use in January" stays search text.
+   "last changed", a word for a file. "Electricity use in January" stays search text. So does a
+   date in a question (a "?" anywhere, or a question word first), unless the query names a file type
+   or says "I saved". In a query over 12 words, a loose word such as "documents" is no type either.
 2. **Filter before ranking.** All four searches (meaning, words, names, photos) rank only the files
    asked for. Ranking first and filtering the top 50 afterwards would lose files that rank 51st.
 3. **Related types follow.** "PDF" also shows Word and other text documents. They come after the
@@ -52,6 +54,10 @@ test corpus with fixed file dates (`eval/filter-dates.yaml`), shipped model:
   Hebrew), and no more answerable ones.
 - One question scores 0 on purpose: "sourdough recipe from last month", for a file from 2024. It is
   the first file under "Outside this filter", which the score counts as after the list.
+- **Questions from real people** (Kol-Zchut, 2,949 in Hebrew, not written by us): the first version
+  made a filter for 17, nearly all wrong ("from the first day" read as today); 5 scored lower and 1
+  higher. The two rules about questions and long queries came from this; 2 filters are left, and
+  neither changed its question's score.
 - Parser: 42/42 on the exam set, 27/27 on traps written before the date rule (12/27 before it).
 - Speed on 6,000 made-up files: a PDF filter adds about 5 ms; one that keeps nearly every file, 32.
 

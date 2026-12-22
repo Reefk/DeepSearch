@@ -665,6 +665,25 @@ def test_the_app_searches_without_photos_when_the_image_model_cant_load(
     assert model.tries == 1  # not a new download try at every search
 
 
+def test_a_search_for_photos_only_goes_on_when_the_image_model_cant_load(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """A filter searches up to three times (asked for, related, everything): one try is enough,
+    and the photos are still listed."""
+    index(root, conn, settings, FakeImageEmbedder())
+    model = NoTextHalf()
+    service = SearchService(settings, FakeEmbedder(), image_model=model)
+
+    answer = service.search(SearchRequest(query="photos of the red"))
+    service.close()
+
+    assert answer.understood is not None
+    assert answer.understood.type_label == "Image"
+    names = {result.name for result in answer.results}
+    assert names == {"IMG_0001.jpg", "IMG_0002.png", "IMG_0003.webp"}  # not notes.txt
+    assert model.tries == 1
+
+
 def test_photo_search_tries_the_image_model_again_after_a_while(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:

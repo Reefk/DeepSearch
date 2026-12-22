@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Fixed
+- A photo with several copies is read from another one when the first was moved or deleted since the
+  last check of the folders. Until now it waited for the next run.
+
 ## [0.11.3] - 2026-12-22
 
 ### Fixed

@@ -184,6 +184,24 @@ def test_copies_of_one_photo_are_embedded_once(
     assert model.images_embedded == 3
 
 
+def test_a_photo_whose_first_copy_is_gone_is_read_from_another(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """A folder moved during the run: the index still has the old paths, before the new ones."""
+    copy = root / "Backup" / "IMG_0001.jpg"
+    copy.parent.mkdir()
+    copy.write_bytes((root / "Trips" / "IMG_0001.jpg").read_bytes())
+    index(root, conn, with_images(settings, thumbnails_mb=0), None)
+    first = conn.execute(
+        "SELECT path FROM files WHERE path LIKE '%IMG_0001.jpg' ORDER BY id LIMIT 1"
+    ).fetchone()[0]
+    Path(first).unlink()
+
+    report = photo_pass(conn, settings, FakeImageEmbedder())
+
+    assert (report.embedded, report.thumbnails, report.waiting) == (3, 3, 0)
+
+
 def test_a_changed_photo_gets_a_new_vector_and_a_deleted_one_loses_it(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:

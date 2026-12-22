@@ -35,12 +35,15 @@ The model loads only when a photo needs a vector (and downloads then, the first 
 nothing to embed never loads it.
 """
 
+import contextlib
 import logging
 import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from PIL import Image
 
 from deepsearch.core.config import Settings, VectorIndexSettings
 from deepsearch.ingest.extract import ExtractionError
@@ -95,7 +98,8 @@ class PhotoReport:
 @dataclass
 class _Todo:
     chunk_id: int
-    file: str
+    files: list[str]
+    """The photo's copies: one is enough."""
     vector: bool
     thumbnail: bool
 
@@ -129,12 +133,12 @@ def photo_pass(
     todo = [
         _Todo(
             chunk_id,
-            file,
+            files,
             index is not None and chunk_id not in index,
             cap > 0 and chunk_id not in have_thumbnail,
         )
-        for chunk_id, file in sorted(photos.items())
-        if file is not None
+        for chunk_id, files in sorted(photos.items())
+        if files
     ]
     todo = [item for item in todo if item.vector or item.thumbnail]
     budget = int(settings.images.decode_budget_mb * 2**20)
@@ -149,7 +153,7 @@ def photo_pass(
                 report.stopped = True
                 break
             try:
-                pixels = load_image(Path(item.file), max_side=PIXELS, budget_bytes=budget).pixels
+                pixels = _load_any(item.files, budget)
             except UnreadableNowError as exc:
                 log.debug("Photo %d can't be opened now: %s", item.chunk_id, exc)
                 continue  # counted as waiting: tried again at the next run
@@ -215,20 +219,33 @@ def _open(path: Path, model: ImageEmbedder, settings: Settings) -> VectorIndex:
     return new_index(model.dims, index_settings(settings))
 
 
-def _photo_chunks(conn: sqlite3.Connection, *, waiting_too: bool = False) -> dict[int, str | None]:
-    """``{photo chunk id: an indexed file holding it, or None}``, without the failed ones.
+def _load_any(files: list[str], budget: int) -> Image.Image:
+    """The photo from the first of its copies that opens: one may have been moved or deleted since
+    the folders were checked. Raises :class:`UnreadableNowError` when none can be read now."""
+    for file in files[:-1]:
+        with contextlib.suppress(UnreadableNowError):
+            return load_image(Path(file), max_side=PIXELS, budget_bytes=budget).pixels
+    return load_image(Path(files[-1]), max_side=PIXELS, budget_bytes=budget).pixels
+
+
+def _photo_chunks(conn: sqlite3.Connection, *, waiting_too: bool = False) -> dict[int, list[str]]:
+    """``{photo chunk id: the indexed files holding it}`` (maybe none), without the failed ones.
     ``waiting_too``: a file still waiting for its vectors counts as well."""
     rows = conn.execute(
-        "SELECT chunks.id,"
-        " (SELECT files.path FROM files WHERE files.content_id = chunks.content_id"
+        "SELECT chunks.id, files.path FROM chunks"
+        " LEFT JOIN files ON files.content_id = chunks.content_id"
         "  AND (files.status = 'indexed' OR (? AND files.status = 'pending'))"
-        "  ORDER BY files.id LIMIT 1)"
-        " FROM chunks"
         " WHERE chunks.locator_kind = 'image'"
-        " AND chunks.id NOT IN (SELECT chunk_id FROM image_failures)",
+        " AND chunks.id NOT IN (SELECT chunk_id FROM image_failures)"
+        " ORDER BY chunks.id, files.id",
         (waiting_too,),
-    ).fetchall()
-    return {int(chunk_id): path for chunk_id, path in rows}
+    )
+    photos: dict[int, list[str]] = {}
+    for chunk_id, path in rows:
+        copies = photos.setdefault(int(chunk_id), [])
+        if path is not None:
+            copies.append(str(path))
+    return photos
 
 
 def _record_failure(conn: sqlite3.Connection, chunk_id: int, error: str) -> None:

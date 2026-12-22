@@ -10,8 +10,12 @@ The indexing worker (``ingest/worker.py``) also holds a lock of its own (``deeps
 for its whole life, waits between runs included, so an app can tell that a worker it didn't start
 is still at work. Such a run is asked to stop with a *stop file* (``deepsearch.db.stop``): every
 run looks for it after each file (ADR-023, amended 2026-12-15).
+
+A worker also writes its DeepSearch version next to its lock (``deepsearch.db.worker-version``), so
+an updated app can tell that the worker still at work is of an older version, and replace it.
 """
 
+import contextlib
 import sys
 import time
 from collections.abc import Generator
@@ -20,6 +24,7 @@ from pathlib import Path
 
 LOCK_SUFFIX = ".indexing"
 WORKER_SUFFIX = ".worker"
+VERSION_SUFFIX = ".worker-version"
 STOP_SUFFIX = ".stop"
 TAKE_WAIT = 0.5
 """Seconds a run tries to take its lock: :func:`busy` may hold it for a moment."""
@@ -49,6 +54,11 @@ def request_stop(db_path: Path) -> None:
     path.touch()
 
 
+def clear_stop(db_path: Path) -> None:
+    """Forget a stop asked of an earlier run or worker. Only for the holder of a lock."""
+    stop_path(db_path).unlink(missing_ok=True)
+
+
 def stop_requested(db_path: Path) -> bool:
     return stop_path(db_path).exists()
 
@@ -62,6 +72,23 @@ def busy(db_path: Path) -> bool:
 def running(db_path: Path) -> bool:
     """Whether a run holds this index: :func:`busy` without a worker waiting for work."""
     return _held(lock_path(db_path))
+
+
+def worker_running(db_path: Path) -> bool:
+    """Whether a worker is alive (in any process), at work or waiting."""
+    return _held(worker_lock_path(db_path))
+
+
+def _version_path(db_path: Path) -> Path:
+    return db_path.with_name(db_path.name + VERSION_SUFFIX)
+
+
+def worker_version(db_path: Path) -> str | None:
+    """The version of the worker holding the lock; ``None`` if it wrote none (up to v0.11.1)."""
+    try:
+        return _version_path(db_path).read_text(encoding="utf-8").strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def _held(path: Path) -> bool:
@@ -84,11 +111,18 @@ def run_lock(db_path: Path) -> Generator[None]:
 
 
 @contextmanager
-def worker_lock(db_path: Path) -> Generator[None]:
+def worker_lock(db_path: Path, version: str = "") -> Generator[None]:
     """Hold the index's worker lock (see the module docstring); raise :class:`RunLockedError` if
-    another worker holds it."""
+    another worker holds it. ``version``: this worker's, for :func:`worker_version`."""
     with _locked(worker_lock_path(db_path), f"Another indexing worker is using {db_path}."):
-        yield
+        noted = _version_path(db_path)
+        with contextlib.suppress(OSError):  # without it, a later app takes this worker for old
+            noted.write_text(version, encoding="utf-8")
+        try:
+            yield
+        finally:
+            with contextlib.suppress(OSError):
+                noted.unlink(missing_ok=True)
 
 
 @contextmanager

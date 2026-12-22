@@ -262,3 +262,16 @@ search got slower, and costs 47% more indexing time. The first build gave half t
 2x goal is met on paper by none of the fast settings (2.06-2.29x at half each); the owner accepted
 ~2x in practice (search stays under 0.25 s while indexing). A share of the cores, not
 a number, so it fits other PCs.
+
+## Amendment (2026-12-22): an older version's worker is replaced
+A worker let go at Quit may still be at work when an updated app starts. It holds the locks, so the
+new version did nothing until it ended, and then not before the next scheduled check.
+
+- A worker writes its version next to its lock (`deepsearch.db.worker-version`). No version there
+  means v0.11.1 or earlier.
+- An app that finds an older worker asks it to stop with the stop file, waits until it has finished
+  the file it is at, and does its own run. The work so far is kept.
+- A worker of the same version, or a newer one, is left to finish, as before. So is a
+  `deepsearch index` in a terminal: it holds no worker lock.
+- A new worker clears a stop file left by the last one.
+- Cost: the model is loaded once more.

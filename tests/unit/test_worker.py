@@ -445,6 +445,17 @@ def test_the_worker_waits_for_a_command_before_its_first_run(settings: Settings)
     assert thread.wait(10)
 
 
+def test_a_stop_asked_of_an_earlier_worker_doesnt_end_a_new_one(settings: Settings) -> None:
+    """The stop file stays when the worker it was meant for has ended."""
+    run_lock.request_stop(settings.storage.db_path)
+    follower = Follower(WorkerThread(lambda: settings, fake_model))
+
+    assert not follower.thread.wait(0.3)  # it waits for its first command
+    assert follower.run(CHECK)[-1]["type"] == "done"
+    follower.thread.send(STOP)
+    assert follower.thread.wait(10)
+
+
 def test_a_waiting_worker_does_the_next_run_with_the_same_model(settings: Settings) -> None:
     loads: list[int] = []
 

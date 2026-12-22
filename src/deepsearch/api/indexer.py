@@ -13,6 +13,8 @@ When the user quits the app during a run, the app asks whether to stop it or let
 :meth:`Indexer.detach` lets it go on alone. An app started later sees that worker (or a
 ``deepsearch index`` in a terminal) by its lock: the page says indexing runs in the background,
 with the files left counted from the database, and Stop asks it to stop with the stop file.
+A worker of an *older version* (the app was updated meanwhile) is replaced instead: it is asked to
+stop, which saves its work, and this indexer's run goes on from there.
 
 Progress keeps the current file's name in memory for the Settings page, which only the user sees;
 it's never logged.
@@ -27,6 +29,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
+from deepsearch import __version__
 from deepsearch.core.config import Settings
 from deepsearch.ingest.worker import (
     CHECK,
@@ -164,7 +167,8 @@ class Indexer:
             if self._own:
                 self._queue_again(run, again)
                 return False
-        if self._busy_elsewhere():  # a run of another process: this one may follow it
+        # A run of another process: this one may follow it. An older version's: _follow ends it.
+        if self._busy_elsewhere() and not self._outdated_worker():
             left = self._files_left()
             with self._lock:
                 self._queue_again(run, again)
@@ -219,7 +223,11 @@ class Indexer:
             worker.kill()
             thread.join(KILL_WAIT)
             self._forget_reading()
-        return not thread.is_alive()
+        if thread.is_alive():
+            return False
+        if self._outdated_worker():  # the run was still waiting for it to end
+            return self._stop_elsewhere(timeout)
+        return True
 
     def _forget_reading(self) -> None:
         """A worker ended by us was slow, not broken: its file isn't to blame."""
@@ -269,6 +277,8 @@ class Indexer:
         """Have a worker do ``run`` and follow it to the run's end: the run's last progress. The
         worker waiting since the last run does it if it is still there; else a new one starts.
         A worker that is done stays, waiting for the next run (``index.worker_idle_minutes``)."""
+        if not self._replace_outdated():  # stopping: the page says so until the old one has
+            return Progress(state="stopping")
         if self._wait_for_model is not None:
             problem = self._wait_for_model(self._is_stopping)
             if problem is not None:
@@ -379,6 +389,33 @@ class Indexer:
             return run_lock.running(self._db_path())
         return run_lock.busy(self._db_path())
 
+    def _outdated_worker(self) -> bool:
+        """Whether a worker of an older DeepSearch version, left to finish, holds this index."""
+        with self._lock:
+            if self._idle is not None:  # the worker is this indexer's own
+                return False
+        db_path = self._db_path()
+        if not run_lock.worker_running(db_path):
+            return False
+        version = run_lock.worker_version(db_path)
+        return version is None or _release(version) < _release(__version__)
+
+    def _replace_outdated(self) -> bool:
+        """Ask an older version's worker to stop, and wait until it has: it finishes the file it
+        is at. Without this, an update has no effect on indexing until the old worker is done.
+        Returns ``False`` if this indexer was asked to stop before that."""
+        if not self._outdated_worker():
+            return True
+        log.info("Indexing by an older version goes on: asking it to stop, to go on from there")
+        db_path = self._db_path()
+        while run_lock.worker_running(db_path):
+            if self._is_stopping():
+                return False
+            if not run_lock.stop_requested(db_path):  # a run that just started forgets it
+                run_lock.request_stop(db_path)
+            time.sleep(POLL)
+        return True
+
     def _look_elsewhere(self, now: Progress) -> Progress:
         """``now``, or what a run of another process does on this index."""
         if self._busy_elsewhere():
@@ -454,6 +491,11 @@ class _Idle:
         self.worker.send(STOP)
         if timeout is not None and not self.worker.wait(timeout):
             self.worker.kill()
+
+
+def _release(version: str) -> tuple[int, ...]:
+    """``"0.11.1"`` as numbers, to compare; the parts that aren't numbers are left out."""
+    return tuple(int(part) for part in version.split(".") if part.isdecimal())
 
 
 def _number(message: Message, key: str) -> int:

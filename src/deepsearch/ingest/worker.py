@@ -47,6 +47,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
+from deepsearch import __version__
 from deepsearch.core.config import Settings
 from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
@@ -205,7 +206,8 @@ def work(
 
     runner = _Runner(settings, reporter, should_stop, paused, clock, sleep)
     try:
-        with run_lock.worker_lock(db_path):
+        with run_lock.worker_lock(db_path, __version__):
+            run_lock.clear_stop(db_path)  # asked of an earlier worker, which has ended
             return _work(settings, embedder, control, runner, first)
     except run_lock.RunLockedError:
         reporter.send({"type": "failed", "message": "Another indexing worker is running."})

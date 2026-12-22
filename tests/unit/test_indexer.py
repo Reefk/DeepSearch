@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from deepsearch import __version__
 from deepsearch.api.indexer import UNEXPECTED, Indexer, Progress
 from deepsearch.core.config import (
     ChunkingSettings,
@@ -346,6 +347,74 @@ def test_stop_asks_a_run_of_another_process_to_stop_with_the_stop_file(
         assert indexer.progress().state == "stopping"
     assert indexer.progress().state == "stopped"
     assert not indexer.progress().active
+
+
+def old_worker(db_path: Path, version: str, *, obeys: bool = True) -> threading.Thread:
+    """A worker of ``version`` left to finish by an earlier app; it ends when asked to stop."""
+    from deepsearch.store import run_lock
+
+    holds = threading.Event()
+
+    def work() -> None:
+        with run_lock.worker_lock(db_path, version), run_lock.run_lock(db_path):
+            holds.set()
+            deadline = time.monotonic() + (10 if obeys else 1)
+            while time.monotonic() < deadline:
+                if obeys and run_lock.stop_requested(db_path):
+                    return
+                time.sleep(0.02)
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    assert holds.wait(5)
+    return thread
+
+
+@pytest.mark.parametrize("version", ["", "0.9.0"])  # none written: up to v0.11.1
+def test_a_worker_of_an_older_version_is_replaced(
+    make_indexer: Callable[..., Indexer], settings: Settings, version: str
+) -> None:
+    old = old_worker(settings.storage.db_path, version)
+    indexer = make_indexer()
+
+    assert indexer.start(again=False)  # the check when the app opens; nothing looks at progress
+    wait_until(lambda: not indexer.running, "the run to end")
+
+    assert not old.is_alive()
+    assert indexer.progress().state == "done"
+    assert indexer.progress().checked == 3
+
+
+@pytest.mark.parametrize("version", [__version__, "999.0.0"])
+def test_a_worker_of_this_version_or_a_newer_one_is_left_to_finish(
+    make_indexer: Callable[..., Indexer], settings: Settings, version: str
+) -> None:
+    from deepsearch.store.run_lock import stop_requested
+
+    old = old_worker(settings.storage.db_path, version, obeys=False)
+    indexer = make_indexer()
+
+    assert indexer.start(again=False) is False
+    assert indexer.progress().state == "background"
+    assert not stop_requested(settings.storage.db_path)
+    old.join(5)
+
+
+def test_stop_while_an_older_worker_is_replaced_starts_no_run(
+    make_indexer: Callable[..., Indexer], settings: Settings
+) -> None:
+    old = old_worker(settings.storage.db_path, "0.9.0", obeys=False)
+    indexer = make_indexer()
+    indexer.start(again=False)
+
+    assert indexer.stop(0.1) is False  # the old one is still at its file
+    assert indexer.progress().state == "stopping"
+    assert indexer.stop(5)
+
+    old.join(5)
+    assert not old.is_alive()
+    assert indexer.progress().state == "stopped"
+    assert indexer.progress().checked == 0
 
 
 def test_each_run_reads_the_current_settings(

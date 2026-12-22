@@ -6,6 +6,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Fixed
+- **After an update, the new version takes over indexing.** Indexing left to finish in the
+  background by the older version kept the new one waiting, so new kinds of files weren't read and
+  photos got no thumbnails. The app now asks it to save and stop, and goes on from there.
+- A stop request left over from an earlier indexing process no longer ends the next one.
+
 ## [0.11.1] - 2026-12-22
 
 ### Added

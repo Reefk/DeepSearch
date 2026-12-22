@@ -86,7 +86,7 @@ def running(tmp_path: Path) -> Iterator[Running]:
     port = free_port()
 
     def stopped() -> None:
-        library.stop(10)
+        library.quit(10)
         search.close()
 
     server = BackgroundServer(

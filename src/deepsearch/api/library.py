@@ -14,6 +14,7 @@ import os
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
 
 from deepsearch.api.checks import START_DELAY, Checks
 from deepsearch.api.indexer import Indexer, Progress
@@ -51,6 +52,10 @@ class Library:
         self._model = model
         self._checks: Checks | None = None
         self._watcher: Watcher | None = None
+        self._held: Literal["stopped", "deleted"] | None = None
+        """Runs the user didn't ask for wait: after Stop, until the next scheduled check (else
+        the next saved file would start again what was just stopped); after the index was
+        deleted, until the user asks. Update or a change of the folders ends both."""
 
     @property
     def indexer(self) -> Indexer:
@@ -76,6 +81,7 @@ class Library:
 
     def retry_model(self) -> str:
         """ "Try again" after the model's download failed."""
+        self._held = None
         if self._model is not None:
             self._model.start()
         if self.roots:
@@ -169,6 +175,7 @@ class Library:
     def update(self) -> str:
         if not self.roots:
             raise FolderError("Add a folder first: there's nothing to index.")
+        self._held = None
         if self._indexer.start():
             return "Indexing: new and changed files are read; unchanged ones are skipped."
         return "Indexing is already running; it will run once more when it finishes."
@@ -176,8 +183,9 @@ class Library:
     def check(self) -> bool:
         """A scheduled check of the folders (:mod:`deepsearch.api.checks`): starts a run if there
         are folders and none goes on. Returns whether it started one."""
-        if not self.roots:
+        if not self.roots or self._held == "deleted":
             return False
+        self._held = None
         return self._indexer.start(again=False)
 
     def keep_up_to_date(self, first_check_after: float = START_DELAY) -> None:
@@ -210,7 +218,10 @@ class Library:
 
     def changed(self, changes: Sequence[Change]) -> None:
         """Files the watcher saw change: queued first in line, and a run of the queued files
-        starts (or follows the run going on)."""
+        starts (or follows the run going on). While runs are held, nothing is queued: the run that
+        ends the hold checks every folder."""
+        if self._held is not None:
+            return
         settings = self._service.settings
         queued = [
             NewJob(
@@ -238,17 +249,14 @@ class Library:
     def _check_all(self) -> None:
         """The watcher saw a folder change: check every folder, after the run going on too (it
         may have listed that folder already)."""
-        if self.roots:
+        if self.roots and self._held is None:
             self._indexer.start()
 
     def quit(self, timeout: float | None = None) -> bool:
-        """The app or service ends: also end a model download that goes on (a Stop on the page
-        leaves it be: the model is needed whatever is indexed)."""
+        """The app or service ends: end the scheduled checks, the watcher and the run, and a model
+        download that goes on (a Stop on the page leaves these be, except the run)."""
         if self._model is not None:
             self._model.stop()
-        return self.stop(timeout)
-
-    def stop(self, timeout: float | None = None) -> bool:
         if self._checks is not None:
             self._checks.stop()
         if self._watcher is not None:
@@ -256,12 +264,23 @@ class Library:
             self._watcher = None
         return self._indexer.stop(timeout)
 
+    def stop(self, timeout: float | None = None) -> bool:
+        """The user's Stop: end the run going on. The app keeps watching the folders and checking
+        them on schedule; saved files alone start no run until then (``_held``)."""
+        self._held = "stopped"
+        return self._indexer.stop(timeout)
+
     def delete_index(self) -> str:
         """Delete everything the index holds; the folder lists stay. The caller stops indexing
         first (it can take a moment), on another thread than the service's."""
         if self._indexer.running:
             raise FolderError("Indexing is still stopping; try again in a moment.")
-        self._service.delete_index()
+        self._held = "deleted"  # before the files go: no run may start in between
+        try:
+            self._service.delete_index()
+        except ServiceError:
+            self._held = "stopped"  # the index is still there
+            raise
         return "The index is deleted (your files aren't touched). Press Update to build it again."
 
     # ---------------------------------------------------------------------------------------------
@@ -275,6 +294,7 @@ class Library:
         self._service.update_index_settings(
             current.model_copy(update={"roots": list(roots), "exclude_folders": list(excluded)})
         )
+        self._held = None
         if self._watcher is not None:
             self._watcher.refresh()
         if roots or current.roots:

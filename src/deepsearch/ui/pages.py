@@ -469,7 +469,10 @@ def _settings_routes(
     @router.post("/ui/index/stop")
     async def stop() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         library.stop()
-        return panel("Stopping after the current file. The files done so far are saved.")
+        return panel(
+            "Stopping after the current file. The files done so far are saved. "
+            "Changes wait for the next scheduled check, or press Update."
+        )
 
     @router.get("/ui/settings/delete")
     async def confirm_delete() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

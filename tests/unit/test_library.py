@@ -15,6 +15,7 @@ import yaml
 from deepsearch.api.indexer import Indexer
 from deepsearch.api.library import FolderError, Library, parse_folder
 from deepsearch.api.service import SearchService
+from deepsearch.api.watcher import Change
 from deepsearch.core.config import IndexSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
@@ -28,7 +29,7 @@ class FakeIndexer:
         self.agains: list[bool] = []
         self.running = False
 
-    def start(self, *, again: bool = True) -> bool:
+    def start(self, *, again: bool = True, only_queued: bool = False) -> bool:
         self.starts += 1
         self.agains.append(again)
         return not self.running
@@ -416,7 +417,7 @@ def test_a_new_model_starts_embedding_again_at_once(setup: Setup) -> None:
     setup.library.keep_up_to_date(first_check_after=3600)  # long before the first check
 
     assert setup.indexer.agains == [False]
-    setup.library.stop()
+    setup.library.quit()
 
 
 def test_the_start_up_look_leaves_the_service_usable_from_its_own_thread(setup: Setup) -> None:
@@ -434,7 +435,7 @@ def test_the_start_up_look_leaves_the_service_usable_from_its_own_thread(setup: 
     server.join(10)
 
     assert answers and answers[0] is not None
-    setup.library.stop()
+    setup.library.quit()
 
 
 def test_the_same_model_waits_for_the_first_check(setup: Setup) -> None:
@@ -446,7 +447,7 @@ def test_the_same_model_waits_for_the_first_check(setup: Setup) -> None:
     setup.library.keep_up_to_date(first_check_after=3600)
 
     assert setup.indexer.starts == 0
-    setup.library.stop()
+    setup.library.quit()
 
 
 def test_the_checks_start_and_stop_with_the_library(setup: Setup) -> None:
@@ -457,7 +458,57 @@ def test_the_checks_start_and_stop_with_the_library(setup: Setup) -> None:
     while setup.indexer.starts == 0:
         assert time.monotonic() < deadline, "no check ran"
         time.sleep(0.01)
-    setup.library.stop()
+    setup.library.quit()
 
     assert setup.indexer.agains[0] is False
     assert setup.indexer.stops == [None]
+
+
+# --- Stop and Delete keep the automatic updates (watcher, scheduled checks) ---------------------
+
+
+def test_stop_leaves_the_watcher_and_the_checks_running(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+    setup.library.keep_up_to_date(first_check_after=3600)
+    watcher, checks = setup.library._watcher, setup.library._checks
+    assert watcher is not None and checks is not None
+
+    setup.library.stop()
+
+    assert setup.library._watcher is watcher
+    assert watcher._thread.is_alive() and checks._thread.is_alive()
+    setup.library.quit()
+    assert setup.library._watcher is None
+
+
+def test_after_stop_a_saved_file_starts_nothing_until_a_scheduled_check(setup: Setup) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+    setup.library.stop()
+
+    setup.library.changed([Change(root / "notes.txt")])
+    setup.library._check_all()
+    assert setup.indexer.starts == 0
+
+    assert setup.library.check() is True
+    setup.library.changed([Change(root / "notes.txt")])
+    assert setup.indexer.starts == 2
+
+
+@pytest.mark.parametrize("ask", ["update", "add_folder"])
+def test_after_the_index_is_deleted_only_the_user_starts_a_run(setup: Setup, ask: str) -> None:
+    root = setup.folder("a")
+    with_roots(setup, root)
+    setup.library.delete_index()
+
+    setup.library.changed([Change(root / "notes.txt")])
+    assert setup.library.check() is False
+    assert setup.indexer.starts == 0
+    assert not setup.settings.storage.db_path.exists()  # nothing made it again
+
+    if ask == "update":
+        setup.library.update()
+    else:
+        setup.library.add_folder(str(setup.folder("b")))
+    setup.library.changed([Change(root / "notes.txt")])
+    assert setup.indexer.starts == 2

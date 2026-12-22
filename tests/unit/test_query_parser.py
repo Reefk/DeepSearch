@@ -300,6 +300,9 @@ PRACTICE = [
     same("taxes last year"),
     same("ski trip last winter"),
     same("projects since 2023"),
+    same("errors in March"),
+    same("what happens to vacation days I don't use this year"),
+    same("how were the notes from last week graded"),
     # ------------------------------------------------------------ Hebrew: fixed date phrases
     case("חשבונית מהיום", "חשבונית", dates="today"),
     case("סיכומים מאתמול", "סיכומים", dates="yesterday"),
@@ -467,6 +470,57 @@ def test_a_query_with_no_filter_keeps_its_words() -> None:
 def test_every_extension_belongs_to_one_category() -> None:
     every = [ext for exts in CATEGORY_EXTENSIONS.values() for ext in exts]
     assert len(every) == len(set(every))
+
+
+# ---------------------------------------------------------------- filters the user removed
+
+
+@pytest.mark.parametrize(
+    ("ignore", "text", "ext", "dated"),
+    [
+        ((), "", AUDIO, True),
+        (("date",), "yesterday", AUDIO, False),  # the type stays, though the date was its sign
+        (("type",), "recordings", (), True),
+        (("date", "type"), "recordings from yesterday", (), False),
+    ],
+)
+def test_an_ignored_filter_goes_back_to_the_text(
+    ignore: tuple[Any, ...], text: str, ext: tuple[str, ...], dated: bool
+) -> None:
+    result = parse("recordings from yesterday", date.today(), ignore=ignore)
+    assert result.text == text
+    assert result.ext == ext
+    assert (result.date_from is not None) is dated
+
+
+# ---------------------------------------------------------------- type families
+
+
+@pytest.mark.parametrize(
+    ("query", "has", "has_not"),
+    [
+        ("pdf about taxes", {"docx", "doc", "odt", "txt"}, {"pdf", "xlsx", "jpg"}),
+        ("word file about taxes", {"pdf", "odt"}, {"docx", "doc", "jpg"}),
+        ("my slides", {"pdf"}, {"pptx", "xlsx"}),
+        ("excel of expenses", {"csv", "ods"}, {"xlsx", "pdf"}),
+        ("jpg of the dog", {"png", "heic"}, {"jpg", "jpeg", "pdf"}),
+        ("mp3 of the lecture", {"wav", "m4a"}, {"mp3", "mp4"}),
+    ],
+)
+def test_related_types(query: str, has: set[str], has_not: set[str]) -> None:
+    related = set(parse(query, date.today()).related_ext())
+    assert has <= related
+    assert not has_not & related
+
+
+@pytest.mark.parametrize("query", ["budget", "photos of the dog", "all documents about tax"])
+def test_nothing_is_related_when_no_type_or_a_whole_family_is_asked_for(query: str) -> None:
+    assert parse(query, date.today()).related_ext() == ()
+
+
+@pytest.mark.parametrize("word", ["photos", "pictures", "images", "pics"])
+def test_words_for_photos_mean_the_same(word: str) -> None:
+    assert parse(f"{word} of the dog", date.today()).ext == IMAGES
 
 
 # ---------------------------------------------------------------- any text

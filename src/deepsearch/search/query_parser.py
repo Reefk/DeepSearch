@@ -22,7 +22,9 @@ How it works, in four steps:
    Hebrew allows (:data:`deepsearch.text.hebrew.PREFIXES`). A prefix with ב or מ counts as a
    sign, like the English "in" or "from".
 3. **Matches.** Left to right, the longest date, file-type or filler phrase starting at each word
-   is taken. Weak file-type words and fillers are then kept only next to a sign.
+   is taken. Weak file-type words, dates and fillers are then kept only next to a sign. A date's
+   sign says it is about the *file* ("notes from last week", "PDFs in March", "that I saved last
+   month"); without one it may be the topic ("errors in March") and stays in the text.
 4. **Text.** The words no kept match took are the search text; small words left at its ends
    ("about", "of", "על") are dropped.
 
@@ -33,7 +35,7 @@ gets one range that covers them all (better a few extra results than a missed fi
 
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
@@ -81,6 +83,12 @@ class ParsedQuery:
         no filter of its own: every category word already names all of its extensions."""
         return FileFilter(ext=self.ext, date_from=self.date_from, date_to=self.date_to)
 
+    def related_ext(self) -> tuple[str, ...]:
+        """The extensions close to those asked for (``query_words.RELATED``), without them:
+        for "PDF", Word and other text documents. They rank after the type asked for."""
+        related = dict.fromkeys(e for ext in self.ext for e in words.RELATED.get(ext, ()))
+        return tuple(ext for ext in related if ext not in self.ext)
+
     def to_dict(self) -> dict[str, object]:
         """The ROADMAP's JSON shape, dates as ISO strings."""
         return {
@@ -93,14 +101,25 @@ class ParsedQuery:
         }
 
 
-def parse(query: str, today: date, *, week_start: int = DEFAULT_WEEK_START) -> ParsedQuery:
-    """Split ``query`` into search text and filters, with dates relative to ``today``."""
+FilterKind = Literal["date", "type"]
+
+
+def parse(
+    query: str,
+    today: date,
+    *,
+    week_start: int = DEFAULT_WEEK_START,
+    ignore: Collection[FilterKind] = (),
+) -> ParsedQuery:
+    """Split ``query`` into search text and filters, with dates relative to ``today``. Filters of
+    a kind in ``ignore`` (the user removed them) are not made: their words stay search text."""
     tokens = [_token(raw) for raw in query.split()]
     reader = _Reader(tokens, today, week_start)
     hits = reader.hits()
-    kept = _keep(hits, tokens)
+    kept = _keep(hits, tokens, ignore)
 
     taken = {index for hit in kept for index in range(hit.start, hit.end)}
+    taken |= _loose_words(kept, tokens, taken)
     rest = [token for index, token in enumerate(tokens) if index not in taken]
     if kept:
         while rest and (rest[0].key in _TRIM or not rest[0].key):
@@ -210,6 +229,12 @@ _RECENT_AFTER_HE = _keys(words.RECENT_AFTER_HE)
 _YEAR_WORDS_HE = _keys(words.YEAR_WORDS_HE)
 _MONTH_WORDS_HE = _keys(words.MONTH_WORDS_HE)
 _CONNECTORS = _keys(words.CONNECTORS)
+_FROM = _keys(words.FROM)
+_FILE_NOUNS = _keys(words.FILE_NOUNS)
+_SAVED = _table(dict.fromkeys(words.SAVED, True))
+_SAVED_BESIDE = _keys(frozenset(words.SAVED_BESIDE))
+_QUESTIONS = _keys(words.QUESTIONS)
+_ARTICLES = frozenset({"the", "a", "an"})
 _DETERMINERS = _keys(words.DETERMINERS)
 _TRIM = _keys(words.TRIM_ALL)
 _EXTENSIONS = words.EXTENSION_KINDS
@@ -619,18 +644,92 @@ class _Reader:
         return center - HALF_UNIT[unit], min(center + HALF_UNIT[unit], self.today)
 
 
-def _keep(hits: Sequence[_Hit], tokens: Sequence[_Token]) -> list[_Hit]:
-    """The matches that become filters: every date and strong file type; a weak file type only
-    next to a sign; a filler only right next to a kept date or file type."""
+def _keep(
+    hits: Sequence[_Hit], tokens: Sequence[_Token], ignore: Collection[FilterKind]
+) -> list[_Hit]:
+    """The matches that become filters: every strong file type; a weak file type or a date only
+    next to a sign; a filler only right next to a kept date or file type. A match of an ignored
+    kind still counts as a sign for the others: removing the date of "recordings from yesterday"
+    must not remove its type too."""
     covers_all = sum(hit.end - hit.start for hit in hits) == len(tokens)
-    kept = [hit for hit in hits if hit.kind == "date" or (hit.kind == "type" and not hit.weak)]
-    for hit in hits:
-        if hit.weak and (covers_all or _weak_sign(hit, hits, tokens)):
-            kept.append(hit)
+    kept = [
+        hit
+        for hit in hits
+        if hit.kind == "type" and (not hit.weak or covers_all or _weak_sign(hit, hits, tokens))
+    ]
+    typed = bool(kept)
+    kept += [
+        hit
+        for hit in hits
+        if hit.kind == "date" and (covers_all or typed or _date_sign(hit, tokens))
+    ]
+    kept = [hit for hit in kept if hit.kind not in ignore]
     for hit in hits:
         if hit.kind == "filler" and any(_touch(hit, other) for other in kept):
             kept.append(hit)
     return sorted(kept, key=lambda hit: hit.start)
+
+
+def _date_sign(hit: _Hit, tokens: Sequence[_Token]) -> bool:
+    """Whether a date in a query without a file type is about the file, not the topic (owner,
+    2026-12-22): "notes from last week", "invoices in June", "the lease I saved last month", but
+    not "errors in March" or "what happened last week"."""
+    if any(_phrase_at(tokens, i, _SAVED, prefixed=False) for i in range(len(tokens))):
+        return True
+    if any(_phrase_ends_or_starts(tokens, hit, phrase) for phrase in _SAVED_BESIDE):
+        return True
+    if tokens[0].key in _QUESTIONS:
+        return False
+    return _says_from(hit, tokens) or _file_noun_beside(hit, tokens)
+
+
+def _phrase_ends_or_starts(tokens: Sequence[_Token], hit: _Hit, word: str) -> bool:
+    before = hit.start > 0 and tokens[hit.start - 1].key == word
+    return before or (hit.end < len(tokens) and tokens[hit.end].key == word)
+
+
+def _says_from(hit: _Hit, tokens: Sequence[_Token]) -> bool:
+    """ "from March", "מאתמול", "ממרץ", "מ-2024"."""
+    first = tokens[hit.start]
+    if first.key in _FROM:
+        return True
+    if first.key in _MONTHS:  # "מרץ" and "מאי" only start with the letter
+        return False
+    return any("מ" in prefix for _, prefix in first.forms)
+
+
+def _file_noun_beside(hit: _Hit, tokens: Sequence[_Token]) -> bool:
+    """A word for a written thing that the date describes: just before it ("invoices last
+    week"), the last word after it ("last week's status report"), before "about" or another
+    connector ("reports about sales last month"), or, in Hebrew, where the main noun comes
+    first, the first word ("חשבוניות חשמל בינואר")."""
+
+    def noun(i: int) -> bool:
+        return _form_in(tokens[i], _FILE_NOUNS) is not None
+
+    if hit.start > 0 and noun(hit.start - 1):
+        return True
+    if hit.end < len(tokens) and noun(len(tokens) - 1):
+        return True
+    if any(noun(i) and tokens[i + 1].key in _CONNECTORS for i in range(hit.start - 1)):
+        return True
+    return _HEBREW_WORD.fullmatch(tokens[0].key) is not None and noun(0)
+
+
+def _loose_words(kept: Sequence[_Hit], tokens: Sequence[_Token], taken: set[int]) -> set[int]:
+    """The connector, and an article after it, left hanging in the middle of the text once the
+    file type before them is taken out: "old photo of a bridge" is "old bridge", not "old of a
+    bridge"."""
+    loose: set[int] = set()
+    for hit in kept:
+        i = hit.end
+        if hit.kind != "type" or i >= len(tokens) or i in taken:
+            continue
+        if tokens[i].key in _CONNECTORS:
+            loose.add(i)
+            if i + 1 < len(tokens) and tokens[i + 1].key in _ARTICLES:
+                loose.add(i + 1)
+    return loose
 
 
 def _weak_sign(hit: _Hit, hits: Sequence[_Hit], tokens: Sequence[_Token]) -> bool:

@@ -116,6 +116,19 @@ AUDIO = FileKind("audio", CATEGORY_EXTENSIONS["audio"])
 VIDEO = FileKind("video", CATEGORY_EXTENSIONS["video"])
 
 
+_TEXT_DOCUMENTS = ("pdf", "docx", "doc", "odt", "rtf", "txt", "md")
+_SHEETS = ("xlsx", "xls", "ods", "csv")
+
+RELATED: dict[str, tuple[str, ...]] = {
+    # The other formats the same thing may be saved in (owner, 2026-12-22): someone who asks for a
+    # PDF may remember a Word file. Shown after the type asked for, never instead of it.
+    **dict.fromkeys(_TEXT_DOCUMENTS, _TEXT_DOCUMENTS),
+    **dict.fromkeys(SLIDES.ext, (*SLIDES.ext, "pdf")),  # slides are often kept as a PDF
+    **dict.fromkeys(_SHEETS, _SHEETS),
+    **{e: exts for c, exts in CATEGORY_EXTENSIONS.items() if c != "document" for e in exts},
+}
+
+
 def _each(kind: FileKind, *phrases: str) -> dict[str, FileKind]:
     return dict.fromkeys(phrases, kind)
 
@@ -410,6 +423,56 @@ YEAR_WORDS_HE = frozenset({"שנת"})
 MONTH_WORDS_HE = frozenset({"חודש"})
 """Before a month: "בחודש מרץ"."""
 OF = "of"
+
+# ---------------------------------------------------------------- is a date about the file?
+
+FROM = frozenset({"from"})
+"""Before a date: "from March" says when the file is from; "in March" may be the topic. In Hebrew
+the prefix מ says it ("מאתמול"), ב doesn't ("במרץ")."""
+
+FILE_NOUNS = frozenset(
+    {
+        # Words for a written thing: a date beside one is the file's ("invoices last week"). Left
+        # out: words that are as often the topic ("budget", "taxes", "project", "plan").
+        *("note", "notes", "report", "reports", "summary", "summaries", "draft", "drafts"),
+        *("invoice", "invoices", "receipt", "receipts", "bill", "bills", "statement", "statements"),
+        *("payslip", "payslips", "contract", "contracts", "agreement", "agreements"),
+        *("letter", "letters", "email", "emails", "mail", "mails", "memo", "memos", "minutes"),
+        *("essay", "essays", "article", "articles", "form", "forms", "log", "logs", "results"),
+        *("exports", "transcript", "transcripts", "certificate", "certificates"),
+        *("חשבונית", "חשבוניות", "קבלה", "קבלות", "חשבון", "חשבונות", "דוח", "דוחות"),
+        *("סיכום", "סיכומים", "חוזה", "חוזים", "הסכם", "הסכמים", "מכתב", "מכתבים"),
+        *("מייל", "מיילים", "פרוטוקול", "פרוטוקולים", "טיוטה", "טיוטות", "מאמר", "מאמרים"),
+        *("תלוש", "תלושים", "תלושי", "טופס", "טפסים", "אישור", "אישורים", "רשימות"),
+    }
+)
+
+SAVED: tuple[str, ...] = (
+    # The user (or someone) made or changed the file: "where did I save the lease last month".
+    # Left out: "I took", "I made" ("the trip I took last summer").
+    *("i save", "i saved", "i've saved", "i write", "i wrote", "i've written", "i edit"),
+    *("i edited", "i create", "i created", "i changed", "i updated", "i download"),
+    *("i downloaded", "i recorded", "i worked on"),
+    *("ששמרתי", "שמרתי", "שכתבתי", "כתבתי", "שערכתי", "ערכתי", "ששיניתי", "שעדכנתי"),
+    *("שיצרתי", "שהקלטתי", "שהורדתי", "הורדתי", "שעבדתי עליו", "שעבדתי עליה", "שעבדתי עליהם"),
+)
+"""Signs anywhere in the query."""
+
+SAVED_BESIDE: tuple[str, ...] = (
+    *("saved", "created", "modified", "edited", "updated", "written"),
+    *("שנשמר", "שנשמרה", "שנשמרו", "שנכתבו", "שנוצרו"),
+)
+"""Signs only right beside the date: "files modified last week", but not "the updated rules"."""
+
+QUESTIONS = frozenset(
+    {
+        *("what", "what's", "why", "how", "when", "who", "who's", "where", "which", "did", "do"),
+        *("does", "is", "are", "was", "were", "can", "should", "will", "has", "have"),
+        *("מה", "למה", "מדוע", "איך", "כיצד", "מתי", "מי", "איפה", "היכן", "כמה", "האם", "איזה"),
+    }
+)
+"""A query that starts with one asks about the topic, so its dates are the topic's ("why were
+refunds from last month rejected"), unless it names a file type or says "I saved"."""
 
 # ---------------------------------------------------------------- words around file types
 

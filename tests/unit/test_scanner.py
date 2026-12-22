@@ -70,7 +70,7 @@ def test_reports_size_time_extension_and_root(tmp_path: Path) -> None:
 
 
 def test_other_file_types_are_skipped(tmp_path: Path) -> None:
-    make(tmp_path, "keep.txt", "photo.heic", "setup.exe", "README")
+    make(tmp_path, "keep.txt", "photo.gif", "setup.exe", "README")
     skipped: Counter[SkipReason] = Counter()
     assert found(tmp_path, skipped=skipped) == ["keep.txt"]
     assert skipped[SkipReason.UNSUPPORTED] == 3
@@ -169,14 +169,14 @@ def test_sensitive_names_stay_skipped_with_a_custom_exclude_list(tmp_path: Path)
 
 
 def test_each_skipped_entry_is_reported_with_its_reason(tmp_path: Path) -> None:
-    make(tmp_path, "keep.txt", "server.pem", "node_modules/pkg/readme.md", "photo.heic")
+    make(tmp_path, "keep.txt", "server.pem", "node_modules/pkg/readme.md", "photo.gif")
     entries: list[SkippedEntry] = []
 
     assert [f.path.name for f in scan([tmp_path], RULES, on_skip=entries.append)] == ["keep.txt"]
     reported = [(e.path.relative_to(tmp_path).as_posix(), e.reason, e.is_dir) for e in entries]
     assert sorted(reported) == [
         ("node_modules", SkipReason.EXCLUDED, True),
-        ("photo.heic", SkipReason.UNSUPPORTED, False),
+        ("photo.gif", SkipReason.UNSUPPORTED, False),
         ("server.pem", SkipReason.SENSITIVE, False),
     ]
 
@@ -417,7 +417,7 @@ def test_check_file_agrees_with_the_scan_on_every_file(tmp_path: Path) -> None:
         root,
         "notes.txt",
         "deep/er/report.md",
-        "photo.heic",  # kept by name only
+        "photo.gif",  # kept by name only
         ".hidden/inside.txt",
         "id_rsa",
         "secrets/.env",

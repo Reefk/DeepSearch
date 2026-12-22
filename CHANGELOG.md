@@ -6,6 +6,23 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **HEIC photos** (what iPhones save) are opened, get a thumbnail and are found by what they show.
+  Until now they were found only by name. The next start reads them, by itself. New dependency:
+  pi-heif, whose bundled libraries are under the LGPL (an approved exception, ADR-028).
+- **Photos are shown as a grid of pictures in every search**, not only with the Images filter: up to
+  12, above the other results when the best match is a photo. "Show all photos" switches to the
+  Images filter, whose grid now shows up to 48 photos instead of 10.
+
+### Changed
+- **Thumbnails are made before the slow part of indexing.** With thousands of new photos, none had a
+  picture until every new file was embedded.
+
+### Fixed
+- **Hebrew words match file and folder names with or without a prefix**: "שלג בשוויץ" found nothing
+  by name although a folder was called "שוויץ 2023". The name index is rebuilt once, by itself, at
+  the next start.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

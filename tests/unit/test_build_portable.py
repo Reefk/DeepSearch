@@ -115,6 +115,8 @@ def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Pat
     folder = tmp_path / "DeepSearch"
 
     build.assemble(folder, embeddable)
+    assert "LESSER GENERAL PUBLIC" in (folder / "licenses" / "LGPL-3.0.txt").read_text("utf-8")
+    assert "libheif" in (folder / "licenses" / "README.txt").read_text("utf-8")  # ADR-028
 
     assert (folder / "DeepSearch.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
     assert (folder / "python312._pth").read_text(encoding="utf-8") == build.pth_text()

@@ -42,7 +42,7 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (root / "budget-notes.txt").write_text(
         "The budget review moved to Thursday. Invoice INV-2024-11 is paid.", encoding="utf-8"
     )
-    (root / "holiday.heic").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
+    (root / "holiday.gif").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
     return root.resolve()
 
 
@@ -185,7 +185,7 @@ def test_without_a_measured_cutoff_search_never_says_no_answer(client: TestClien
 def test_search_finds_a_photo_by_its_name(client: TestClient) -> None:
     photo = search(client, "holiday")[0]
 
-    assert photo["name"] == "holiday.heic"
+    assert photo["name"] == "holiday.gif"
     assert photo["place"] == "name only"
     assert photo["chunk_id"] is None and photo["snippet"] == ""
 
@@ -197,7 +197,7 @@ def test_the_type_filter_keeps_only_those_extensions(client: TestClient) -> None
 
 
 def test_one_search_kind_can_be_asked_for(client: TestClient) -> None:
-    assert search(client, "holiday", mode="lexical")[0]["name"] == "holiday.heic"
+    assert search(client, "holiday", mode="lexical")[0]["name"] == "holiday.gif"
 
 
 @pytest.mark.parametrize(

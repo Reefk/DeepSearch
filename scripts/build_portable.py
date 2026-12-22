@@ -50,6 +50,8 @@ PROGRAMS = ("python.exe", "pythonw.exe", APP_EXE)
 SITECUSTOMIZE = ROOT / "scripts" / "portable" / "sitecustomize.py"
 READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 """What to do first, for someone who opens the folder before reading anything else."""
+LICENSES = ROOT / "scripts" / "portable" / "licenses"
+"""The LGPL (and the GPL it builds on) and a note on the two libraries under it (ADR-028)."""
 PLATFORM = "x86_64-pc-windows-msvc"
 
 
@@ -167,6 +169,7 @@ def assemble(folder: Path, embeddable: Path) -> None:
         (folder / f"{program}.config").write_text(dotnet_config(), encoding="utf-8")
     shutil.copy2(SITECUSTOMIZE, folder / "sitecustomize.py")
     shutil.copy2(READ_ME, folder / READ_ME.name)
+    shutil.copytree(LICENSES, folder / LICENSES.name)
 
 
 def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:

@@ -2,6 +2,7 @@
 odd pixel formats, and damaged or wrong files."""
 
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 from PIL import Image
 
 from deepsearch.core.config import ImageSettings
-from deepsearch.ingest.extract import EXTRACTORS, ExtractionError, Locator, Segment, extract
+from deepsearch.ingest.extract import EXTRACTORS, ExtractionError, Locator, Segment, extract, image
 from deepsearch.ingest.extract.image import (
     IMAGE_EXTENSIONS,
     load_image,
@@ -19,6 +20,8 @@ from deepsearch.ingest.extract.image import (
 from deepsearch.search.results import place
 
 PHOTOS = Path(__file__).parents[1] / "fixtures" / "images" / "photos"
+HEIC = PHOTOS.parents[1] / "heic"
+"""Two made-up pictures, saved once with pillow-heif 1.9.0 (pi-heif only reads)."""
 MB = 2**20
 BUDGET = 400 * MB
 
@@ -65,7 +68,62 @@ def halves(path: Path, size: tuple[int, int], orientation: int) -> Path:
     return path
 
 
-@pytest.mark.parametrize("ext", sorted(IMAGE_EXTENSIONS))
+def test_every_image_type_is_tested() -> None:
+    assert set(FORMATS) | {"heic", "heif"} == IMAGE_EXTENSIONS  # HEIC: from files, below
+
+
+@pytest.mark.parametrize("ext", ["heic", "heif"])
+def test_a_heic_photo_gives_its_size_date_and_pixels(tmp_path: Path, ext: str) -> None:
+    path = tmp_path / f"IMG_0001.{ext}"
+    path.write_bytes((HEIC / "plain.heic").read_bytes())
+    info = read_image_info(path)
+    assert (info.width, info.height, info.format) == (320, 240, "HEIF")
+    assert info.taken == datetime(2024, 12, 25, 18, 30, 5)
+    pixels = load_image(path, max_side=160, budget_bytes=BUDGET).pixels
+    assert (pixels.mode, pixels.size) == ("RGB", (160, 120))
+    assert_blue_top_left(pixels)
+    assert extract(path) == [Segment("Photo taken on 25 December 2024", Locator("image", 1, 1))]
+
+
+def test_a_heic_photo_is_not_turned_twice() -> None:
+    """The HEIC library turns the photo upright; its first EXIF orientation (6) is done with."""
+    path = HEIC / "turned.heic"
+    with Image.open(path) as im:
+        assert im.info["original_orientation"] == 6
+    loaded = load_image(path, max_side=160, budget_bytes=BUDGET)
+    assert loaded.pixels.size == (160, 120)
+    assert (loaded.info.width, loaded.info.height) == (320, 240)
+    assert_blue_top_left(loaded.pixels)
+
+
+def test_a_damaged_heic_photo_is_an_extraction_error(tmp_path: Path) -> None:
+    whole = (HEIC / "plain.heic").read_bytes()
+    path = tmp_path / "cut.heic"
+    path.write_bytes(whole[: len(whole) - 100])
+    with pytest.raises(ExtractionError):
+        load_image(path, max_side=160, budget_bytes=BUDGET)
+
+
+def test_a_heic_over_the_budget_is_refused() -> None:
+    with pytest.raises(ExtractionError, match="Too large"):
+        load_image(HEIC / "plain.heic", max_side=160, budget_bytes=1000)
+
+
+def test_without_the_heic_library_only_heic_photos_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "pi_heif", None)  # importing it now fails
+    assert image._add_heic() is False  # pyright: ignore[reportPrivateUsage]
+
+
+def assert_blue_top_left(pixels: Image.Image) -> None:
+    """The test photos are red with a blue top left quarter."""
+    blue = pixels.getpixel((10, 10))
+    red = pixels.getpixel((pixels.width - 10, pixels.height - 10))
+    assert isinstance(blue, tuple) and isinstance(red, tuple)
+    assert blue[2] > 180 > blue[0]
+    assert red[0] > 180 > red[2]
+
+
+@pytest.mark.parametrize("ext", sorted(FORMATS))
 def test_each_format_gives_its_size_and_rgb_pixels(tmp_path: Path, ext: str) -> None:
     path = save(tmp_path / f"photo.{ext}", (640, 480))
     info = read_image_info(path)

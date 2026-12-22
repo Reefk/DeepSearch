@@ -47,7 +47,7 @@ index:
   build_folders: [build, dist, out, target, bin, obj]
   project_files: [package.json, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, gradlew, pom.xml, Cargo.toml, go.mod, pyproject.toml, setup.py, CMakeLists.txt, Makefile, "*.sln", "*.csproj", "*.fsproj", "*.vbproj", "*.vcxproj"]
   # File types to index.
-  extensions: [txt, md, docx, pdf, jpg, jpeg, png, webp]
+  extensions: [txt, md, docx, pdf, jpg, jpeg, png, webp, heic, heif]
   # Larger files are skipped.
   max_file_size_mb: 50
   # The app checks the folders for changes shortly after it starts (files added, changed or
@@ -174,7 +174,7 @@ rerank:
   weight: 1.0           # the reranker's share of the order; the rest is the fast search's score
 
 images:
-  # Photos (jpg, png, webp; Phase 10, ADR-008). Find photos by what they show: indexing gives each
+  # Photos (jpg, png, webp, heic; Phase 10, ADR-008). Find photos by what they show: indexing gives each
   # photo a vector from the image model (downloaded the first time photos are found, ~0.9 GB).
   # false: photos are found by their name and folder only.
   search: true

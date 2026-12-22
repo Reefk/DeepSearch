@@ -37,7 +37,7 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "Notes on <script>alert('soup')</script> & other markup in soup recipes.",
         encoding="utf-8",
     )
-    (root / "holiday.heic").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
+    (root / "holiday.gif").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
     (root / "seating-plan.csv").write_text("name,table\n", encoding="utf-8")  # by name only too
     return root.resolve()
 
@@ -299,13 +299,13 @@ def test_the_images_filter_shows_name_matches_in_its_grid(browser: TestClient) -
 
     assert names == ""
     assert 'class="list grid"' in results
-    assert "<bdi>holiday</bdi>.heic" in results
+    assert "<bdi>holiday</bdi>.gif" in results
 
 
 def test_an_unknown_type_means_all_types(browser: TestClient) -> None:
     piece = browser.get("/ui/names", params={"q": "holiday", "type": "nonsense"}).text
 
-    assert "holiday.heic" in piece
+    assert "holiday.gif" in piece
 
 
 def test_an_empty_query_clears_the_sections(browser: TestClient) -> None:
@@ -335,12 +335,12 @@ def test_the_preview_shows_the_passage_with_the_words_marked(browser: TestClient
 
 
 def test_a_file_found_by_name_only_has_no_passage(browser: TestClient) -> None:
-    file_id, chunk = ids(browser, "holiday")["holiday.heic"]
+    file_id, chunk = ids(browser, "holiday")["holiday.gif"]
     assert chunk is None
 
     piece = browser.get(f"/ui/preview/{file_id}").text
 
-    assert "<bdi>holiday</bdi>.heic" in piece
+    assert "<bdi>holiday</bdi>.gif" in piece
     assert "Found by its name" in piece
 
 

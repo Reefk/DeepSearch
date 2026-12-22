@@ -18,7 +18,7 @@ from deepsearch.ingest.extract import ExtractionError
 from deepsearch.ingest.extract.image import LoadedImage, UnreadableNowError, load_image
 from deepsearch.ingest.photos import IMAGE_MODEL_KEY, PhotoReport, photo_pass
 from deepsearch.ingest.pipeline import IndexingStopped, index_folders
-from deepsearch.models.embedder import Vectors
+from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.image_model import FakeImageEmbedder
 from deepsearch.models.registry import ModelError
@@ -32,6 +32,7 @@ from deepsearch.store.db import connect, get_meta, set_meta
 from deepsearch.store.filters import FileFilter, scope_of
 from deepsearch.store.vectors import image_index_path, load_index
 
+HEIC = Path(__file__).parents[1] / "fixtures" / "heic"
 RED = (220, 20, 20)
 GREEN = (20, 200, 30)
 BLUE = (20, 30, 220)
@@ -294,6 +295,51 @@ def test_a_stop_keeps_the_photos_done_so_far(
     assert report.stopped
     assert (report.embedded, report.waiting, report.saves) == (1, 2, 1)
     assert len(stored(settings, model)) == 1
+
+
+def test_thumbnails_are_made_before_the_slow_embedding(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """v0.11.1: thousands of new photos had no picture until every file was embedded."""
+    seen: list[int] = []
+
+    class Watching(FakeEmbedder):
+        def embed_documents(self, passages: Sequence[Passage]) -> Vectors:
+            seen.append(len(thumbnails.made(conn)))
+            return super().embed_documents(passages)
+
+    report = index_folders(
+        [root],
+        conn=conn,
+        embedder=Watching(),
+        settings=settings,
+        image_model=FakeImageEmbedder(),
+        first_folders=(),
+    )
+
+    assert seen and min(seen) == 3
+    assert report.photos is not None
+    assert (report.photos.thumbnails, report.photos.embedded) == (3, 3)  # counted once
+
+
+def test_heic_photos_kept_by_name_are_read_after_the_update(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """An index made before v0.11.1 holds HEIC photos by name only; the next check reads them."""
+    (root / "Trips" / "IMG_0004.heic").write_bytes((HEIC / "plain.heic").read_bytes())
+    before = settings.model_copy(
+        update={"index": settings.index.model_copy(update={"extensions": ["jpg", "png", "webp"]})}
+    )
+    model = FakeImageEmbedder()
+    index(root, conn, before, model)
+    assert len(stored(settings, model)) == 3
+
+    report = index(root, conn, settings, model)
+
+    assert report is not None
+    assert (report.thumbnails, report.embedded) == (1, 1)
+    row = conn.execute("SELECT category, status FROM files WHERE ext = 'heic'").fetchone()
+    assert tuple(row) == ("image", "indexed")
 
 
 def test_a_stop_in_the_photo_pass_stops_the_run(

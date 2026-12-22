@@ -125,9 +125,13 @@ class IndexSettings(_Section):
     )
     """File names that mark a code project's folder (case-insensitive, ``*`` wildcards)."""
     extensions: list[str] = Field(
-        default_factory=lambda: ["txt", "md", "docx", "pdf", "jpg", "jpeg", "png", "webp"]
+        default_factory=lambda: [
+            *("txt", "md", "docx", "pdf"),
+            *("jpg", "jpeg", "png", "webp", "heic", "heif"),
+        ]
     )
-    """File types to index (lower case, without the dot). Photos since Phase 10."""
+    """File types to index (lower case, without the dot). Photos since Phase 10, HEIC since
+    v0.11.1."""
     max_file_size_mb: float = Field(default=50, gt=0)
     """Larger files are skipped."""
     check_on_start: bool = True

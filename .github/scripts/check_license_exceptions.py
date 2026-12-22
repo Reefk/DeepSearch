@@ -1,4 +1,4 @@
-"""License policy exceptions (ADR-013), checked line by line.
+"""License policy exceptions (ADR-013, ADR-028), checked line by line.
 
 The policy is "no GPL-family licenses" (CLAUDE.md §7). pip-licenses fails on any "GPL" text, so a
 package with an approved exception is skipped there and checked here instead: each component it
@@ -10,13 +10,17 @@ Run with the project's environment: ``uv run python .github/scripts/check_licens
 
 import re
 import sys
-from importlib.metadata import PackageNotFoundError, metadata
+from importlib.metadata import PackageNotFoundError, files, metadata
 
 APPROVED = {
     # scipy's compiled files bundle the GCC runtime (libgfortran; the GCC Runtime Library Exception
     # lets non-GPL programs, including proprietary ones, use it) and, on Linux, libquadmath (LGPL,
     # a separate library file loaded unmodified). Owner's decisions, 2026-12-06.
     "scipy": {"GPL-3.0-or-later WITH GCC-exception-3.1", "LGPL-2.1-or-later"},
+    # pi-heif's wheels hold libheif and libde265 (separate library files, loaded unmodified): they
+    # open HEIC photos. Owner's decision, 2026-12-22 (ADR-028). x265 (GPL), which its sister
+    # package pillow-heif holds, is not approved.
+    "pi-heif": {"LGPLv3"},
 }
 
 _BUNDLED_LICENSE = re.compile(r"^\s*License:\s*(.+?)\s*$", re.MULTILINE)
@@ -30,6 +34,11 @@ def problems() -> list[str]:
             text = metadata(package).get("License") or ""
         except PackageNotFoundError:
             continue  # not installed, nothing to check
+        text += "".join(
+            f"\n{file.read_text(encoding='utf-8')}"
+            for file in files(package) or []
+            if file.name == "LICENSES_bundled.txt"  # where pi-heif lists what it bundles
+        )
         for license_ in sorted(set(_BUNDLED_LICENSE.findall(text))):
             if _GPL_FAMILY.search(license_) and license_ not in approved:
                 found.append(f"{package} bundles a component under {license_!r} (not approved)")

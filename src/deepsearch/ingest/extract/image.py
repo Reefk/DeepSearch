@@ -1,4 +1,4 @@
-"""Photos (jpg, png, webp): their size, the date they were taken, and their pixels (Phase 10).
+"""Photos (jpg, png, webp, heic): their size, the date they were taken, and their pixels (Phase 10).
 
 A photo has no text of its own: it is one unit, found by what it shows (ADR-008) and by its name.
 :func:`extract_image` gives the pipeline its one short segment, "Photo taken on 25 December 2024"
@@ -20,8 +20,14 @@ smaller, so a JPEG is decoded at the smallest of these that is still at least ``
 the decode would still be over ``budget_bytes`` (``images.decode_budget_mb``), the file is
 refused with an :class:`ExtractionError` instead of being decoded. Photos are decoded one at a
 time, so this also caps the memory used for decoding.
+
+**HEIC** (what iPhones save) is opened by pi-heif, which adds the format to Pillow (ADR-028). It
+turns the photo upright itself, and says so in the EXIF block (orientation 1), so it isn't turned
+twice. If its compiled part can't be loaded on a computer, HEIC files fail one by one, and
+everything else works.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -31,8 +37,25 @@ from PIL import Image, UnidentifiedImageError
 from deepsearch.ingest.extract.base import ExtractionError, Locator, Segment
 from deepsearch.ingest.fs import fs_path
 
-IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
+log = logging.getLogger(__name__)
+
+IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "heic", "heif"})
 """File types this module reads (lower case, no dot)."""
+
+
+def _add_heic() -> bool:
+    """Teach Pillow to open HEIC. False when pi-heif can't be loaded (Smart App Control, say)."""
+    try:
+        from pi_heif import register_heif_opener
+
+        register_heif_opener()
+    except Exception as exc:  # a blocked or missing library shows up as several kinds
+        log.warning("HEIC photos can't be opened on this computer: %s", exc)
+        return False
+    return True
+
+
+_add_heic()
 
 # EXIF tags (numbers from the EXIF 2.3 standard).
 _EXIF_IFD = 0x8769  # the sub-directory that holds the camera's own tags
@@ -71,7 +94,7 @@ class ImageInfo:
     taken: datetime | None
     """When it was taken, from EXIF, in the camera's local time; None if the file doesn't say."""
     format: str
-    """Pillow's name for the format: ``JPEG``, ``PNG`` or ``WEBP``."""
+    """Pillow's name for the format: ``JPEG``, ``PNG``, ``WEBP`` or ``HEIF``."""
 
 
 @dataclass(frozen=True, slots=True)

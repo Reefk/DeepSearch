@@ -1,8 +1,8 @@
 # Third-party components
 
 Every dependency and model is recorded here **before** it is added. Policy:
-- **Code:** no GPL-family licenses (GPL, LGPL, AGPL). The only exception is narrow and checked in CI:
-  ADR-013.
+- **Code:** no GPL-family licenses (GPL, LGPL, AGPL). The only exceptions are narrow and checked in CI:
+  ADR-013 (scipy) and ADR-028 (pi-heif).
 - **Models:** non-commercial licenses (such as CC BY-NC 4.0) are allowed, because DeepSearch is a
   personal, non-commercial project (ADR-014). Each model's license and commercial-use flag are
   recorded below and in the model registry. If the project ever becomes commercial, every
@@ -29,6 +29,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
 | pillow | 13.0.0 | MIT-CMU | Phase 10 (owner, 2026-12-20): opens photos (jpg, png, webp), reads their EXIF date, makes thumbnails. Was already here for the PDF test fixtures (via reportlab). Compiled; import-tested under Smart App Control (webp and jpg support present). |
+| pi-heif | 1.4.0 | BSD-3-Clause; bundles libheif and libde265 (LGPL-3.0) | Opens HEIC photos, what iPhones save (owner, 2026-12-22). The LGPL parts are an approved, narrowly checked exception: **ADR-028**. Its sister package pillow-heif also bundles x265 (GPL-2.0) and is not used. Compiled; import-tested under Smart App Control (2026-12-22). |
 | sentencepiece | 0.2.3 | Apache-2.0 | Phase 10 (owner, 2026-12-20): the Hebrew-to-English translator's tokenizer (`MarianTokenizer`, opus-mt) for Hebrew photo searches. Compiled; import-tested under Smart App Control. |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Vectors (float32 arrays) and their math. Compiled; import-tested under Smart App Control. |
 | sentence-transformers | 6.3.0 | Apache-2.0 | **Optional `torch` extra** (ADR-025): the PyTorch engine (`models.backend: torch`) and the reranker's PyTorch engine. Phase 1 D3. |

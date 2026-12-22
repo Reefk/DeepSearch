@@ -1416,16 +1416,16 @@ def test_a_file_of_another_type_is_kept_by_name_only(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:
     (root / "photos").mkdir()
-    (root / "photos" / "beach_trip.heic").write_bytes(b"\xff\xd8 not really a photo")
+    (root / "photos" / "beach_trip.gif").write_bytes(b"\xff\xd8 not really a photo")
 
     report = run(root, conn, settings)
 
-    assert statuses(conn, root)["photos/beach_trip.heic"] == "name_only"
+    assert statuses(conn, root)["photos/beach_trip.gif"] == "name_only"
     assert report.name_only == 1
     assert report.skipped[SkipReason.UNSUPPORTED] == 1  # still counted as not read
-    assert paths_found_by_name(conn, "beach") == [str(root / "photos" / "beach_trip.heic")]
+    assert paths_found_by_name(conn, "beach") == [str(root / "photos" / "beach_trip.gif")]
     assert run(root, conn, settings).name_only == 0  # unchanged: nothing to do
-    os.utime(root / "photos" / "beach_trip.heic", ns=(1, 1))
+    os.utime(root / "photos" / "beach_trip.gif", ns=(1, 1))
     assert run(root, conn, settings).name_only == 1  # changed: stored again
     assert_in_step(conn, settings)
 

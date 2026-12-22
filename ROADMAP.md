@@ -74,7 +74,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
+| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | 🚧 |
 | 13 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
 | 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
@@ -1787,6 +1787,14 @@ the parser on; the filter questions score better with filters than without; `v0.
 **Goal:** scanned PDFs, and images that contain text, become searchable like any document (owner's
 plan, 2026-12-06).
 **Needs:** Phase 10 (the image model) and Phase 6 (the background queue).
+
+**Plan (owner, 2026-12-22)**
+- Smart App Control blocks Tesseract's Python package (tesserocr 2.13.0) on the dev machine, and
+  RapidOCR has no Hebrew model. The engine to test is **paddleocr-hebrew** (Apache-2.0, ONNX Runtime).
+- **A gate first:** go on only if it finds at least 85% of the Hebrew words and takes under 5 seconds a
+  page on a laptop CPU. Otherwise stop and ask the owner.
+- Order: scanned PDFs, then screenshots and photos of documents.
+- **Left out unless the tests show a need:** page-image vectors and look-alike matching.
 
 **Detection, per page**
 - Most PDFs (exported from Word, browsers or billing systems) have a real text layer and go through

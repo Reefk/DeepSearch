@@ -303,6 +303,13 @@ PRACTICE = [
     same("errors in March"),
     same("what happens to vacation days I don't use this year"),
     same("how were the notes from last week graded"),
+    # A question mark anywhere: people also ask in whole sentences (Kol-Zchut's real questions).
+    same("my contract ended, is severance paid from this month?"),
+    same("היי, האם משלמים על חופש מהחודש הראשון?"),
+    same("פוטרתי מהעבודה מינואר, מה מגיע לי? תודה"),
+    # A long sentence: "the documents" and "a picture" are part of the story.
+    same("חתמתי על המסמכים של הבנק בלי לקרוא ועכשיו הם מסרבים לבטל את ההלוואה שלי"),
+    same("my neighbour put a picture of our house on the internet and refuses to remove it"),
     # ------------------------------------------------------------ Hebrew: fixed date phrases
     case("חשבונית מהיום", "חשבונית", dates="today"),
     case("סיכומים מאתמול", "סיכומים", dates="yesterday"),

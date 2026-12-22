@@ -56,6 +56,10 @@ MIN_YEAR = 1970
 MIN_STEM = 2
 """Letters that must remain after a Hebrew prefix is cut off."""
 
+LONG_QUERY = 12
+"""Searches for a file are short. In a longer query (a whole sentence), a weak file-type word
+("the documents", "a picture of you") is part of the story, not a filter; "pdf" still is one."""
+
 HALF_UNIT: dict[Unit, timedelta] = {
     # "2 weeks ago" is never exact: it covers that point give or take half a unit.
     "day": timedelta(days=1),
@@ -655,7 +659,12 @@ def _keep(
     kept = [
         hit
         for hit in hits
-        if hit.kind == "type" and (not hit.weak or covers_all or _weak_sign(hit, hits, tokens))
+        if hit.kind == "type"
+        and (
+            not hit.weak
+            or covers_all
+            or (len(tokens) <= LONG_QUERY and _weak_sign(hit, hits, tokens))
+        )
     ]
     typed = bool(kept)
     kept += [
@@ -673,12 +682,12 @@ def _keep(
 def _date_sign(hit: _Hit, tokens: Sequence[_Token]) -> bool:
     """Whether a date in a query without a file type is about the file, not the topic (owner,
     2026-12-22): "notes from last week", "invoices in June", "the lease I saved last month", but
-    not "errors in March" or "what happened last week"."""
+    not "errors in March", "what happened last week" or "is it paid from the first day?"."""
     if any(_phrase_at(tokens, i, _SAVED, prefixed=False) for i in range(len(tokens))):
         return True
     if any(_phrase_ends_or_starts(tokens, hit, phrase) for phrase in _SAVED_BESIDE):
         return True
-    if tokens[0].key in _QUESTIONS:
+    if tokens[0].key in _QUESTIONS or any("?" in token.raw for token in tokens):
         return False
     return _says_from(hit, tokens) or _file_noun_beside(hit, tokens)
 

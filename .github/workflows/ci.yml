@@ -192,7 +192,8 @@ jobs:
         run: uv run --locked --no-dev python scripts/smoke_install.py
 
   # Search quality must not fall: evaluate the test corpus with the real model and compare with
-  # eval/baseline.json (English) and eval/baseline-he.json (Hebrew and cross-language). More than
+  # eval/baseline.json (English), eval/baseline-he.json (Hebrew and cross-language) and
+  # eval/baseline-filters.json (types and dates in the query, Phase 11). More than
   # 2 points down on nDCG@10 or Recall@10 fails the run. A baseline changes only deliberately, in
   # its own commit with before/after numbers (CLAUDE.md §4).
   # Since Phase 10 the test photos are indexed with the documents and the photo questions are
@@ -271,6 +272,23 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: uv run python -m deepsearch eval compare eval/baseline-he.json eval-ci/*-ci-he.json --max-drop 0.02
+
+      # Questions with a file type or a date in them (Phase 11), on a copy of the documents whose
+      # files have fixed dates, asked on a fixed day (eval/filter-dates.yaml).
+      - name: Evaluate the filter questions (offline)
+        if: ${{ !cancelled() }}
+        env:
+          HF_HUB_OFFLINE: "1"
+        run: |
+          uv run python scripts/date_corpus.py tests/fixtures/corpus gate/dated
+          uv run python -m deepsearch eval \
+            --queries eval/queries/filters.jsonl --corpus gate/dated --today 2026-12-22 \
+            --name ci-filters --out eval-ci
+
+      - name: Compare with the filters baseline
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run python -m deepsearch eval compare eval/baseline-filters.json eval-ci/*-ci-filters.json --max-drop 0.02
 
       - name: Keep the report
         if: always()

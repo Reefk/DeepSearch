@@ -1,0 +1,87 @@
+# Second exam set for the query parser: is a date (or type word) about the FILE or about the TOPIC?
+#
+# Written on 2026-12-22, before the "clear sign" rule, after a run on the evaluation questions
+# showed dates taken as filters when they were the topic ("errors in March"). The rules are never
+# tuned on these cases. The format is that of query_parser_cases.yaml. Target: at least 90%.
+
+author: claude # drafted by Claude, to be checked by the owner
+
+cases:
+  # ---------------------------------------------------------------- the date is the topic: text
+  - query: how much rent did we pay in March
+    text: how much rent did we pay in March
+  - query: who won the election last year
+    text: who won the election last year
+  - query: goals for this year
+    text: goals for this year
+  - query: server outage last week
+    text: server outage last week
+  - query: when does the lease end this summer
+    text: when does the lease end this summer
+  - query: the trip I took last summer
+    text: the trip I took last summer
+  - query: why were refunds from last month rejected
+    text: why were refunds from last month rejected
+  - query: population growth since 2010
+    text: population growth since 2010
+  - query: electricity prices in 2024
+    text: electricity prices in 2024
+  - query: כמה שילמנו על חשמל בינואר # how much did we pay for electricity in January
+    text: כמה שילמנו על חשמל בינואר
+  - query: יעדים לשנה הזאת # goals for this year
+    text: יעדים לשנה הזאת
+  - query: מה קרה בבורסה בשבוע שעבר # what happened in the stock market last week
+    text: מה קרה בבורסה בשבוע שעבר
+  - query: הטיול לצפון בקיץ שעבר # the trip north last summer
+    text: הטיול לצפון בקיץ שעבר
+  # ---------------------------------------------------------------- the date is about the file
+  - query: where did I save the lease last month
+    text: where did I save the lease
+    dates: last month
+  - query: reports about sales last month
+    text: reports about sales
+    dates: last month
+  - query: electricity bill in January
+    text: electricity bill
+    dates: january
+  - query: last week's status report
+    text: status report
+    dates: last week
+  - query: budget I updated yesterday
+    text: budget
+    dates: yesterday
+  - query: letters from 2023
+    text: letters
+    dates: year 2023
+  - query: PDFs in March about pensions
+    text: pensions
+    category: document
+    ext: [pdf]
+    dates: march
+  - query: חשבוניות חשמל בינואר # electricity invoices in January
+    text: חשבוניות חשמל
+    dates: january
+  - query: המכתב לבנק מהשבוע שעבר # the letter to the bank from last week
+    text: המכתב לבנק
+    dates: last week
+  - query: סיכום שכתבתי בשנה שעברה # a summary I wrote last year
+    text: סיכום
+    dates: last year
+  - query: קובץ PDF על פנסיה בחודש שעבר # a PDF about pension last month
+    text: פנסיה
+    category: document
+    ext: [pdf]
+    dates: last month
+  # ---------------------------------------------------------------- no small words left over
+  - query: old photo of a lighthouse
+    text: old lighthouse
+    category: image
+    ext: [all]
+  - query: funny pictures of the dog
+    text: funny dog
+    category: image
+    ext: [all]
+  - query: signed pdf of the contract
+    text: signed contract
+    category: document
+    ext: [pdf]

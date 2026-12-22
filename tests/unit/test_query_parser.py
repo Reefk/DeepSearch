@@ -3,8 +3,9 @@
 Two tables:
 
 * the **practice table** below: the cases the rules are built on. Every one must pass.
-* the **exam set** in ``eval/query_parser_cases.yaml``: written before the parser and never used to
-  tune it. It must reach the 90% target (``test_exam_accuracy``).
+* the **exam sets**, never used to tune the rules: ``eval/query_parser_cases.yaml``, written before
+  the parser, and ``eval/query_parser_traps.yaml``, written before the "clear sign" rule for dates.
+  Each must reach the 90% target (``test_exam_accuracy``).
 
 **Dates follow the real calendar** (owner, 2026-12-16). An expected date is written in words
 ("last month", "about 2 weeks ago") and worked out from today's date by :func:`expected_dates`,
@@ -30,7 +31,10 @@ from deepsearch.search.query_parser import MONDAY, ParsedQuery, parse
 from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 
 REPO = Path(__file__).parents[2]
-EXAM = REPO / "eval" / "query_parser_cases.yaml"
+EXAMS = [
+    REPO / "eval" / "query_parser_cases.yaml",
+    REPO / "eval" / "query_parser_traps.yaml",
+]
 EXAM_TARGET = 0.9
 EDGE = "\"'`.,;:!?()[]{}<>«»\u201c\u201d\u2018\u2019\u2026 "
 
@@ -214,13 +218,13 @@ PRACTICE = [
     case("receipts this month", "receipts", dates="this month"),
     case("receipts last month", "receipts", dates="last month"),
     case("emails over the past month", "emails", dates="past month"),
-    case("taxes this year", "taxes", dates="this year"),
-    case("taxes last year", "taxes", dates="last year"),
+    case("tax forms this year", "tax forms", dates="this year"),
+    case("tax forms last year", "tax forms", dates="last year"),
     case("thesis drafts from the past year", "thesis drafts", dates="past year"),
     case("notes I edited recently", "notes", dates="past month"),
     # ------------------------------------------------------------ English: seasons (padded)
     case("travel plans from last summer", "travel plans", dates="last summer"),
-    case("ski trip last winter", "ski trip", dates="last winter"),
+    case("ski trip notes last winter", "ski trip notes", dates="last winter"),
     case("garden notes in the spring", "garden notes", dates="spring"),
     case("conference talks from fall 2025", "conference talks", dates=("2025-08-01", "2025-12-31")),
     case("winter 2025 heating bills", "heating bills", dates=("2024-11-01", "2025-03-31")),
@@ -237,7 +241,7 @@ PRACTICE = [
     case("payslips since October", "payslips", dates="since october"),
     case("last December's report", "report", dates="last december"),
     case("invoices in 2024", "invoices", dates="year 2024"),
-    case("projects since 2023", "projects", dates="since year 2023"),
+    case("contracts since 2023", "contracts", dates="since year 2023"),
     # ------------------------------------------------------------ English: "ago" and "the last N"
     case("notes from 5 days ago", "notes", dates="about 5 days ago"),
     case("a week ago", "", dates="about 1 week ago"),
@@ -291,6 +295,11 @@ PRACTICE = [
     same("music theory notes"),
     same("video game reviews"),
     same("track changes in word"),
+    # ------------------------------------------------------------ English: the date is the topic
+    same("taxes this year"),
+    same("taxes last year"),
+    same("ski trip last winter"),
+    same("projects since 2023"),
     # ------------------------------------------------------------ Hebrew: fixed date phrases
     case("חשבונית מהיום", "חשבונית", dates="today"),
     case("סיכומים מאתמול", "סיכומים", dates="yesterday"),
@@ -300,12 +309,12 @@ PRACTICE = [
     case("קבלות בשבוע האחרון", "קבלות", dates="past week"),
     case("חשבונות החודש", "חשבונות", dates="this month"),
     case("חשבונות מהחודש הקודם", "חשבונות", dates="last month"),
-    case("מסים בשנה שעברה", "מסים", dates="last year"),
+    case("דוחות מס בשנה שעברה", "דוחות מס", dates="last year"),
     case("עבודות ששמרתי לאחרונה", "עבודות", dates="past month"),
     # ------------------------------------------------------------ Hebrew: seasons (padded)
     case("תמונות מהקיץ", "", category="image", ext=IMAGES, dates="summer"),
     doc("מסמכים מהחורף שעבר", "", dates="last winter"),
-    case("טיולים באביב 2025", "טיולים", dates=("2025-02-01", "2025-06-30")),
+    case("סיכומים באביב 2025", "סיכומים", dates=("2025-02-01", "2025-06-30")),
     case("מתכונים מהסתיו האחרון", "מתכונים", dates="last autumn"),
     # ------------------------------------------------------------ Hebrew: months and years
     case("קבלות במרץ", "קבלות", dates="march"),
@@ -354,6 +363,9 @@ PRACTICE = [
     same("שיר יום הולדת"),  # a birthday song: the topic
     same("סרט תיעודי"),  # a documentary: the topic
     same("טבלה מחזורית"),  # the periodic table
+    # ------------------------------------------------------------ Hebrew: the date is the topic
+    same("מסים בשנה שעברה"),
+    same("טיולים באביב 2025"),
     # ------------------------------------------------------------ niqqud, geresh, mixed
     case("מִלִּפְנֵי שְׁבוּעַיִם", "", dates="about 2 weeks ago"),
     case("בַּשָּׁנָה שֶׁעָבְרָה", "", dates="last year"),
@@ -487,8 +499,11 @@ def test_any_query_parses_and_keeps_only_its_own_words(query: str) -> None:
 # ---------------------------------------------------------------- exam set
 
 
-def _exam() -> list[dict[str, Any]]:
-    return yaml.safe_load(EXAM.read_text(encoding="utf-8"))["cases"]
+def _exam(path: Path) -> list[dict[str, Any]]:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["cases"]
+
+
+each_exam = pytest.mark.parametrize("exam", EXAMS, ids=lambda path: path.stem)
 
 
 def _exam_miss(today: date, item: dict[str, Any]) -> str | None:
@@ -510,9 +525,10 @@ def _exam_miss(today: date, item: dict[str, Any]) -> str | None:
     return f"{item['query']!r}: got {have, result.date_from, result.date_to}, want {want_, dates}"
 
 
-def test_exam_cases_are_well_formed() -> None:
-    cases = _exam()
-    assert len(cases) >= 40
+@each_exam
+def test_exam_cases_are_well_formed(exam: Path) -> None:
+    cases = _exam(exam)
+    assert len(cases) >= 25
     fields = {"query", "text", "category", "ext", "dates", "date_from", "date_to"}
     for item in cases:
         assert set(item) <= fields, item
@@ -521,9 +537,10 @@ def test_exam_cases_are_well_formed() -> None:
             expected_dates(item["dates"], date.today())  # a phrase the helper knows
 
 
-def test_exam_accuracy() -> None:
+@each_exam
+def test_exam_accuracy(exam: Path) -> None:
     today = date.today()
-    cases = _exam()
+    cases = _exam(exam)
     misses = [miss for item in cases if (miss := _exam_miss(today, item))]
     accuracy = 1 - len(misses) / len(cases)
     assert accuracy >= EXAM_TARGET, f"exam accuracy {accuracy:.0%}:\n" + "\n".join(misses)

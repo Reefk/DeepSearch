@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Types and dates in a search are filters** (Phase 11), in English and Hebrew: "PDFs from last
+  week about taxes" searches only last week's PDFs. The app shows each filter it read, with an ✕ to
+  remove it and a + to put it back. Related types (Word files, for a PDF) come after the type asked
+  for, and up to 3 good matches the filters leave out are listed under "Outside this filter". A
+  search that is only filters lists the newest files first.
+- A date is a filter only next to a clear sign that it is about the file: "errors in March" is still
+  searched as words. `search.understand: false` switches filters off; `--no-filters` in the CLI.
 ## [0.10.0] - 2026-12-21
 
 ### Added

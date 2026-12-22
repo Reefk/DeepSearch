@@ -1753,18 +1753,18 @@ summaries I saved last month") becomes filters plus text.
   is slow.
 - [x] Date, type and extension filters in SQL (`store/filters.py`: matching files and contents, from
   `files.ext` and `mtime_ns`, local-time whole days; ~18 ms on 100,000 files; done early, 2026-12-16).
-- [ ] **Parser fixes** (found at the phase start, 2026-12-22: 3 of 253 public test questions got a
+- [x] **Parser fixes** (found at the phase start, 2026-12-22: 3 of 253 public test questions got a
   filter, 2 of them a wrong date and 1 odd search text). A date is a filter only next to a clear sign
   that it is about the file ("PDFs from March", "notes from last week", "that I saved last month");
   otherwise it stays search text ("errors in March"). No small words left over ("old photo of a
   bridge"). One filter can be ignored, and its words go back into the text.
-- [ ] **Type families** (owner, 2026-12-22): a type word also finds related types. "PDF" shows PDFs
+- [x] **Type families** (owner, 2026-12-22): a type word also finds related types. "PDF" shows PDFs
   first, then related documents (Word and other text documents); photo, picture and image mean the same.
-- [ ] Wire the parser and the filters into search (API and CLI), before ranking, in all four searches
+- [x] Wire the parser and the filters into search (API and CLI), before ranking, in all four searches
   (meaning, words, names, photos).
-- [ ] **Never hide silently** (owner, 2026-12-22): matching files first, then up to 3 good matches under
+- [x] **Never hide silently** (owner, 2026-12-22): matching files first, then up to 3 good matches under
   "Outside this filter". A query that is only filters ("PDFs from last week") lists the files newest first.
-- [ ] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
+- [x] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
   removed.
 - [ ] About 30 filter questions (English and Hebrew) with fixed file dates, in the evaluation and CI.
 - [ ] ADR-027: how filters behave.

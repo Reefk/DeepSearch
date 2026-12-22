@@ -19,7 +19,8 @@
 <div class="hint">Type to search by meaning, words or file name.</div>
 {% elif not results %}
 {# Files found by name are listed above, under "Names", and left out here. #}
-<div class="hint">{{ "No other files match." if named | default(false) else "No files match. Try other words." }}</div>
+{% set filtered = understood | default(none) %}
+<div class="hint">{{ "No other files match." if named | default(false) else "No files match these filters." if filtered else "No files match. Try other words." }}</div>
 {% elif no_answer | default(false) %}
 {# Nothing in the files seems to answer the query (ADR-024); the closest matches stay one click away. #}
 <div class="no-answer" role="status">
@@ -42,6 +43,14 @@
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}
+{# Good matches the filters leave out: nothing is hidden silently. #}
+{% if outside | default([]) %}
+<h2 class="section outside">Outside this filter</h2>
+<ol class="list">
+  {% for r in outside %}{% include "_hit.html" %}{% endfor %}
+</ol>
+{% endif %}
+{% if results is not none %}{% include "_filters.html" %}{% endif %}
 {% if took is defined and took is not none %}
 <span id="took" hx-swap-oob="true">{{ "%.0f"|format(took) }} ms</span>
 {% endif %}

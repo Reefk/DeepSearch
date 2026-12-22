@@ -41,14 +41,19 @@
     {% endif %}
   </header>
 
+  {# The filters read in the query, each with an ✕ (filled with the results, out of band). The
+     hidden field holds the kinds the user removed. #}
+  <input type="hidden" id="ignore" name="ignore" value="">
+  <div id="filters" class="filters" role="group" aria-label="Filters"></div>
+
   <main class="panes">
     <div id="hits" class="hits" role="listbox" aria-label="Results">
       <section id="names" class="names"
-               hx-get="/ui/names" hx-trigger="input changed delay:60ms from:#q, change from:#type"
-               hx-include="#q, #type" hx-sync="this:replace"></section>
+               hx-get="/ui/names" hx-trigger="input changed delay:60ms from:#q, change from:#type, change from:#ignore"
+               hx-include="#q, #type, #ignore" hx-sync="this:replace"></section>
       <section id="results" class="results"
-               hx-get="/ui/results" hx-trigger="input changed delay:200ms from:#q, change from:#type"
-               hx-include="#q, #type" hx-sync="this:replace">
+               hx-get="/ui/results" hx-trigger="input changed delay:200ms from:#q, change from:#type, change from:#ignore"
+               hx-include="#q, #type, #ignore" hx-sync="this:replace">
         {% set results = none %}{% set took = none %}
         {% include "_results.html" %}
       </section>

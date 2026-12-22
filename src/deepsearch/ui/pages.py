@@ -26,7 +26,7 @@ successful answers. All user text (names, folders, snippets) is escaped by Jinja
 import datetime as dt
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, get_args
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Request
@@ -41,6 +41,7 @@ from deepsearch.api.library import FolderError, Library
 from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
+from deepsearch.search.query_parser import FilterKind
 from deepsearch.search.semantic import SearchError
 from deepsearch.store import thumbnails
 from deepsearch.store.db import StoreError
@@ -233,31 +234,39 @@ def ui_router(
         return render("page.html", status=status, problem=None, **shell())
 
     @router.get("/ui/names")
-    async def names(q: str = "", type: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+    async def names(q: str = "", type: str = "", ignore: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         query = q.strip()[: schemas.MAX_QUERY_CHARS]
         if not query or type == GRID_TYPE:  # the photo grid shows name matches among the rest
             return HTMLResponse("")
         try:
-            found = service.names(query, top=NAMES_SHOWN, types=_types(type))
+            found = service.names(
+                query, top=NAMES_SHOWN, types=_types(type), ignore=_ignored(ignore)
+            )
         except (ServiceError, StoreError) as exc:
             return message(str(exc), "error")
         return render("_names.html", results=found)
 
     @router.get("/ui/results")
-    async def results(q: str = "", type: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+    async def results(q: str = "", type: str = "", ignore: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         query = q.strip()[: schemas.MAX_QUERY_CHARS]
         if not query:
             return render("_results.html", results=None, took=None)
-        types = _types(type)
+        types, removed = _types(type), _ignored(ignore)
         grid = type == GRID_TYPE
         try:
             by_name = (
                 set[int]()
                 if grid
-                else {r.file_id for r in service.names(query, top=NAMES_SHOWN, types=types)}
+                else {
+                    r.file_id
+                    for r in service.names(query, top=NAMES_SHOWN, types=types, ignore=removed)
+                }
             )
             request = schemas.SearchRequest(
-                query=query, top=RESULTS_SHOWN + len(by_name), types=list(types)
+                query=query,
+                top=RESULTS_SHOWN + len(by_name),
+                types=list(types),
+                ignore=removed,
             )
             answer = service.search(request)
             rebuild = service.rebuild()
@@ -276,6 +285,9 @@ def ui_router(
             meaning_pending=answer.meaning_pending,
             grid=grid,
             searched_as=answer.photos_searched_as,
+            understood=answer.understood,
+            removed=answer.removed,
+            outside=answer.outside,
         )
 
     @router.get("/ui/preview/{file_id}")
@@ -491,6 +503,13 @@ async def _form_value(request: Request, name: str) -> str:
     body = (await request.body()).decode("utf-8", errors="replace")
     values = parse_qs(body, max_num_fields=20).get(name, [""])
     return values[0][: schemas.MAX_PATH_CHARS + 10]
+
+
+def _ignored(kinds: str) -> list[FilterKind]:
+    """The filters the user removed, from the page's hidden field ("date type"); anything else in
+    it is left out."""
+    known: tuple[FilterKind, ...] = get_args(FilterKind)
+    return [kind for kind in known if kind in kinds.split()]
 
 
 def _types(group: str) -> tuple[str, ...]:

@@ -109,6 +109,28 @@
     if (settingsOpen()) document.body.classList.remove("settings-open");
   });
 
+  // The filters read in the query (the chips under the search box): ✕ removes one, "+" puts it
+  // back. A new search starts with all of them: when the box was emptied or typed over.
+  const ignore = document.getElementById("ignore");
+
+  function setIgnored(kinds) {
+    ignore.value = kinds.join(" ");
+    ignore.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-remove-filter], [data-restore-filter]");
+    if (!chip) return;
+    const kinds = ignore.value.split(" ").filter(Boolean);
+    const { removeFilter, restoreFilter } = chip.dataset;
+    setIgnored(removeFilter ? [...kinds, removeFilter] : kinds.filter((k) => k !== restoreFilter));
+    input.focus();
+  });
+  input.addEventListener("input", () => {
+    if (input.value.trim().length <= 1) ignore.value = "";
+    if (!input.value.trim()) document.getElementById("filters").replaceChildren();
+  });
+
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && settingsOpen()) return; // the settings close (below)
     const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";

@@ -12,9 +12,11 @@ When a test fails, its screenshot and a Playwright trace go to ``test-results/<t
 trace with ``uv run python -m playwright show-trace <file>``. CI uploads that folder.
 """
 
+import os
 import re
 import socket
 from collections.abc import Generator, Iterator
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -46,6 +48,11 @@ PHOTOS = {
 }
 """Photos by colour: red, green, blue. Named like a camera does, so only their colour finds them.
 Pure colours: the fake image model scores a red photo near 0 for "green", under the threshold."""
+DATED = {
+    "greenhouse new.md": ("greenhouse orchids need misting", date.today() - timedelta(days=1)),
+    "greenhouse old.md": ("greenhouse orchids need repotting", date(2020, 5, 5)),
+}
+"""Notes with a known last change, for searches with a date in them."""
 _REPORTS = pytest.StashKey[dict[str, pytest.TestReport]]()
 
 
@@ -62,7 +69,13 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     photos.mkdir()
     for name, colour in PHOTOS.items():
         Image.new("RGB", (320, 240), colour).save(photos / name)
-    roots = [folder.resolve() for folder in (CORPUS, *HEBREW_CORPORA, photos)]
+    dated = tmp_path_factory.mktemp("dated") / "Garden"
+    dated.mkdir()
+    for name, (text, day) in DATED.items():
+        (dated / name).write_text(text, encoding="utf-8")
+        noon = datetime(day.year, day.month, day.day, 12).timestamp()
+        os.utime(dated / name, (noon, noon))
+    roots = [folder.resolve() for folder in (CORPUS, *HEBREW_CORPORA, photos, dated)]
     settings = Settings(
         index=IndexSettings(roots=roots),
         storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.usearch"),

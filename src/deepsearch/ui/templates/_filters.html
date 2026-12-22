@@ -1,0 +1,14 @@
+{# What was understood in the query: one chip per filter. ✕ searches for its words instead; a
+   removed filter stays as a "+" chip that puts it back. #}
+<div id="filters" class="filters" role="group" aria-label="Filters" hx-swap-oob="true">
+  {%- if understood | default(none) -%}
+  {%- for kind, name, label in [("type", "Type", understood.type_label), ("date", "Date", understood.date_label)] if label %}
+  <button type="button" class="chip" data-remove-filter="{{ kind }}" title="Remove this filter"
+          aria-label="Remove the filter {{ name }}: {{ label }}">{{ name }}: <b>{{ label }}</b><span aria-hidden="true">✕</span></button>
+  {%- endfor -%}
+  {%- endif -%}
+  {%- for r in removed | default([]) %}
+  <button type="button" class="chip off" data-restore-filter="{{ r.kind }}" title="Filter by this again"
+          aria-label="Filter again by {{ r.kind }}: {{ r.label }}"><span aria-hidden="true">+</span>{{ r.kind | capitalize }}: {{ r.label }}</button>
+  {%- endfor -%}
+</div>

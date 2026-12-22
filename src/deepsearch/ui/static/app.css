@@ -58,8 +58,20 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; }
 ::selection { background: var(--mark); color: var(--mark-text); }
+
+/* --- filters read in the query ------------------------------------------------------------ */
+.filters:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 10px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font: inherit;
+  font-size: 12.5px; color: var(--accent-text); background: var(--accent-soft);
+  border: 1px solid transparent; border-radius: 999px; cursor: pointer;
+}
+.chip b { font-weight: 600; }
+.chip:hover, .chip:focus-visible { border-color: var(--accent); }
+.chip.off { color: var(--muted); background: none; border: 1px dashed var(--line-strong); }
+.section.outside { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 
 /* --- search bar (in the desktop window, its background also drags the window) -------------- */
 .bar { display: flex; gap: 10px; padding: 16px 18px 12px; }

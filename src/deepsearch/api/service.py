@@ -233,6 +233,7 @@ class SearchService:
             no_answer=no_answer,
             meaning_pending=pending,
             photos_searched_as=found.photo_query if photos_shown else None,
+            removed=self._removed(request),
         )
 
     def _understand(
@@ -290,8 +291,24 @@ class SearchService:
                 type_label=type_label(parsed.ext),
                 date_label=date_label(parsed.date_from, parsed.date_to),
             ),
+            removed=self._removed(request),
             outside=outside,
         )
+
+    def _removed(self, request: schemas.SearchRequest) -> list[schemas.RemovedFilter]:
+        """The filters the user removed from this query, with their labels."""
+        full = self._understand(request.query, request.types, ()) if request.ignore else None
+        if full is None:
+            return []
+        labels: dict[FilterKind, str] = {
+            "type": type_label(full.ext),
+            "date": date_label(full.date_from, full.date_to),
+        }
+        return [
+            schemas.RemovedFilter(kind=kind, label=label)
+            for kind, label in labels.items()
+            if kind in request.ignore and label
+        ]
 
     def names(
         self,

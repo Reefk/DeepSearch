@@ -70,6 +70,13 @@ class Result(_Model):
     """A photo with a thumbnail to show (``GET /ui/thumb/<file id>``, Phase 10)."""
 
 
+class RemovedFilter(_Model):
+    """A filter the user removed, to offer it back."""
+
+    kind: Literal["date", "type"]
+    label: str
+
+
 class SearchResponse(_Model):
     results: list[Result]
     took_ms: float
@@ -84,6 +91,8 @@ class SearchResponse(_Model):
     search); only when a photo is among the results or the search is for photos."""
     understood: Understood | None = None
     """The filters read in the query, already applied to ``results``; None when there are none."""
+    removed: list[RemovedFilter] = Field(default_factory=list[RemovedFilter])
+    """The filters in ``ignore`` that the query would have had."""
     outside: list[Result] = Field(default_factory=list[Result])
     """A few good matches those filters leave out, so nothing is hidden silently."""
 

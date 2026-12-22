@@ -278,7 +278,7 @@ new version did nothing until it ended, and then not before the next scheduled c
 
 ## Amendment (2026-12-22): no efficiency mode for the worker
 Windows 11 can run a process without a visible window in *efficiency mode* (EcoQoS): slow clock,
-efficiency cores only. It chose so for the worker, and photos took seconds each.
+efficiency cores only. It chose so for the worker, and a real run took about 1.8 s a photo (0.23 s after).
 
 **Decision (owner, 2026-12-22).** The worker turns that off for itself (`SetProcessInformation`,
 power throttling: execution speed), and keeps its below-normal priority, so other programs still go

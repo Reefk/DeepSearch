@@ -80,6 +80,34 @@ def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(pa
     expect(documents.locator("img.thumb")).to_have_count(0)
 
 
+def shares(page: Page) -> tuple[float, float]:
+    """The part of the window's width the results take, and the preview."""
+    width = page.evaluate("window.innerWidth")
+    boxes = [page.locator(pane).bounding_box() for pane in ("#hits", "#preview")]
+    results, preview = (box["width"] / width if box else 0.0 for box in boxes)
+    return results, preview
+
+
+def test_photos_take_almost_all_of_the_window_and_documents_half(page: Page) -> None:
+    """v0.11.2 (owner): with photos first, a narrow preview; its buttons stay usable."""
+    search(page, "vector search")
+    expect(page.locator("#results .hit").first).to_be_visible()
+    results, preview = shares(page)
+    assert abs(results - preview) < 0.02
+
+    page.locator("#type").select_option("images")
+    search(page, "white")
+    expect(page.locator("#results .list.grid.lead .hit")).to_have_count(3)
+    results, preview = shares(page)
+
+    assert results > 0.75
+    assert 0.1 < preview < 0.2
+    expect(page.locator("#preview img.preview-image")).to_be_visible()
+    for button in (".open", ".folder-button"):
+        assert page.locator(f"#preview {button}").evaluate("b => b.scrollWidth <= b.clientWidth")
+    assert page.locator("#preview").evaluate("p => p.scrollWidth <= p.clientWidth")
+
+
 def test_show_all_photos_switches_to_the_images_filter(page: Page) -> None:
     search(page, "white")
     page.locator("[data-all-photos]").click()

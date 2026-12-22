@@ -216,6 +216,20 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 }
 .all-photos:hover { text-decoration: underline; }
 
+/* When photos lead the results, the grid takes almost all of the window (owner, v0.11.2): the
+   preview is a narrow strip, with the photo's details and buttons. */
+.panes:has(.list.grid.lead) { grid-template-columns: minmax(0, 1fr) 190px; }
+.list.grid.lead { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.panes:has(.list.grid.lead) .preview { padding: 12px; gap: 9px; font-size: 12px; }
+.panes:has(.list.grid.lead) .preview .badge { display: none; }
+.panes:has(.list.grid.lead) .preview .name { font-size: 13px; }
+.panes:has(.list.grid.lead) .preview .folder { font-size: 11px; }
+.panes:has(.list.grid.lead) .preview-image { max-height: 130px; }
+.panes:has(.list.grid.lead) .preview .actions { flex-direction: column; align-items: stretch; }
+.panes:has(.list.grid.lead) .preview .actions button { justify-content: center; font-size: 12px; }
+.panes:has(.list.grid.lead) .preview kbd { display: none; }
+.panes:has(.list.grid.lead) .passage { font-size: 13px; line-height: 1.5; }
+
 /* --- preview --------------------------------------------------------------------------------- */
 .preview-image {
   align-self: center; max-width: 100%; max-height: 256px; border-radius: 10px;
@@ -369,6 +383,6 @@ kbd {
 .window-buttons .icon-button[aria-pressed="true"] { color: var(--accent); }
 
 @media (max-width: 720px) {
-  .panes { grid-template-columns: 1fr; }
+  .panes, .panes:has(.list.grid.lead) { grid-template-columns: 1fr; }
   .preview { display: none; }
 }

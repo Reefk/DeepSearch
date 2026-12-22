@@ -1,6 +1,6 @@
 <h2 class="section photos-head">Photos
   <button type="button" class="all-photos" tabindex="-1" data-all-photos>Show all photos</button>
 </h2>
-<ol class="list grid">
+<ol class="list grid{% if photos_first %} lead{% endif %}">
   {% for r in photos %}{% include "_hit.html" %}{% endfor %}
 </ol>

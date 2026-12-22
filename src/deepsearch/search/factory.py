@@ -22,7 +22,7 @@ from deepsearch.search.hybrid import (
     Searcher,
 )
 from deepsearch.search.lexical import LexicalSearch
-from deepsearch.search.photos import PhotoSearch, Translate, blend
+from deepsearch.search.photos import PhotoHits, PhotoSearch, Translate, blend
 from deepsearch.search.rerank import RerankedSearch
 from deepsearch.search.results import FileHit
 from deepsearch.search.routing import CODE, CROSS, PLAIN, Router
@@ -124,7 +124,12 @@ class WithPhotos:
     clearly match (meaning search's best score at least ``sure``; None: never, for a model
     without a measured value), the other search's first ``keep`` files stay first. Without this,
     a photo came first for most questions about documents (ADR-008 amendment of 2026-12-21).
-    With ``photos_wanted`` (the Images filter), every photo found joins, by rank."""
+    With ``photos_wanted`` (the Images filter), every photo found joins, by rank.
+
+    When the query names a photo folder and something to see ("שוויץ שלג"), that folder's photos
+    showing it come before the other photos (:mod:`deepsearch.search.photo_folders`). In the list
+    of all types this needs one of them to reach ``floor``: a question about documents can hold a
+    folder's name too."""
 
     def __init__(
         self,
@@ -158,6 +163,11 @@ class WithPhotos:
         found = ranked(self.base, query, depth, scope=scope)
         photo_hits = self.photos.find(query, depth, scope=scope)
         photos = photo_hits.hits
+        in_folder = self.photos.find_in_folder(query, depth, scope=scope)
+        if in_folder is not None:
+            shown, folder = in_folder
+            if shown.hits and (photos_wanted or shown.hits[0].score >= self._floor):
+                return self._folder_first(found, photos, shown, folder, top, photos_wanted)
         if photos_wanted:
             hits = blend(found.hits, photos, top)
         else:
@@ -169,6 +179,47 @@ class WithPhotos:
             hits=hits,
             lists={**found.lists, PHOTO: photos},
             photo_query=photo_hits.searched_as,
+        )
+
+    def _folder_first(
+        self,
+        found: Ranked,
+        photos: list[FileHit],
+        shown: PhotoHits,
+        paths: frozenset[str],
+        top: int,
+        photos_wanted: bool,
+    ) -> Ranked:
+        """The results with ``shown``, a folder's photos (``paths``) that show what was asked,
+        before the other photos. The folder's other photos match by name only: they come last."""
+        elsewhere = [photo for photo in photos if paths.isdisjoint(photo.paths)]
+        if not photos_wanted:
+            elsewhere = [photo for photo in elsewhere if photo.score >= self._floor]
+        # A photo from elsewhere keeps its place among the photos only: found by both searches, its
+        # two scores would lift it over the folder's.
+        placed = paths.union(*(photo.paths for photo in elsewhere))
+        others = [hit for hit in found.hits if placed.isdisjoint(hit.paths)]
+        why = {hit.path: hit.matched_by for hit in found.hits}  # their name matched too
+        joined = [
+            replace(hit, matched_by=tuple(dict.fromkeys((*why.get(hit.path, ()), PHOTO))))
+            for hit in [*shown.hits, *elsewhere]
+        ]
+        keep = 0 if photos_wanted or not self._documents_sure(found) else self._keep
+        hits = blend(others, joined, top, keep=keep)
+        if keep == 0:  # rank 1, like the best of the others: the photo goes first
+            lead = replace(joined[0], score=hits[0].score)
+            hits = [lead, *(hit for hit in hits if hit.path != lead.path)]
+        got = {path for hit in shown.hits for path in hit.paths}
+        by_name = [
+            replace(hit, score=0.0)
+            for hit in found.hits
+            if not paths.isdisjoint(hit.paths) and got.isdisjoint(hit.paths)
+        ]
+        return replace(
+            found,
+            hits=[*hits, *by_name][:top],
+            lists={**found.lists, PHOTO: joined},
+            photo_query=shown.searched_as,
         )
 
     def _documents_sure(self, found: Ranked) -> bool:

@@ -36,6 +36,7 @@ from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.registry import ModelError
 from deepsearch.search.fusion import RRF_K
 from deepsearch.search.hybrid import PHOTO
+from deepsearch.search.photo_folders import split
 from deepsearch.search.results import FileHit, best_chunk_per_file
 from deepsearch.store.db import get_meta
 from deepsearch.store.filters import Scope, chunks_in
@@ -47,6 +48,9 @@ log = logging.getLogger(__name__)
 RETRY_SECONDS = 600.0
 """After the image model couldn't be loaded, a search that isn't strict skips the photos this long
 before it tries again: a try may start a download and hold up the search."""
+
+KEPT_QUERIES = 4
+"""Query vectors kept: one search may ask for the whole query and for part of it, twice each."""
 
 Translate = Callable[[str], str | None]
 """Hebrew to English; None when the translator isn't ready (the query is used as it is)."""
@@ -91,7 +95,7 @@ class PhotoSearch:
         self._settings = index_settings(settings)
         self._index: VectorIndex | None = None
         self._stamp: tuple[int, int] | None = None
-        self._last: tuple[str, str, npt.NDArray[np.float32]] | None = None
+        self._read_before: dict[str, tuple[str, npt.NDArray[np.float32]]] = {}
         self._lock = threading.Lock()
 
     def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
@@ -127,17 +131,34 @@ class PhotoSearch:
         hits = [replace(hit, matched_by=(PHOTO,)) for hit in found]
         return PhotoHits(hits, english if english != query else None)
 
+    def find_in_folder(
+        self, query: str, top: int = 10, *, scope: Scope | None = None
+    ) -> tuple[PhotoHits, frozenset[str]] | None:
+        """For a query that names a photo folder and something to see ("שוויץ שלג"): that folder's
+        photos by how well they show it, and the paths of all the folder's photos. None for any
+        other query (:mod:`deepsearch.search.photo_folders`)."""
+        index = self._current()
+        if index is None or len(index) == 0:
+            return None
+        parts = split(self._conn, query, scope)
+        if parts is None:
+            return None
+        return self.find(parts.rest, top, scope=parts.photos), parts.paths
+
     def _read(self, query: str) -> tuple[str, npt.NDArray[np.float32]]:
-        """What the image model reads and its vector, kept until another query comes (a search
+        """What the image model reads and its vector, kept for the last few queries (a search
         with filters asks up to three times). Not kept when a translation wasn't ready: the next
         search tries again."""
-        last = self._last
-        if last is not None and last[0] == query:
-            return last[1], last[2]
+        known = self._read_before.get(query)
+        if known is not None:
+            return known
         english = self.english(query)
         vector = self._model.embed_texts([english])[0]
         waiting = self._translate is not None and english == query and detect(query) != "en"
-        self._last = None if waiting else (query, english, vector)
+        if not waiting:
+            while len(self._read_before) >= KEPT_QUERIES:
+                self._read_before.pop(next(iter(self._read_before)))  # the oldest
+            self._read_before[query] = (english, vector)
         return english, vector
 
     def english(self, query: str) -> str:

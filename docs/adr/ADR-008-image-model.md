@@ -176,3 +176,20 @@ questions at scale. Photos only under Images would have undone the "one result l
 
 **Limit.** The gate compares the score over all questions, so a small loss on documents could be
 hidden by a gain on photos; the reports keep the scores by question type to look.
+
+## Amendment (2026-12-22): a folder's name and what to see in it (v0.11.2)
+"שוויץ שלג" over a folder "שוויץ" listed the folder's photos by file name: by name they all match the
+same, and the image model, asked for both words, answers mostly to the country.
+
+**Decision (owner, 2026-12-22).** When some words of a query name a photo folder (whole words, one of
+the two closest folders) and others are left, the image model gets only the words left, and ranks
+only that folder's photos (`search/photo_folders.py`). They come before other photos; the folder's
+photos that don't match, or aren't read yet, follow by name. In the results of all types this needs
+one photo of the folder at `images.list_min_similarity`, and documents that clearly match stay first.
+
+**Measured** on a folder of 161 photos, for one photo with snow: 158th by name, 123rd with both words
+given to the model, 29th with "snow" alone, after others that nearly all show snow (26th in the real
+search, where copies are one result). The three quality gates didn't change (+0.000).
+
+**Limit.** The folder's name must be in the language of the query: "Switzerland snow" doesn't find
+the folder "שוויץ".

@@ -25,6 +25,7 @@ from deepsearch.models.registry import ModelError
 from deepsearch.models.translator import FakeTranslator
 from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
+from deepsearch.search.photo_folders import split
 from deepsearch.search.photos import RETRY_SECONDS, PhotoSearch, blend
 from deepsearch.search.results import FileHit
 from deepsearch.store import maintenance, thumbnails
@@ -620,6 +621,96 @@ def test_the_images_filter_shows_every_photo_found(
 
     assert pictured(everything.results) == {"IMG_0001.jpg"}
     assert pictured(pictures.results) == {"IMG_0001.jpg", "IMG_0002.png", "IMG_0003.webp"}
+
+
+# --- a folder's name and what to see in it (search/photo_folders.py) -----------------------------
+
+
+@pytest.fixture
+def trips(tmp_path: Path) -> Path:
+    """Two trips and a document. In שוויץ the red photo has the last name."""
+    folder = tmp_path / "תמונות"
+    for number, colour in enumerate((BLUE, GREEN, (190, 60, 60), RED), start=1):
+        photo(folder / "שוויץ 2023" / f"IMG_{number:04}.jpg", colour)
+    photo(folder / "יוון" / "IMG_0009.jpg", (225, 15, 15))
+    (folder / "notes.txt").write_text("a shopping list: bread, milk", encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize(
+    ("query", "rest"),
+    [
+        ("שוויץ אדום", "אדום"),
+        ("אדום בשוויץ", "אדום"),  # with its prefix
+        ("red in שוויץ", "red"),
+        ("a red car at שוויץ 2023", "red car"),
+        ("שוויץ", None),  # nothing else to look for
+        ("שוויץ 2023", None),
+        ("שוויץ 2022", None),  # a number is nothing to see
+        ("red car", None),  # no folder
+        ("שווי אדום", None),  # only whole words
+        ("IMG_0001 red", None),  # a file's own name is no folder
+    ],
+)
+def test_a_folder_name_is_split_from_what_to_see(
+    trips: Path, conn: sqlite3.Connection, settings: Settings, query: str, rest: str | None
+) -> None:
+    index(trips, conn, settings, None)
+
+    parts = split(conn, query)
+
+    assert (parts.rest if parts is not None else None) == rest
+    if parts is not None:
+        assert {Path(path).parent.name for path in parts.paths} == {"שוויץ 2023"}
+        assert len(parts.photos.files) == 4
+
+
+def test_only_photos_in_the_scope_name_a_folder(
+    trips: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(trips, conn, settings, None)
+
+    assert split(conn, "שוויץ red", scope_of(conn, FileFilter(ext=("txt",)))) is None
+
+
+@pytest.mark.parametrize("photos_wanted", [False, True])
+def test_a_folders_photos_are_ordered_by_what_else_the_query_asks(
+    trips: Path, conn: sqlite3.Connection, settings: Settings, photos_wanted: bool
+) -> None:
+    """As "שוויץ שלג": the folder's photos that show snow first, not by file name."""
+    model = FakeImageEmbedder()
+    loose = with_images(settings, min_similarity=0.5, list_min_similarity=0.9)
+    index(trips, conn, loose, model)
+    translate = FakeTranslator({"אדום": "red"}).translate
+    searcher = factory.open_search(
+        conn, loose, FakeEmbedder(), image_model=model, translate=translate
+    )
+
+    found = factory.ranked(searcher, "שוויץ אדום", 10, photos_wanted=photos_wanted)
+
+    pictures = [name for name in names(found.hits) if name.endswith(".jpg")]
+    assert names(found.hits)[0] == "IMG_0004.jpg"  # red, in the folder
+    assert pictures[:2] == ["IMG_0004.jpg", "IMG_0003.jpg"]  # reddish, below the list's own floor
+    assert {"IMG_0001.jpg", "IMG_0002.jpg"} <= set(pictures[2:])  # only the folder's name matches
+    assert found.photo_query == "red"
+    assert PHOTO in found.hits[0].matched_by
+    assert len(found.hits) == len({hit.path for hit in found.hits})
+    scores = [hit.score for hit in found.hits]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_a_folder_name_in_a_question_about_documents_brings_no_photos(
+    trips: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """No photo of the folder clearly shows the rest: the results stay as they were."""
+    model = FakeImageEmbedder()
+    loose = with_images(settings, min_similarity=0.0, list_min_similarity=0.999)
+    index(trips, conn, loose, model)
+    text = factory.open_search(conn, loose, FakeEmbedder())
+    searcher = factory.open_search(conn, loose, FakeEmbedder(), image_model=model)
+    query = "shopping list שוויץ"
+
+    assert factory.ranked(searcher, query, 10).hits == factory.ranked(text, query, 10).hits
 
 
 def test_results_say_what_photo_search_looked_for_and_why_a_photo_matched(

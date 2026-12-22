@@ -20,6 +20,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ### Fixed
 - "No results found" no longer hides files whose name has every word of the search: "recipe" found
   nothing although `recipe-tomato-soup.md` was there (since v0.7.0).
+- **Stop and Delete index no longer turn off automatic updates** until the app is restarted. After
+  Stop, changes wait for the next scheduled check or Update; after Delete index, for the user.
+- **A file that crashes the indexer no longer blocks the files after it**: after two runs died
+  while reading it, it is recorded as failed and skipped until it changes.
+- **Indexing no longer loops without end** when a locked file's folder is removed, or its drive
+  unplugged, before the file's retry.
+- **A damaged PNG no longer fails every indexing run**: it is recorded and the other photos go on.
+- **Search keeps working when the image model can't be loaded**: it answers without photos found
+  by what they show, and tries the model again after 10 minutes.
 
 ## [0.10.0] - 2026-12-21
 

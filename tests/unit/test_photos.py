@@ -25,7 +25,7 @@ from deepsearch.models.registry import ModelError
 from deepsearch.models.translator import FakeTranslator
 from deepsearch.search import factory, trust
 from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
-from deepsearch.search.photos import PhotoSearch, blend
+from deepsearch.search.photos import RETRY_SECONDS, PhotoSearch, blend
 from deepsearch.search.results import FileHit
 from deepsearch.store import maintenance, thumbnails
 from deepsearch.store.db import connect, get_meta, set_meta
@@ -639,6 +639,53 @@ def test_a_photo_found_keeps_the_results_that_the_no_answer_rule_would_hide() ->
     assert rule.hides(trust.signals(weak, coverage=0.5))
     assert not rule.hides(trust.signals(with_photo, coverage=0.5))
     assert trust.signals(with_photo, coverage=0.5).top_photo == pytest.approx(0.12)
+
+
+class NoTextHalf(FakeImageEmbedder):
+    """An image model whose text half can't be loaded or downloaded."""
+
+    tries = 0
+
+    def embed_texts(self, texts: Sequence[str]) -> Vectors:
+        self.tries += 1
+        raise ModelError("no network for the download")
+
+
+def test_the_app_searches_without_photos_when_the_image_model_cant_load(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(root, conn, settings, FakeImageEmbedder())
+    model = NoTextHalf()
+    service = SearchService(settings, FakeEmbedder(), image_model=model)
+
+    answers = [service.search(SearchRequest(query="shopping list")) for _ in range(2)]
+    service.close()
+
+    assert [answer.results[0].name for answer in answers] == ["notes.txt", "notes.txt"]
+    assert model.tries == 1  # not a new download try at every search
+
+
+def test_photo_search_tries_the_image_model_again_after_a_while(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(root, conn, settings, FakeImageEmbedder())
+    model, now = NoTextHalf(), [0.0]
+    photos_only = PhotoSearch(conn, settings, model, strict=False, clock=lambda: now[0])
+
+    assert photos_only.search("red") == []
+    now[0] = RETRY_SECONDS + 1
+    assert photos_only.search("red") == []
+
+    assert model.tries == 2
+
+
+def test_a_strict_photo_search_says_that_the_image_model_cant_load(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    index(root, conn, settings, FakeImageEmbedder())
+
+    with pytest.raises(ModelError):
+        PhotoSearch(conn, settings, NoTextHalf()).search("red")
 
 
 def test_the_photo_threshold_must_be_a_similarity() -> None:

@@ -241,7 +241,8 @@ def open_search(
 
     Raises ``SearchError`` like :meth:`SemanticSearch.open` when the index can't be searched by
     meaning; with ``strict=False`` the meaning part finds nothing instead, until vectors of the
-    configured model are saved (the app's service, ADR-023 step 9).
+    configured model are saved (the app's service, ADR-023 step 9), and photo search finds
+    nothing when the image model can't be loaded.
 
     With ``reranker`` and ``rerank.enabled``, hybrid search's best files are re-ordered by it
     (:mod:`deepsearch.search.rerank`); other modes aren't reranked.
@@ -255,7 +256,7 @@ def open_search(
     images = settings.images
     return WithPhotos(
         found,
-        PhotoSearch(conn, settings, image_model, translate),
+        PhotoSearch(conn, settings, image_model, translate, strict=strict),
         depth=settings.search.depth,
         floor=images.list_min_similarity,
         keep=images.keep_documents,

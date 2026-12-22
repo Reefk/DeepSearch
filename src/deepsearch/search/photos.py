@@ -22,6 +22,7 @@ gets every photo found.
 import logging
 import sqlite3
 import threading
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -32,6 +33,7 @@ import numpy.typing as npt
 from deepsearch.core.config import Settings
 from deepsearch.ingest.photos import IMAGE_MODEL_KEY, index_settings
 from deepsearch.models.image_model import ImageEmbedder
+from deepsearch.models.registry import ModelError
 from deepsearch.search.fusion import RRF_K
 from deepsearch.search.hybrid import PHOTO
 from deepsearch.search.results import FileHit, best_chunk_per_file
@@ -41,6 +43,10 @@ from deepsearch.store.vectors import VectorIndex, VectorIndexError, image_index_
 from deepsearch.text.lang import detect
 
 log = logging.getLogger(__name__)
+
+RETRY_SECONDS = 600.0
+"""After the image model couldn't be loaded, a search that isn't strict skips the photos this long
+before it tries again: a try may start a download and hold up the search."""
 
 Translate = Callable[[str], str | None]
 """Hebrew to English; None when the translator isn't ready (the query is used as it is)."""
@@ -68,7 +74,15 @@ class PhotoSearch:
         settings: Settings,
         model: ImageEmbedder,
         translate: Translate | None = None,
+        *,
+        strict: bool = True,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """``strict=False`` (the app): when the image model can't be loaded or downloaded, no photo
+        is found by what it shows, and the rest of the search goes on. Strict: ``ModelError``."""
+        self._strict = strict
+        self._clock = clock
+        self._failed_at: float | None = None
         self._conn = conn
         self._model = model
         self._translate = translate if settings.images.translate_hebrew else None
@@ -96,7 +110,17 @@ class PhotoSearch:
         among = None if scope is None else chunks_in(self._conn, scope)
         if among is not None and not among:
             return PhotoHits([])
-        english, vector = self._read(query)
+        if self._failed_at is not None and self._clock() - self._failed_at < RETRY_SECONDS:
+            return PhotoHits([])
+        try:
+            english, vector = self._read(query)
+        except (ModelError, OSError) as exc:
+            if self._strict:
+                raise
+            log.warning("Searching without photos, the image model isn't available: %s", exc)
+            self._failed_at = self._clock()
+            return PhotoHits([])
+        self._failed_at = None
         neighbours = index.search(vector, min(len(index), top * 2), among=among)
         close = [(n.chunk_id, n.score) for n in neighbours if n.score >= self._min]
         found = best_chunk_per_file(self._conn, close, scope=scope)[:top]

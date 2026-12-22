@@ -370,7 +370,7 @@ def _run_once(
             only_queued=only_queued,
             image_model=_image_model(settings),
         )
-        return report, jobs.next_retry_at(conn)
+        return report, jobs.next_retry_at(conn, skip=report.left)
     except IndexingStopped:
         if stop_or_pause is not None and not should_stop():
             return PAUSED

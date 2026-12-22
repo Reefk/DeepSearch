@@ -150,3 +150,15 @@ def test_jobs_left_for_later_are_skipped(db: sqlite3.Connection) -> None:
     second = jobs.next_job(db, skip={first.id})
 
     assert second is not None and second.path == "C:/me/b.txt"
+
+
+def test_a_retry_left_for_later_isnt_the_next_one_due(db: sqlite3.Connection) -> None:
+    jobs.add(db, [job("/left.txt"), job("/soon.txt")])
+    left, soon = (int(row[0]) for row in db.execute("SELECT id FROM jobs ORDER BY path"))
+    db.execute("UPDATE jobs SET not_before = 5 WHERE id = ?", (left,))
+    assert jobs.next_retry_at(db, skip={left}) is None
+
+    db.execute("UPDATE jobs SET not_before = 90 WHERE id = ?", (soon,))
+
+    assert jobs.next_retry_at(db, skip={left}) == 90
+    assert jobs.next_retry_at(db) == 5

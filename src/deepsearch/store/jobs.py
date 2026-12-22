@@ -146,7 +146,9 @@ def count(conn: sqlite3.Connection) -> int:
     return int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
 
 
-def next_retry_at(conn: sqlite3.Connection) -> float | None:
-    """When the soonest waiting job can be tried (Unix seconds), or ``None`` if none waits."""
-    value = conn.execute("SELECT MIN(not_before) FROM jobs").fetchone()[0]
-    return None if value is None else float(value)
+def next_retry_at(conn: sqlite3.Connection, *, skip: Collection[int] = ()) -> float | None:
+    """When the soonest waiting job can be tried (Unix seconds), or ``None`` if none waits.
+    ``skip``: ids of jobs a run left for later (their drive isn't plugged in, or their folder was
+    taken off the list). Trying again now wouldn't help them, however long ago they were due."""
+    rows = conn.execute("SELECT id, not_before FROM jobs WHERE not_before IS NOT NULL")
+    return min((float(due) for job_id, due in rows if int(job_id) not in skip), default=None)

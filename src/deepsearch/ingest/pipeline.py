@@ -218,6 +218,9 @@ class IndexReport:
     waiting: int = 0
     """Jobs left in the queue at the end: locked files waiting for another try, files on a drive
     that isn't plugged in, or files of folders this run didn't cover."""
+    left: set[int] = field(default_factory=set[int])
+    """Of the waiting jobs, the ids of those this run couldn't do at all: their drive isn't plugged
+    in, or their folder isn't one of the run's."""
     redo_all: str | None = None
     """Why every file had to be embedded again, when it had to."""
     missing_roots: list[Path] = field(default_factory=list[Path])
@@ -370,10 +373,9 @@ class _Run:
         self._reused: set[int] = set()
         """Chunks whose vector this run copied from an unchanged chunk of the same file
         (ADR-017): not embedded again."""
-        self._left: set[int] = set()
-        """Jobs this run leaves in the queue: their drive isn't plugged in, or their folder isn't
-        one of this run's."""
         self.report = IndexReport()
+        self._left = self.report.left
+        """Jobs this run leaves in the queue (:attr:`IndexReport.left`)."""
 
     @contextmanager
     def _timed(self, stage: str) -> Iterator[None]:

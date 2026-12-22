@@ -290,6 +290,26 @@ def test_a_retry_due_later_waits_for_the_next_run(
     assert pipe.end["type"] == "done"
 
 
+def test_a_retry_for_a_folder_taken_off_the_list_doesnt_run_forever(settings: Settings) -> None:
+    """A locked file waits for its retry, and its folder leaves the list meanwhile: no run can do
+    the job, so the worker must end instead of checking every folder again and again."""
+    conn = connect(settings.storage.db_path)
+    gone = settings.storage.db_path.parent / "removed" / "locked.docx"
+    jobs.add(conn, [NewJob(str(gone), Priority.WATCHER, 1)])
+    job = jobs.next_job(conn)
+    assert job is not None
+    jobs.retry_later(conn, job, "locked", clock=lambda: 0.0)  # due long ago
+    conn.close()
+    control, pipe = Control(), Pipe()
+    timer = threading.Timer(20, control.stop.set)  # if the bug is back: ends as "stopped"
+    timer.start()
+
+    work(lambda: settings, fake_model, control, pipe.write)
+
+    timer.cancel()
+    assert pipe.end["type"] == "done"
+
+
 def test_the_stop_file_ends_a_wait_for_a_retry(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

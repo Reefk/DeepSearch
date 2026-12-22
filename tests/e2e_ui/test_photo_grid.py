@@ -1,6 +1,7 @@
-"""Photos on the search page (Phase 10): a thumbnail in the results and the preview, and the
-Images filter's grid, worked with the arrow keys. The test site's photos are one colour each
-(red, green, blue) and the fake image model finds them by it (``conftest.py``)."""
+"""Photos on the search page (Phase 10): a grid of thumbnails, in a search of all types (v0.11.1)
+and in the Images filter, worked with the arrow keys, and the picture in the preview. The test
+site's photos are one colour each (red, green, blue) and the fake image model finds them by it
+(``conftest.py``)."""
 
 from playwright.sync_api import Browser, Page, expect
 from ui_site import Site
@@ -67,11 +68,42 @@ def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> N
     expect(page.locator("#names")).to_be_empty()  # name matches join the grid
 
 
-def test_other_types_stay_a_list(page: Page) -> None:
+def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(page: Page) -> None:
+    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter."""
     search(page, "a red car")
 
-    expect(page.locator("#results .hit").filter(has_text="IMG_0001.jpg")).to_have_count(1)
-    expect(page.locator("#results .list.grid")).to_have_count(0)
+    grid = page.locator("#results .list.grid")
+    expect(grid.locator(".hit")).to_have_count(1)
+    expect(grid.locator(".hit")).to_contain_text("IMG_0001.jpg")
+    documents = page.locator("#results .list:not(.grid)")
+    expect(documents.locator(".hit").first).to_be_visible()
+    expect(documents.locator("img.thumb")).to_have_count(0)
+
+
+def test_show_all_photos_switches_to_the_images_filter(page: Page) -> None:
+    search(page, "white")
+    page.locator("[data-all-photos]").click()
+
+    expect(page.locator("#type")).to_have_value("images")
+    expect(page.locator("#results .list.grid .hit")).to_have_count(3)
+    expect(page.locator("[data-all-photos]")).to_have_count(0)
+
+
+def test_the_arrows_go_from_the_photos_to_the_documents_and_back(page: Page) -> None:
+    search(page, "a red car")
+    expect(page.locator("#results .list.grid .hit")).to_have_count(1)
+    selected = page.locator('#hits .hit[aria-selected="true"]')
+    expect(selected).to_have_count(1)
+    ids = page.locator("#hits .hit").evaluate_all("hits => hits.map(hit => hit.dataset.file)")
+    for _ in ids:
+        page.locator("#q").press("ArrowUp")
+    expect(selected).to_have_attribute("data-file", ids[0])
+
+    for file_id in ids[1:]:  # a single photo: every result is passed, the photo too
+        page.locator("#q").press("ArrowDown")
+        expect(selected).to_have_attribute("data-file", file_id)
+    page.locator("#q").press("ArrowUp")
+    expect(selected).to_have_attribute("data-file", ids[-2])
 
 
 def test_a_thumbnail_needs_the_token_and_a_photo(page: Page, browser: Browser, site: Site) -> None:

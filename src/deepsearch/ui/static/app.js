@@ -1,7 +1,7 @@
 // DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
-// In the photo grid (the Images filter), Left/Right move one photo and Up/Down one row; Ctrl or
+// In a photo grid (the Images filter, or Photos in a search of all types), Left/Right move one photo and Up/Down one row; Ctrl or
 // Shift with Left/Right still edit the search text.
 // In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
 // another window, a file opened, the minimize button. The app does the hiding (POST
@@ -91,12 +91,24 @@
     return Boolean(hit && hit.closest(".list.grid"));
   }
 
-  function columns() {
-    // Photos on the first row of the grid: those as high up as the first one.
+  function moveRow(step) {
+    // Up or Down: from a photo, to the one above or below it, or out of the grid from its last
+    // row; from a list, one result, which may be a grid's first photo or one of its last row.
     const list = allHits();
-    if (!list.length) return 1;
-    const top = list[0].offsetTop;
-    return Math.max(1, list.filter((hit) => hit.offsetTop === top).length);
+    const at = list.indexOf(selected());
+    if (at < 0 || !inGrid()) return move(step);
+    const from = list[at].getBoundingClientRect();
+    const ahead = (step > 0 ? list.slice(at + 1) : list.slice(0, at).reverse()).filter(
+      (hit) => Math.sign(hit.getBoundingClientRect().top - from.top) === step,
+    );
+    if (!ahead.length) return;
+    const row = ahead[0].getBoundingClientRect().top;
+    const distance = (hit) => Math.abs(hit.getBoundingClientRect().left - from.left);
+    select(
+      ahead
+        .filter((hit) => hit.getBoundingClientRect().top === row)
+        .reduce((best, hit) => (distance(hit) < distance(best) ? hit : best)),
+    );
   }
 
   function clearPreview() {
@@ -141,10 +153,10 @@
       move(forward ? 1 : -1);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      move(inGrid() ? columns() : 1);
+      moveRow(1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(inGrid() ? -columns() : -1);
+      moveRow(-1);
     } else if (event.key === "Enter") {
       event.preventDefault();
       openSelected(event.ctrlKey || event.metaKey ? "reveal" : "open");
@@ -205,6 +217,13 @@
   }
 
   hits.addEventListener("click", (event) => {
+    if (event.target.closest("[data-all-photos]")) {
+      const type = document.getElementById("type"); // as choosing "Images" in the menu
+      type.value = "images";
+      type.dispatchEvent(new Event("change", { bubbles: true }));
+      input.focus();
+      return;
+    }
     const hit = event.target.closest(".hit");
     if (hit) select(hit);
     input.focus();

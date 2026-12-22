@@ -209,6 +209,12 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .grid .hit-head { display: block; }
 .grid .place, .grid .folder, .grid .snippet, .grid .copies, .grid .reveal { display: none; }
 .grid .why { display: inline-block; margin-top: 3px; }
+.photos-head { display: flex; align-items: baseline; justify-content: space-between; }
+.all-photos {
+  padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer;
+  text-transform: none; letter-spacing: normal;
+}
+.all-photos:hover { text-decoration: underline; }
 
 /* --- preview --------------------------------------------------------------------------------- */
 .preview-image {

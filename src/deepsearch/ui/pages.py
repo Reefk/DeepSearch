@@ -53,6 +53,12 @@ NAMES_SHOWN = 5
 """Name matches in the top section."""
 RESULTS_SHOWN = 10
 """Content matches below it."""
+PHOTOS_SHOWN = 12
+"""Photos in the grid of a search in all types (v0.11.1)."""
+GRID_SHOWN = 48
+"""Photos in the Images filter's grid."""
+NAMES_READ = 50
+"""Name matches looked at: the photos among them go to the grid, the others to the top section."""
 
 TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "documents": ("Documents", ("txt", "md", "docx", "doc", "odt", "rtf")),
@@ -61,7 +67,7 @@ TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "slides": ("Presentations", ("pptx", "ppt", "odp", "key")),
     "images": (
         "Images",
-        ("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "tif", "tiff", "svg"),
+        ("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "svg"),
     ),
     "code": (
         "Code",
@@ -99,6 +105,23 @@ def segments(text: str, marks: Sequence[schemas.Mark]) -> list[tuple[str, bool]]
     if at < len(text):
         pieces.append((text[at:], False))
     return pieces
+
+
+def _without_photos(results: Sequence[schemas.Result]) -> list[schemas.Result]:
+    """The results that aren't photos with a picture to show: those go to the photo grid."""
+    return [r for r in results if not r.thumbnail]
+
+
+def _photo_grid(
+    answer: schemas.SearchResponse, named: Sequence[schemas.Result]
+) -> list[schemas.Result]:
+    """The photos of a search in all types, for its grid: those the search ranked, best first,
+    then the ones whose name or folder matches. When nothing seems to answer the query
+    (ADR-024), only the latter: the others stay with the folded closest matches."""
+    ranked = [] if answer.no_answer else answer.results
+    photos = {r.file_id: r for r in (*named, *ranked) if r.thumbnail}  # the search's own wins
+    order = dict.fromkeys(r.file_id for r in (*ranked, *named) if r.thumbnail)
+    return [photos[file_id] for file_id in order][:PHOTOS_SHOWN]
 
 
 def folder_html(folder: str) -> Markup:
@@ -239,12 +262,11 @@ def ui_router(
         if not query or type == GRID_TYPE:  # the photo grid shows name matches among the rest
             return HTMLResponse("")
         try:
-            found = service.names(
-                query, top=NAMES_SHOWN, types=_types(type), ignore=_ignored(ignore)
-            )
+            types, removed = _types(type), _ignored(ignore)
+            named = service.names(query, top=NAMES_READ, types=types, ignore=removed)
         except (ServiceError, StoreError) as exc:
             return message(str(exc), "error")
-        return render("_names.html", results=found)
+        return render("_names.html", results=_without_photos(named)[:NAMES_SHOWN])
 
     @router.get("/ui/results")
     async def results(q: str = "", type: str = "", ignore: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
@@ -254,17 +276,13 @@ def ui_router(
         types, removed = _types(type), _ignored(ignore)
         grid = type == GRID_TYPE
         try:
-            by_name = (
-                set[int]()
-                if grid
-                else {
-                    r.file_id
-                    for r in service.names(query, top=NAMES_SHOWN, types=types, ignore=removed)
-                }
+            named = (
+                [] if grid else service.names(query, top=NAMES_READ, types=types, ignore=removed)
             )
+            by_name = {r.file_id for r in _without_photos(named)[:NAMES_SHOWN]}
             request = schemas.SearchRequest(
                 query=query,
-                top=RESULTS_SHOWN + len(by_name),
+                top=GRID_SHOWN if grid else RESULTS_SHOWN + len(by_name) + PHOTOS_SHOWN,
                 types=list(types),
                 ignore=removed,
             )
@@ -272,14 +290,21 @@ def ui_router(
             rebuild = service.rebuild()
         except (ServiceError, SearchError, StoreError) as exc:
             return message(str(exc), "error")
-        shown = [r for r in answer.results if r.file_id not in by_name][:RESULTS_SHOWN]
-        named = bool(by_name)  # files above, under "Names": the list below leaves them out
+        photos = [] if grid else _photo_grid(answer, named)
+        # The list is for the other files; with no answer, it holds the photos the grid left out.
+        listed = answer.results if grid or answer.no_answer else _without_photos(answer.results)
+        left_out = by_name | {r.file_id for r in photos}
+        shown = [r for r in listed if r.file_id not in left_out]
+        if not grid:
+            shown = shown[:RESULTS_SHOWN]
         return render(
             "_results.html",
             results=shown,
             took=answer.took_ms,
             query=query,
-            named=named,
+            named=bool(by_name),  # files above, under "Names": the list below leaves them out
+            photos=photos,
+            photos_first=bool(photos) and answer.results[:1] == photos[:1],
             rebuild=rebuild,
             no_answer=answer.no_answer,
             meaning_pending=answer.meaning_pending,

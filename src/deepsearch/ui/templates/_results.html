@@ -13,6 +13,14 @@
   The search model is still downloading: until it is ready, results come from words and file names.
 </div>
 {% endif %}
+{# Photos have a grid of their own: above the list when the best match is one, else below it. #}
+{% set photos = photos | default([]) %}
+{% set photos_first = photos_first | default(false) or (photos and (not results or no_answer | default(false))) %}
+{# A translated search (Phase 10): what the photo part really looked for. #}
+{% if searched_as | default(none) and photos_first %}
+<p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
+{% endif %}
+{% if photos_first %}{% include "_photos.html" %}{% endif %}
 {% if problem is defined and problem %}
 <div class="message {{ problem_kind | default('error') }}" dir="auto">{{ problem }}</div>
 {% elif results is none %}
@@ -20,7 +28,7 @@
 {% elif not results %}
 {# Files found by name are listed above, under "Names", and left out here. #}
 {% set filtered = understood | default(none) %}
-<div class="hint">{{ "No other files match." if named | default(false) else "No files match these filters." if filtered else "No files match. Try other words." }}</div>
+{% if not photos %}<div class="hint">{{ "No other files match." if named | default(false) else "No files match these filters." if filtered else "No files match. Try other words." }}</div>{% endif %}
 {% elif no_answer | default(false) %}
 {# Nothing in the files seems to answer the query (ADR-024); the closest matches stay one click away. #}
 <div class="no-answer" role="status">
@@ -35,14 +43,14 @@
 </div>
 {% else %}
 <h2 class="section">Best matches</h2>
-{# A translated search (Phase 10): what the photo part really looked for. #}
-{% if searched_as | default(none) %}
+{% if searched_as | default(none) and not photos_first %}
 <p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
 {% endif %}
 <ol class="list{% if grid | default(false) %} grid{% endif %}">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}
+{% if photos and not photos_first %}{% include "_photos.html" %}{% endif %}
 {# Good matches the filters leave out: nothing is hidden silently. #}
 {% if outside | default([]) %}
 <h2 class="section outside">Outside this filter</h2>

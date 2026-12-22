@@ -101,3 +101,9 @@ Measured (shipped model): private English 0.827 -> 0.840, its identifiers 0.634 
 the 3 no longer hidden; the other sets and the no-answer catch unchanged; CI baselines unchanged.
 Cost: 0.36% more words in the keyword index. Still hidden: `arXiv 1610.02413`, whose file has
 `1610.02413v1`.
+
+## Amendment (2026-12-22): a name with every word is an answer
+The rule hid every result for "recipe", though four files have the word in their name: no text says
+"recipe", and one word is weak by meaning. It now never hides when a file's name has every word of
+the query. Public questions: as many unanswerable ones caught as before (9 of 18 English, 4 of 14
+Hebrew). Found while testing filters ([ADR-027](ADR-027-filters-in-the-query.md)).

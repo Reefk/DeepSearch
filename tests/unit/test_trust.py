@@ -53,8 +53,9 @@ def test_different_top_files_disagree() -> None:
     assert found.agree is False
 
 
-def test_name_search_is_not_a_signal() -> None:
-    assert signals({"name": [hit("a", 1.0)]}) == Signals(None, None, None, None)
+def test_name_search_gives_only_the_name_sign() -> None:
+    found = signals({"name": [hit("a", 1.0), hit("b", 0.5)]})
+    assert found == Signals(None, None, None, None, top_name=1.0)
 
 
 RULE = NoAnswerRule(max_meaning=0.33)
@@ -79,6 +80,19 @@ def test_the_rule_needs_both_signs(
     coverage: float | None, meaning: float | None, hidden: bool
 ) -> None:
     assert RULE.hides(signs(coverage, meaning)) is hidden
+
+
+@pytest.mark.parametrize(
+    ("name", "hidden"),
+    [(None, True), (0.5, True), (1.0, False), (1.5, False)],
+)
+def test_a_name_with_every_word_is_an_answer(name: float | None, hidden: bool) -> None:
+    """ "recipe" is in the name of recipe-tomato-soup.md, but in no file's text."""
+    lists = {"meaning": [hit("a", 0.21)]}
+    if name is not None:
+        lists["name"] = [hit("a", name)]
+
+    assert RULE.hides(signals(lists, coverage=0.0)) is hidden
 
 
 def test_each_model_and_vector_size_has_its_own_cutoff() -> None:

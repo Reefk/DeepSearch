@@ -22,14 +22,20 @@ is weak** (cosine below the model's cut-off). Both are needed: a code is found b
 when its cosine is low, and a paraphrase uses words the files don't have but scores well by
 meaning. It catches the clearly unrelated queries; a near miss ("kitten care" next to a puppy
 file) stays, since it really is close in meaning.
+
+A file whose **name** has every word of the query is an answer too, so nothing is hidden then
+(amendment of 2026-12-22): ``recipe`` is in the name of ``recipe-tomato-soup.md`` but in no text,
+and one word alone is always weak by meaning.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
+from deepsearch.search.hybrid import MEANING, NAME, PHOTO, WORDS
 from deepsearch.search.results import FileHit
 
+ALL_WORDS = 1.0
+"""Name search's score when every word of the query is in the file's name."""
 GAP_DEPTH = 10
 """How many results after the first make up the "rest" that ``gap_meaning`` compares against."""
 
@@ -49,6 +55,8 @@ class Signals:
     top_photo: float | None = None
     """The best photo's similarity to the query (Phase 10); None when no photo joined the
     results (``images.list_min_similarity``; ``images.min_similarity`` for the Images filter)."""
+    top_name: float | None = None
+    """The best name match: :data:`ALL_WORDS` or more when a name has every word of the query."""
 
 
 def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = None) -> Signals:
@@ -57,6 +65,7 @@ def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = Non
     meaning = list(lists.get(MEANING, ()))
     words = list(lists.get(WORDS, ()))
     photos = list(lists.get(PHOTO, ()))
+    names = list(lists.get(NAME, ()))
     return Signals(
         top_photo=photos[0].score if photos else None,
         top_meaning=meaning[0].score if meaning else None,
@@ -64,6 +73,7 @@ def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = Non
         gap_meaning=_gap(meaning),
         agree=meaning[0].path == words[0].path if meaning and words else None,
         coverage=coverage,
+        top_name=names[0].score if names else None,
     )
 
 
@@ -78,9 +88,11 @@ class NoAnswerRule:
         """True when a word of the query is in none of the files and the best meaning match is
         weak. Never without both signs: no keyword search, or no meaning search, hides nothing.
         Never when photo search found a photo: it has its own cut-off, and a photo's text (its
-        name and "Photo") is too short for the meaning cut-off (Phase 10)."""
+        name and "Photo") is too short for the meaning cut-off (Phase 10). Never when a file's
+        name has every word of the query."""
         return (
             found.top_photo is None
+            and (found.top_name is None or found.top_name < ALL_WORDS)
             and found.coverage is not None
             and found.coverage < 1
             and found.top_meaning is not None

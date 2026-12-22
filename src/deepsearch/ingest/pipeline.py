@@ -47,7 +47,8 @@ One run of :func:`index_folders` (ADR-023):
    request saves first, then stops; the jobs not done yet stay in the queue.
 
 7. **Photo pass** (Phase 10, ADR-008, :mod:`deepsearch.ingest.photos`): each indexed photo gets a
-   thumbnail, and with an image model a vector from it, in a vector file of its own.
+   thumbnail, and with an image model a vector from it, in a vector file of its own. The
+   thumbnails alone are already made before step 5: they are quick, and embedding isn't.
 
 **Deleted files.** Files in the database that weren't found under a folder that was scanned to the
 end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is left as
@@ -407,6 +408,8 @@ class _Run:
                 self._scan(roots, prune_outside_roots=prune_outside_roots)
             self._keyword_pass()
             self._delete_gone()
+            if self._settings.images.thumbnails_mb > 0:
+                self._photo_pass(None, waiting_too=True)  # pictures first, vectors take longer
             self._embedding_pass()
         except (KeyboardInterrupt, IndexingStopped):
             log.warning("Stopped: saving the work done so far")
@@ -445,7 +448,8 @@ class _Run:
         )
         return self.report
 
-    def _photo_pass(self, model: ImageEmbedder | None) -> None:
+    def _photo_pass(self, model: ImageEmbedder | None, *, waiting_too: bool = False) -> None:
+        before = self.report.photos
         found = photo_pass(
             self._conn,
             self._settings,
@@ -453,7 +457,11 @@ class _Run:
             should_stop=self._should_stop or (lambda: False),
             clock=self._clock,
             on_photo=self._on_photo,
+            waiting_too=waiting_too,
         )
+        if before is not None:  # the thumbnails made before the embedding pass count too
+            found.thumbnails += before.thumbnails
+            found.dropped += before.dropped
         self.report.photos = found
         log.info(
             "Photo pass: %d embedded, %d thumbnails, %d failed, %d waiting, %d removed (%.1f s)",

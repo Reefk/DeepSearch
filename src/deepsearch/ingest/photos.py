@@ -1,11 +1,14 @@
 """The photo pass: each photo gets a vector from the image model and a thumbnail (Phase 10,
 ADR-008).
 
-It runs at the end of every indexing run, after the embedding pass. By then each photo has one
+It runs at the end of every indexing run, after the embedding pass. Before that pass it runs once
+without the image model (``waiting_too``), for the thumbnails alone: they take a few hundredths of
+a second each, while the vectors of thousands of new files take much longer, and photos found by
+name or folder should show their picture meanwhile (v0.11.1). By the end each photo has one
 chunk in the database ("Photo taken on ...", embedded by the text model with the photo's name and
 folder: ``ingest/extract/image.py``). This pass adds the photo's *pixels*: the image model's vector
 of what it shows, so "a dog running in a field" finds ``IMG_2034.jpg``, and a thumbnail for the
-app (``store/thumbnails.py``). Each photo is decoded once for both. Thumbnails are made also
+app (``store/thumbnails.py``), if it has none yet. Thumbnails are made also
 without an image model (``images.search`` off), unless ``images.thumbnails_mb`` is 0.
 
 **Where the vectors live.** In a vector file of their own beside the text one
@@ -105,9 +108,11 @@ def photo_pass(
     should_stop: Callable[[], bool] = lambda: False,
     clock: Callable[[], float] = time.monotonic,
     on_photo: Callable[[PhotoReport], None] | None = None,
+    waiting_too: bool = False,
 ) -> PhotoReport:
     """Give every photo its vector (with ``model``) and its thumbnail (unless
-    ``images.thumbnails_mb`` is 0), decoding each photo once for both (see the module docstring)."""
+    ``images.thumbnails_mb`` is 0), decoding a photo once when it needs both (see the module
+    docstring). ``waiting_too``: also photos whose text vector isn't made yet (``pending``)."""
     started = clock()
     report = PhotoReport()
     path = image_index_path(settings.storage.vectors_path)
@@ -116,7 +121,7 @@ def photo_pass(
         if get_meta(conn, IMAGE_MODEL_KEY) != model.key:
             _start_over(conn, path, model)
         index = _open(path, model, settings)
-    photos = _photo_chunks(conn)
+    photos = _photo_chunks(conn, waiting_too=waiting_too)
     if index is not None:
         report.removed = index.remove([c for c in index.chunk_ids() if c not in photos])
     cap = int(settings.images.thumbnails_mb * 2**20)
@@ -149,6 +154,8 @@ def photo_pass(
                 log.debug("Photo %d can't be opened now: %s", item.chunk_id, exc)
                 continue  # counted as waiting: tried again at the next run
             except ExtractionError as exc:
+                if waiting_too:
+                    continue  # the pass at the end of the run records it
                 _record_failure(conn, item.chunk_id, str(exc))
                 report.failed += 1
                 continue
@@ -208,15 +215,18 @@ def _open(path: Path, model: ImageEmbedder, settings: Settings) -> VectorIndex:
     return new_index(model.dims, index_settings(settings))
 
 
-def _photo_chunks(conn: sqlite3.Connection) -> dict[int, str | None]:
-    """``{photo chunk id: an indexed file holding it, or None}``, without the failed ones."""
+def _photo_chunks(conn: sqlite3.Connection, *, waiting_too: bool = False) -> dict[int, str | None]:
+    """``{photo chunk id: an indexed file holding it, or None}``, without the failed ones.
+    ``waiting_too``: a file still waiting for its vectors counts as well."""
     rows = conn.execute(
         "SELECT chunks.id,"
         " (SELECT files.path FROM files WHERE files.content_id = chunks.content_id"
-        "  AND files.status = 'indexed' ORDER BY files.id LIMIT 1)"
+        "  AND (files.status = 'indexed' OR (? AND files.status = 'pending'))"
+        "  ORDER BY files.id LIMIT 1)"
         " FROM chunks"
         " WHERE chunks.locator_kind = 'image'"
-        " AND chunks.id NOT IN (SELECT chunk_id FROM image_failures)"
+        " AND chunks.id NOT IN (SELECT chunk_id FROM image_failures)",
+        (waiting_too,),
     ).fetchall()
     return {int(chunk_id): path for chunk_id, path in rows}
 

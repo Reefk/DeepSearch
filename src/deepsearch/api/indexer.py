@@ -39,7 +39,8 @@ from deepsearch.ingest.worker import (
     WorkerThread,
 )
 from deepsearch.models.embedder import Embedder
-from deepsearch.store import run_lock
+from deepsearch.store import reading, run_lock
+from deepsearch.store.db import connect
 
 log = logging.getLogger(__name__)
 
@@ -217,7 +218,22 @@ class Indexer:
             log.warning("The indexing worker didn't stop in %.0f s; ending it", timeout)
             worker.kill()
             thread.join(KILL_WAIT)
+            self._forget_reading()
         return not thread.is_alive()
+
+    def _forget_reading(self) -> None:
+        """A worker ended by us was slow, not broken: its file isn't to blame."""
+        path = self._db_path()
+        if not path.exists():
+            return
+        try:
+            conn = connect(path)
+            try:
+                reading.forget_all(conn)
+            finally:
+                conn.close()
+        except sqlite3.Error as exc:
+            log.warning("Can't clear the marks of the ended worker: %s", exc)
 
     def detach(self) -> bool:
         """The user quits and lets the run finish: its worker goes on alone, and this indexer

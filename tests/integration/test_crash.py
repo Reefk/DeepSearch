@@ -188,6 +188,25 @@ def test_a_run_killed_twice_in_a_row_is_finished_by_the_third(
     assert_whole(root, data, tmp_path)
 
 
+def test_a_file_that_kills_every_run_is_given_up_and_the_rest_is_indexed(
+    root: Path, data: Path
+) -> None:
+    bad = file_path(root, 10)
+    assert child(root, data, poison=bad.name) == DIED
+    assert child(root, data, poison=bad.name) == DIED
+
+    assert child(root, data, poison=bad.name) == 0
+
+    found = files(data)
+    assert found.pop(str(bad)) == "failed"
+    assert len(found) == 39 and set(found.values()) == {"indexed"}
+    assert child(root, data, poison=bad.name) == 0  # not read again while it is unchanged
+
+    write(bad, text_for(500, 30))
+    assert child(root, data) == 0  # changed: read again
+    assert files(data)[str(bad)] == "indexed"
+
+
 # --- kills at random moments (nightly, owner's choice) ----------------------------------------
 
 KILLS = 30

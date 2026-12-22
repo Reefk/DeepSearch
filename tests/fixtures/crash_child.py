@@ -11,6 +11,8 @@ at one of these moments, ``die_at``:
 * ``mid_merge``: the whole index written to its temporary file, not yet put in place;
 * ``after_merge``: the whole index in place, its changes file not yet deleted.
 
+``poison``: the name of a file that kills any run that reads it, as a crash inside a library would.
+
 Without ``die_at`` it runs to the end; the random-kill test kills it from outside instead.
 ``model`` names the fake model (another name: another model of the same vector size, to kill a run
 that embeds every file again after a model change).
@@ -32,6 +34,8 @@ from pathlib import Path
 from typing import Any
 
 from deepsearch.core.config import ChunkingSettings, Settings, StorageSettings, VectorIndexSettings
+from deepsearch.ingest import pipeline
+from deepsearch.ingest.extract import Segment
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.embedder import Passage, Vectors
 from deepsearch.models.fake import DEFAULT_NAME, FakeEmbedder
@@ -124,6 +128,17 @@ def arm(die_at: str | None) -> None:
         delta.discard = discard_never
 
 
+def poison(name: str) -> None:
+    real = pipeline.extract  # pyright: ignore[reportPrivateImportUsage]
+
+    def extract(path: Path) -> list[Segment]:
+        if path.name == name:
+            die()
+        return real(path)
+
+    pipeline.extract = extract  # pyright: ignore[reportPrivateImportUsage]
+
+
 def main() -> int:
     spec = json.loads(sys.argv[1])
     settings = settings_for(
@@ -132,6 +147,8 @@ def main() -> int:
     die_at: str | None = spec.get("die_at")
     after = int(spec.get("after", 1))
     arm(die_at)
+    if "poison" in spec:
+        poison(str(spec["poison"]))
     slow = float(spec.get("slow_ms", 0)) / 1000
     model = str(spec.get("model", DEFAULT_NAME))
     embedder = SlowEmbedder(slow, model) if slow else FakeEmbedder(DIMS, name=model)

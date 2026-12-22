@@ -90,7 +90,7 @@ from deepsearch.ingest.scanner import (
 )
 from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.models.image_model import ImageEmbedder
-from deepsearch.store import catalog, chunk_text, delta, jobs
+from deepsearch.store import catalog, chunk_text, delta, jobs, reading
 from deepsearch.store.catalog import (
     LEGACY_ENGINE,
     FileFacts,
@@ -136,6 +136,9 @@ model's limit counts them too."""
 RECENT_DAYS = 30
 """Files changed within this many days are queued before the others: likely what the user looks
 for first."""
+MAX_DEATHS = 2
+"""A file is given up (recorded as failed, until it changes) once this many runs died while reading
+it. Not at the first: a power cut or a kill can hit any file."""
 NS_PER_DAY = 86_400 * 1_000_000_000
 
 
@@ -894,6 +897,11 @@ class _Run:
         """Read the file, cut it into chunks and store them as ``pending``: keyword search finds
         it from now on, and the embedding pass gives its first chunks a vector."""
         facts = _facts(found, content_hash)
+        if reading.deaths(self._conn, facts.path, _version(found)) >= MAX_DEATHS:
+            self._fail(facts, f"Skipped: DeepSearch stopped {MAX_DEATHS} times while reading it")
+            reading.finish(self._conn, facts.path)
+            return
+        reading.start(self._conn, facts.path, _version(found))
         try:
             with self._timed("extract"):
                 segments = extract(found.path)  # a list: the file is fully read here
@@ -904,6 +912,8 @@ class _Run:
         except Exception as exc:  # a damaged or unusual file: record it and go on (CLAUDE.md)
             self._fail(facts, _describe(exc))
             return
+        finally:  # not reached when the process dies: then the mark stays
+            reading.finish(self._conn, facts.path)
         if cut:
             self.report.text_cut += 1
         if chunks:  # a file without text keeps the default
@@ -926,6 +936,7 @@ class _Run:
 
     def _remove(self, path: str) -> None:
         """Forget a file that is gone, with the chunks and vectors no other file holds."""
+        reading.finish(self._conn, path)
         record = catalog.file_record_at(self._conn, path)
         if record is None:
             return
@@ -1234,6 +1245,10 @@ def _new_chunk(chunk: Chunk, *, vector: bool) -> NewChunk:
     return NewChunk(
         chunk.text, locator.kind, locator.start, locator.end, detect(chunk.text), vector
     )
+
+
+def _version(found: FoundFile) -> str:
+    return f"{found.size} {found.mtime_ns}"
 
 
 def _sha256(path: Path) -> str:

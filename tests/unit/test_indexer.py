@@ -33,6 +33,8 @@ from deepsearch.ingest.worker import (
 from deepsearch.models.embedder import Embedder, Passage, Vectors
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import ModelError
+from deepsearch.store import reading
+from deepsearch.store.db import connect
 
 DIMS = 64
 DEADLINE = 30.0
@@ -511,6 +513,23 @@ def test_a_worker_that_does_not_stop_in_time_is_ended(
     assert workers[0].killed
     progress = indexer.progress()
     assert (progress.state, progress.message) == ("stopped", STOPPED_MESSAGE)
+
+
+def test_a_worker_ended_by_the_app_is_no_mark_against_its_file(
+    settings: Settings, made: list[Indexer]
+) -> None:
+    conn = connect(settings.storage.db_path)
+    reading.start(conn, "/slow.pdf", "1 2")
+    indexer, workers = scripted(settings, made)
+    indexer.start()
+    wait_until(lambda: bool(workers), "the worker to start")
+    workers[0].stops_when_asked = False
+
+    indexer.stop(0.2)
+
+    assert workers[0].killed
+    assert reading.deaths(conn, "/slow.pdf", "1 2") == 0
+    conn.close()
 
 
 def test_a_detached_worker_is_let_be(settings: Settings, made: list[Indexer]) -> None:

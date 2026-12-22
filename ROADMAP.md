@@ -73,7 +73,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
-| 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ⬜ |
+| 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | 🚧 |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ⬜ |
 | 13 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
 | 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
@@ -1753,9 +1753,21 @@ summaries I saved last month") becomes filters plus text.
   is slow.
 - [x] Date, type and extension filters in SQL (`store/filters.py`: matching files and contents, from
   `files.ext` and `mtime_ns`, local-time whole days; ~18 ms on 100,000 files; done early, 2026-12-16).
-- [ ] Wire the parser and the filters into search (API and CLI), before ranking.
+- [ ] **Parser fixes** (found at the phase start, 2026-12-22: 3 of 253 public test questions got a
+  filter, 2 of them a wrong date and 1 odd search text). A date is a filter only next to a clear sign
+  that it is about the file ("PDFs from March", "notes from last week", "that I saved last month");
+  otherwise it stays search text ("errors in March"). No small words left over ("old photo of a
+  bridge"). One filter can be ignored, and its words go back into the text.
+- [ ] **Type families** (owner, 2026-12-22): a type word also finds related types. "PDF" shows PDFs
+  first, then related documents (Word and other text documents); photo, picture and image mean the same.
+- [ ] Wire the parser and the filters into search (API and CLI), before ranking, in all four searches
+  (meaning, words, names, photos).
+- [ ] **Never hide silently** (owner, 2026-12-22): matching files first, then up to 3 good matches under
+  "Outside this filter". A query that is only filters ("PDFs from last week") lists the files newest first.
 - [ ] The UI shows what was understood ("Type: document · Date: November 2026"), and every filter can be
   removed.
+- [ ] About 30 filter questions (English and Hebrew) with fixed file dates, in the evaluation and CI.
+- [ ] ADR-027: how filters behave.
 - [x] ADR-010: rules only; an LLM only if measured (2026-12-16).
 
 **Tests**
@@ -1766,7 +1778,8 @@ summaries I saved last month") becomes filters plus text.
 - ~~Integration: the LLM on a subset (marked `slow`).~~ No LLM (ADR-010).
 - E2E: a query with a date returns only files in range, and the UI shows the filter.
 
-**Definition of Done:** over 90% accuracy on the case table, `v0.11.0`.
+**Definition of Done:** over 90% accuracy on the case table; the existing quality scores don't drop with
+the parser on; the filter questions score better with filters than without; `v0.11.0`.
 
 ---
 

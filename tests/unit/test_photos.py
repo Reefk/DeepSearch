@@ -14,6 +14,7 @@ from deepsearch.api.schemas import SearchRequest
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import ImageSettings, Settings, StorageSettings, VectorIndexSettings
 from deepsearch.ingest import photos
+from deepsearch.ingest.extract import ExtractionError
 from deepsearch.ingest.extract.image import LoadedImage, UnreadableNowError, load_image
 from deepsearch.ingest.photos import IMAGE_MODEL_KEY, PhotoReport, photo_pass
 from deepsearch.ingest.pipeline import IndexingStopped, index_folders
@@ -217,6 +218,30 @@ def test_a_photo_too_large_to_decode_is_recorded_and_not_tried_again(
     (root / "Scans" / "huge.png").unlink()
     index(root, conn, settings, model)
     assert failures(conn) == 0  # the record goes with the photo's chunk
+
+
+def broken_png(path: Path) -> None:
+    """A PNG whose header is fine and whose second block of pixels has a damaged name."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = io.BytesIO()
+    Image.effect_noise((400, 400), 90).convert("RGB").save(data, "PNG")
+    first = data.getvalue().index(b"IDAT")
+    second = data.getvalue().index(b"IDAT", first + 4)
+    path.write_bytes(data.getvalue()[:second] + b"\x9e\x9e\x9e\xaa" + data.getvalue()[second + 4 :])
+
+
+def test_a_damaged_png_is_recorded_and_the_other_photos_go_on(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    broken_png(root / "A first" / "broken.png")
+    with pytest.raises(ExtractionError, match="Damaged image"):
+        load_image(root / "A first" / "broken.png", max_side=256, budget_bytes=2**30)
+
+    report = index(root, conn, settings, FakeImageEmbedder())
+
+    assert report is not None
+    assert (report.embedded, report.failed) == (3, 1)
+    assert failures(conn) == 1
 
 
 def test_a_photo_that_cant_be_opened_now_is_tried_at_the_next_run(

@@ -125,7 +125,7 @@ def load_image(path: Path, *, max_side: int, budget_bytes: int) -> LoadedImage:
         try:
             im.load()
             pixels = im.convert("RGB")  # also turns transparency, CMYK, grey and palettes to RGB
-        except (OSError, ValueError) as exc:
+        except Exception as exc:  # Pillow raises many kinds (SyntaxError for a broken PNG)
             raise ExtractionError(f"Damaged image: {exc}") from exc
     # Shrink first, then turn: turning the small copy is cheap and needs no third full-size copy.
     pixels.thumbnail((max_side, max_side), Image.Resampling.BILINEAR)

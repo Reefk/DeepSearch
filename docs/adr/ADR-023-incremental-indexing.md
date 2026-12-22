@@ -275,3 +275,22 @@ new version did nothing until it ended, and then not before the next scheduled c
   `deepsearch index` in a terminal: it holds no worker lock.
 - A new worker clears a stop file left by the last one.
 - Cost: the model is loaded once more.
+
+## Amendment (2026-12-22): no efficiency mode for the worker
+Windows 11 can run a process without a visible window in *efficiency mode* (EcoQoS): slow clock,
+efficiency cores only. It chose so for the worker, and photos took seconds each.
+
+**Decision (owner, 2026-12-22).** The worker turns that off for itself (`SetProcessInformation`,
+power throttling: execution speed), and keeps its below-normal priority, so other programs still go
+first (`core/priority.py`). If Windows refuses, indexing goes on.
+
+**Measured** (i7-13620H, 16 logical cores):
+
+| | Windows chooses / efficiency mode | Full speed |
+|---|---|---|
+| Image model alone, seconds a photo | 3.47 (efficiency mode asked for) | 0.16 |
+| A real worker at work, cores used | 1.8 and 2.4 | 4.9 and 5.1 |
+| Search while it works, median / p95 | 363-408 / 423-434 ms | 600-613 / 719-752 ms |
+
+**Cost.** Search is slower while indexing runs, more heat and fan noise, and more battery use:
+`index.pause_on_battery` is the setting for that.

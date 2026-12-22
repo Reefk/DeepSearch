@@ -9,16 +9,25 @@ Not Windows' *background mode* (``PROCESS_MODE_BACKGROUND_BEGIN``), which ADR-02
 lowers disk and memory priority to "very low" as well, and the worker then couldn't load the model
 (measured 2026-12-15, e5-small: 18 s at normal priority, 20 s below normal, not done after 200 s
 in background mode).
+
+Windows 11 may also run a process without a visible window in its power-saving *efficiency mode*
+(EcoQoS): slow clock, efficiency cores only. For indexing that is no small saving (measured
+2026-12-22, the image model on an i7-13620H: 3.47 s a photo instead of 0.16 s), so the worker asks
+not to be. It still gives way: that is what the priority is for. ``index.pause_on_battery`` is the
+setting for a laptop on battery.
 """
 
 import logging
 import os
 import sys
 from collections.abc import Callable
+from typing import Any
 
 log = logging.getLogger(__name__)
 
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+PROCESS_POWER_THROTTLING = 4
+POWER_THROTTLING_EXECUTION_SPEED = 1
 NICE_INCREMENT = 10
 """How much lower than normal a worker runs outside Windows (19 is the lowest)."""
 
@@ -54,4 +63,32 @@ def _windows_below_normal() -> bool:
     kernel32.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
     kernel32.SetPriorityClass.restype = ctypes.c_int
     process = kernel32.GetCurrentProcess()
+    if not _full_speed(kernel32, process):  # Windows 10 before 1709 doesn't know it
+        log.info("Windows keeps the choice of speed for indexing; it may run in efficiency mode")
     return bool(kernel32.SetPriorityClass(process, BELOW_NORMAL_PRIORITY_CLASS))
+
+
+def _full_speed(kernel32: Any, process: int | None) -> bool:
+    """Turn Windows' efficiency mode off for this process, instead of leaving it the choice."""
+    import ctypes
+
+    class PowerThrottling(ctypes.Structure):  # PROCESS_POWER_THROTTLING_STATE
+        _fields_ = [
+            ("version", ctypes.c_uint32),
+            ("control_mask", ctypes.c_uint32),  # what this process decides
+            ("state_mask", ctypes.c_uint32),  # what it turns on: nothing
+        ]
+
+    state = PowerThrottling(1, POWER_THROTTLING_EXECUTION_SPEED, 0)
+    kernel32.SetProcessInformation.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+    )
+    kernel32.SetProcessInformation.restype = ctypes.c_int
+    return bool(
+        kernel32.SetProcessInformation(
+            process, PROCESS_POWER_THROTTLING, ctypes.byref(state), ctypes.sizeof(state)
+        )
+    )

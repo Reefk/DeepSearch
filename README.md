@@ -36,9 +36,9 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.10.0](CHANGELOG.md) is out: photos are found by what they show
-> ("a dog running in a field", in English or Hebrew), in the same result list as documents, with
-> thumbnails. v0.9.0 brought a portable Windows zip that needs no Python installed. See
+> 🚧 **Early development.** [v0.11.2](CHANGELOG.md) is out: types and dates in a search are
+> filters ("PDFs from last week"), and photos, iPhone photos (HEIC) included, are found by what
+> they show and by their folder ("שוויץ שלג"), in a large grid. v0.9.0 brought a portable Windows zip that needs no Python installed. See
 > [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·

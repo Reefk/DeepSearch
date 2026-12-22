@@ -1791,6 +1791,8 @@ plan, 2026-12-06).
 **Paused for v0.11.1 (owner, 2026-12-22):** HEIC photos (pi-heif, ADR-028), photos as a grid in every
 search, thumbnails before embedding, and Hebrew prefixes in file and folder names. Found by using
 the app; OCR goes on after it.
+Then v0.11.2 the same day: a folder's name and what to see in it in one search, a larger photo grid,
+and an updated app takes over from an older version's indexing process.
 
 **Plan (owner, 2026-12-22)**
 - Smart App Control blocks Tesseract's Python package (tesserocr 2.13.0) on the dev machine, and

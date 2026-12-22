@@ -6,6 +6,17 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-22
+
+### Added
+- **A folder's name and what to see in it, in one search**: "שוויץ שלג" shows the photos of the
+  folder "שוויץ" that show snow, best first. Until now that folder's photos came in file-name
+  order. It works for photos whose picture has been read; the others follow, by name.
+
+### Changed
+- **Photos take almost all of the window** when they come first in the results: a larger grid, and
+  a narrow panel with the selected photo's details. Documents keep the wide preview.
+
 ### Fixed
 - **After an update, the new version takes over indexing.** Indexing left to finish in the
   background by the older version kept the new one waiting, so new kinds of files weren't read and
@@ -726,7 +737,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.2
 [0.11.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.1
 [0.11.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0

@@ -5,6 +5,7 @@
    3-letter piece with the query.
 2. Each is scored by the share of the query's words that match a word of the name, extension or
    closest folders: the same word, its start (3 letters or more), or the same word with a typo
+   (a Hebrew word also without its prefix: "בשוויץ" matches the folder "שוויץ")
    (:func:`typo_distance` at most 1, or 2 for words of :data:`LONG_WORD` letters or more). Shared
    pieces alone are not enough: ``resume`` and ``result`` share ``res`` and ``esu``, but are
    different words. A bonus is added when the cleaned name *is* the query (:data:`EXACT_BONUS`)
@@ -18,6 +19,7 @@ Examples: ``budgt`` is ``budget`` with a letter missing, so it finds ``budget_20
 """
 
 import sqlite3
+from collections.abc import Sequence
 
 from deepsearch.search.results import NAME_LOCATOR, FileHit, best_chunk_per_file
 from deepsearch.store import name_index
@@ -55,11 +57,11 @@ class NameSearch:
             return []
         normalizer = get_normalizer(None, name_index.NAME_PREFIXES)
         wanted = normalizer.normalize(clean_name(query))
-        wanted_terms = set(normalizer.terms(query))
+        wanted_words = normalizer.term_groups(query)
         by_chunk: list[tuple[int, float]] = []
         by_name: list[FileHit] = []
         for path, status, content_id in self._files(ids):
-            score = name_score(path, wanted, wanted_terms)
+            score = name_score(path, wanted, wanted_words)
             if score < MIN_SCORE:
                 continue
             first = self._first_chunk(content_id) if status in TEXT_STORED else None
@@ -86,12 +88,19 @@ class NameSearch:
         return None if row is None else int(row[0])
 
 
-def name_score(path: str, wanted: str, wanted_terms: set[str]) -> float:
-    """How well a file's name matches the query (see the module docstring): 0 to 2."""
+def name_score(path: str, wanted: str, wanted_words: Sequence[Sequence[str]]) -> float:
+    """How well a file's name matches the query (see the module docstring): 0 to 2.
+
+    ``wanted_words``: the query's words, each with its forms (as typed, then a Hebrew word without
+    its prefixes). A word counts once, whichever form matches; a form without the prefix must be a
+    whole word of the name, because cutting letters off already makes it match more."""
     name = name_index.name_text(path)
     words = set(name_index.words_text(path).split())
-    found = sum(any(word_matches(term, word) for word in words) for term in wanted_terms)
-    word_share = found / len(wanted_terms) if wanted_terms else 0.0
+    found = sum(
+        any(word_matches(forms[0], word) for word in words) or not words.isdisjoint(forms[1:])
+        for forms in wanted_words
+    )
+    word_share = found / len(wanted_words) if wanted_words else 0.0
     if wanted and name == wanted:
         bonus = EXACT_BONUS
     elif wanted and name.startswith(wanted):

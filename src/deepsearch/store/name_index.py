@@ -28,12 +28,13 @@ from deepsearch.text.normalize import get_normalizer
 
 log = logging.getLogger(__name__)
 
-ANALYZER = "names-2"
+ANALYZER = "names-3"
 """Version of what is written to the name index; change it when the words or pieces change.
-2: Hebrew spelling rules (Phase 5)."""
-NAME_PREFIXES: PrefixMode = "none"
-"""Names keep Hebrew words whole: a name is a few words, and its 3-letter pieces already match a
-word with a prefix glued on. The ablation can revisit this."""
+2: Hebrew spelling rules (Phase 5). 3: Hebrew words also without their prefixes (v0.11.1)."""
+NAME_PREFIXES: PrefixMode = "rules"
+"""A Hebrew word is stored, and searched, also without its prefix: "בשוויץ" finds the folder
+"שוויץ" and the other way round. The 3-letter pieces can't do this for folders: they are made from
+the file's own name only."""
 ANALYZER_KEY = "name_analyzer"
 TABLES_SQL = """
 CREATE VIRTUAL TABLE names_words USING fts5(

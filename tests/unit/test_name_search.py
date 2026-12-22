@@ -72,6 +72,37 @@ def test_a_folder_word_finds_the_files_in_it(db: sqlite3.Connection) -> None:
     assert paths(NameSearch(db).search("taxes")) == ["C:/Taxes/2023/form.pdf"]
 
 
+@pytest.mark.parametrize(
+    ("query", "folder"),
+    [
+        ("יוון", "יוון 2024"),
+        ("שלג בשוויץ", "שוויץ 2023"),  # ב glued on in the query
+        ("ביוון", "יוון 2024"),
+        ("תמונות משוויץ", "שוויץ 2023"),
+        ("מהטיול", "טיול"),  # two prefixes
+        ("שוויץ", "טיול בשוויץ"),  # and glued on in the folder's name
+        ("יוון", "חופשה ביוון"),
+    ],
+)
+def test_a_hebrew_word_finds_the_folder_with_or_without_its_prefix(
+    db: sqlite3.Connection, query: str, folder: str
+) -> None:
+    """v0.11.1: "שלג בשוויץ" found nothing although a folder is called "שוויץ 2023"."""
+    catalog.write_name_only(db, facts(f"C:/Photos/{folder}/IMG_0001.heic"))
+    catalog.write_name_only(db, facts("C:/Photos/איטליה/IMG_0002.heic"))
+
+    assert paths(NameSearch(db).search(query)) == [f"C:/Photos/{folder}/IMG_0001.heic"]
+
+
+def test_a_hebrew_word_with_a_prefix_counts_as_one_word(db: sqlite3.Connection) -> None:
+    """Its forms are one word of the query: not three, of which one matches."""
+    catalog.write_name_only(db, facts("C:/Photos/שוויץ/IMG_0001.heic"))
+
+    (hit,) = NameSearch(db).search("שלג בשוויץ")
+
+    assert hit.score == 0.5
+
+
 def test_a_name_only_file_is_found_without_a_chunk(db: sqlite3.Connection) -> None:
     catalog.write_name_only(db, facts("C:/photos/beach_trip.jpg"))
 

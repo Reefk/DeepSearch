@@ -113,12 +113,18 @@ threads, which costs more than it gives. Opening a photo used one core while the
 finding its words or reading one batch of words. One thread hands out the jobs and does all the
 storing. The words are grouped as before, so the text is the same.
 
-Measured on an i7-13620H with 8 threads, beside another indexing run that used about 6 cores:
+Measured on an i7-13620H with 8 threads, on a quiet computer and beside another indexing run that
+used about 6 cores:
 
-| Photos | One by one | Together | Same text |
-|---|---|---|---|
-| 40 random | 0.93 s each | 0.58 s | 40 of 40 |
-| 16 full of text | 2.5 s | 1.9 s | 16 of 16 |
+| Photos | Computer | One by one | Together | Faster | Same text |
+|---|---|---|---|---|---|
+| 40 random | quiet | 0.54 s each | 0.39 s | 1.4x | 40 of 40 |
+| 16 full of text | quiet | 1.7 s | 1.5 s | 1.1x | 16 of 16 |
+| 40 random | busy | 0.93 s | 0.58 s | 1.6x | 40 of 40 |
+| 16 full of text | busy | 2.5 s | 1.9 s | 1.3x | 16 of 16 |
+
+On a quiet computer, reading words already used the processor well, so photos full of text gain
+little. Smaller word batches (4 or 8) and more threads (10 or 12) changed that by about 5% at most.
 
 - **Memory:** the peak went from 0.9 to 1.3 GB. It was 2.6 GB before ONNX Runtime was told to give
   memory back after each run, and before only half as many photos were searched for words at a time.

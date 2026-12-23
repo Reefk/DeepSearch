@@ -31,15 +31,14 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 
 | Kind of file | Works today | Coming |
 |---|---|---|
-| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English; types and dates in the search are filters ("PDFs from last week") | — |
+| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English, scanned PDFs included; types and dates in the search are filters ("PDFs from last week") | — |
 | 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in photos and screenshots (Phase 12) |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.12.1](CHANGELOG.md) is out: the text in scanned PDFs is
-> searchable, in Hebrew and English. Types and dates in a search are filters ("PDFs from last week"), and photos, iPhone photos (HEIC) included, are found by what
-> they show and by their folder ("שוויץ שלג"), in a large grid. v0.9.0 brought a portable Windows zip that needs no Python installed. See
-> [what works today](#feature-status).
+> 🚧 **Early development.** [v0.12.2](CHANGELOG.md) is out. New lately: the text in **scanned
+> PDFs** is searchable, in Hebrew and English; files and photos show as a **large grid**; and the
+> Windows download is a smaller zip that unpacks faster. See [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
@@ -84,13 +83,18 @@ a local search by meaning, fast, and not only by the exact name.
   named `IMG_2034.jpg`, and so does the same search in Hebrew: a small local model translates the
   photo part of a Hebrew search to English, and the page shows the English words it used. Photos
   join the one result list only when they match well, and documents that clearly match keep the
-  first places. Photos show as a grid of pictures (v0.11.1), and iPhone photos (HEIC)
-  are read too ([ADR-028](docs/adr/ADR-028-heic-photos.md)).
+  first places. Photos show as a large grid of pictures, and iPhone photos (HEIC) are
+  read too ([ADR-028](docs/adr/ADR-028-heic-photos.md)).
+- **Reads scanned PDFs** (v0.12.0). Pages that are only a picture are read by a small local model,
+  in Hebrew and English, after everything else is indexed (about 5 seconds a page). A result says
+  "page 3 (scan)", and pages it can't read well are left out
+  ([ADR-012](docs/adr/ADR-012-ocr-engine.md)).
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
-- **Understands types and dates** (v0.11.0). "PDFs from last week about taxes" searches only last week's PDFs,
-  in English and Hebrew. The page shows each filter it read, with an ✕ to remove it. Good matches
+- **Understands types and dates** (v0.11.0). "PDFs from last week about taxes" searches only last
+  week's PDFs, in English and Hebrew, and a search that starts with "photo" or "document" shows only
+  those (v0.12.0). The page shows each filter it read, with an ✕ to remove it. Good matches
   that a filter leaves out are listed under it, so a wrong guess never hides a file
   ([ADR-027](docs/adr/ADR-027-filters-in-the-query.md)).
 - **Shows why a file matched:** the page or lines of the best passage, a snippet with your words
@@ -99,13 +103,14 @@ a local search by meaning, fast, and not only by the exact name.
   Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
   in the other. When the best match is in the other language, exact words count less, since
   they can't match (v0.8.0).
-- **Search page and desktop app.** Names appear as you type and the best matches follow. A
-  preview shows the passage. On Windows, **Ctrl+Shift+Space** opens the search window from
+- **Search page and desktop app.** Names appear as you type and the best matches follow, as a large
+  grid of cards, each with the text that matched; a narrow strip on the side has the selected file's
+  details. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
 - **Keeps the index up to date by itself** (v0.6.0). The app watches your folders: a
   file you save, add, rename or delete is searchable again in a few seconds. Indexing runs in its
-  own process, so search stays quick. Copies of a file are stored once, and chunk text is
-  compressed.
+  own process, so search stays quick, and a small green bar shows how many files are done. Copies
+  of a file are stored once, and chunk text is compressed.
 
 | Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
 |---|---|---|
@@ -135,7 +140,8 @@ small made-up code project); the photo searches use the public-domain test photo
 | Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
 | Photos by what they show, in English and Hebrew, in the same result list | ✅ done (v0.10.0, [ADR-008](docs/adr/ADR-008-image-model.md)) |
 | Types and dates in the search as filters, in English and Hebrew | ✅ done (v0.11.0, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
-| Text inside scanned PDFs (OCR), Hebrew and English | ✅ (Phase 12) |
+| Text inside scanned PDFs (OCR), Hebrew and English | ✅ done (v0.12.0, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
+| Files as a large grid; a "starting" window; start with Windows; an indexed bar | ✅ done (v0.12.1) |
 | Text inside photos and screenshots | ⬜ planned (Phase 12) |
 
 ## How it works
@@ -516,14 +522,16 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 flowchart LR
     subgraph done["✅ Done"]
         direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust &<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Install, speed<br>+ usability"] --> P10["10 · Photo search"]
+        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"]
+        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo search"] --> P11["11 · Query<br>understanding"]
+        P5 --> P6
     end
-    subgraph now["🚧 Next"]
-        P11["11 · Query<br>understanding"]
+    subgraph now["🚧 Now"]
+        P12["12 · OCR: scanned PDFs done,<br>photos + screenshots next"]
     end
     subgraph later["⬜ Later"]
         direction TB
-        P12["12 · OCR"] --> P13["13 · Storage<br>profiles"] --> P14["14 · Polish,<br>v1.0"]
+        P13["13 · Storage<br>profiles"] --> P14["14 · Polish, installer,<br>v1.0"]
     end
     done --> now --> later
 ```
@@ -542,9 +550,9 @@ flowchart LR
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and images | 🚧 |
+| 12 | OCR (optional) | text from scanned PDFs (done) and from photos and screenshots (next) | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2) |
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
-| 14 | Polish & release | demo, performance, v1.0 | ⬜ |
+| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):
 a question in Hebrew or English finds documents in either language, photos by what they show, and
@@ -553,7 +561,7 @@ the default.
 
 ## Privacy and security
 - **Local only.** No cloud and no paid APIs. The models are downloaded once (the photo model
-  and the translator only if you have photos); after that, `index` and `search` never use the
+  and the translator only if you have photos, the scan reader only if you have scanned PDFs); after that, `index` and `search` never use the
   network.
 - **The service listens on 127.0.0.1 only**, never on the network. A new secret token is made at
   every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
@@ -567,7 +575,8 @@ the default.
 
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
-SigLIP 2 (photos) + opus-mt (Hebrew → English for photo searches) · Pillow ·
+SigLIP 2 (photos) + opus-mt (Hebrew → English for photo searches) ·
+PaddleOCR models (scanned pages) · Pillow ·
 FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) ·
 watchdog (folder watcher) · pytest ·
 Playwright (UI tests) · GitHub Actions (Ubuntu + Windows)

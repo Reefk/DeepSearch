@@ -14,7 +14,9 @@
   {%- elif progress.state == "running" and progress.paused -%}
     Indexing paused: on battery
   {%- elif progress.state == "running" -%}
-    <span class="spinner" aria-hidden="true"></span>Indexing · {{ "{:,}".format(progress.checked) }} files checked
+    <span class="spinner" aria-hidden="true"></span>
+    {%- if progress.scanned %}Reading scanned pages · {{ "{:,}".format(progress.scanned) }} read
+    {%- else %}Indexing · {{ "{:,}".format(progress.checked) }} files checked{% endif %}
   {%- elif progress.state == "background" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing in the background
     {%- if progress.left is not none %} · {{ "{:,}".format(progress.left) }} files left{% endif %}

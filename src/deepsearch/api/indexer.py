@@ -80,6 +80,8 @@ class Progress:
     embedded: int = 0
     """Files embedded so far: meaning search finds them too."""
     failed: int = 0
+    scanned: int = 0
+    """Scanned pages read so far, the last part of a run: the other numbers stand still then."""
     current: str = ""
     """The name of the file just done (shown to the user only)."""
     left: int | None = None
@@ -349,6 +351,7 @@ class Indexer:
                 read=_number(message, "read"),
                 embedded=_number(message, "embedded"),
                 failed=_number(message, "failed"),
+                scanned=_number(message, "scanned"),
                 current=str(message.get("current", "")),
             )
 

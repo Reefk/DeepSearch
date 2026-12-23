@@ -169,6 +169,7 @@ class Reporter:
                 "read": report.read,
                 "embedded": report.embedded,
                 "failed": report.failed,
+                "scanned": report.pages_scanned,
                 "current": current,
             }
         )

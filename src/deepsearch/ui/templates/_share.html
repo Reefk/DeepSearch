@@ -4,6 +4,6 @@
       hx-trigger="every {{ '3s' if progress.active else '30s' }}"
       {%- if share and share.total %} title="{{ '{:,}'.format(share.done) }} of {{ '{:,}'.format(share.total) }} files fully indexed"{% endif %}>
   {%- if share and share.total -%}
-  <progress max="{{ share.total }}" value="{{ share.done }}" aria-label="Files indexed"></progress>{{ share.percent }}%
+  <progress max="{{ share.total }}" value="{{ share.done }}" aria-label="Files indexed"></progress>{{ share.percent }}%{% if share.last_few %} · {{ '{:,}'.format(share.last_few) }} left{% endif %}
   {%- endif -%}
 </span>

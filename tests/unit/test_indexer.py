@@ -519,13 +519,14 @@ def test_progress_comes_through_the_pipe(settings: Settings, made: list[Indexer]
             "read": 3,
             "embedded": 1,
             "failed": 0,
+            "scanned": 4,
             "current": "א.txt",
         }
     )
     wait_until(lambda: indexer.progress().checked == 5, "the progress")
 
     assert indexer.progress() == Progress(
-        state="running", checked=5, read=3, embedded=1, current="א.txt"
+        state="running", checked=5, read=3, embedded=1, scanned=4, current="א.txt"
     )
     workers[0].said.put({"type": "done", "summary": "Up to date.", "checked": 5, "read": 3,
                          "embedded": 3, "failed": 0})  # fmt: skip

@@ -44,6 +44,12 @@ def test_an_empty_index_is_zero(conn: sqlite3.Connection) -> None:
     assert empty.percent == 0
 
 
+def test_the_last_files_are_counted_when_the_bar_is_too_coarse_to_move() -> None:
+    assert Share(26_243, 26_273).last_few == 30
+    assert Share(98, 100).last_few == 0  # the bar still moves
+    assert Share(100, 100).last_few == 0
+
+
 def test_files_with_nothing_left_to_do_count_as_done(conn: sqlite3.Connection) -> None:
     for name, status in (("a.txt", "indexed"), ("b.txt", "empty"), ("c.txt", "failed")):
         add(conn, name, status)

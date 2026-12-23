@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Fixed
+- While scanned pages are read, the note at the bottom says so and counts the pages. It showed a
+  number of files that stood still, as if indexing were stuck. The green bar counts the last files
+  left ("99% · 30 left"), which are too few to see it move.
+
 ## [0.12.1] - 2026-12-23
 
 ### Added

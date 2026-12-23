@@ -25,6 +25,11 @@ class Share:
         """Rounded down, so 100 means every file."""
         return self.done * 100 // self.total if self.total else 0
 
+    @property
+    def last_few(self) -> int:
+        """The files left once less than one percent is: too few for the bar to show moving."""
+        return self.total - self.done if self.percent == 99 else 0
+
 
 def read(conn: sqlite3.Connection, *, scans: bool, photos: bool) -> Share:
     """``scans`` and ``photos``: whether scanned pages are read and photos searched by what they

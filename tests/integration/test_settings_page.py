@@ -14,7 +14,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from deepsearch.api.app import create_app
-from deepsearch.api.indexer import Indexer
+from deepsearch.api.indexer import Indexer, Progress
 from deepsearch.api.library import Library
 from deepsearch.api.reachable import Reachability
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
@@ -541,6 +541,21 @@ def test_the_battery_switch_saves_and_turns_back_on(world: World) -> None:
     world.client.post("/ui/settings/battery", data={"on": "true"})
 
     assert saved(world)["pause_on_battery"] is True
+
+
+def test_reading_scanned_pages_is_shown_since_the_other_numbers_stand_still(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner thought it was stuck (2026-12-23)."""
+    now = Progress(state="running", checked=18_721, scanned=1_680)
+    monkeypatch.setattr(world.library, "progress", lambda: now)
+
+    footer = text(world.client.get("/ui/progress").text)
+    section = text(world.client.get("/ui/settings/indexing").text)
+
+    assert "Reading scanned pages · 1,680 read" in footer
+    assert "files checked" not in footer
+    assert "Now reading scanned pages: 1,680 read" in section
 
 
 def test_on_battery_the_page_says_indexing_is_paused(tmp_path: Path, docs: Path) -> None:

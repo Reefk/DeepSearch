@@ -21,6 +21,7 @@
       <span class="spinner" aria-hidden="true"></span>
       Indexing: {{ "{:,}".format(progress.checked) }} files checked, {{ "{:,}".format(progress.read) }} read, {{ "{:,}".format(progress.embedded) }} embedded
       {%- if progress.failed %}, {{ progress.failed }} couldn't be read{% endif %}.
+      {%- if progress.scanned %} Now reading scanned pages: {{ "{:,}".format(progress.scanned) }} read. Long PDFs take minutes.{% endif %}
       {%- if progress.current %}<div class="current">Now: <bdi>{{ progress.current }}</bdi></div>{% endif %}
     {%- elif progress.state == "background" -%}
       <span class="spinner" aria-hidden="true"></span>

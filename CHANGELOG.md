@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-23
+
 ### Changed
 - The Windows zip holds 5,800 files instead of 13,000, so unpacking is much quicker, and the
   search model loads sooner: code that can never run in it is left out, and small libraries are
@@ -783,7 +785,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2
 [0.12.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.1
 [0.12.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0
 [0.11.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.3

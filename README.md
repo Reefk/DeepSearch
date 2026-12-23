@@ -538,7 +538,7 @@ flowchart LR
     end
     subgraph later["⬜ Later"]
         direction TB
-        P13["13 · Storage<br>profiles"] --> P14["14 · Polish, installer,<br>v1.0"]
+        P13["13 · Disk use"] --> P14["14 · Polish, installer,<br>v1.0"]
     end
     done --> now --> later
 ```
@@ -558,7 +558,7 @@ flowchart LR
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
-| 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
+| 13 | Disk use | see what takes up space, clean up, remove old models | 🚧 |
 | 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):

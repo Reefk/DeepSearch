@@ -75,7 +75,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | 🚧 |
-| 13 | Storage profiles | Economy / Balanced / Accurate at setup, with size and accuracy estimates | 1–1.5 weeks | ⬜ |
+| 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | 🚧 |
 | 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
@@ -1871,104 +1871,34 @@ reranker can't work.
 
 ---
 
-## Phase 13 — Storage profiles
-**Goal:** at setup, the user picks how much disk space to trade for accuracy. Each profile is a named
-bundle of settings that already exist by then. Decision: ADR-011 (owner's request and refinements,
-2026-12-06).
+## Phase 13 — Disk use
+**Goal:** the app shows what DeepSearch keeps on the disk and gives back what it doesn't need.
 
-**Needs first:** Phase 2's measurements and a Matryoshka-capable embedding model (ADR-005), Phase 3's
-chunk-text storage implementations and keyword index, the Phase 4 UI, Phase 6's background
-re-indexing and the Phase 8 reranker. That's why this phase comes just before the release.
-
-**Profiles.** The three names are fixed; every number below is a starting value, and the Phase 2 and
-Phase 3 measurements set the final ones — including the chunk size: smaller chunks are not assumed
-to be more accurate.
-
-| | Economy | Balanced (recommended, default) | Accurate |
-|---|---|---|---|
-| Chunk size / overlap (tokens) | 512 / 0 | 400 / 50 | ~256 / 64 |
-| Vector size | 256 | 512 | the model's full size |
-| Number precision | int8 | int8 (the default since Phase 2, ADR-011 amendment) | float16 |
-| Chunk text | not stored: only the locator (file + offsets/page) and the reader's version; the text is read from the source file when needed | stored, compressed (zlib first) | stored as is |
-
-Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from
-the model registry's Matryoshka sizes, and a model without them offers only its native size (the
-choice is hidden); vectors are re-normalized after shortening; wherever a profile uses HNSW, its
-settings pass the ≥ 0.99 recall test (a flat file is exact; ADR-003's proposed amendment). Size and
-accuracy estimates are measured on the chosen model and re-measured after any model change (today's
-916 bytes per chunk is e5-small's 384 dimensions).
-
-From the Kensaku review (2026-12-07; ADR-011 amendment):
-- if Phase 2 adopts a per-file semantic chunk cap (ADR-004), it may differ per profile;
-- all profiles use the same model. A static model saves indexing time, not disk, so it isn't
-  Economy; if Phase 2 finds one worth offering, it is a separate "fast indexing" choice.
-
-**A second choice next to the profile** (owner, 2026-12-08): whether the keyword index keeps word
-positions. The user picks it at setup, with any profile, and sees its size:
-
-| Keyword index | Size per GB of plain text (estimate) | What it gives |
-|---|---|---|
-| With word positions (default) | ~650 MB | exact phrases in quotes (`"cash flow forecast"`) and words near each other |
-| Without word positions | ~300 MB | single words still found; no exact-phrase search |
-
-The estimates come from SQLite FTS5 on the 152 KB test corpus (`detail=full` 0.65 of the text,
-`detail=none` 0.30; 2026-12-08), so they are rough: Phase 3 measures both on a larger corpus, and
-the setup screen shows the measured values. Changing the choice later rebuilds only the keyword
-index, not the vectors.
+**Changed from "Storage profiles"** (owner, 2026-12-23; ADR-011 amendment). Measured on a real index
+of 18,705 files (184 MB, before the text of photos): thumbnails 97 MB, photo vectors 18, text
+vectors 15, keyword index 10, stored text ~9, the file list and the rest ~35. An Economy profile
+would save an estimated 18 MB of that and costs 2-4 points; Accurate gained nothing there. The
+models are ~1.9 GB. The profiles are kept in [Future additions](#future-additions), for people with
+gigabytes of plain text.
 
 **Tasks**
-- [ ] **Word-position choice** for the keyword index (see above): a setting stored in `meta`, both
-  sizes shown in the pre-scan estimate, and a test that phrase search is refused with a clear
-  message when positions are off.
-- [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
-  stored in `meta`; a mismatch with the config triggers the right action (see switching).
-- [ ] **Estimate before choosing:** a fast pre-scan counts files by type and size and extracts text
-  from a small sample, to estimate the total text and the chunk count per profile. For each profile
-  it shows:
-  - disk use as a range, as the total: vectors + HNSW graph + stored text + keyword index (its size
-    is measured in Phase 3), calibrated with measured bytes per chunk. Stored text is usually the
-    largest part, and it doesn't change with the vector size; not storing it doesn't remove the
-    keyword index;
-  - RAM use (the usearch index can be memory-mapped for search; the indexer needs a writable copy);
-  - accuracy against Accurate (Recall@10 and nDCG@10), measured on DeepSearch's own evaluation set per
-    model and profile and shipped with the app, not generic numbers. The UI says it may differ on the
-    user's files;
-  - estimated time for the first indexing.
-- [ ] **Switching later:**
-  - a smaller vector size or precision is fast: shorten/quantize the stored vectors, re-normalize,
-    rebuild the vector index, with no re-embedding;
-  - a different chunk size or overlap, or a larger vector size or precision, needs a full re-index,
-    in the background with the Phase 6 initial-indexing mechanism.
-
-  The UI says which one applies at the moment of choosing.
-- [ ] **UI:** the three profiles in plain words, Balanced marked as recommended; the raw numbers
-  (vector size, precision, chunk size) under "Advanced".
-- [ ] **Economy reads text from the source file** for previews and for reranking. Built here
-  (moved from Phase 3, owner, 2026-12-12) as a third `ChunkTextStore` in `store/chunk_text.py`.
-  Handle files that moved or changed, and OneDrive online-only files (show no snippet rather than
-  download them):
-  - it reranks fewer results (e.g. the top 20; the number is set by measured latency), because each
-    one may mean opening a PDF or Word file;
-  - the reader's version is stored per file, and a file is re-extracted when it changes (an updated
-    PDF library can return slightly different text, which breaks the stored offsets);
-  - size + mtime are checked before the stored offsets are used: text from a changed file is never
-    shown; a changed or deleted file is re-indexed or skipped, never a crash;
-  - an online-only OneDrive file is never read from source (that would download it): its result
-    shows the name and location only, and it isn't reranked.
+- [ ] **What takes up space**, in Settings: the size of each part of the index (text, keyword
+  index, vectors, thumbnails, the rest) and of each model, with the total.
+- [ ] **Clean up** button: what `deepsearch compact` does, from the app. It never runs during
+  indexing, search works again right after, and it says how much it gave back.
+- [ ] **Remove old models** (moved here from Phase 14's `models prune`): model versions DeepSearch
+  downloaded and no longer uses. Only from a strict list of DeepSearch's own past models, after a
+  confirmation that names them and their size; never another program's model.
+- [ ] ADR-011, README, INSTALL, CHANGELOG, `v0.13.0`.
 
 **Tests**
-- The full test suite runs on Balanced. CI's model (e5-small) can't shorten vectors, so unit tests
-  use a `FakeEmbedder` that declares Matryoshka sizes; the real-model profile runs go to the nightly
-  workflow.
-- Economy and Accurate: one E2E test each, plus an accuracy measurement on the evaluation set.
-- Economy: previews and reranking work with text read from the source file; a changed or deleted
-  source file is handled.
-- Both switching paths: the fast downgrade re-embeds nothing (counted with `FakeEmbedder`), and a
-  chunk-size change re-indexes everything.
-- The pre-scan estimate is within a set margin of the real size on the fixture corpus.
+- Unit: the parts add up to the files' size; an index with no photos or no vectors; a model in use
+  or not on the list is never offered or deleted.
+- Integration: a clean-up loses nothing (same files, same search results) and is refused during
+  indexing; removing a model deletes only its files.
+- E2E UI: the sizes show, and both buttons work in the page, with the confirmation.
 
-**Definition of Done:** the profile choice works end to end on both operating systems, the
-per-profile size and accuracy table is in the README and the vault, `v0.13.0`.
+**Definition of Done:** all three work in the app on Windows and in CI on both systems, `v0.13.0`.
 
 ---
 
@@ -1995,8 +1925,7 @@ per-profile size and accuracy table is in the README and the vault, `v0.13.0`.
     without stored text, vectors can be partly turned back into text. Also decide whether to skip
     text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on top of the
     names skipped since Phase 1;
-  - `deepsearch models prune`: removes model versions the registry no longer uses from the cache
-    (downloads cut off halfway are already resumed by the Hugging Face library);
+  - ~~`deepsearch models prune`~~ moved to Phase 13, as a button in Settings (owner, 2026-12-23);
   - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
     signing for open-source projects): Smart App Control blocks unsigned programs on other machines.
     Without an installer, `uv tool install` plus `python -m deepsearch` works.
@@ -2099,6 +2028,108 @@ separate processes for PDFs, the per-file transaction unchanged). Not built: emb
 ~98-99% of indexing time (Phase 3: 97.7% on the owner's folders; Phase 9: 98.9% on the test
 files), so it would save about 1-2%. Pick it up again only if embedding gets several times faster
 (a smaller model, a GPU) and `deepsearch index --profile` shows the other stages above ~10%.
+
+### Storage profiles (moved here from Phase 13, owner, 2026-12-23)
+Not built: on a real index the smaller profile saves about a tenth (ADR-011's last amendment). Pick
+it up again for people with gigabytes of plain text. The plan as it was:
+
+**Goal:** at setup, the user picks how much disk space to trade for accuracy. Each profile is a named
+bundle of settings that already exist by then. Decision: ADR-011 (owner's request and refinements,
+2026-12-06).
+
+**Needs first:** Phase 2's measurements and a Matryoshka-capable embedding model (ADR-005), Phase 3's
+chunk-text storage implementations and keyword index, the Phase 4 UI, Phase 6's background
+re-indexing and the Phase 8 reranker. That's why this phase comes just before the release.
+
+**Profiles.** The three names are fixed; every number below is a starting value, and the Phase 2 and
+Phase 3 measurements set the final ones — including the chunk size: smaller chunks are not assumed
+to be more accurate.
+
+| | Economy | Balanced (recommended, default) | Accurate |
+|---|---|---|---|
+| Chunk size / overlap (tokens) | 512 / 0 | 400 / 50 | ~256 / 64 |
+| Vector size | 256 | 512 | the model's full size |
+| Number precision | int8 | int8 (the default since Phase 2, ADR-011 amendment) | float16 |
+| Chunk text | not stored: only the locator (file + offsets/page) and the reader's version; the text is read from the source file when needed | stored, compressed (zlib first) | stored as is |
+
+Rules: a chunk never exceeds the model's maximum length (e5-small: 512 tokens); vector sizes come from
+the model registry's Matryoshka sizes, and a model without them offers only its native size (the
+choice is hidden); vectors are re-normalized after shortening; wherever a profile uses HNSW, its
+settings pass the ≥ 0.99 recall test (a flat file is exact; ADR-003's proposed amendment). Size and
+accuracy estimates are measured on the chosen model and re-measured after any model change (today's
+916 bytes per chunk is e5-small's 384 dimensions).
+
+From the Kensaku review (2026-12-07; ADR-011 amendment):
+- if Phase 2 adopts a per-file semantic chunk cap (ADR-004), it may differ per profile;
+- all profiles use the same model. A static model saves indexing time, not disk, so it isn't
+  Economy; if Phase 2 finds one worth offering, it is a separate "fast indexing" choice.
+
+**A second choice next to the profile** (owner, 2026-12-08): whether the keyword index keeps word
+positions. The user picks it at setup, with any profile, and sees its size:
+
+| Keyword index | Size per GB of plain text (estimate) | What it gives |
+|---|---|---|
+| With word positions (default) | ~650 MB | exact phrases in quotes (`"cash flow forecast"`) and words near each other |
+| Without word positions | ~300 MB | single words still found; no exact-phrase search |
+
+The estimates come from SQLite FTS5 on the 152 KB test corpus (`detail=full` 0.65 of the text,
+`detail=none` 0.30; 2026-12-08), so they are rough: Phase 3 measures both on a larger corpus, and
+the setup screen shows the measured values. Changing the choice later rebuilds only the keyword
+index, not the vectors.
+
+**Tasks**
+- [ ] **Word-position choice** for the keyword index (see above): a setting stored in `meta`, both
+  sizes shown in the pre-scan estimate, and a test that phrase search is refused with a clear
+  message when positions are off.
+- [ ] **Profiles** as named bundles of config settings. The active profile and its settings are
+  stored in `meta`; a mismatch with the config triggers the right action (see switching).
+- [ ] **Estimate before choosing:** a fast pre-scan counts files by type and size and extracts text
+  from a small sample, to estimate the total text and the chunk count per profile. For each profile
+  it shows:
+  - disk use as a range, as the total: vectors + HNSW graph + stored text + keyword index (its size
+    is measured in Phase 3), calibrated with measured bytes per chunk. Stored text is usually the
+    largest part, and it doesn't change with the vector size; not storing it doesn't remove the
+    keyword index;
+  - RAM use (the usearch index can be memory-mapped for search; the indexer needs a writable copy);
+  - accuracy against Accurate (Recall@10 and nDCG@10), measured on DeepSearch's own evaluation set per
+    model and profile and shipped with the app, not generic numbers. The UI says it may differ on the
+    user's files;
+  - estimated time for the first indexing.
+- [ ] **Switching later:**
+  - a smaller vector size or precision is fast: shorten/quantize the stored vectors, re-normalize,
+    rebuild the vector index, with no re-embedding;
+  - a different chunk size or overlap, or a larger vector size or precision, needs a full re-index,
+    in the background with the Phase 6 initial-indexing mechanism.
+
+  The UI says which one applies at the moment of choosing.
+- [ ] **UI:** the three profiles in plain words, Balanced marked as recommended; the raw numbers
+  (vector size, precision, chunk size) under "Advanced".
+- [ ] **Economy reads text from the source file** for previews and for reranking. Built here
+  (moved from Phase 3, owner, 2026-12-12) as a third `ChunkTextStore` in `store/chunk_text.py`.
+  Handle files that moved or changed, and OneDrive online-only files (show no snippet rather than
+  download them):
+  - it reranks fewer results (e.g. the top 20; the number is set by measured latency), because each
+    one may mean opening a PDF or Word file;
+  - the reader's version is stored per file, and a file is re-extracted when it changes (an updated
+    PDF library can return slightly different text, which breaks the stored offsets);
+  - size + mtime are checked before the stored offsets are used: text from a changed file is never
+    shown; a changed or deleted file is re-indexed or skipped, never a crash;
+  - an online-only OneDrive file is never read from source (that would download it): its result
+    shows the name and location only, and it isn't reranked.
+
+**Tests**
+- The full test suite runs on Balanced. CI's model (e5-small) can't shorten vectors, so unit tests
+  use a `FakeEmbedder` that declares Matryoshka sizes; the real-model profile runs go to the nightly
+  workflow.
+- Economy and Accurate: one E2E test each, plus an accuracy measurement on the evaluation set.
+- Economy: previews and reranking work with text read from the source file; a changed or deleted
+  source file is handled.
+- Both switching paths: the fast downgrade re-embeds nothing (counted with `FakeEmbedder`), and a
+  chunk-size change re-indexes everything.
+- The pre-scan estimate is within a set margin of the real size on the fixture corpus.
+
+**Definition of Done:** the profile choice works end to end on both operating systems, the
+per-profile size and accuracy table is in the README and the vault.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

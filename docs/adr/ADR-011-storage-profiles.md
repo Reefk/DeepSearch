@@ -1,7 +1,7 @@
 # ADR-011 — Storage profiles chosen at setup
 
-- **Status:** proposed — the design is agreed (owner, 2026-12-06); it becomes accepted when the
-  Phase 2 and Phase 3 measurements have set the numbers; amended 2026-12-07 (owner, at the end)
+- **Status:** postponed (owner, 2026-12-23): measured, the profiles save too little for now; Phase 13
+  shows and cleans up disk use instead (last amendment). The design below was agreed 2026-12-06
 - **Date:** 2026-12-06
 - **Phase:** 13
 - **Phase numbers updated 2026-12-14 (roadmap reorder).**
@@ -95,6 +95,29 @@ Hebrew questions and 0.017 on 93 private English ones, and nothing on the Kol-Zc
 (0.317 both; 1024: 0.324). The default stays 512.
 HNSW keeps float16: usearch's int8 uses one fixed scale for all vectors, which alone kept only
 96.4% of the true top-10 chunks at 512 numbers, below this ADR's ≥ 0.99 rule for HNSW.
+
+## Amendment (2026-12-23): not built; Phase 13 becomes "Disk use"
+Measured before starting, read-only, on a real index of 18,705 files (17,450 photos, 14,665
+passages of text; before the text of photos was added), 184 MB:
+
+| Part | MB | Would a profile change it? |
+|---|---|---|
+| Thumbnails | 97 | no |
+| File list, names and the rest | ~35 | no |
+| Photo vectors | 18 | no |
+| Text vectors | 15 | Economy halves them |
+| Keyword index | 10 | only without word positions |
+| Stored text (compressed) | ~9 | Economy drops it |
+
+- Economy would save an **estimated 18 MB (10%)** and costs 2-4 points of nDCG@10.
+- Accurate gained nothing on the owner's files and +0.004 to +0.007 on Kol-Zchut.
+- The models, the same in every profile, are ~1.9 GB: ten times the index.
+- With 1 GB of plain text (about 50 times this index) Economy would matter: a rough estimate of
+  1.6 GB down to 0.5 GB.
+
+Owner's decision: Phase 13 shows what takes up space, cleans up the index from the app and removes
+DeepSearch's own old models. The profiles move to the roadmap's Future additions, to be picked up
+for people with gigabytes of plain text.
 
 ## Evidence
 Vector size and precision: measured, see the amendment above (2026-12-10). Chunk size (Phase 2) and

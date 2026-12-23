@@ -36,9 +36,9 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.12.3](CHANGELOG.md) is out. New lately: the text in **scanned
-> PDFs** is searchable, in Hebrew and English; files and photos show as a **large grid**; and the
-> Windows download is a smaller zip that unpacks faster. See [what works today](#feature-status).
+> 🚧 **Early development.** [v0.13.0](CHANGELOG.md) is out. New lately: the text in **scanned
+> PDFs, photos and screenshots** is searchable, in Hebrew and English; files and photos show as a
+> **large grid**; and Settings shows the **disk space** DeepSearch takes and can clean it up. See [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
@@ -91,7 +91,7 @@ a local search by meaning, fast, and not only by the exact name.
   ([ADR-012](docs/adr/ADR-012-ocr-engine.md)).
 - **Finds the text inside photos and screenshots** (v0.12.3), in Hebrew and English: a chat, a
   receipt, a photo of a page. The photo shows the matching line, marked "text in photo". Reading them
-  takes about 20 minutes per 1,000 photos, in the background, after everything else.
+  takes 20 minutes to an hour per 1,000 photos, in the background, after everything else.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
@@ -150,6 +150,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Text inside scanned PDFs (OCR), Hebrew and English | ✅ done (v0.12.0, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 | Files as a large grid; a "starting" window; start with Windows; an indexed bar | ✅ done (v0.12.1) |
 | Text inside photos and screenshots, Hebrew and English | ✅ done (v0.12.3, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
+| Disk use in Settings: sizes, clean up the index, remove old models | ✅ done (v0.13.0) |
 
 ## How it works
 
@@ -297,6 +298,11 @@ something broke, never what you searched or a file's name
 search and the folders inside them to skip, updates or stops the index, and deletes it. Indexing
 runs in the background while you keep searching. On a first run the settings open by themselves,
 so `deepsearch app` is all it takes to start: no `deepsearch index` needed.
+
+**Disk use.** Settings shows what each part of the index and each downloaded model takes. **Clean up
+the index** gives unused space back to the disk, and **Remove old models** deletes models that
+DeepSearch downloaded and no longer uses, after showing the list. Other programs' models are never
+touched.
 
 **Indexing.**
 - The app watches your folders: a file you save, add, rename or delete is searchable again in a
@@ -558,7 +564,7 @@ flowchart LR
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
-| 13 | Disk use | see what takes up space, clean up, remove old models | 🚧 |
+| 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0) |
 | 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):

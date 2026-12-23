@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
 ### Added
 - **Settings → Disk use** (Phase 13): what each part of the index takes, and each downloaded model.
 - **Clean up the index**, a button that gives space no longer in use back to the disk, as
@@ -810,7 +812,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0
 [0.12.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3
 [0.12.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2
 [0.12.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.1

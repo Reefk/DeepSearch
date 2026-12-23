@@ -75,7 +75,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | 🚧 |
-| 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | 🚧 |
+| 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | ✅ |
 | 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
@@ -1889,7 +1889,7 @@ gigabytes of plain text.
 - [x] **Remove old models** (moved here from Phase 14's `models prune`): model versions DeepSearch
   downloaded and no longer uses. Only from a strict list of DeepSearch's own past models, after a
   confirmation that names them and their size; never another program's model.
-- [ ] ADR-011, README, INSTALL, CHANGELOG, `v0.13.0`.
+- [x] ADR-011, README, INSTALL, CHANGELOG, `v0.13.0`.
 
 **Tests**
 - Unit: the parts add up to the files' size; an index with no photos or no vectors; a model in use

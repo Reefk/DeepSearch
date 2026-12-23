@@ -50,6 +50,12 @@ One run of :func:`index_folders` (ADR-023):
    thumbnail, and with an image model a vector from it, in a vector file of its own. The
    thumbnails alone are already made before step 5: they are quick, and embedding isn't.
 
+8. **Scan pass** (Phase 12, ADR-012, :mod:`deepsearch.ingest.scans`): the pages of PDFs that hold
+   only a picture are read by the page reader, last because it takes seconds a page. Each page's
+   text is stored at once (``store/scans.py``), so a stopped run goes on where it was. After a
+   file's last page the file is stored again with that text, and embedded; its other chunks keep
+   their vectors.
+
 **Deleted files.** Files in the database that weren't found under a folder that was scanned to the
 end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is left as
 it is, and so are files that OneDrive made online-only (Windows frees up files not opened for a
@@ -89,9 +95,12 @@ from deepsearch.ingest.scanner import (
     outermost_roots,
     scan,
 )
+from deepsearch.ingest.scans import scanned_pages, with_scans
 from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.models.image_model import ImageEmbedder
-from deepsearch.store import catalog, chunk_text, delta, jobs, reading
+from deepsearch.models.page_reader import PageReader
+from deepsearch.models.registry import ModelError
+from deepsearch.store import catalog, chunk_text, delta, jobs, reading, scans
 from deepsearch.store.catalog import (
     LEGACY_ENGINE,
     FileFacts,
@@ -233,6 +242,10 @@ class IndexReport:
     """What the scanner left out, by reason."""
     stage_seconds: dict[str, float] = field(default_factory=lambda: dict.fromkeys(STAGES, 0.0))
     """Wall-clock seconds spent in each of :data:`STAGES`, added up over the run."""
+    pages_scanned: int = 0
+    """Scanned pages read by the page reader (the scan pass)."""
+    scans: int = 0
+    """PDFs that got text from their scanned pages."""
     photos: PhotoReport | None = None
     """What the photo pass did; None when it didn't run (no image model and no thumbnails)."""
 
@@ -254,6 +267,7 @@ def index_folders(
     first_folders: Sequence[Path] | None = None,
     image_model: ImageEmbedder | None = None,
     on_photo: Callable[[PhotoReport], None] | None = None,
+    page_reader: PageReader | None = None,
 ) -> IndexReport:
     """Bring the index up to date with the files under ``roots`` (see the module docstring).
 
@@ -280,6 +294,9 @@ def index_folders(
     ``image_model``: give photos vectors from it at the end (:mod:`deepsearch.ingest.photos`), as
     well as thumbnails; ``on_photo`` is called after each photo. Without it, photos are found by
     name and folder only (and still get thumbnails).
+
+    ``page_reader``: read the scanned pages of PDFs with it, last (the scan pass); ``on_embedded``
+    is called after each page too. Without it, those pages have no text.
 
     Only one run per index at a time, across processes (``store/run_lock.py``): if another run
     holds it, :class:`IndexingError` is raised before anything is touched.
@@ -308,6 +325,7 @@ def index_folders(
                 ),
                 image_model=image_model,
                 on_photo=on_photo,
+                page_reader=page_reader,
             )
             return run.run(roots, prune_outside_roots=prune_outside_roots, only_queued=only_queued)
     except RunLockedError as exc:
@@ -333,7 +351,9 @@ class _Run:
         first_folders: Sequence[Path] = (),
         image_model: ImageEmbedder | None = None,
         on_photo: Callable[[PhotoReport], None] | None = None,
+        page_reader: PageReader | None = None,
     ) -> None:
+        self._page_reader = page_reader
         self._image_model = image_model
         self._on_photo = on_photo
         self._timer = timer
@@ -420,6 +440,11 @@ class _Run:
             log.info("Every file has vectors of the new settings again")
         if self._image_model is not None or self._settings.images.thumbnails_mb > 0:
             self._photo_pass(self._image_model)
+        if self._page_reader is not None:
+            try:
+                self._scan_pass(self._page_reader)
+            finally:  # also when stopped: the files done so far
+                self._save(last=True)
         self.report.waiting = jobs.count(self._conn)
         log.info(
             "Indexing done: %d files found, %d read, %d embedded (%d chunks, %d reused), "
@@ -474,6 +499,72 @@ class _Run:
         )
         if found.stopped:
             raise IndexingStopped
+
+    def _scan_pass(self, reader: PageReader) -> None:
+        """Read the scanned pages of the PDFs not looked at yet, the smallest file first."""
+        done: set[int] = set()
+        for waiting in scans.waiting(self._conn, reader.key):
+            if waiting.content_id in done:  # a copy
+                continue
+            self._stop_if_asked()
+            path = Path(waiting.path)
+            root = self._root_of(path)
+            if root is None:
+                continue
+            found = check_file(path, root, self._rules)
+            if not isinstance(found, FoundFile):
+                continue  # gone, online-only or left out now; a copy may be there
+            if (found.size, found.mtime_ns) != (waiting.size, waiting.mtime_ns):
+                continue  # changed since it was read: the next run reads it first
+            done.add(waiting.content_id)
+            try:
+                self._read_scans(reader, waiting, found)
+            except ModelError as exc:  # no network for the download, say: the next run tries again
+                log.warning("Scanned pages are left for the next run: %s", exc)
+                return
+            if self._save_due():
+                self._save()
+
+    def _read_scans(self, reader: PageReader, file: scans.Waiting, found: FoundFile) -> None:
+        """Read one PDF's scanned pages, then store and embed the file with their text."""
+        content_id = file.content_id
+        version = f"scan {_version(found)}"
+        if reading.deaths(self._conn, file.path, version) >= MAX_DEATHS:
+            log.warning("Scanned pages of %s skipped: DeepSearch stopped on them", file.path)
+            scans.finish(self._conn, content_id, reader.key)
+            reading.finish(self._conn, file.path)
+            return
+        read_before = scans.pages_read(self._conn, content_id, reader.key)
+        limit = self._settings.ocr.max_pages_per_file
+        reading.start(self._conn, file.path, version)
+        try:
+            for number, picture in scanned_pages(found.path, skip=read_before, limit=limit):
+                with self._timed("extract"):
+                    page = reader.read(picture)
+                scans.put_page(
+                    self._conn, content_id, number, reader.key, page.text, page.confidence
+                )
+                self.report.pages_scanned += 1
+                if self._on_embedded is not None:
+                    self._on_embedded(found.path, self.report)
+                self._stop_if_asked()
+        except (IndexingStopped, ModelError):
+            raise
+        except OSError as exc:  # locked, or its drive is gone: the next run tries again
+            log.info("Can't open %s now: %s", file.path, _describe(exc))
+            return
+        except Exception as exc:  # one damaged file never stops the run
+            log.warning("Can't read the scanned pages of %s: %s", file.path, _describe(exc))
+        finally:  # not reached when the process dies: then the mark stays
+            reading.finish(self._conn, file.path)
+        if scans.texts(self._conn, file.content_hash, self._settings.ocr.min_confidence):
+            self._read(found, file.content_hash, again=True)
+            for pending in catalog.pending_files(self._conn):
+                if pending.content_id == content_id:
+                    self._embed(pending, found.root)
+                    break
+            self.report.scans += 1
+        scans.finish(self._conn, content_id, reader.key)
 
     # --- before the scan: settings and repair ----------------------------------------------------
 
@@ -901,9 +992,11 @@ class _Run:
             return chunk(segments), False
         return chunk_within_cap(segments, chunk, int(chunking.max_text_mb_per_file * MB))
 
-    def _read(self, found: FoundFile, content_hash: str) -> None:
+    def _read(self, found: FoundFile, content_hash: str, *, again: bool = False) -> None:
         """Read the file, cut it into chunks and store them as ``pending``: keyword search finds
-        it from now on, and the embedding pass gives its first chunks a vector."""
+        it from now on, and the embedding pass gives its first chunks a vector. A PDF's scanned
+        pages that were read before are part of its text. ``again``: the scan pass stores the
+        file a second time, which the report doesn't count."""
         facts = _facts(found, content_hash)
         if reading.deaths(self._conn, facts.path, _version(found)) >= MAX_DEATHS:
             self._fail(facts, f"Skipped: DeepSearch stopped {MAX_DEATHS} times while reading it")
@@ -913,6 +1006,9 @@ class _Run:
         try:
             with self._timed("extract"):
                 segments = extract(found.path)  # a list: the file is fully read here
+                if found.ext == "pdf" and self._settings.ocr.enabled:
+                    sure = self._settings.ocr.min_confidence
+                    segments = with_scans(segments, scans.texts(self._conn, content_hash, sure))
             with self._timed("chunk"):
                 chunks, cut = self._chunk(segments)
         except PermissionError as exc:  # locked between the hash and the reading
@@ -935,6 +1031,8 @@ class _Run:
             written = catalog.write_file(self._conn, facts, rows, text_store=self._text_store)
         self._reuse(written.reusable)  # before the old vectors go
         self._forget(written.removed_chunk_ids)
+        if again:
+            return
         self.report.read += 1
         if not chunks:
             self.report.empty += 1

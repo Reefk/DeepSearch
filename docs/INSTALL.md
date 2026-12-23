@@ -70,7 +70,8 @@ Your index and settings stay; the icons are made again for the new folder on its
 4. Delete the models, in `%USERPROFILE%\.cache\huggingface\hub`:
    `models--Snowflake--snowflake-arctic-embed-l-v2.0`, and if you had photos
    `models--onnx-community--siglip2-large-patch16-256-ONNX` and
-   `models--OpenVoiceOS-Model-Exports--opus-mt-tc-big-he-en-onnx`.
+   `models--OpenVoiceOS-Model-Exports--opus-mt-tc-big-he-en-onnx`, and if you had scanned PDFs
+   `models--Rivok--paddleocr-hebrew`.
 5. Delete the DeepSearch icons on the Desktop and in the Start menu.
 
 Your own files are never changed, so nothing else needs cleaning up.

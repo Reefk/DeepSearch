@@ -60,7 +60,12 @@ from deepsearch.eval.runner import run_eval
 from deepsearch.ingest.photos import PhotoReport
 from deepsearch.ingest.pipeline import IndexingError, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
-from deepsearch.models.loader import load_embedder, load_image_model, load_translator
+from deepsearch.models.loader import (
+    load_embedder,
+    load_image_model,
+    load_page_reader,
+    load_translator,
+)
 from deepsearch.models.onnx import download_onnx_model
 from deepsearch.models.registry import ModelError, get_model
 from deepsearch.models.sentence_transformer import download_model
@@ -715,6 +720,7 @@ def _index_with_progress(
             on_embedded=show,
             image_model=load_image_model(settings),
             on_photo=show_photos,
+            page_reader=load_page_reader(settings),
         )
 
 

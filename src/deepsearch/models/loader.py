@@ -9,6 +9,7 @@ from deepsearch.models.registry import get_model
 
 if TYPE_CHECKING:
     from deepsearch.models.image_model import ImageEmbedder
+    from deepsearch.models.page_reader import PageReader
 
 
 def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
@@ -70,3 +71,14 @@ def load_translator(
         lambda: OnnxTranslator.load(threads=threads, download=True), background=background
     )
     return lazy.translate
+
+
+def load_page_reader(settings: Settings) -> "PageReader | None":
+    """The reader of scanned pages (Phase 12, ADR-012), or None when it is off (``ocr.enabled``).
+    It loads, and downloads the first time (~80 MB), only when there is a page to read."""
+    if not settings.ocr.enabled:
+        return None
+    from deepsearch.models.page_reader import OnnxPageReader, get_page_reader
+
+    spec = get_page_reader(settings.ocr.model)
+    return OnnxPageReader(spec, threads=settings.models.cpu_threads, download=True)

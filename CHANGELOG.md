@@ -7,6 +7,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
+- **Text in scanned PDFs is searchable**, in Hebrew and English (Phase 12, ADR-012). Pages that are
+  only a picture are read after everything else is indexed, about 5 seconds each; results say
+  "page 3 (scan)". The model (~80 MB) downloads when the first scan is found. Pages it can't read
+  well are left out. `ocr.enabled: false` turns it off.
 - A search that starts with "photo", "picture", "image", "document" or "video" (or the Hebrew words)
   shows that type: "photo dog", "document insurance". Photos open in the large grid.
 

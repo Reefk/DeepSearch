@@ -76,6 +76,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     "UPDATE jobs SET priority = 3 WHERE priority = 2;",
     _read_sql("migration_10.sql"),  # photos the image model couldn't read (Phase 10, ADR-008)
     _read_sql("migration_11.sql"),  # photo thumbnails (Phase 10, ADR-008 amendment)
+    _read_sql("migration_12.sql"),  # the text of scanned pages (Phase 12, ADR-012)
 )
 """``MIGRATIONS[i]`` upgrades a database from version ``i`` to version ``i + 1``."""
 

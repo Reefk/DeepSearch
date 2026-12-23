@@ -32,7 +32,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | Kind of file | Works today | Coming |
 |---|---|---|
 | 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English; types and dates in the search are filters ("PDFs from last week") | — |
-| 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in scans and screenshots (OCR, Phase 12) |
+| 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in photos and screenshots (Phase 12) |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
@@ -135,7 +135,8 @@ small made-up code project); the photo searches use the public-domain test photo
 | Editing a file re-embeds only the changed part; indexing pauses on battery | ✅ done (v0.9.0) |
 | Photos by what they show, in English and Hebrew, in the same result list | ✅ done (v0.10.0, [ADR-008](docs/adr/ADR-008-image-model.md)) |
 | Types and dates in the search as filters, in English and Hebrew | ✅ done (v0.11.0, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
-| Text inside scans and screenshots (OCR) | ⬜ planned (Phase 12) |
+| Text inside scanned PDFs (OCR), Hebrew and English | ✅ (Phase 12) |
+| Text inside photos and screenshots | ⬜ planned (Phase 12) |
 
 ## How it works
 
@@ -540,7 +541,7 @@ flowchart LR
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and images | ⬜ |
+| 12 | OCR (optional) | text from scanned PDFs and images | 🚧 |
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
 | 14 | Polish & release | demo, performance, v1.0 | ⬜ |
 

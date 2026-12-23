@@ -1802,6 +1802,9 @@ and an updated app takes over from an older version's indexing process.
 - Order: scanned PDFs, then screenshots and photos of documents.
 - **Left out unless the tests show a need:** page-image vectors and look-alike matching.
 
+**Decided (owner, 2026-12-23):** build it, with paddleocr-hebrew's models and our own code instead of
+OpenCV (ADR-012). Scanned PDFs are done; screenshots and photos of documents are next.
+
 **Detection, per page**
 - Most PDFs (exported from Word, browsers or billing systems) have a real text layer and go through
   the normal extractor. A scan that already carries an invisible OCR text layer counts as text too.
@@ -1835,19 +1838,19 @@ and an updated app takes over from an older version's indexing process.
 reranker can't work.
 
 **Tasks**
-- [ ] Per-page scanned detection.
-- [ ] OCR engine research + comparison on the scanned fixtures (ADR-012).
-- [ ] OCR pipeline: render, OCR, store the text and the per-page confidence **in our database**. The
+- [x] Per-page scanned detection.
+- [x] OCR engine research + comparison on the scanned fixtures (ADR-012).
+- [x] OCR pipeline: render, OCR, store the text and the per-page confidence **in our database**. The
   user's files are never modified (tools like OCRmyPDF write a text layer into the PDF; we only read).
 - [ ] Page-image vectors with the Phase 10 image model; confidence-weighted merging in search.
-- [ ] OCR runs in a separate low-priority queue (Phase 6), after all regular files are indexed; it is
+- [x] OCR runs in a separate low-priority queue (Phase 6), after all regular files are indexed; it is
   the slowest part of indexing. A page limit per file.
-- [ ] Every chunk keeps its page number in the locator, as for regular PDFs.
+- [x] Every chunk keeps its page number in the locator, as for regular PDFs.
 - [ ] **Look-alike matching for OCR errors** (from the Kensaku review, 2026-12-07): OCR turns
   `INV-2024` into `INV-2O24`. A trigram index over OCR'd text only (so it stays small); query and
   text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
   ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
-- [ ] Rendered pages are held to the same memory budget as decoded images (Phase 10).
+- [x] Rendered pages are held to the same memory budget as decoded images (Phase 10).
 - [ ] Images that contain text (screenshots, photos of documents) are OCR'd too.
 - [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
   Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the

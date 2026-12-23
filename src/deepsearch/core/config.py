@@ -420,6 +420,21 @@ class ImageSettings(_Section):
     instead of using up the computer's memory."""
 
 
+class OcrSettings(_Section):
+    """Text in scanned PDFs (Phase 12, ``ingest/scans.py``, ``models/page_reader.py``, ADR-012)."""
+
+    enabled: bool = True
+    """Read the pages of PDFs that hold only a picture, after everything else is indexed. The
+    model is downloaded when the first such page is found (~80 MB)."""
+    model: str = "Rivok/paddleocr-hebrew"
+    """The page reader (from ``models/page_reader.py``'s registry)."""
+    max_pages_per_file: int = Field(default=200, ge=1)
+    """Only the first this many scanned pages of a PDF are read (a few seconds each)."""
+    min_confidence: float = Field(default=0.7, ge=0, le=1)
+    """Text the model was less sure of than this (the mean over the page) isn't used: it is mostly
+    nonsense and would only add wrong results."""
+
+
 class Settings(_Section):
     index: IndexSettings = Field(default_factory=IndexSettings)
     chunking: ChunkingSettings = Field(default_factory=ChunkingSettings)
@@ -429,6 +444,7 @@ class Settings(_Section):
     search: SearchSettings = Field(default_factory=SearchSettings)
     rerank: RerankSettings = Field(default_factory=RerankSettings)
     images: ImageSettings = Field(default_factory=ImageSettings)
+    ocr: OcrSettings = Field(default_factory=OcrSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
     desktop: DesktopSettings = Field(default_factory=DesktopSettings)
 

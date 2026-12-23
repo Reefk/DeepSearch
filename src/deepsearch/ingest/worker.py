@@ -52,7 +52,8 @@ from deepsearch.core.config import Settings
 from deepsearch.ingest.pipeline import IndexingError, IndexingStopped, IndexReport, index_folders
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.image_model import ImageEmbedder
-from deepsearch.models.loader import load_image_model
+from deepsearch.models.loader import load_image_model, load_page_reader
+from deepsearch.models.page_reader import PageReader
 from deepsearch.models.registry import ModelError
 from deepsearch.store import jobs, run_lock
 from deepsearch.store.db import StoreError, connect
@@ -93,6 +94,8 @@ def summary(report: IndexReport) -> str:
         parts.append(f"{removed:,} removed")
     if report.failed:
         parts.append(f"{report.failed:,} couldn't be read")
+    if report.pages_scanned:
+        parts.append(f"{report.pages_scanned:,} scanned pages read")
     if report.missing_roots:
         parts.append(f"{len(report.missing_roots)} folder(s) couldn't be reached")
     return "Up to date: " + ", ".join(parts) + "."
@@ -343,6 +346,22 @@ def _image_model(settings: Settings) -> ImageEmbedder | None:
     return _image_models[name]
 
 
+_page_readers: dict[str, PageReader] = {}
+
+
+def _page_reader(settings: Settings) -> PageReader | None:
+    """The reader of scanned pages (Phase 12), made once per worker, like the image model."""
+    if not settings.ocr.enabled:
+        return None
+    name = settings.ocr.model
+    if name not in _page_readers:
+        reader = load_page_reader(settings)
+        if reader is None:
+            return None
+        _page_readers[name] = reader
+    return _page_readers[name]
+
+
 def _run_once(
     settings: Settings,
     model: Embedder,
@@ -371,6 +390,7 @@ def _run_once(
             prune_outside_roots=True,
             only_queued=only_queued,
             image_model=_image_model(settings),
+            page_reader=_page_reader(settings),
         )
         return report, jobs.next_retry_at(conn, skip=report.left)
     except IndexingStopped:

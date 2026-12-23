@@ -39,7 +39,7 @@ from deepsearch.search.photos import Translate
 from deepsearch.search.query_parser import FilterKind, ParsedQuery, parse
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
-from deepsearch.store import catalog, maintenance, thumbnails
+from deepsearch.store import catalog, maintenance, scans, thumbnails
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
 from deepsearch.store.filters import FileFilter, scope_of
@@ -412,7 +412,7 @@ class SearchService:
             name=path.name,
             folder=str(path.parent),
             extension=path.suffix.lower().lstrip("."),
-            place=place(hit.locator_kind, hit.locator_start, hit.locator_end),
+            place=self._place(file_id, hit.locator_kind, hit.locator_start, hit.locator_end),
             chunk_id=hit.chunk_id if hit.has_text else None,
             snippet=snippet,
             marks=marks,
@@ -422,6 +422,13 @@ class SearchService:
             offline=self._offline(path),
             thumbnail=thumbnail,
         )
+
+    def _place(self, file_id: int, kind: str, start: int, end: int) -> str:
+        """Where the passage is; a page read from a scan says so, as its text may have mistakes."""
+        where = place(kind, start, end)
+        sure = self._settings.ocr.min_confidence
+        scanned = kind == "page" and scans.is_scanned(self._db(), file_id, start, end, sure)
+        return f"{where} (scan)" if scanned else where
 
     def offline_roots(self) -> list[Path]:
         """The indexed folders that can't be reached right now (an unplugged drive)."""
@@ -462,7 +469,7 @@ class SearchService:
         return schemas.Preview(
             file_id=file_id,
             chunk_id=chunk_id,
-            place=place(row.locator_kind, row.locator_start, row.locator_end),
+            place=self._place(file_id, row.locator_kind, row.locator_start, row.locator_end),
             text=marked.text,
             marks=[schemas.Mark(start=a, end=b) for a, b in marked.marks],
         )

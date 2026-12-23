@@ -140,7 +140,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface/hub
-          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py') }}
+          key: hf-${{ runner.os }}-${{ hashFiles('src/deepsearch/models/registry.py', 'src/deepsearch/models/page_reader.py') }}
 
       # Also the CLI's own download path. With the cache restored it doesn't touch the network:
       # the files of a pinned version are found locally. The default engine: ONNX Runtime.
@@ -152,6 +152,10 @@ jobs:
         env:
           DEEPSEARCH_MODELS__BACKEND: torch
         run: uv run python -m deepsearch models download
+
+      - name: Download the page reader (scanned PDFs, ~80 MB)
+        run: |
+          uv run python -c "from deepsearch.models import page_reader as p; p.ensure_downloaded(p.get_page_reader(p.DEFAULT_PAGE_READER))"
 
       # Offline from here on: a test that tried to reach the network would fail.
       # `model`: the CLI end to end (index the corpus, then search), as separate processes.

@@ -236,6 +236,11 @@ class SearchService:
             removed=self._removed(request),
         )
 
+    def asks_for_photos(self, query: str, ignore: Sequence[FilterKind] = ()) -> bool:
+        """Whether the query itself asks for photos only ("photo dog", "תמונות יוון")."""
+        parsed = self._understand(query, (), ignore)
+        return parsed is not None and parsed.category == "image"
+
     def _understand(
         self, query: str, types: Sequence[str], ignore: Sequence[FilterKind]
     ) -> ParsedQuery | None:

@@ -108,6 +108,14 @@ def test_photos_take_almost_all_of_the_window_and_documents_half(page: Page) -> 
     assert page.locator("#preview").evaluate("p => p.scrollWidth <= p.clientWidth")
 
 
+def test_a_search_that_starts_with_photo_shows_only_the_photo_grid(page: Page) -> None:
+    """2026-12-23 (owner): "photo ..." means photos, without the type menu."""
+    search(page, "photo white")
+
+    expect(page.locator("#results .list.grid.lead .hit")).to_have_count(3)
+    expect(page.locator("[data-all-photos]")).to_have_count(0)  # these are all of them
+
+
 def test_show_all_photos_switches_to_the_images_filter(page: Page) -> None:
     search(page, "white")
     page.locator("[data-all-photos]").click()

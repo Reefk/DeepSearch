@@ -113,7 +113,7 @@ def _without_photos(results: Sequence[schemas.Result]) -> list[schemas.Result]:
 
 
 def _photo_grid(
-    answer: schemas.SearchResponse, named: Sequence[schemas.Result]
+    answer: schemas.SearchResponse, named: Sequence[schemas.Result], shown: int
 ) -> list[schemas.Result]:
     """The photos of a search in all types, for its grid: those the search ranked, best first,
     then the ones whose name or folder matches. When nothing seems to answer the query
@@ -121,7 +121,7 @@ def _photo_grid(
     ranked = [] if answer.no_answer else answer.results
     photos = {r.file_id: r for r in (*named, *ranked) if r.thumbnail}  # the search's own wins
     order = dict.fromkeys(r.file_id for r in (*ranked, *named) if r.thumbnail)
-    return [photos[file_id] for file_id in order][:PHOTOS_SHOWN]
+    return [photos[file_id] for file_id in order][:shown]
 
 
 def folder_html(folder: str) -> Markup:
@@ -275,6 +275,8 @@ def ui_router(
             return render("_results.html", results=None, took=None)
         types, removed = _types(type), _ignored(ignore)
         grid = type == GRID_TYPE
+        only_photos = not types and service.asks_for_photos(query, removed)  # "photo dog"
+        photos_shown = GRID_SHOWN if only_photos else PHOTOS_SHOWN
         try:
             named = (
                 [] if grid else service.names(query, top=NAMES_READ, types=types, ignore=removed)
@@ -282,7 +284,9 @@ def ui_router(
             by_name = {r.file_id for r in _without_photos(named)[:NAMES_SHOWN]}
             request = schemas.SearchRequest(
                 query=query,
-                top=GRID_SHOWN if grid else RESULTS_SHOWN + len(by_name) + PHOTOS_SHOWN,
+                top=GRID_SHOWN
+                if grid or only_photos
+                else RESULTS_SHOWN + len(by_name) + photos_shown,
                 types=list(types),
                 ignore=removed,
             )
@@ -290,7 +294,7 @@ def ui_router(
             rebuild = service.rebuild()
         except (ServiceError, SearchError, StoreError) as exc:
             return message(str(exc), "error")
-        photos = [] if grid else _photo_grid(answer, named)
+        photos = [] if grid else _photo_grid(answer, named, photos_shown)
         # The list is for the other files; with no answer, it holds the photos the grid left out.
         listed = answer.results if grid or answer.no_answer else _without_photos(answer.results)
         left_out = by_name | {r.file_id for r in photos}
@@ -304,6 +308,7 @@ def ui_router(
             query=query,
             named=bool(by_name),  # files above, under "Names": the list below leaves them out
             photos=photos,
+            only_photos=only_photos,
             photos_first=bool(photos) and answer.results[:1] == photos[:1],
             rebuild=rebuild,
             no_answer=answer.no_answer,

@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- A search that starts with "photo", "picture", "image", "document" or "video" (or the Hebrew words)
+  shows that type: "photo dog", "document insurance". Photos open in the large grid.
+
 ### Fixed
 - A photo with several copies is read from another one when the first was moved or deleted since the
   last check of the folders. Until now it waited for the next run.

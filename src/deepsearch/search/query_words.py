@@ -200,6 +200,29 @@ WEAK_TYPES: dict[str, FileKind] = {
     **_each(DOCUMENT, "document", "documents", "מסמך", "מסמכים"),
 }
 
+OPENING_TYPES = frozenset(
+    {
+        *("photo", "photos", "picture", "pictures", "pic", "pics", "image", "images"),
+        *("document", "documents", "video", "videos"),
+        *("תמונה", "תמונות", "צילום", "צילומים", "מסמך", "מסמכים", "סרטון", "סרטונים"),
+    }
+)
+"""Weak words that are a filter as a search's first word: "photo dog", "document insurance" (owner,
+2026-12-23). Not the words for slides and sound, which often open a topic ("presentation skills",
+"music theory")."""
+
+TOPIC_AFTER = frozenset(
+    {
+        *("editing", "editor", "processing", "recognition", "compression", "format", "formats"),
+        *("album", "albums", "frame", "frames", "shoot", "booth", "paper", "printer", "gallery"),
+        *("management", "scanner", "scanning", "classification", "retrieval", "template"),
+        *("game", "games", "gaming", "call", "calls", "conference", "streaming", "production"),
+        *("card", "store", "camera", "quality", "search"),
+    }
+)
+"""After one of :data:`OPENING_TYPES`, these make it a topic: "photo editing tips", "document
+management system", "video game reviews"."""
+
 RELATIVE: dict[str, Relative] = {
     "today": "today",
     "yesterday": "yesterday",

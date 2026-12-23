@@ -233,6 +233,7 @@ _RECENT_AFTER_HE = _keys(words.RECENT_AFTER_HE)
 _YEAR_WORDS_HE = _keys(words.YEAR_WORDS_HE)
 _MONTH_WORDS_HE = _keys(words.MONTH_WORDS_HE)
 _CONNECTORS = _keys(words.CONNECTORS)
+_OPENING_TYPES = _keys(words.OPENING_TYPES)
 _FROM = _keys(words.FROM)
 _FILE_NOUNS = _keys(words.FILE_NOUNS)
 _SAVED = _table(dict.fromkeys(words.SAVED, True))
@@ -663,7 +664,10 @@ def _keep(
         and (
             not hit.weak
             or covers_all
-            or (len(tokens) <= LONG_QUERY and _weak_sign(hit, hits, tokens))
+            or (
+                len(tokens) <= LONG_QUERY
+                and (_opens_search(hit, tokens) or _weak_sign(hit, hits, tokens))
+            )
         )
     ]
     typed = bool(kept)
@@ -739,6 +743,16 @@ def _loose_words(kept: Sequence[_Hit], tokens: Sequence[_Token], taken: set[int]
             if i + 1 < len(tokens) and tokens[i + 1].key in _ARTICLES:
                 loose.add(i + 1)
     return loose
+
+
+def _opens_search(hit: _Hit, tokens: Sequence[_Token]) -> bool:
+    """A photo, document or video word that starts the search: "photo dog", "מסמך ביטוח". Not in
+    a question ("documents needed for a passport?"), or when the next word makes it a topic
+    ("photo editing")."""
+    if hit.start != 0 or hit.end != 1 or any("?" in token.raw for token in tokens):
+        return False
+    topic = len(tokens) > 1 and tokens[1].key in words.TOPIC_AFTER
+    return tokens[0].key in _OPENING_TYPES and not topic
 
 
 def _weak_sign(hit: _Hit, hits: Sequence[_Hit], tokens: Sequence[_Token]) -> bool:

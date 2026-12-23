@@ -9,6 +9,7 @@ belongs to someone else and is never listed.
 that was tried and turned off again.
 """
 
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -20,6 +21,8 @@ from deepsearch.models.page_reader import PAGE_READERS
 from deepsearch.models.registry import MODELS
 from deepsearch.models.reranker import RERANKERS
 from deepsearch.models.translator import HEBREW_TO_ENGLISH
+
+log = logging.getLogger(__name__)
 
 
 class Version(NamedTuple):
@@ -101,6 +104,25 @@ def find(settings: Settings) -> Models:
     for models in (used, old):
         models.sort(key=lambda model: (-model.size, model.name))
     return Models(used, old)
+
+
+def remove_old(settings: Settings) -> tuple[list[Installed], int]:
+    """Delete the old models: what was removed, and the bytes given back. A file also used by a
+    version that stays is kept. One held open by a program can't be deleted on Windows; that
+    model is still there afterwards, and isn't in the answer."""
+    from huggingface_hub import constants, scan_cache_dir
+
+    old = find(settings).old
+    if not old:
+        return [], 0
+    wanted = {Version(model.name, model.revision) for model in old}
+    before = _cached()
+    cache = scan_cache_dir(constants.HF_HUB_CACHE)
+    cache.delete_revisions(*(version.revision for version in wanted)).execute()
+    after = _cached()
+    removed = [model for model in old if Version(model.name, model.revision) not in after]
+    log.info("Removed %d old models", len(removed))
+    return removed, sum(before.values()) - sum(after.values())
 
 
 def _cached() -> dict[Version, int]:

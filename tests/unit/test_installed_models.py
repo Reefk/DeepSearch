@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from huggingface_hub import constants
-from tests.fixtures.model_cache import add_model
+from model_cache import add_model
 
 from deepsearch.core.config import ModelSettings, RerankSettings, SearchSettings, Settings
 from deepsearch.models import installed
@@ -108,3 +108,31 @@ def test_without_a_cache_there_are_no_models(
     monkeypatch.setattr(constants, "HF_HUB_CACHE", str(tmp_path / "missing"))
 
     assert installed.find(Settings()) == installed.Models([], [])
+
+
+# --- removing the old ones -----------------------------------------------------------------------
+
+
+def test_removing_old_models_leaves_the_used_one_and_other_programs(cache: Path) -> None:
+    theirs = {
+        add_model(cache, "someone/another-model", OTHER_VERSION, {"model.onnx": b"1" * 100}),
+        add_model(cache, SMALL, OTHER_VERSION, {"model.onnx": b"2" * 100}),  # not our version
+    }
+    add(cache, ARCTIC, 300)
+    add(cache, SMALL, 200)
+
+    removed, freed = installed.remove_old(Settings())
+
+    assert names(removed) == [SMALL] and freed == 200
+    assert names(installed.find(Settings()).used) == [ARCTIC]
+    assert installed.find(Settings()).old == []
+    for snapshot in theirs:
+        assert (snapshot / "model.onnx").stat().st_size == 100
+
+
+def test_with_no_old_models_nothing_is_deleted(cache: Path) -> None:
+    add(cache, ARCTIC)
+    theirs = add_model(cache, "someone/another-model", OTHER_VERSION, {"model.onnx": b"1"})
+
+    assert installed.remove_old(Settings()) == ([], 0)
+    assert theirs.exists() and names(installed.find(Settings()).used) == [ARCTIC]

@@ -11,6 +11,7 @@ so each is checked: a full path, an existing folder, not already covered.
 
 import logging
 import os
+import shutil
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
@@ -25,13 +26,17 @@ from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_folders, save_pause_on_battery
 from deepsearch.ingest.scanner import is_within
 from deepsearch.models import installed
-from deepsearch.store import disk_use, jobs
+from deepsearch.store import disk_use, jobs, maintenance
 from deepsearch.store.db import StoreError, connect
 from deepsearch.store.jobs import NewJob, Priority
+from deepsearch.store.run_lock import RunLockedError, run_lock
 
 log = logging.getLogger(__name__)
 
 MAX_PATH_CHARS = 1000
+CLEAN_UP_ROOM = 2
+"""Free disk space a clean-up needs, in sizes of the database: SQLite writes a tidy copy, then
+copies it back through the write-ahead log."""
 
 
 class FolderError(ServiceError):
@@ -53,6 +58,8 @@ class Library:
         self._model = model
         self._checks: Checks | None = None
         self._watcher: Watcher | None = None
+        self._cleaning = False
+        """A clean-up holds the run lock: the page shouldn't take it for a run."""
         self._held: Literal["stopped", "deleted"] | None = None
         """Runs the user didn't ask for wait: after Stop, until the next scheduled check (else
         the next saved file would start again what was just stopped); after the index was
@@ -65,7 +72,7 @@ class Library:
     def progress(self) -> Progress:
         """What the page shows: the model's download or load while it goes on (a first run),
         its failure until a run is asked for, else the indexing run's progress."""
-        now = self._indexer.progress()
+        now = Progress() if self._cleaning else self._indexer.progress()
         if self._model is None:
             return now
         setup = self._model.status()
@@ -275,6 +282,59 @@ class Library:
         """What each part of the index takes on the disk; ``None`` without an index."""
         storage = self._service.settings.storage
         return disk_use.measure(storage.db_path, storage.vectors_path)
+
+    def clean_up(self) -> str:
+        """Give the space the index no longer uses back to the disk (``deepsearch compact``).
+        Search goes on meanwhile. It holds the run lock, so no run writes the index during it; a
+        run asked for meanwhile follows it. Takes a while: call it on a thread of its own."""
+        storage = self._service.settings.storage
+        db_path = storage.db_path
+        if not db_path.exists():
+            raise FolderError("There is no index yet, so there's nothing to clean up.")
+        needed = CLEAN_UP_ROOM * maintenance.size_on_disk(db_path)
+        if shutil.disk_usage(db_path.parent).free < needed:
+            raise FolderError(
+                f"Cleaning up needs about {needed / 1_000_000:,.0f} MB of free disk space while "
+                "it works, and there is less. Nothing was changed."
+            )
+        try:
+            with run_lock(db_path):
+                self._cleaning = True
+                try:
+                    conn = connect(
+                        db_path, hebrew_prefixes=self._service.settings.search.hebrew_prefixes
+                    )
+                    try:
+                        done = maintenance.compact(conn, db_path)
+                    finally:
+                        conn.close()
+                finally:
+                    self._cleaning = False
+        except RunLockedError:
+            raise FolderError(
+                "Indexing is running. Clean up when it's done, or press Stop first."
+            ) from None
+        except (StoreError, sqlite3.Error, OSError) as exc:
+            raise FolderError(f"Couldn't clean up: {exc}. The index is as it was.") from exc
+        self._indexer.progress()  # starts a run that was asked for meanwhile
+        if done.freed < 100_000:
+            return "The index is already tidy: there was nothing to give back."
+        return f"Cleaned up: {done.freed / 1_000_000:,.1f} MB given back to the disk."
+
+    def remove_old_models(self) -> str:
+        """Delete DeepSearch's models that the settings don't use (:meth:`models`)."""
+        removed, freed = installed.remove_old(self._service.settings)
+        left = self.models().old
+        if left:
+            names = ", ".join(model.name for model in left)
+            raise FolderError(
+                f"Couldn't remove {names}: another program may be using it. "
+                f"{freed / 1_000_000:,.0f} MB were given back."
+            )
+        if not removed:
+            return "There are no old models to remove."
+        count = "1 old model" if len(removed) == 1 else f"{len(removed)} old models"
+        return f"Removed {count}: {freed / 1_000_000:,.0f} MB given back to the disk."
 
     def models(self) -> installed.Models:
         """DeepSearch's models on this computer, in use and old (slow the first time)."""

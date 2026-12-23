@@ -16,6 +16,11 @@
   </tbody>
   <tfoot>{{ line("Index in all", size.total) }}</tfoot>
 </table>
+<div class="row">
+  <button type="button" class="button" hx-post="/ui/index/clean" hx-target="#settings" hx-disabled-elt="this">Clean up the index</button>
+</div>
+<p class="hint">Gives space that isn't in use back to the disk. Nothing is lost, and search keeps working.
+  A large index takes a few minutes.</p>
 {% else %}
 <p class="hint">There is no index yet.</p>
 {% endif %}
@@ -27,4 +32,23 @@
   </tbody>
   <tfoot>{{ line("Models in all", models.used_size) }}</tfoot>
 </table>
+{% endif %}
+{% if models.old %}
+<table class="sizes">
+  <caption>Old models</caption>
+  <tbody>
+    {% for model in models.old %}{{ line(model.purpose, model.size, model.name) }}{% endfor %}
+  </tbody>
+  <tfoot>{{ line("Old models in all", models.old_size) }}</tfoot>
+</table>
+<div class="row">
+  {% if confirm %}
+  <span class="confirm">Delete the {% if models.old | length == 1 %}old model{% else %}{{ models.old | length }} old models{% endif %} in this list, {{ human_size(models.old_size) }}? DeepSearch doesn't use them.
+    If another program does, it will have to download again.</span>
+  <button type="button" class="button danger" hx-post="/ui/models/remove-old" hx-target="#settings" hx-disabled-elt="this">Delete old models</button>
+  <button type="button" class="button" hx-get="/ui/settings/disk" hx-target="#disk">Cancel</button>
+  {% else %}
+  <button type="button" class="button" hx-get="/ui/settings/disk?confirm=true" hx-target="#disk">Remove old models…</button>
+  {% endif %}
+</div>
 {% endif %}

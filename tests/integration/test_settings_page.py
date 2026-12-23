@@ -4,6 +4,8 @@ dialog of the desktop window. Through FastAPI's TestClient with the fake model; 
 with nothing indexed, like a first run."""
 
 import html
+import shutil
+import sqlite3
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -13,7 +15,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from huggingface_hub import constants
-from tests.fixtures.model_cache import add_model
+from model_cache import add_model
 
 from deepsearch.api.app import create_app
 from deepsearch.api.indexer import Indexer, Progress
@@ -23,8 +25,11 @@ from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.worker import WorkerThread
+from deepsearch.models import installed
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import get_model
+from deepsearch.store import maintenance
+from deepsearch.store.run_lock import run_lock
 
 PORT = 47616
 TOKEN = "settings-test-token"
@@ -268,6 +273,97 @@ def test_disk_use_shows_the_index_and_the_models(world: World, cache: Path) -> N
     assert USED in page and "2.0 KB" in page
 
 
+def test_cleaning_up_loses_nothing_and_search_goes_on(world: World) -> None:
+    (world.docs / "long.txt").write_text("filler words again\n" * 40_000, encoding="utf-8")
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    (world.docs / "long.txt").unlink()  # its rows leave free pages behind
+    world.client.post("/ui/index/update")
+    wait_until_done(world)
+    before = results_of(world, "tomato soup")
+    files = world.client.get("/api/status").json()["files"]
+    db_path = world.service.settings.storage.db_path
+
+    panel = text(world.client.post("/ui/index/clean").text)
+
+    assert "MB given back to the disk" in panel
+    assert results_of(world, "tomato soup") == before and before
+    assert world.client.get("/api/status").json()["files"] == files and files["indexed"] == 3
+    with run_lock(db_path):  # let go of
+        pass
+    assert "already tidy" in world.client.post("/ui/index/clean").text
+
+
+def test_cleaning_up_waits_for_indexing_to_end(world: World) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    with run_lock(world.service.settings.storage.db_path):  # as a run holds it
+        panel = text(world.client.post("/ui/index/clean").text)
+
+    assert 'class="message error"' in panel and "Indexing is running" in panel
+
+
+def test_a_run_asked_for_during_a_clean_up_follows_it(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    real = maintenance.compact
+    seen: list[str] = []
+
+    def compact(conn: sqlite3.Connection, db_path: Path) -> maintenance.Compacted:
+        write(world.docs / "during.txt", "Written during the clean-up: pomegranate.")
+        world.library.update()
+        seen.append(world.library.progress().state)
+        return real(conn, db_path)
+
+    monkeypatch.setattr(maintenance, "compact", compact)
+    world.client.post("/ui/index/clean")
+    wait_until_done(world)
+
+    assert seen == ["idle"]  # the page doesn't take the clean-up for a run
+    assert "during.txt" in names_found(world, "pomegranate")
+
+
+def test_cleaning_up_needs_free_disk_space(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert "nothing to clean up" in text(world.client.post("/ui/index/clean").text)
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    full = shutil.disk_usage(world.docs)._replace(free=10)
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: full)
+
+    assert "of free disk space" in text(world.client.post("/ui/index/clean").text)
+
+
+def test_old_models_are_removed_only_after_a_yes(world: World, cache: Path) -> None:
+    used = add_model(cache, USED, get_model(USED).revision, {"model.onnx": b"0" * 2048})
+    old = add_model(cache, OLD, get_model(OLD).revision, {"model.onnx": b"1" * 4096})
+    theirs = add_model(cache, "someone/another-model", "a" * 40, {"model.onnx": b"2" * 100})
+
+    page = world.client.get("/ui/settings/disk").text
+    assert "Remove old models" in page and OLD in page and "another-model" not in page
+    asked = text(world.client.get("/ui/settings/disk?confirm=true").text)
+    assert "Delete the old model in this list, 4.0 KB?" in asked and old.exists()
+
+    panel = world.client.post("/ui/models/remove-old").text
+
+    assert "Removed 1 old model" in panel
+    assert not old.exists() and used.exists() and theirs.exists()
+    assert "Old models" not in world.client.get("/ui/settings/disk").text
+
+
+def test_a_model_that_cannot_be_deleted_is_named(
+    world: World, cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add_model(cache, OLD, get_model(OLD).revision, {"model.onnx": b"1" * 4096})
+    monkeypatch.setattr(installed, "remove_old", lambda settings: ([], 0))  # Windows refused
+
+    panel = text(world.client.post("/ui/models/remove-old").text)
+
+    assert 'class="message error"' in panel and f"Couldn't remove {OLD}" in panel
+
+
 def test_the_footer_shows_a_run_and_stops_asking_when_it_ends(world: World) -> None:
     world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
     wait_until_done(world)
@@ -476,6 +572,8 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/settings/folders"),
         ("post", "/ui/index/delete"),
         ("get", "/ui/settings/disk"),
+        ("post", "/ui/index/clean"),
+        ("post", "/ui/models/remove-old"),
         ("get", "/ui/progress"),
         ("get", "/ui/share"),
     ],

@@ -442,6 +442,14 @@ def _settings_routes(
         except (FolderError, ServiceError) as exc:
             return panel(str(exc), "error")
 
+    async def act_slowly(action: Callable[[], str]) -> HTMLResponse:
+        """:func:`act` for work that takes a while: search goes on meanwhile."""
+        try:
+            note = await run_in_threadpool(action)
+        except (FolderError, ServiceError) as exc:
+            return panel(str(exc), "error")
+        return panel(note)
+
     @router.get("/ui/settings")
     async def settings() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         return panel()
@@ -530,12 +538,20 @@ def _settings_routes(
         )
 
     @router.get("/ui/settings/disk")
-    async def disk() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+    async def disk(confirm: bool = False) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         """What DeepSearch takes on the disk. The panel asks for it once it is open: adding it
         up takes a moment, and the panel shouldn't wait."""
         size = await run_in_threadpool(library.index_size)
         models = await run_in_threadpool(library.models)
-        return render("_disk.html", size=size, models=models)
+        return render("_disk.html", size=size, models=models, confirm=confirm)
+
+    @router.post("/ui/index/clean")
+    async def clean_up() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return await act_slowly(library.clean_up)
+
+    @router.post("/ui/models/remove-old")
+    async def remove_old_models() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        return await act_slowly(library.remove_old_models)
 
     @router.get("/ui/settings/delete")
     async def confirm_delete() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

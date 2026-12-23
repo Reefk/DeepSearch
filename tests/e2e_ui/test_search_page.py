@@ -2,11 +2,14 @@
 words marked, read the passage, open it with the keyboard, filter by type, open Settings."""
 
 import re
+from pathlib import Path
 
 import pytest
+from model_cache import add_model
 from playwright.sync_api import Page, expect
 from ui_site import Site, wait_until
 
+from deepsearch.models.registry import get_model
 from deepsearch.search import factory
 from deepsearch.search.trust import Signals
 
@@ -122,6 +125,40 @@ def test_settings_show_the_folder_that_is_searched(page: Page, site: Site) -> No
     page.locator("#gear").click()
 
     expect(page.locator("#settings")).to_contain_text(str(site.corpus))
+
+
+def test_settings_show_disk_use_and_clean_up_the_index(page: Page) -> None:
+    page.locator("#gear").click()
+    disk = page.locator("#disk")
+    expect(disk).to_contain_text("Index in all")
+    expect(disk.locator("table")).to_have_count(1)  # no models on this computer
+
+    disk.get_by_role("button", name="Clean up the index").click()
+
+    note = page.locator("#settings .message")
+    expect(note).to_contain_text(re.compile("given back to the disk|already tidy"))
+    expect(page.locator("#disk")).to_contain_text("Index in all")  # added up again
+
+
+def test_old_models_go_after_a_confirmation(page: Page, model_cache: Path) -> None:
+    name = "intfloat/multilingual-e5-small"
+    old = add_model(model_cache, name, get_model(name).revision, {"model.onnx": b"0" * 4096})
+    page.locator("#gear").click()
+    disk = page.locator("#disk")
+
+    disk.get_by_role("button", name="Remove old models…").click()
+    expect(disk).to_contain_text("Delete the old model in this list, 4.0 KB?")
+    disk.get_by_role("button", name="Cancel").click()
+    expect(disk).not_to_contain_text("Delete the old model")
+    assert old.exists()
+
+    disk.get_by_role("button", name="Remove old models…").click()
+    disk.get_by_role("button", name="Delete old models").click()
+
+    expect(page.locator("#settings .message")).to_contain_text("Removed 1 old model")
+    expect(page.locator("#disk")).to_contain_text("Index in all")
+    expect(page.locator("#disk")).not_to_contain_text("Old models")
+    assert not old.exists()
 
 
 def test_a_search_nothing_answers_says_so_and_shows_the_closest_matches_on_a_click(

@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from huggingface_hub import constants
 from PIL import Image
 from playwright.sync_api import Browser, Page, Playwright, sync_playwright
 from ui_site import Recorded, Site
@@ -112,6 +113,16 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     finally:
         conn.close()
     return settings
+
+
+@pytest.fixture(autouse=True)
+def model_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty model cache of the test's own: the page can delete models, and the real cache is
+    shared with other programs. (The server runs in this process, on a thread.)"""
+    cache = tmp_path / "hub"
+    cache.mkdir()
+    monkeypatch.setattr(constants, "HF_HUB_CACHE", str(cache))
+    return cache
 
 
 @pytest.fixture(scope="session")

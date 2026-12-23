@@ -31,7 +31,7 @@ and one word alone is always weak by meaning.
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from deepsearch.search.hybrid import MEANING, NAME, PHOTO, WORDS
+from deepsearch.search.hybrid import MEANING, NAME, PHOTO, PHOTO_TEXT, WORDS
 from deepsearch.search.results import FileHit
 
 ALL_WORDS = 1.0
@@ -64,7 +64,7 @@ def signals(lists: Mapping[str, Sequence[FileHit]], coverage: float | None = Non
     query's word ``coverage`` (:func:`deepsearch.store.keywords.coverage`)."""
     meaning = list(lists.get(MEANING, ()))
     words = list(lists.get(WORDS, ()))
-    photos = list(lists.get(PHOTO, ()))
+    photos = [*lists.get(PHOTO, ()), *lists.get(PHOTO_TEXT, ())]
     names = list(lists.get(NAME, ()))
     return Signals(
         top_photo=photos[0].score if photos else None,
@@ -136,6 +136,17 @@ so the first ``images.keep_documents`` results stay documents (``factory.WithPho
 like :data:`CUTOFFS`; a pair without a value keeps no document first."""
 
 
+PHOTO_TEXT_MARGIN: dict[tuple[str, int], float] = {
+    # ADR-012 amendment, 2026-12-23: 600 made-up screenshots beside the test files, 253 questions
+    # with an answer in a document or a picture and 24 with one in a screenshot. At 0.03 the
+    # Hebrew documents still lost 0.009, at 0.06 nothing lost anything, and all 24 were found.
+    ("Snowflake/snowflake-arctic-embed-l-v2.0", 512): 0.06,
+}
+"""How much closer in meaning than the best document (and than :data:`SURE`) the text in a photo
+must be to join the results when it doesn't have every word of the query. Not measured: no
+margin."""
+
+
 def sure_for(model: str, dims: int) -> float | None:
     """:data:`SURE` for this model at this vector size; None when none was measured."""
     return SURE.get((model, dims))
@@ -153,3 +164,7 @@ def _gap(hits: Sequence[FileHit]) -> float | None:
     if not rest:
         return None
     return hits[0].score - sum(rest) / len(rest)
+
+
+def photo_text_margin(model: str, dims: int) -> float:
+    return PHOTO_TEXT_MARGIN.get((model, dims), 0.0)

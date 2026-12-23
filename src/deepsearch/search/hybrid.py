@@ -23,6 +23,8 @@ deeper list costs time and rarely changes the top 10)."""
 MEANING = "meaning"
 WORDS = "words"
 NAME = "name"
+PHOTO_TEXT = "photo_text"
+"""Photos found by the text in them (Phase 12, :mod:`deepsearch.search.photo_text`)."""
 PHOTO = "photo"
 """Photos found by what they show (Phase 10, :mod:`deepsearch.search.photos`)."""
 

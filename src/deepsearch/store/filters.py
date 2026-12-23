@@ -103,6 +103,30 @@ def chunks_in(conn: sqlite3.Connection, scope: Scope) -> list[int]:
     return [int(row[0]) for row in rows]
 
 
+PHOTO_TEXT_CHUNKS = (
+    "SELECT chunks.id FROM scanned_pages"
+    " JOIN chunks ON chunks.content_id = scanned_pages.content_id"
+    " WHERE chunks.locator_kind = 'photo_text'"
+)
+"""The chunks that hold text read in photos. By way of the pages read, a short list: ``chunks``
+alone would be read from end to end."""
+
+
+def has_photo_text(conn: sqlite3.Connection) -> bool:
+    return conn.execute(f"{PHOTO_TEXT_CHUNKS} LIMIT 1").fetchone() is not None
+
+
+def photo_text_chunks(conn: sqlite3.Connection, scope: Scope | None = None) -> list[int]:
+    """The ids of the chunks that hold text read in photos (within ``scope``)."""
+    if scope is None:
+        return [int(row[0]) for row in conn.execute(PHOTO_TEXT_CHUNKS)]
+    rows = conn.execute(
+        f"{PHOTO_TEXT_CHUNKS} AND chunks.content_id IN (SELECT value FROM json_each(?))",
+        (id_list(scope.contents),),
+    )
+    return [int(row[0]) for row in rows]
+
+
 def id_list(ids: Iterable[int]) -> str:
     """``ids`` as one SQL parameter, read back with ``json_each(?)``: SQLite limits how many
     parameters a statement has, and a filter can keep any number of files."""

@@ -4,6 +4,7 @@ FakePageReader gives the photos' texts."""
 
 import sqlite3
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,9 @@ from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.image_model import FakeImageEmbedder
 from deepsearch.models.page_reader import FakePageReader, PageText
 from deepsearch.models.registry import ModelError
+from deepsearch.search import factory, trust
+from deepsearch.search.photo_text import Enough, merged
+from deepsearch.search.results import FileHit
 from deepsearch.store import scans, share
 from deepsearch.store.db import connect
 from deepsearch.store.share import Share
@@ -171,6 +175,87 @@ def test_few_words_or_unsure_text_is_left_out(
 def test_signs_alone_are_no_words() -> None:
     assert not photo_text.usable("one two three four | - ...", 0.9, OcrSettings())
     assert photo_text.usable("one two three four 5", 0.9, OcrSettings())
+
+
+# --- beside the documents -------------------------------------------------------------------------
+
+
+def test_a_photo_joins_the_documents_only_with_every_word(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """A chat on a screenshot shares a word with almost any question."""
+    (root / "lease.txt").write_text("The rent is due on the first of each month.", encoding="utf-8")
+    photo(root / "IMG_1.png")
+    index(root, conn, settings, FakePageReader("did you pay the rent to Dana already"))
+
+    assert [r.name for r in found(settings, "rent due month")] == ["lease.txt"]
+    assert {r.name for r in found(settings, "rent")} == {"lease.txt", "IMG_1.png"}
+    assert found(settings, "rent Dana")[0].name == "IMG_1.png"
+
+
+def test_a_search_for_photos_takes_every_match(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    (root / "lease.txt").write_text("The rent is due on the first of each month.", encoding="utf-8")
+    photo(root / "IMG_1.png")
+    index(root, conn, settings, FakePageReader("did you pay the rent to Dana already"))
+    service = SearchService(settings, FakeEmbedder())
+    try:
+        request = SearchRequest(query="rent due month", mode="lexical", types=["png"])
+        assert [r.place for r in service.search(request).results] == ["text in photo"]
+    finally:
+        service.close()
+
+
+def test_the_documents_lists_never_hold_photo_text(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """They decide whether the documents clearly match, and what "No results found" means."""
+    (root / "lease.txt").write_text("The rent is due on the first of each month.", encoding="utf-8")
+    photo(root / "IMG_1.png")
+    index(root, conn, settings, FakePageReader("did you pay the rent to Dana already"))
+
+    ranked = factory.ranked(factory.open_search(conn, settings, FakeEmbedder()), "rent")
+
+    for name in ("meaning", "words"):
+        assert "photo_text" not in {hit.locator_kind for hit in ranked.lists[name]}
+    assert [hit.locator_kind for hit in ranked.lists["photo_text"]] == ["photo_text"]
+    assert trust.signals(ranked.lists).top_photo is not None  # so nothing is hidden
+
+
+@pytest.mark.parametrize(
+    ("sure", "best", "floor"),
+    [(0.3, 0.2, 0.35), (0.3, 0.5, 0.55), (None, 0.5, 0.55), (0.3, None, 0.35)],
+)
+def test_close_in_meaning_is_measured_against_the_documents(
+    sure: float | None, best: float | None, floor: float
+) -> None:
+    assert Enough(sure, 0.05).floor(best) == pytest.approx(floor)  # pyright: ignore[reportUnknownMemberType]
+
+
+def hit(path: str, kind: str = "line") -> FileHit:
+    return FileHit(path, 0.0, 1, kind, 1, 1, "text", matched_by=("name",))
+
+
+def test_clearly_matching_documents_stay_first() -> None:
+    documents = [hit("a"), hit("b"), hit("c"), hit("d")]
+    photos = [hit("photo", "photo_text")]
+
+    together = merged(documents, photos, keep=3)
+
+    assert [h.path for h in together] == ["a", "b", "c", "d", "photo"]
+    assert [h.path for h in merged(documents, photos, keep=0)][:2] == ["a", "photo"]
+    scores = [h.score for h in together]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_a_photo_found_by_its_name_too_shows_its_text_and_moves_up() -> None:
+    text = replace(hit("photo", "photo_text"), matched_by=("words",))
+
+    first, _ = merged([hit("a"), hit("photo", "image")], [text], keep=0)
+
+    assert (first.path, first.locator_kind) == ("photo", "photo_text")
+    assert first.matched_by == ("name", "words")
 
 
 # --- the pass ------------------------------------------------------------------------------------

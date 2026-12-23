@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from deepsearch.search import factory
-from deepsearch.search.hybrid import MEANING, NAME, Ranked, Searcher
+from deepsearch.search.hybrid import MEANING, NAME, PHOTO_TEXT, Ranked, Searcher
 from deepsearch.search.query_parser import ParsedQuery
 from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 from deepsearch.search.results import NAME_LOCATOR, FileHit
@@ -151,6 +151,7 @@ def _good(found: Ranked, sure: float | None) -> list[FileHit]:
         return found.hits
     good = {hit.path for hit in found.lists[MEANING] if hit.score >= sure}
     good |= {hit.path for hit in found.lists.get(NAME, ()) if hit.score >= ALL_WORDS}
+    good |= {hit.path for hit in found.lists.get(PHOTO_TEXT, ())}
     return [hit for hit in found.hits if hit.path in good]
 
 

@@ -34,7 +34,7 @@ from deepsearch.store import catalog, delta
 from deepsearch.store.catalog import FileStatus, IndexModel
 from deepsearch.store.delta import Replayed
 from deepsearch.store.exact import ExactIndex
-from deepsearch.store.filters import Scope, chunks_in
+from deepsearch.store.filters import Scope, chunks_in, photo_text_chunks
 from deepsearch.store.vectors import (
     VectorIndex,
     VectorIndexError,
@@ -119,13 +119,20 @@ class SemanticSearch:
         """Which kind of vector index is open: ``exact`` or ``hnsw`` (reports name it)."""
         return "exact" if isinstance(self._index, ExactIndex) else "hnsw"
 
-    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
-        """The ``top`` files closest to ``query``, best first. A blank query finds nothing."""
+    def search(
+        self, query: str, top: int = 10, *, scope: Scope | None = None, photo_text: bool = False
+    ) -> list[FileHit]:
+        """The ``top`` files closest to ``query``, best first. A blank query finds nothing. Text
+        read in photos is searched on its own, with ``photo_text``
+        (:mod:`deepsearch.search.photo_text`)."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
         if not query.strip() or self._size() == 0:
             return []  # without running the model
-        among = None if scope is None else chunks_in(self._conn, scope)
+        if photo_text:
+            among = photo_text_chunks(self._conn, scope)
+        else:
+            among = None if scope is None else chunks_in(self._conn, scope)
         if among is not None and not among:
             return []
         vector = self._vector_of(query)
@@ -136,7 +143,7 @@ class SemanticSearch:
                 return []
             if among is not None:
                 total = min(total, len(among))
-            return self._closest_files(self._index, vector, top, total, scope, among)
+            return self._closest_files(self._index, vector, top, total, scope, among, photo_text)
 
     def _vector_of(self, query: str) -> npt.NDArray[np.float32]:
         """The query's vector, kept until another query comes: a search with filters looks for
@@ -165,12 +172,16 @@ class SemanticSearch:
         total: int,
         scope: Scope | None,
         among: Sequence[int] | None,
+        photo_text: bool,
     ) -> list[FileHit]:
         wanted = min(total, top * _CHUNKS_PER_FILE)
         while True:
             neighbours = index.search(vector, wanted, among=among)
             files = best_chunk_per_file(
-                self._conn, ((n.chunk_id, n.score) for n in neighbours), scope=scope
+                self._conn,
+                ((n.chunk_id, n.score) for n in neighbours),
+                scope=scope,
+                photo_text=photo_text,
             )
             # The closest chunks, grouped by file, already rank the files exactly: a file not among
             # them has no chunk closer than the last one fetched.

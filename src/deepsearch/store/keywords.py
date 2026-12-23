@@ -27,7 +27,7 @@ from importlib.resources import files
 
 from deepsearch.store import chunk_text
 from deepsearch.store.db import get_meta, set_meta, transaction
-from deepsearch.store.filters import Scope, id_list
+from deepsearch.store.filters import PHOTO_TEXT_CHUNKS, Scope, id_list
 from deepsearch.text.hebrew import DEFAULT_PREFIX_MODE, PREFIX_MODES, PrefixMode
 from deepsearch.text.normalize import Normalizer, get_normalizer
 
@@ -115,14 +115,22 @@ def match(
     lang: str | None = None,
     limit: int = 200,
     scope: Scope | None = None,
+    photo_text: bool | None = None,
+    every_word: bool = False,
 ) -> list[KeywordHit]:
     """The ``limit`` chunks that best match ``query``'s words, best first. Ties are ordered by
     chunk id, so the same query always gives the same order. A query without words finds
-    nothing. With ``scope``, only its files' chunks count."""
-    words = _normalizer(conn).terms(query)
-    if not words or limit < 1:
+    nothing. With ``scope``, only its files' chunks count. ``photo_text``:
+    only the text read in photos (True), or everything but that (False); None: all of it.
+    ``every_word``: only chunks that have every word of the query, in any of its forms."""
+    if every_word:
+        groups = _normalizer(conn).term_groups(query)
+        wanted = " AND ".join(f"({build_query(group)})" for group in groups)
+    else:
+        wanted = build_query(_normalizer(conn).terms(query))
+    if not wanted or limit < 1:
         return []
-    within, params = "", [build_query(words)]
+    within, params = "", [wanted]
     if scope is not None:
         # "+rowid": match the words once, then check each match. Without the plus, SQLite runs the
         # word search again for every id in the list (100x slower with a few hundred files).
@@ -131,6 +139,8 @@ def match(
             " (SELECT value FROM json_each(?)))"
         )
         params.append(id_list(scope.contents))
+    if photo_text is not None:
+        within += f" AND +rowid {'' if photo_text else 'NOT '}IN ({PHOTO_TEXT_CHUNKS})"
     rows = conn.execute(
         "SELECT rowid, bm25(chunks_fts) AS rank FROM chunks_fts WHERE chunks_fts MATCH ?"
         f"{within} ORDER BY rank, rowid LIMIT ?",

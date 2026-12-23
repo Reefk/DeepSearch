@@ -85,9 +85,11 @@ def best_chunk_per_file(
     scored_chunks: Iterable[tuple[int, float]],
     *,
     scope: Scope | None = None,
+    photo_text: bool | None = None,
 ) -> list[FileHit]:
     """Files ranked by their best chunk, from ``(chunk_id, score)`` pairs in any order. With
-    ``scope``, only its files (a copy outside it isn't named either)."""
+    ``scope``, only its files (a copy outside it isn't named either). ``photo_text``: only text read
+    in photos (True), or everything but that (False)."""
     # Between equal scores, the first chunk of a file stands for it: the earliest passage.
     ranked = sorted(scored_chunks, key=lambda pair: (-pair[1], pair[0]))
     rows = catalog.searchable_chunk_rows(
@@ -97,6 +99,8 @@ def best_chunk_per_file(
     for chunk_id, score in ranked:
         row = rows.get(chunk_id)
         if row is None or row.content_id in best:
+            continue
+        if photo_text is not None and (row.locator_kind == "photo_text") != photo_text:
             continue
         best[row.content_id] = FileHit(
             path=row.paths[0],

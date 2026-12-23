@@ -16,12 +16,14 @@ from deepsearch.search.hybrid import (
     MEANING,
     NAME,
     PHOTO,
+    PHOTO_TEXT,
     WORDS,
     HybridSearch,
     Ranked,
     Searcher,
 )
 from deepsearch.search.lexical import LexicalSearch
+from deepsearch.search.photo_text import Enough, PhotoTextSearch, merged
 from deepsearch.search.photos import PhotoHits, PhotoSearch, Translate, blend
 from deepsearch.search.rerank import RerankedSearch
 from deepsearch.search.results import FileHit
@@ -160,7 +162,7 @@ class WithPhotos:
         scope: Scope | None = None,
     ) -> Ranked:
         depth = max(self._depth, top)
-        found = ranked(self.base, query, depth, scope=scope)
+        found = ranked(self.base, query, depth, photos_wanted=photos_wanted, scope=scope)
         photo_hits = self.photos.find(query, depth, scope=scope)
         photos = photo_hits.hits
         in_folder = self.photos.find_in_folder(query, depth, scope=scope)
@@ -227,9 +229,54 @@ class WithPhotos:
         return self._sure is not None and bool(meaning) and meaning[0].score >= self._sure
 
 
+class WithPhotoText:
+    """Another search, with the photos found by the text in them (Phase 12,
+    :mod:`deepsearch.search.photo_text`). ``keep`` and ``sure``: as for :class:`WithPhotos`."""
+
+    def __init__(
+        self,
+        base: Searcher,
+        texts: PhotoTextSearch,
+        *,
+        keep: int = 0,
+        sure: float | None = None,
+    ) -> None:
+        self.base = base
+        self._texts = texts
+        self._keep = keep
+        self._sure = sure
+
+    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
+        return ranked(self, query, top, scope=scope).hits
+
+    def ranked(
+        self,
+        query: str,
+        top: int = 10,
+        *,
+        photos_wanted: bool = False,
+        scope: Scope | None = None,
+    ) -> Ranked:
+        found = ranked(self.base, query, top, scope=scope)
+        meaning = found.lists.get(MEANING)
+        best = meaning[0].score if meaning else None
+        photos = self._texts.find(query, scope=scope, best_document=best, every=photos_wanted)
+        if not photos:
+            return found
+        clear = best is not None and self._sure is not None and best >= self._sure
+        keep = self._keep if clear and not photos_wanted else 0
+        return replace(
+            found,
+            hits=merged(found.hits, photos, keep)[:top],
+            lists={**found.lists, PHOTO_TEXT: photos},
+        )
+
+
 def vector_index_kind(searcher: Searcher) -> str:
     """Which vector index the search opened: ``exact``, ``hnsw``, or ``none`` for keyword search."""
     if isinstance(searcher, WithPhotos):
+        searcher = searcher.base
+    if isinstance(searcher, WithPhotoText):
         searcher = searcher.base
     if isinstance(searcher, RerankedSearch) and isinstance(searcher.base, HybridSearch):
         searcher = searcher.base
@@ -251,7 +298,7 @@ def ranked(
     single search is its own only list), and the query's word coverage when keyword search is
     part of it (:mod:`deepsearch.search.trust`). ``photos_wanted``: the search is for photos
     (:class:`WithPhotos`). ``scope``: only these files are ranked."""
-    if isinstance(searcher, WithPhotos):
+    if isinstance(searcher, WithPhotos | WithPhotoText):
         return searcher.ranked(query, top, photos_wanted=photos_wanted, scope=scope)
     if isinstance(searcher, HybridSearch | RerankedSearch):
         found = searcher.ranked(query, top, scope=scope)
@@ -301,17 +348,20 @@ def open_search(
     With ``image_model`` and ``images.search``, photos found by what they show are merged in
     (:class:`WithPhotos`); ``translate`` turns a Hebrew query into English for that part.
     """
-    found = _open_text_search(conn, settings, embedder, strict=strict, reranker=reranker)
+    images = settings.images
+    model = None if embedder is None else (embedder.spec.name, embedder.dims)
+    sure = None if model is None else trust.sure_for(*model)
+    found, texts = _open_text_search(conn, settings, embedder, strict=strict, reranker=reranker)
+    found = WithPhotoText(found, texts, keep=images.keep_documents, sure=sure)
     if image_model is None or not settings.images.search:
         return found
-    images = settings.images
     return WithPhotos(
         found,
         PhotoSearch(conn, settings, image_model, translate, strict=strict),
         depth=settings.search.depth,
         floor=images.list_min_similarity,
         keep=images.keep_documents,
-        sure=None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims),
+        sure=sure,
     )
 
 
@@ -322,27 +372,35 @@ def _open_text_search(
     *,
     strict: bool,
     reranker: Reranker | None,
-) -> Searcher:
+) -> tuple[Searcher, PhotoTextSearch]:
     search = settings.search
     searchers: dict[str, Searcher] = {}
+    meaning: SemanticSearch | None = None
+    enough: Enough | None = None
+    if embedder is not None:
+        name, dims = embedder.spec.name, embedder.dims
+        enough = Enough(trust.sure_for(name, dims), trust.photo_text_margin(name, dims))
     if search.mode != "lexical":
         if embedder is None:
             raise ValueError(f"{search.mode} search needs the embedding model")
-        searchers[MEANING] = SemanticSearch.open(conn, embedder, settings, strict=strict)
+        meaning = SemanticSearch.open(conn, embedder, settings, strict=strict)
+        searchers[MEANING] = meaning
         if search.mode == "semantic":
-            return searchers[MEANING]
-    searchers[WORDS] = LexicalSearch(conn)
+            return meaning, PhotoTextSearch(conn, meaning=meaning, words=None, enough=enough)
+    words = LexicalSearch(conn)
+    searchers[WORDS] = words
+    texts = PhotoTextSearch(conn, meaning=meaning, words=words, enough=enough)
     if search.names:
         searchers[NAME] = NameSearch(conn)
     if len(searchers) == 1:
-        return searchers[WORDS]
+        return words, texts
     hybrid = HybridSearch(
         searchers, make_fusion(search), depth=search.depth, router=make_router(search)
     )
     rerank = settings.rerank
     if reranker is None or not rerank.enabled:
-        return hybrid
-    return RerankedSearch(
+        return hybrid, texts
+    reranked = RerankedSearch(
         hybrid,
         reranker,
         candidates=rerank.candidates,
@@ -350,3 +408,4 @@ def _open_text_search(
         passage_chars=rerank.passage_chars,
         weight=rerank.weight,
     )
+    return reranked, texts

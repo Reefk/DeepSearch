@@ -33,12 +33,29 @@ class LexicalSearch:
         self._conn = conn
         self._candidates = candidates
 
-    def search(self, query: str, top: int = 10, *, scope: Scope | None = None) -> list[FileHit]:
+    def search(
+        self,
+        query: str,
+        top: int = 10,
+        *,
+        scope: Scope | None = None,
+        photo_text: bool = False,
+        every_word: bool = False,
+    ) -> list[FileHit]:
         """The ``top`` files whose words best match ``query``, best first. A query without words
-        finds nothing."""
+        finds nothing. Text read in photos is searched on its own, with ``photo_text``
+        (:mod:`deepsearch.search.photo_text`). ``every_word``: only
+        passages that have every word."""
         if top < 1:
             raise ValueError(f"top must be at least 1, got {top}")
-        hits = keywords.match(self._conn, query, limit=max(self._candidates, top), scope=scope)
+        hits = keywords.match(
+            self._conn,
+            query,
+            limit=max(self._candidates, top),
+            scope=scope,
+            photo_text=photo_text,
+            every_word=every_word,
+        )
         files = best_chunk_per_file(
             self._conn, ((hit.chunk_id, hit.score) for hit in hits), scope=scope
         )

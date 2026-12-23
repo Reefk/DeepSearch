@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Text inside photos and screenshots is searchable**, in Hebrew and English (Phase 12, ADR-012).
+  A photo found by its text shows the matching line and says "text in photo". Every photo is looked
+  at once, last of all and the likeliest to hold text first: about 20 minutes per 1,000 photos, in
+  the background, and it can be stopped and go on later. The green bar drops at first, as these
+  photos count as waiting. Text of fewer than 5 words isn't kept (`ocr.min_photo_words`);
+  `ocr.photos: false` turns it off.
+
 ## [0.12.2] - 2026-12-23
 
 ### Changed

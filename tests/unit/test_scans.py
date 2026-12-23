@@ -271,7 +271,7 @@ def test_a_model_that_cannot_be_downloaded_does_not_fail_the_run(
     pdf(root / "letter.pdf", SCAN)
 
     class Offline(FakePageReader):
-        def read(self, image: Image.Image) -> PageText:
+        def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
             raise ModelError("no network")
 
     report = index(root, conn, settings, Offline())
@@ -288,8 +288,8 @@ def test_an_error_in_one_file_does_not_stop_the_others(
     pdf(root / "b.pdf", SCAN, SCAN)
 
     class Broken(FakePageReader):
-        def read(self, image: Image.Image) -> PageText:
-            page = super().read(image)
+        def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
+            page = super().read(image, min_words=min_words)
             if self.pages_read == 1:
                 raise RuntimeError("a strange picture")
             return page

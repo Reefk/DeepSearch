@@ -1,4 +1,4 @@
-<li class="hit{% if r.offline %} offline{% endif %}" id="hit-{{ r.file_id }}" role="option" aria-selected="false" tabindex="-1"
+<li class="hit{% if r.offline %} offline{% endif %}{% if r.place == "text in photo" %} with-text{% endif %}" id="hit-{{ r.file_id }}" role="option" aria-selected="false" tabindex="-1"
     data-file="{{ r.file_id }}" data-chunk="{{ r.chunk_id if r.chunk_id is not none else '' }}">
   {% if r.thumbnail %}
   <img class="thumb" src="/ui/thumb/{{ r.file_id }}" alt="" loading="lazy" decoding="async">

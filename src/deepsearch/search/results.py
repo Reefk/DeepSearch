@@ -25,6 +25,8 @@ from deepsearch.store.filters import Scope
 NAME_LOCATOR = "name"
 """``FileHit.locator_kind`` of a file found by its name that has no chunk (no text to show)."""
 
+TEXT_IN_PHOTO = "text in photo"
+"""The place of a photo found by the text in it (Phase 12): its card shows that text."""
 
 _PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
 
@@ -36,6 +38,8 @@ def place(kind: str, start: int, end: int) -> str:
         return "name only"
     if kind == "image":  # a photo is one unit: no page or line to point to
         return "photo"
+    if kind == "photo_text":  # read by the page reader: may have mistakes
+        return TEXT_IN_PHOTO
     if start == end:
         return f"{kind} {start}"
     return f"{_PLURALS.get(kind, kind)} {start}-{end}"
@@ -51,7 +55,8 @@ class FileHit:
     similarity for meaning search, BM25 for keyword search."""
     chunk_id: int
     locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"; "image" for a photo (one unit);
+    """What the locator counts: "page", "paragraph" or "line"; "image" for a photo (one unit)
+    and "photo_text" for the text read in it;
     :data:`NAME_LOCATOR` for a file found by name that has no chunk."""
     locator_start: int
     locator_end: int

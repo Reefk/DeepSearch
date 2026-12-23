@@ -132,6 +132,10 @@ class ImageEmbedder(Protocol):
         """One vector per search text, comparable with the photos' vectors."""
         ...
 
+    def release_texts(self) -> None:
+        """Free the text half's memory; the next text loads it again."""
+        ...
+
 
 def is_downloaded(spec: ImageModelSpec) -> bool:
     try:
@@ -231,6 +235,10 @@ class OnnxImageEmbedder:
             return_tensors="np",
         )
         return normalize(_pooled(session, {"input_ids": tokens["input_ids"].astype(np.int64)}))
+
+    def release_texts(self) -> None:
+        with self._lock:
+            self._sessions.pop("text", None)
 
     def _session(self, half: Half) -> Any:
         from deepsearch.models.onnx import make_session
@@ -346,3 +354,6 @@ class FakeImageEmbedder:
                 digest = hashlib.blake2b(text.encode("utf-8"), digest_size=2).digest()
                 vectors[row, 3 + digest[0] % (self._dims - 3)] = 1.0
         return normalize(vectors)
+
+    def release_texts(self) -> None:
+        pass

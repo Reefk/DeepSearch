@@ -82,6 +82,8 @@ class Progress:
     failed: int = 0
     scanned: int = 0
     """Scanned pages read so far, the last part of a run: the other numbers stand still then."""
+    photos_looked_at: int = 0
+    """Photos looked at for text so far: the very last part of a run."""
     current: str = ""
     """The name of the file just done (shown to the user only)."""
     left: int | None = None
@@ -352,6 +354,7 @@ class Indexer:
                 embedded=_number(message, "embedded"),
                 failed=_number(message, "failed"),
                 scanned=_number(message, "scanned"),
+                photos_looked_at=_number(message, "photos_looked_at"),
                 current=str(message.get("current", "")),
             )
 
@@ -490,7 +493,13 @@ class Indexer:
             with contextlib.closing(
                 sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=1)
             ) as conn:
-                return share.read(conn, scans=settings.ocr.enabled, photos=settings.images.search)
+                ocr = settings.ocr
+                return share.read(
+                    conn,
+                    scans=ocr.enabled,
+                    photos=settings.images.search,
+                    photo_text=ocr.enabled and ocr.photos,
+                )
         except sqlite3.Error:  # an index of an older version, before its first run
             return None
 

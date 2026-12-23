@@ -33,6 +33,7 @@ from deepsearch.desktop.app import BackgroundServer
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.image_model import FakeImageEmbedder
+from deepsearch.models.page_reader import FakePageReader, PageText
 from deepsearch.models.translator import FakeTranslator
 from deepsearch.store.db import connect
 
@@ -48,12 +49,26 @@ PHOTOS = {
 }
 """Photos by colour: red, green, blue. Named like a camera does, so only their colour finds them.
 Pure colours: the fake image model scores a red photo near 0 for "green", under the threshold."""
+TICKET = (
+    "Boarding pass: gate closes at noon, passenger seat by the window\n"
+    "שער העלייה למטוס נסגר בצהריים"
+)
+"""The text "in" the blue photo."""
 DATED = {
     "greenhouse new.md": ("greenhouse orchids need misting", date.today() - timedelta(days=1)),
     "greenhouse old.md": ("greenhouse orchids need repotting", date(2020, 5, 5)),
 }
 """Notes with a known last change, for searches with a date in them."""
 _REPORTS = pytest.StashKey[dict[str, pytest.TestReport]]()
+
+
+class BlueTicketReader(FakePageReader):
+    """Finds text in the blue photo only."""
+
+    def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
+        pixel = image.getpixel((0, 0))
+        blue = isinstance(pixel, tuple) and pixel[2] > 200 and pixel[0] < 60
+        return PageText(TICKET, 0.95) if blue else PageText("", 0.0)
 
 
 def free_port() -> int:
@@ -92,6 +107,7 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
             embedder=FakeEmbedder(DIMS),
             settings=settings,
             image_model=FakeImageEmbedder(),
+            page_reader=BlueTicketReader(),
         )
     finally:
         conn.close()

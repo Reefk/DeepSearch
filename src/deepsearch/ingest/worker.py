@@ -96,6 +96,8 @@ def summary(report: IndexReport) -> str:
         parts.append(f"{report.failed:,} couldn't be read")
     if report.pages_scanned:
         parts.append(f"{report.pages_scanned:,} scanned pages read")
+    if report.photos_looked_at:
+        parts.append(f"{report.photos_with_text:,} photos with text found")
     if report.missing_roots:
         parts.append(f"{len(report.missing_roots)} folder(s) couldn't be reached")
     return "Up to date: " + ", ".join(parts) + "."
@@ -170,6 +172,7 @@ class Reporter:
                 "embedded": report.embedded,
                 "failed": report.failed,
                 "scanned": report.pages_scanned,
+                "photos_looked_at": report.photos_looked_at,
                 "current": current,
             }
         )

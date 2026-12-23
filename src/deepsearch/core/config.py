@@ -421,13 +421,20 @@ class ImageSettings(_Section):
 
 
 class OcrSettings(_Section):
-    """Text in scanned PDFs (Phase 12, ``ingest/scans.py``, ``models/page_reader.py``, ADR-012)."""
+    """Text in scanned PDFs and in photos (Phase 12, ``ingest/scans.py``, ``ingest/photo_text.py``,
+    ``models/page_reader.py``, ADR-012)."""
 
     enabled: bool = True
     """Read the pages of PDFs that hold only a picture, after everything else is indexed. The
     model is downloaded when the first such page is found (~80 MB)."""
     model: str = "Rivok/paddleocr-hebrew"
     """The page reader (from ``models/page_reader.py``'s registry)."""
+    photos: bool = True
+    """Read the text inside photos and screenshots too, after the scanned PDFs: about half a second
+    a photo, a few seconds for one with text. Needs ``enabled``."""
+    min_photo_words: int = Field(default=5, ge=1)
+    """A photo with fewer words than this isn't read: a few letters on a shirt or in a pattern
+    would only add wrong results."""
     max_pages_per_file: int = Field(default=200, ge=1)
     """Only the first this many scanned pages of a PDF are read (a few seconds each)."""
     min_confidence: float = Field(default=0.7, ge=0, le=1)

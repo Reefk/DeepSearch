@@ -15,7 +15,8 @@
     Indexing paused: on battery
   {%- elif progress.state == "running" -%}
     <span class="spinner" aria-hidden="true"></span>
-    {%- if progress.scanned %}Reading scanned pages · {{ "{:,}".format(progress.scanned) }} read
+    {%- if progress.photos_looked_at %}Looking for text in photos · {{ "{:,}".format(progress.photos_looked_at) }} done
+    {%- elif progress.scanned %}Reading scanned pages · {{ "{:,}".format(progress.scanned) }} read
     {%- else %}Indexing · {{ "{:,}".format(progress.checked) }} files checked{% endif %}
   {%- elif progress.state == "background" -%}
     <span class="spinner" aria-hidden="true"></span>Indexing in the background

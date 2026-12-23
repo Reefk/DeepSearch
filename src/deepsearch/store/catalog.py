@@ -470,6 +470,42 @@ def write_file(
     return WrittenFile(file_id, status, removed, new_ids, content_id, reusable)
 
 
+def set_photo_text(
+    conn: sqlite3.Connection,
+    content_id: int,
+    chunks: Sequence[NewChunk],
+    *,
+    text_store: ChunkTextStore = chunk_text.DEFAULT,
+) -> tuple[list[int], list[int]]:
+    """Store the text read in a photo after the photo's own chunk, in place of text read before.
+    That first chunk stays as it is: the photo's vector and thumbnail hang on it.
+
+    The files holding the photo are ``pending`` until :func:`mark_indexed` (they stay
+    searchable). Returns the removed chunk ids and the new ones; nothing changes when there was
+    no text and there is none now."""
+    with transaction(conn):
+        rows = conn.execute(
+            "SELECT id FROM chunks WHERE content_id = ? AND locator_kind = 'photo_text'",
+            (content_id,),
+        )
+        removed = [int(row[0]) for row in rows]
+        if not removed and not chunks:
+            return [], []
+        conn.executemany("DELETE FROM chunks WHERE id = ?", [(chunk,) for chunk in removed])
+        keywords.remove(conn, removed)
+        new_ids = [
+            _insert_chunk(conn, content_id, ordinal, chunk, text_store)
+            for ordinal, chunk in enumerate(chunks, start=1)
+        ]
+        keywords.add(conn, ((i, c.text, c.lang) for i, c in zip(new_ids, chunks, strict=True)))
+        conn.execute(
+            "UPDATE files SET status = 'pending', indexed_at = NULL, embed_model = NULL"
+            " WHERE content_id = ? AND status = 'indexed'",
+            (content_id,),
+        )
+    return removed, new_ids
+
+
 def link_file(conn: sqlite3.Connection, file: FileFacts, content_id: int) -> WrittenFile:
     """Store a file as one more copy of a stored content (:func:`find_content`): it shares its
     chunks and vectors and takes its state, and nothing is read or embedded."""

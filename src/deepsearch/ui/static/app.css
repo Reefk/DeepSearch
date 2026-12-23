@@ -210,6 +210,12 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .grid .hit-head { display: block; }
 .grid .place, .grid .folder, .grid .snippet, .grid .copies, .grid .reveal { display: none; }
 .grid .why { display: inline-block; margin-top: 3px; }
+/* A photo found by the text in it (Phase 12) shows that text, two lines of it, and says so. */
+.grid:not(.files) .with-text .snippet {
+  display: -webkit-box; margin-top: 3px; font-size: 11.5px; line-height: 1.4;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere;
+}
+.grid:not(.files) .with-text .place { display: inline-block; margin-top: 3px; font-size: 11px; }
 .photos-head { display: flex; align-items: baseline; justify-content: space-between; }
 .all-photos {
   padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer;

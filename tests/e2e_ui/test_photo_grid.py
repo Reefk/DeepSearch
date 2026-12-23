@@ -86,6 +86,23 @@ def test_a_search_of_all_types_shows_photos_and_documents_in_grids_of_their_own(
     assert tops[0] == tops[1]  # side by side
 
 
+@pytest.mark.parametrize("query", ["boarding passenger", "שער העלייה"])
+def test_a_photo_found_by_the_text_in_it_shows_that_text(page: Page, query: str) -> None:
+    """Phase 12: the card has the matching words marked and says where they were found."""
+    search(page, query)
+
+    card = page.locator("#results .list.grid:not(.files) .hit.with-text")
+    expect(card).to_have_count(1)
+    expect(card).to_contain_text("IMG_0003.jpg")
+    expect(card.locator("img.thumb")).to_be_visible()
+    expect(card.locator(".place")).to_have_text("text in photo")
+    expect(card.locator(".place")).to_be_visible()
+    expect(card.locator(".snippet mark").first).to_have_text(query.split()[0], ignore_case=True)
+    expect(card.locator(".snippet mark").first).to_be_visible()
+    card.click()
+    expect(page.locator("#preview .passage mark").first).to_be_visible()
+
+
 def shares(page: Page) -> tuple[float, float]:
     """The part of the window's width the results take, and the preview."""
     width = page.evaluate("window.innerWidth")

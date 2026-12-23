@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-LocatorKind = Literal["page", "paragraph", "line", "image"]
+LocatorKind = Literal["page", "paragraph", "line", "image", "photo_text"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,7 +14,8 @@ class Locator:
     """Where a piece of text is in its file, so a search result can point the user to it.
 
     ``start`` and ``end`` are 1-based and inclusive: pages in a PDF, paragraphs (a table counts as
-    one) in a Word file, lines in a text file. A photo is one unit: ``image`` 1-1.
+    one) in a Word file, lines in a text file. A photo is one unit: ``image`` 1-1, and
+    ``photo_text`` 1-1 for the text read in it.
     """
 
     kind: LocatorKind

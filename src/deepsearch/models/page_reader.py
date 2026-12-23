@@ -121,7 +121,10 @@ class PageReader(Protocol):
         """The model's name and version: pages read by another one are read again."""
         ...
 
-    def read(self, image: Image.Image) -> PageText: ...
+    def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
+        """The text of the picture; none if fewer than ``min_words`` words are found in it
+        (finding them is quick, reading them isn't)."""
+        ...
 
 
 class OnnxPageReader:
@@ -147,10 +150,13 @@ class OnnxPageReader:
     def key(self) -> str:
         return self._spec.key
 
-    def read(self, image: Image.Image) -> PageText:
+    def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
         detector, recognizer, charset = self._models()
         page = image.convert("RGB")
-        crops = [(box, page.crop(box)) for box in self._find(detector, page)]
+        boxes = self._find(detector, page)
+        if len(boxes) < min_words:
+            return PageText("", 0.0)
+        crops = [(box, page.crop(box)) for box in boxes]
         words: list[Word] = []
         sure: list[float] = []
         texts = _recognize(recognizer, charset, [crop for _, crop in crops])
@@ -489,7 +495,7 @@ class FakePageReader:
     def key(self) -> str:
         return self._key
 
-    def read(self, image: Image.Image) -> PageText:
+    def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
         text = self._pages[min(self.pages_read, len(self._pages) - 1)]
         self.pages_read += 1
         return PageText(text, self._confidence if text else 0.0)

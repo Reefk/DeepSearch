@@ -1,0 +1,129 @@
+"""The real page reader on photos and screenshots of text (Phase 12, ADR-012), made here from known
+sentences: phone screenshots (light and dark), a computer's screen with small letters, and a phone
+photo of a printed page (slanted, unevenly lit, a little blurred, noisy, saved as JPEG). The bar is
+the owner's for scans: at least 85% of the words.
+
+Skipped unless the model is downloaded (~80 MB): CI's model job downloads it.
+"""
+
+import io
+import re
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from deepsearch.models import page_reader
+from deepsearch.models.page_reader import OnnxPageReader, get_page_reader
+
+SPEC = get_page_reader(page_reader.DEFAULT_PAGE_READER)
+FONT = Path(__file__).parents[1] / "fixtures" / "fonts" / "NotoSansHebrew-Regular.ttf"
+
+pytestmark = [
+    pytest.mark.model,
+    pytest.mark.skipif(
+        not page_reader.is_downloaded(SPEC), reason="the page reader isn't downloaded"
+    ),
+]
+
+ENGLISH = [
+    "Your parcel is waiting at the post office",
+    "Please bring an identity card with you",
+    "The meeting moved to Thursday morning",
+    "Remember to water the garden tonight",
+    "The plumber will arrive before noon",
+    "Total amount to pay by credit card",
+    "Two tickets for the evening concert",
+    "Thank you and have a pleasant journey",
+]
+HEBREW = [
+    "החבילה שלך מחכה בסניף הדואר",
+    "יש להביא תעודת זהות או דרכון",
+    "הפגישה נדחתה ליום חמישי בבוקר",
+    "לא לשכוח להשקות את הגינה הערב",
+    "השרברב יגיע לפני הצהריים",
+    "הסכום לתשלום בכרטיס אשראי",
+    "שני כרטיסים להופעה של הערב",
+    "תודה רבה ונסיעה טובה לכולם",
+]
+
+
+@pytest.fixture(scope="module")
+def reader() -> OnnxPageReader:
+    return OnnxPageReader(SPEC)
+
+
+def draw(
+    lines: list[str], size: tuple[int, int], letters: int, *, ink: str, paper: str
+) -> Image.Image:
+    """The lines under each other. Pillow draws from left to right, so a Hebrew line (these have no
+    numbers or English in them) is given to it backwards and set at the right."""
+    picture = Image.new("RGB", size, paper)
+    pen = ImageDraw.Draw(picture)
+    english = ImageFont.load_default(letters)  # Pillow's own font; the Hebrew one has no English
+    for number, line in enumerate(lines):
+        hebrew = "א" <= line[0] <= "ת"
+        font = ImageFont.truetype(str(FONT), letters) if hebrew else english
+        shown = line[::-1] if hebrew else line
+        left = size[0] - letters - pen.textlength(shown, font) if hebrew else letters
+        pen.text((left, letters * (2 + 2 * number)), shown, fill=ink, font=font)
+    return picture
+
+
+def phone(lines: list[str]) -> Image.Image:
+    return draw(lines, (1080, 2340), 42, ink="#202124", paper="white")
+
+
+def dark_phone(lines: list[str]) -> Image.Image:
+    return draw(lines, (1080, 2340), 42, ink="#e4e6eb", paper="#18191a")
+
+
+def computer(lines: list[str]) -> Image.Image:
+    return draw(lines, (1920, 1080), 18, ink="#333333", paper="#f5f5f5")
+
+
+def photo_of_page(lines: list[str]) -> Image.Image:
+    """The page on a brown table, seen from an angle, with a shadow over one side."""
+    page = draw(lines, (1500, 2000), 50, ink="#222222", paper="#fbfaf5")
+    # Pillow wants, for each corner of the new picture, the matching place in the old one.
+    corners = [(0, 0), (1700, 0), (1700, 2200), (0, 2200)]
+    places = [(-130, -90), (1600, -40), (1660, 2130), (-60, 2060)]
+    rows, wanted = [], []
+    for (x, y), (u, v) in zip(corners, places, strict=True):
+        rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        wanted += [u, v]
+    turn = np.linalg.solve(np.array(rows, dtype=float), np.array(wanted, dtype=float))
+    seen = page.transform(
+        (1700, 2200),
+        Image.Transform.PERSPECTIVE,
+        turn.tolist(),
+        Image.Resampling.BILINEAR,
+        fillcolor="#6b4a2f",
+    ).filter(ImageFilter.GaussianBlur(1.2))
+    light = np.linspace(1.0, 0.55, seen.width)[None, :, None]
+    noise = np.random.default_rng(0).normal(0, 8, (seen.height, seen.width, 1))
+    pixels = np.clip(np.asarray(seen, dtype=np.float32) * light + noise, 0, 255)
+    saved = io.BytesIO()
+    Image.fromarray(pixels.astype(np.uint8)).save(saved, "JPEG", quality=70)
+    return Image.open(saved).convert("RGB")
+
+
+def words(text: str) -> Counter[str]:
+    return Counter(re.findall(r"\w+", text))
+
+
+@pytest.mark.parametrize("lines", [ENGLISH, HEBREW], ids=["english", "hebrew"])
+@pytest.mark.parametrize("make", [phone, dark_phone, computer, photo_of_page])
+def test_most_words_in_a_picture_are_read(
+    reader: OnnxPageReader, make: Callable[[list[str]], Image.Image], lines: list[str]
+) -> None:
+    truth = words(" ".join(lines))
+
+    read = reader.read(make(lines))
+
+    right = sum((truth & words(read.text)).values())
+    assert right / sum(truth.values()) >= 0.85
+    assert read.confidence > 0.7

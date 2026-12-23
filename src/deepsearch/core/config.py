@@ -426,7 +426,7 @@ class OcrSettings(_Section):
 
     enabled: bool = True
     """Read the pages of PDFs that hold only a picture, after everything else is indexed. The
-    model is downloaded when the first such page is found (~80 MB)."""
+    model is downloaded when the first such page or photo is found (~80 MB)."""
     model: str = "Rivok/paddleocr-hebrew"
     """The page reader (from ``models/page_reader.py``'s registry)."""
     photos: bool = True

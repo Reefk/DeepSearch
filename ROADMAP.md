@@ -1851,7 +1851,8 @@ reranker can't work.
   text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
   ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
 - [x] Rendered pages are held to the same memory budget as decoded images (Phase 10).
-- [ ] Images that contain text (screenshots, photos of documents) are OCR'd too.
+- [x] Images that contain text (screenshots, photos of documents) are OCR'd too (v0.12.3, ADR-012
+  amendment). Their text is searched apart, so thousands of screenshots don't push documents down.
 - [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
   Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the
   organizers) is only an optional outside check.

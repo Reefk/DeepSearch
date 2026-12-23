@@ -19,7 +19,7 @@ The owner set a gate before building: at least 85% of the Hebrew words, and unde
 | **paddleocr-hebrew's models, our own code** | Same models (Apache-2.0), with ONNX Runtime, numpy and Pillow, which we have already |
 
 ## Decision
-1. **The two models** of `Rivok/paddleocr-hebrew` (~80 MB, downloaded when the first scan is found):
+1. **The two models** of `Rivok/paddleocr-hebrew` (~80 MB, downloaded when the first scan or photo is found):
    one finds the words on a page, one reads each word. The slower second reading mode is left out:
    it was no better on our pages.
 2. **Our own steps around them** (`models/page_reader.py`). OpenCV was used for about ten simple
@@ -95,6 +95,10 @@ only when its text has every word of the query, or is closer in meaning than the
 |---|---|---|---|
 | English | 0.883 | 0.882 | 12 of 12 |
 | Hebrew | 0.760 | 0.761 | 12 of 12 |
+
+**Cost,** for 5,000 photos with text among 17,500 photos and 80,000 passages (invented data): ~8 MB
+of disk, of which 2.6 MB vectors, and ~65 ms more for one search. An index without photo text searches
+as fast as before. Indexing the new texts takes ~0.1 s a photo, after the reading.
 
 The 0.06 was chosen on these same questions, so expect a little less on others. Single question types
 moved by up to 0.03 either way.

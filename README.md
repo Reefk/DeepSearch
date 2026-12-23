@@ -32,11 +32,11 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | Kind of file | Works today | Coming |
 |---|---|---|
 | 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English, scanned PDFs included; types and dates in the search are filters ("PDFs from last week") | — |
-| 🖼️ Pictures | ✅ by what they show, in English or Hebrew, and by name and folder; an Images filter with thumbnails | text in photos and screenshots (Phase 12) |
+| 🖼️ Pictures | ✅ by what they show, by the text in them (screenshots, photos of a page), in English or Hebrew, and by name and folder; an Images filter with thumbnails | — |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.12.2](CHANGELOG.md) is out. New lately: the text in **scanned
+> 🚧 **Early development.** [v0.12.3](CHANGELOG.md) is out. New lately: the text in **scanned
 > PDFs** is searchable, in Hebrew and English; files and photos show as a **large grid**; and the
 > Windows download is a smaller zip that unpacks faster. See [what works today](#feature-status).
 
@@ -89,6 +89,9 @@ a local search by meaning, fast, and not only by the exact name.
   in Hebrew and English, after everything else is indexed (about 5 seconds a page). A result says
   "page 3 (scan)", and pages it can't read well are left out
   ([ADR-012](docs/adr/ADR-012-ocr-engine.md)).
+- **Finds the text inside photos and screenshots** (v0.12.3), in Hebrew and English: a chat, a
+  receipt, a photo of a page. The photo shows the matching line, marked "text in photo". Reading them
+  takes about 20 minutes per 1,000 photos, in the background, after everything else.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
@@ -146,7 +149,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Types and dates in the search as filters, in English and Hebrew | ✅ done (v0.11.0, [ADR-027](docs/adr/ADR-027-filters-in-the-query.md)) |
 | Text inside scanned PDFs (OCR), Hebrew and English | ✅ done (v0.12.0, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 | Files as a large grid; a "starting" window; start with Windows; an indexed bar | ✅ done (v0.12.1) |
-| Text inside photos and screenshots | ⬜ planned (Phase 12) |
+| Text inside photos and screenshots, Hebrew and English | ✅ done (v0.12.3, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 
 ## How it works
 
@@ -531,7 +534,7 @@ flowchart LR
         P5 --> P6
     end
     subgraph now["🚧 Now"]
-        P12["12 · OCR: scanned PDFs done,<br>photos + screenshots next"]
+        P12["12 · OCR: scanned PDFs,<br>photos + screenshots"]
     end
     subgraph later["⬜ Later"]
         direction TB
@@ -554,7 +557,7 @@ flowchart LR
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs (done) and from photos and screenshots (next) | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2) |
+| 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Storage profiles | Economy / Balanced / Accurate, with size and accuracy estimates | ⬜ |
 | 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
 
@@ -565,7 +568,7 @@ the default.
 
 ## Privacy and security
 - **Local only.** No cloud and no paid APIs. The models are downloaded once (the photo model
-  and the translator only if you have photos, the scan reader only if you have scanned PDFs); after that, `index` and `search` never use the
+  and the translator only if you have photos, the text reader only if you have photos or scanned PDFs); after that, `index` and `search` never use the
   network.
 - **The service listens on 127.0.0.1 only**, never on the network. A new secret token is made at
   every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
@@ -580,7 +583,7 @@ the default.
 ## Stack
 Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
 SigLIP 2 (photos) + opus-mt (Hebrew → English for photo searches) ·
-PaddleOCR models (scanned pages) · Pillow ·
+PaddleOCR models (scanned pages, text in photos) · Pillow ·
 FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) ·
 watchdog (folder watcher) · pytest ·
 Playwright (UI tests) · GitHub Actions (Ubuntu + Windows)

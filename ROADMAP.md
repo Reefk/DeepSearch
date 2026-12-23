@@ -1882,11 +1882,11 @@ models are ~1.9 GB. The profiles are kept in [Future additions](#future-addition
 gigabytes of plain text.
 
 **Tasks**
-- [ ] **What takes up space**, in Settings: the size of each part of the index (text, keyword
+- [x] **What takes up space**, in Settings: the size of each part of the index (text, keyword
   index, vectors, thumbnails, the rest) and of each model, with the total.
-- [ ] **Clean up** button: what `deepsearch compact` does, from the app. It never runs during
+- [x] **Clean up** button: what `deepsearch compact` does, from the app. It never runs during
   indexing, search works again right after, and it says how much it gave back.
-- [ ] **Remove old models** (moved here from Phase 14's `models prune`): model versions DeepSearch
+- [x] **Remove old models** (moved here from Phase 14's `models prune`): model versions DeepSearch
   downloaded and no longer uses. Only from a strict list of DeepSearch's own past models, after a
   confirmation that names them and their size; never another program's model.
 - [ ] ADR-011, README, INSTALL, CHANGELOG, `v0.13.0`.

@@ -61,6 +61,9 @@ Security → App & browser control → Smart App Control settings**.
 | The picture model and the translator (only with photos) | `%USERPROFILE%\.cache\huggingface\hub` | ~1.3 GB |
 | Photo thumbnails | inside the index | ~6 KB per photo, at most 500 MB (`images.thumbnails_mb`) |
 
+**Settings → Disk use** shows these sizes on your computer. *Clean up the index* gives back space the
+index no longer uses, and *Remove old models* deletes models DeepSearch no longer needs.
+
 ### Updating
 Quit DeepSearch (tray icon → Quit), extract the new zip, and delete the old `DeepSearch` folder.
 Your index and settings stay; the icons are made again for the new folder on its first start.

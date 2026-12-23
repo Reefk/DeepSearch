@@ -6,6 +6,21 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Settings → Disk use** (Phase 13): what each part of the index takes, and each downloaded model.
+- **Clean up the index**, a button that gives space no longer in use back to the disk, as
+  `deepsearch compact` does. Search keeps working; it waits for indexing to end.
+- **Remove old models**, a button for the models DeepSearch downloaded and no longer uses, after a
+  confirmation that lists them. Other programs' models in the same folder are never listed.
+
+### Changed
+- The storage profiles planned for Phase 13 aren't built: on a real index the smallest would save
+  about a tenth ([ADR-011](docs/adr/ADR-011-storage-profiles.md)).
+
+### Fixed
+- `deepsearch purge --models` also deletes the photo, translation and scan-reading models. It left
+  more than 1 GB behind.
+
 ## [0.12.3] - 2026-12-23
 
 ### Added

@@ -20,7 +20,7 @@
   <button type="button" class="button" hx-post="/ui/index/clean" hx-target="#settings" hx-disabled-elt="this">Clean up the index</button>
 </div>
 <p class="hint">Gives space that isn't in use back to the disk. Nothing is lost, and search keeps working.
-  A large index takes a few minutes.</p>
+  With a large index it can take a while.</p>
 {% else %}
 <p class="hint">There is no index yet.</p>
 {% endif %}
@@ -43,8 +43,8 @@
 </table>
 <div class="row">
   {% if confirm %}
-  <span class="confirm">Delete the {% if models.old | length == 1 %}old model{% else %}{{ models.old | length }} old models{% endif %} in this list, {{ human_size(models.old_size) }}? DeepSearch doesn't use them.
-    If another program does, it will have to download again.</span>
+  <span class="confirm">Delete the {% if models.old | length == 1 %}old model{% else %}{{ models.old | length }} old models{% endif %} in this list, {{ human_size(models.old_size) }}? DeepSearch doesn't need this.
+    Another program that does will have to download it again.</span>
   <button type="button" class="button danger" hx-post="/ui/models/remove-old" hx-target="#settings" hx-disabled-elt="this">Delete old models</button>
   <button type="button" class="button" hx-get="/ui/settings/disk" hx-target="#disk">Cancel</button>
   {% else %}

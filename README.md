@@ -19,9 +19,9 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
-![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a chart image and a PDF by name, then the best matches by meaning and by words: a project README, a Word file and a Hebrew budget file. The preview on the right shows the passage of the selected PDF with the word marked.](docs/images/search-light.png)
+![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then a grid of cards with the best matches by meaning and by words, among them a project README and a Hebrew budget file. A narrow strip on the right shows the selected file's details.](docs/images/search-light.png)
 
-*One query, every kind of file: "budget" finds a spreadsheet, code, a chart image and a PDF by
+*One query, every kind of file: "budget" finds a spreadsheet, code and a PDF by
 name, then documents by meaning and by words, in English and Hebrew. (A demo index of made-up
 files.)*
 
@@ -55,7 +55,7 @@ a local search by meaning, fast, and not only by the exact name.
   (embeddings), and it still matches exact names and words (hybrid search).
 - **Everything stays on your PC.** The index, the model and the search all run locally. No cloud,
   no account, and no file leaves the computer. It works offline.
-- **Fast.** Results appear as you type, a warm search takes about 60 ms, and
+- **Fast.** Results appear as you type, a warm search takes about 0.2 seconds (0.1 without photo search), and
   **Ctrl+Shift+Space** opens the search window from anywhere.
 - **Hebrew and English.** Built for English first ([ADR-001](docs/adr/ADR-001-english-first.md));
   Hebrew and cross-language search added and measured in Phase 5 (v0.5.0).
@@ -118,11 +118,15 @@ a local search by meaning, fast, and not only by the exact name.
 
 | A Hebrew photo search | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
 |---|---|---|
-| ![The Hebrew query for "a dog running in a field" with the Images filter on: the line "Photos searched as: A dog running in the field" and three dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+| ![The Hebrew query for "a dog running in a field" with the Images filter on: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+
+| A scanned letter, found by the text in the picture |
+|---|
+| ![The query "letter about the stolen bicycle" finds a scanned PDF first, marked "page 1 (scan)", with the words of the letter in the preview.](docs/images/search-scan.png) |
 
 The page has a warm cream design, with a matching dark theme that follows the system setting.
 Screenshots come from a demo index of made-up files (the test corpus, plus made-up photos and a
-small made-up code project); the photo searches use the public-domain test photos.
+small made-up code project and a made-up scanned letter); the photo searches use the public-domain test photos.
 
 ### Feature status
 | Feature | Status |
@@ -250,7 +254,7 @@ uv run python -m deepsearch search "the lease for the apartment on Elm Avenue"
 uv run python -m deepsearch search "INV-2024-11" --mode lexical   # words and names only, no model
 uv run python -m deepsearch stats                    # files, chunks, sizes on disk, model
 uv run python -m deepsearch compact                  # give freed space back to the disk
-uv run python -m deepsearch serve                    # keep the model loaded: searches take ~60 ms
+uv run python -m deepsearch serve                    # keep the model loaded: quick searches
 uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
 uv run python -m deepsearch desktop-icon             # Windows: a DeepSearch icon on the Desktop and in Start
 uv run python -m deepsearch doctor                   # check the setup: settings, model, index, disk space

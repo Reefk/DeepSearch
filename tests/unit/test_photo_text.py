@@ -3,8 +3,9 @@ go first and which text is used (ingest/photo_text.py), and what search finds af
 FakePageReader gives the photos' texts."""
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -20,15 +21,17 @@ from deepsearch.core.config import (
     VectorIndexSettings,
 )
 from deepsearch.ingest import photo_text, pipeline
+from deepsearch.ingest.extract.image import TooLargeError
 from deepsearch.ingest.pipeline import IndexingStopped, IndexReport, index_folders
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.image_model import FakeImageEmbedder
-from deepsearch.models.page_reader import FakePageReader, PageText
+from deepsearch.models.page_reader import FakePageReader, OpenPicture, PageText
 from deepsearch.models.registry import ModelError
+from deepsearch.models.side_by_side import side_by_side
 from deepsearch.search import factory, trust
 from deepsearch.search.photo_text import Enough, merged
 from deepsearch.search.results import FileHit
-from deepsearch.store import scans, share
+from deepsearch.store import reading, scans, share
 from deepsearch.store.db import connect
 from deepsearch.store.share import Share
 from deepsearch.store.vectors import image_index_path, load_index
@@ -398,6 +401,144 @@ def test_a_model_that_cannot_be_downloaded_leaves_the_photos_for_later(
     assert bar(conn) == Share(0, 1)
 
     assert index(root, conn, settings, FakePageReader(TICKET)).photos_with_text == 1
+
+
+# --- several photos at once ----------------------------------------------------------------------
+
+
+class Texts:
+    """Work for side_by_side: a photo's text by its colour."""
+
+    batches = 1
+
+    def __init__(self, image: Image.Image) -> None:
+        self._colour = image.getpixel((0, 0))
+        self._page = PageText("", 0.0)
+
+    def read(self, batch: int) -> None:
+        if self._colour == (0, 255, 0):
+            raise RuntimeError("a strange picture")
+        red = self._colour == (255, 0, 0)
+        self._page = PageText(TICKET if red else HEBREW, 0.95)
+
+    def result(self) -> PageText:
+        return self._page
+
+
+class Together(FakePageReader):
+    """Reads as the real one does: several at once, on other threads."""
+
+    def read_many[T](
+        self, pictures: Iterable[tuple[T, OpenPicture]], *, min_words: int = 1
+    ) -> Iterator[tuple[T, PageText | Exception]]:
+        def look(open_picture: OpenPicture) -> Texts:
+            return Texts(open_picture())
+
+        yield from side_by_side(((key, partial(look, open_)) for key, open_ in pictures), workers=4)
+
+
+def test_photos_read_together_keep_their_own_texts(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    for n in range(30):
+        colour = "red" if n % 2 else "blue"
+        photo(root / f"{colour}-{n}.png", colour, (40 + n, 30))
+    photo(root / "strange.png", "lime")
+
+    report = index(root, conn, settings, Together())
+
+    assert report.photos_looked_at == 31
+    assert {r.name[:3] for r in found(settings, "giraffe")} == {"red"}
+    assert {r.name[:3] for r in found(settings, "החבילה")} == {"blu"}
+    assert marks(conn) == []
+    assert bar(conn) == Share(31, 31)
+
+
+def test_a_stop_leaves_no_marks_and_loses_no_stored_text(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    for n in range(30):
+        photo(root / f"photo-{n}.png", "red", (40 + n, 30))
+    stored: list[Path] = []
+
+    with pytest.raises(IndexingStopped):
+        index(
+            root,
+            conn,
+            settings,
+            Together(),
+            on_embedded=lambda path, report: (
+                stored.append(path) if report.photos_looked_at else None
+            ),
+            should_stop=lambda: len(stored) >= 5,
+        )
+
+    assert marks(conn) == []
+    before = len(stored)
+    assert 5 <= before < 30
+    assert index(root, conn, settings, Together()).photos_looked_at == 30 - before
+
+
+def test_after_a_crash_only_the_guilty_photo_is_given_up(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    """Every photo open at the crash has a mark. The next run reads those last, one by one."""
+    for name in ("good-1", "guilty", "good-2"):
+        photo(root / f"{name}.png", "red", (40 + len(name) + ord(name[-1]), 30))
+    index(root, conn, settings, None)
+    for file in scans.waiting(conn, "fake-reader", photos=True):  # as the first crash leaves them
+        if "good-2" not in file.path:
+            mark(conn, file.path)
+
+    class Dies(FakePageReader):
+        open_marks: list[int] = []  # noqa: RUF012 - one test
+
+        def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
+            self.open_marks.append(sum(count == "2" for count in marks(conn)))
+            return super().read(image, min_words=min_words)
+
+    reader = Dies(TICKET)
+    index(root, conn, settings, reader)
+
+    assert reader.open_marks == [0, 1, 1]  # the unmarked one first; then never two at once
+    assert bar(conn) == Share(3, 3)
+    assert marks(conn) == []
+
+
+def test_a_photo_that_killed_two_runs_is_not_opened(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    photo(root / "a.png")
+    index(root, conn, settings, None)
+    [file] = scans.waiting(conn, "fake-reader", photos=True)
+    mark(conn, file.path)
+    mark(conn, file.path)
+    reader = Together()
+
+    report = index(root, conn, settings, reader)
+
+    assert (report.photos_looked_at, marks(conn)) == (0, [])
+    assert bar(conn) == Share(1, 1)
+
+
+def mark(conn: sqlite3.Connection, path: str) -> None:
+    stat = Path(path).stat()
+    row = conn.execute("SELECT size, mtime_ns FROM files WHERE path = ?", (path,)).fetchone()
+    assert row[0] == stat.st_size
+    reading.start(conn, path, f"photo text {row[0]} {row[1]}")
+
+
+def marks(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute("SELECT value FROM meta WHERE key LIKE 'reading:%'")
+    return [str(row[0]).split()[0] for row in rows]
+
+
+def test_a_large_photo_needs_the_whole_budget(tmp_path: Path) -> None:
+    path = photo(tmp_path / "a.png", size=(100, 100))  # 80,000 bytes to decode
+
+    assert photo_text.Opener(100_000).open(path).size == (100, 100)
+    with pytest.raises(TooLargeError):
+        photo_text.Opener(79_999).open(path)
 
 
 # --- the green bar -------------------------------------------------------------------------------

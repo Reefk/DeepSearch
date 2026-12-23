@@ -102,3 +102,30 @@ as fast as before. Indexing the new texts takes ~0.1 s a photo, after the readin
 
 The 0.06 was chosen on these same questions, so expect a little less on others. Single question types
 moved by up to 0.03 either way.
+
+## Amendment, 2026-12-24: several photos at once
+Owner's decision: a faster photo text pass with the same reader and no new library.
+
+**Why it was slow.** Reading a word is a small job, and one word batch at a time was split over all
+threads, which costs more than it gives. Opening a photo used one core while the others waited.
+
+**Now** (`models/side_by_side.py`): each core gets a job of its own, either opening a photo and
+finding its words or reading one batch of words. One thread hands out the jobs and does all the
+storing. The words are grouped as before, so the text is the same.
+
+Measured on an i7-13620H with 8 threads, beside another indexing run that used about 6 cores:
+
+| Photos | One by one | Together | Same text |
+|---|---|---|---|
+| 40 random | 0.93 s each | 0.58 s | 40 of 40 |
+| 16 full of text | 2.5 s | 1.9 s | 16 of 16 |
+
+- **Memory:** the peak went from 0.9 to 1.3 GB. It was 2.6 GB before ONNX Runtime was told to give
+  memory back after each run, and before only half as many photos were searched for words at a time.
+  Of the photos that take over a quarter of `images.decode_budget_mb` to open, one is open at once.
+- **Crashes:** every photo open at a crash has a mark, so the marked ones are read last, one by one.
+  Only the guilty photo gets the second mark, and is given up.
+- **Small PCs:** with fewer than 4 threads the photos are read one by one, as before. Scanned PDFs
+  are too, on every PC.
+- **Not taken:** OpenVINO (about 2.7 times as fast in a prototype, but a large Intel library) and the
+  small reader of the same family (only 74% of the English and 80% of the Hebrew words right).

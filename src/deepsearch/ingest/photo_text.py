@@ -4,22 +4,31 @@ ADR-012).
 Every photo is looked at once by the page reader, which first finds the words. A photo with fewer
 than ``ocr.min_photo_words`` of them isn't read any further, so a photo without text costs about
 half a second. On 225 random real photos (2026-12-23) this missed none of the photos
-with text, and it comes to about 20 minutes per 1,000 photos.
+with text, and one by one it came to about 20 minutes per 1,000 photos.
 
 **Order.** The photo vectors tell which photos probably hold text: a photo closer to "a page of
 text" than to "a photo of a landscape" goes first. It is only a guess (skipping the unlikely half
 would have missed 9% of the photos with text), so it sets the order and nothing is left out.
+
+**Memory.** Several photos are open at once (``models/side_by_side.py``). A usual photo takes up to
+a quarter of ``images.decode_budget_mb`` to decode; larger ones wait for each other
+(:class:`Opener`).
 """
 
 import logging
 import sqlite3
+import threading
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from deepsearch.core.config import OcrSettings, Settings
 from deepsearch.ingest.extract.base import Locator, Segment
+from deepsearch.ingest.extract.image import TooLargeError, load_image
 from deepsearch.ingest.photos import IMAGE_MODEL_KEY, index_settings
+from deepsearch.ingest.scans import MAX_SIDE
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.registry import ModelError
 from deepsearch.store.db import get_meta
@@ -45,6 +54,28 @@ OTHER = (
 ORDER_FROM = 200
 """With fewer photos waiting (about two minutes' work) the order isn't worth loading the image
 model's text half for (568 MB, a few seconds)."""
+
+
+LARGE = 4
+"""A photo that takes more than one part in this many of the memory budget is a large one."""
+
+
+class Opener:
+    """Opens photos for the page reader, on any thread."""
+
+    def __init__(self, budget_bytes: int) -> None:
+        self._budget = budget_bytes
+        self._one_large = threading.Lock()
+
+    def open(self, path: Path) -> Image.Image:
+        try:
+            return self._load(path, self._budget // LARGE)
+        except TooLargeError:  # found from its header: nothing was decoded yet
+            with self._one_large:
+                return self._load(path, self._budget)
+
+    def _load(self, path: Path, budget: int) -> Image.Image:
+        return load_image(path, max_side=MAX_SIDE, budget_bytes=budget).pixels
 
 
 def segment(text: str) -> Segment:

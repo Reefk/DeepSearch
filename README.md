@@ -91,7 +91,7 @@ a local search by meaning, fast, and not only by the exact name.
   ([ADR-012](docs/adr/ADR-012-ocr-engine.md)).
 - **Finds the text inside photos and screenshots** (v0.12.3), in Hebrew and English: a chat, a
   receipt, a photo of a page. The photo shows the matching line, marked "text in photo". Reading them
-  takes 20 minutes to an hour per 1,000 photos, in the background, after everything else.
+  takes 15 to 45 minutes per 1,000 photos, in the background, after everything else.
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
   spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.

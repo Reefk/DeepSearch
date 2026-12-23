@@ -24,8 +24,9 @@ import math
 import threading
 import unicodedata
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -34,6 +35,7 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from deepsearch.models.registry import ModelError
+from deepsearch.models.side_by_side import side_by_side
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +117,17 @@ class Word:
     box: Box
 
 
+OpenPicture = Callable[[], Image.Image]
+"""Opens a picture; may be called on another thread."""
+
+MIN_WORKERS = 4
+"""With fewer threads than this, pictures are read one by one: too few cores to share out."""
+
+FINDING_THREADS = 2
+"""Many pictures at once: finding the words takes ~200 MB a picture, so only half as many are
+searched at a time, on two threads each. Reading a batch of words takes one thread."""
+
+
 class PageReader(Protocol):
     @property
     def key(self) -> str:
@@ -125,6 +138,69 @@ class PageReader(Protocol):
         """The text of the picture; none if fewer than ``min_words`` words are found in it
         (finding them is quick, reading them isn't)."""
         ...
+
+    def read_many[T](
+        self, pictures: Iterable[tuple[T, OpenPicture]], *, min_words: int = 1
+    ) -> Iterator[tuple[T, PageText | Exception]]:
+        """The text of each picture, or the error it ended in, as soon as it is known: the order
+        may change. The next picture is asked for only when there is room for it."""
+        ...
+
+
+def one_by_one[T](
+    reader: PageReader, pictures: Iterable[tuple[T, OpenPicture]], *, min_words: int = 1
+) -> Iterator[tuple[T, PageText | Exception]]:
+    """:meth:`PageReader.read_many` with one picture open at a time, in order."""
+    for key, open_picture in pictures:
+        try:
+            page = reader.read(open_picture(), min_words=min_words)
+        except ModelError:  # not this picture's fault
+            raise
+        except Exception as exc:
+            yield key, exc
+        else:
+            yield key, page
+
+
+@dataclass(frozen=True, slots=True)
+class _Models:
+    detector: Any
+    recognizer: Any
+    charset: list[str]
+
+
+class _PageWords:
+    """The words found in one picture, and what was read of them so far. Its batches can be read
+    on different threads: each fills places of its own."""
+
+    def __init__(self, models: _Models, boxes: Sequence[Box], crops: Sequence[Image.Image]) -> None:
+        self._models = models
+        self._boxes = boxes
+        self._crops = crops
+        self._batches = word_batches(crops)
+        self._read: list[tuple[str, list[float]]] = [("", [])] * len(crops)
+
+    @property
+    def batches(self) -> int:
+        return len(self._batches)
+
+    def read(self, batch: int) -> None:
+        width, indexes = self._batches[batch]
+        values = np.stack([recognizer_input(self._crops[index], width) for index in indexes])
+        found = _run(self._models.recognizer, values)
+        for index, steps in zip(indexes, found, strict=True):
+            self._read[index] = ctc_text(steps, self._models.charset)
+
+    def result(self) -> PageText:
+        words: list[Word] = []
+        sure: list[float] = []
+        for box, (text, scores) in zip(self._boxes, self._read, strict=True):
+            text = fix_abbreviation(straight_quotes(text).strip())
+            if text:
+                words.append(Word(text, box))
+                sure.extend(scores)
+        lines = [" ".join(word.text for word in line) for line in reading_order(words)]
+        return PageText("\n".join(lines), float(np.mean(sure)) if sure else 0.0)
 
 
 class OnnxPageReader:
@@ -143,7 +219,7 @@ class OnnxPageReader:
         self._threads = threads
         self._download = download
         self._folder = folder
-        self._loaded: tuple[Any, Any, list[str]] | None = None
+        self._loaded: tuple[int | None, _Models] | None = None
         self._lock = threading.Lock()
 
     @property
@@ -151,22 +227,40 @@ class OnnxPageReader:
         return self._spec.key
 
     def read(self, image: Image.Image, *, min_words: int = 1) -> PageText:
-        detector, recognizer, charset = self._models()
+        models = self._models(self._threads)
+        words = self._look(models, image, min_words)
+        for batch in range(words.batches):
+            words.read(batch)
+        return words.result()
+
+    def read_many[T](
+        self, pictures: Iterable[tuple[T, OpenPicture]], *, min_words: int = 1
+    ) -> Iterator[tuple[T, PageText | Exception]]:
+        """Several pictures at once (:mod:`deepsearch.models.side_by_side`)."""
+        workers = self._threads or 1
+        if workers < MIN_WORKERS:
+            yield from one_by_one(self, pictures, min_words=min_words)
+            return
+
+        finding = threading.Semaphore(workers // FINDING_THREADS)
+
+        def look(models: _Models, open_picture: OpenPicture) -> _PageWords:
+            image = open_picture()
+            with finding:
+                return self._look(models, image, min_words)
+
+        def jobs() -> Iterator[tuple[T, Callable[[], _PageWords]]]:
+            for key, open_picture in pictures:  # the models load when there is a picture
+                yield key, partial(look, self._models(1), open_picture)
+
+        yield from side_by_side(jobs(), workers=workers)
+
+    def _look(self, models: _Models, image: Image.Image, min_words: int) -> _PageWords:
         page = image.convert("RGB")
-        boxes = self._find(detector, page)
+        boxes = self._find(models.detector, page)
         if len(boxes) < min_words:
-            return PageText("", 0.0)
-        crops = [(box, page.crop(box)) for box in boxes]
-        words: list[Word] = []
-        sure: list[float] = []
-        texts = _recognize(recognizer, charset, [crop for _, crop in crops])
-        for (box, _), (text, scores) in zip(crops, texts, strict=True):
-            text = fix_abbreviation(straight_quotes(text).strip())
-            if text:
-                words.append(Word(text, box))
-                sure.extend(scores)
-        lines = [" ".join(word.text for word in line) for line in reading_order(words)]
-        return PageText("\n".join(lines), float(np.mean(sure)) if sure else 0.0)
+            boxes = []
+        return _PageWords(models, boxes, [page.crop(box) for box in boxes])
 
     def _find(self, detector: Any, page: Image.Image) -> list[Box]:
         spec = self._spec
@@ -185,20 +279,32 @@ class OnnxPageReader:
             for left, top, right, bottom in boxes
         ]
 
-    def _models(self) -> tuple[Any, Any, list[str]]:
+    def _models(self, threads: int | None) -> _Models:
+        """The models, set up for jobs of so many threads. One setup is in memory at a time."""
         from deepsearch.models.onnx import make_session
 
         with self._lock:
-            if self._loaded is None:
+            if self._loaded is None or self._loaded[0] != threads:
+                self._loaded = None  # the old ones leave the memory first
                 spec = self._spec
                 folder = self._folder or _folder(spec, download=self._download)
                 charset = (folder / spec.charset_file).read_text(encoding="utf-8").splitlines()
-                self._loaded = (
-                    make_session(spec, folder / spec.detector_file, self._threads),
-                    make_session(spec, folder / spec.recognizer_file, self._threads),
+                together = threads == 1
+                hook = _give_memory_back if together else None
+                detector, recognizer = (folder / spec.detector_file, folder / spec.recognizer_file)
+                models = _Models(
+                    make_session(spec, detector, FINDING_THREADS if together else threads, hook),
+                    make_session(spec, recognizer, threads, hook),
                     ["", *charset, " "],  # class 0 is "no character", the last one a space
                 )
-            return self._loaded
+                self._loaded = (threads, models)
+            return self._loaded[1]
+
+
+def _give_memory_back(options: Any) -> None:
+    """For many pictures at once. ONNX Runtime keeps the memory of every run for the next one; with
+    a run per core that doubled the memory, for no speed."""
+    options.enable_cpu_mem_arena = False
 
 
 def is_downloaded(spec: PageReaderSpec) -> bool:
@@ -345,24 +451,19 @@ _WIDTH_STEP = 16
 _BATCH = 16
 
 
-def _recognize(
-    session: Any, charset: Sequence[str], crops: Sequence[Image.Image]
-) -> list[tuple[str, list[float]]]:
-    """Each picture's text, with the probability of each of its characters. Pictures of the same
-    width (rounded up to :data:`_WIDTH_STEP`) are read together."""
-    read: list[tuple[str, list[float]]] = [("", [])] * len(crops)
+def word_batches(crops: Sequence[Image.Image]) -> list[tuple[int, list[int]]]:
+    """Which words are read together, by their place in ``crops``: those of the same width (rounded
+    up to :data:`_WIDTH_STEP`), at most :data:`_BATCH` at once. Specks aren't read."""
     by_width: dict[int, list[int]] = defaultdict(list)
     for index, crop in enumerate(crops):
         if crop.width >= 2 and crop.height >= 2:
             wide = round(_HEIGHT * crop.width / crop.height)
             by_width[max(32, min(_MAX_WIDTH, -(-wide // _WIDTH_STEP) * _WIDTH_STEP))].append(index)
-    for width, indexes in by_width.items():
-        for start in range(0, len(indexes), _BATCH):
-            batch = indexes[start : start + _BATCH]
-            values = np.stack([recognizer_input(crops[index], width) for index in batch])
-            for index, steps in zip(batch, _run(session, values), strict=True):
-                read[index] = ctc_text(steps, charset)
-    return read
+    return [
+        (width, indexes[start : start + _BATCH])
+        for width, indexes in by_width.items()
+        for start in range(0, len(indexes), _BATCH)
+    ]
 
 
 def recognizer_input(crop: Image.Image, width: int) -> Floats:
@@ -499,3 +600,8 @@ class FakePageReader:
         text = self._pages[min(self.pages_read, len(self._pages) - 1)]
         self.pages_read += 1
         return PageText(text, self._confidence if text else 0.0)
+
+    def read_many[T](
+        self, pictures: Iterable[tuple[T, OpenPicture]], *, min_words: int = 1
+    ) -> Iterator[tuple[T, PageText | Exception]]:
+        return one_by_one(self, pictures, min_words=min_words)

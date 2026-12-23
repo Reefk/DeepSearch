@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- The text in photos is read about 1.3 to 1.6 times as fast on a PC with 8 or more logical cores:
+  several photos are open at once, and each core reads words of its own. The text is the same, and
+  photos already read aren't read again. It takes about 0.3 GB more memory while it runs.
+
 ## [0.13.0] - 2026-12-24
 
 ### Added

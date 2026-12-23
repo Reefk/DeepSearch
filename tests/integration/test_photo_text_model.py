@@ -23,7 +23,7 @@ from deepsearch.core.config import IndexSettings, Settings, StorageSettings
 from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models import page_reader
 from deepsearch.models.fake import FakeEmbedder
-from deepsearch.models.page_reader import OnnxPageReader, get_page_reader
+from deepsearch.models.page_reader import OnnxPageReader, PageText, get_page_reader
 from deepsearch.store.db import connect
 
 SPEC = get_page_reader(page_reader.DEFAULT_PAGE_READER)
@@ -136,6 +136,22 @@ def test_most_words_in_a_picture_are_read(
     right = sum((truth & words(read.text)).values())
     assert right / sum(truth.values()) >= 0.85
     assert read.confidence > 0.7
+
+
+def test_read_together_or_one_by_one_the_text_is_the_same(reader: OnnxPageReader) -> None:
+    pictures = [phone(ENGLISH), dark_phone(HEBREW), computer(ENGLISH), photo_of_page(HEBREW)]
+    pictures.append(Image.new("RGB", (800, 600), "steelblue"))
+    together = OnnxPageReader(SPEC, threads=4)
+
+    read = dict(
+        together.read_many(((n, picture.copy) for n, picture in enumerate(pictures)), min_words=5)
+    )
+
+    for n, picture in enumerate(pictures):
+        alone, page = reader.read(picture, min_words=5), read[n]
+        assert isinstance(page, PageText)
+        assert page.text == alone.text
+        assert page.confidence == pytest.approx(alone.confidence, abs=1e-3)  # pyright: ignore[reportUnknownMemberType]
 
 
 def test_a_screenshot_is_found_by_its_words(reader: OnnxPageReader, tmp_path: Path) -> None:

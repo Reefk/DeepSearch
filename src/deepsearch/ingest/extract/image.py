@@ -18,8 +18,9 @@ several GB. Before decoding, :func:`load_image` works out what the decode will t
 be decoded at 1/2, 1/4 or 1/8 of its size directly (Pillow's ``draft``), which is both faster and
 smaller, so a JPEG is decoded at the smallest of these that is still at least ``max_side``. If
 the decode would still be over ``budget_bytes`` (``images.decode_budget_mb``), the file is
-refused with an :class:`ExtractionError` instead of being decoded. Photos are decoded one at a
-time, so this also caps the memory used for decoding.
+refused with a :class:`TooLargeError` instead of being decoded. Photos are decoded one at a time,
+so this also caps the memory used for decoding; where several are read for text at once, only one
+of them may be a large one (``ingest/photo_text.py``).
 
 **HEIC** (what iPhones save) is opened by pi-heif, which adds the format to Pillow (ADR-028). It
 turns the photo upright itself, and says so in the EXIF block (orientation 1), so it isn't turned
@@ -84,6 +85,10 @@ class UnreadableNowError(ExtractionError):
     damaged photo, trying again later may work."""
 
 
+class TooLargeError(ExtractionError):
+    """Decoding the photo would take more memory than allowed."""
+
+
 @dataclass(frozen=True, slots=True)
 class ImageInfo:
     """What a photo's header says, without decoding it."""
@@ -141,7 +146,7 @@ def load_image(path: Path, *, max_side: int, budget_bytes: int) -> LoadedImage:
         width, height = im.size
         needed = width * height * _DECODE_BYTES_PER_PIXEL
         if needed > budget_bytes:
-            raise ExtractionError(
+            raise TooLargeError(
                 f"Too large to open: {width} x {height} pixels need {needed // 2**20} MB, "
                 f"over the {budget_bytes // 2**20} MB limit (images.decode_budget_mb)"
             )

@@ -58,7 +58,8 @@ One run of :func:`index_folders` (ADR-023):
 
 9. **Photo text pass** (:mod:`deepsearch.ingest.photo_text`, ``ocr.photos``): the page reader looks
    at each photo once, the likeliest to hold text first. The text it reads becomes chunks after the
-   photo's own one, which stays, with the photo's vector and thumbnail.
+   photo's own one, which stays, with the photo's vector and thumbnail. Several photos are read at
+   once (:mod:`deepsearch.models.side_by_side`).
 
 **Deleted files.** Files in the database that weren't found under a folder that was scanned to the
 end are removed, with their vectors. A folder that can't be reached (an unplugged drive) is left as
@@ -79,6 +80,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -86,9 +88,9 @@ import numpy as np
 from deepsearch.core.config import Settings
 from deepsearch.ingest import user_folders
 from deepsearch.ingest.extract import ExtractionError, Segment, extract
-from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS, UnreadableNowError, load_image
+from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS, UnreadableNowError
 from deepsearch.ingest.fs import fs_path
-from deepsearch.ingest.photo_text import likely_first, usable
+from deepsearch.ingest.photo_text import Opener, likely_first, usable
 from deepsearch.ingest.photo_text import segment as photo_text_segment
 from deepsearch.ingest.photos import PhotoReport, photo_pass
 from deepsearch.ingest.scanner import (
@@ -101,10 +103,10 @@ from deepsearch.ingest.scanner import (
     outermost_roots,
     scan,
 )
-from deepsearch.ingest.scans import MAX_SIDE, scanned_pages, with_scans
+from deepsearch.ingest.scans import scanned_pages, with_scans
 from deepsearch.models.embedder import Embedder, Passage
 from deepsearch.models.image_model import ImageEmbedder
-from deepsearch.models.page_reader import PageReader
+from deepsearch.models.page_reader import OpenPicture, PageReader, PageText, one_by_one
 from deepsearch.models.registry import ModelError
 from deepsearch.store import catalog, chunk_text, delta, jobs, reading, scans, share
 from deepsearch.store.catalog import (
@@ -178,6 +180,30 @@ class _Locked(Exception):  # noqa: N818 - a passing state of the file, handled i
     def __init__(self, error: str) -> None:
         super().__init__(error)
         self.error = error
+
+
+@dataclass(frozen=True, slots=True)
+class _Photo:
+    """A photo being read for text."""
+
+    file: scans.Waiting
+    found: FoundFile
+
+
+@dataclass(slots=True)
+class _PhotoQueue:
+    """Where the photo text pass is."""
+
+    waiting: Sequence[scans.Waiting]
+    done: set[int] = field(default_factory=set[int])
+    """Contents handed to the reader or given up."""
+    out_of_reach: list[int] = field(default_factory=list[int])
+    open: set[str] = field(default_factory=set[str])
+    """Paths of the photos the reader has now: each has a mark."""
+    suspects: list[scans.Waiting] = field(default_factory=list[scans.Waiting])
+    """Photos that were open when an earlier run died."""
+    alone: bool = False
+    """The suspects' turn."""
 
 
 @dataclass
@@ -540,65 +566,105 @@ class _Run:
         return found if isinstance(found, FoundFile) else None
 
     def _photo_text_pass(self, reader: PageReader) -> None:
-        """Look for text in the photos not looked at yet, the likeliest to hold some first."""
-        photos = scans.waiting(self._conn, reader.key, photos=True)
-        done: set[int] = set()
-        out_of_reach: list[int] = []
-        for photo in likely_first(self._conn, self._settings, self._image_model, photos):
-            if photo.content_id in done:  # a copy
+        """Look for text in the photos not looked at yet, the likeliest to hold some first.
+
+        Several photos are read at once, but only the reader works on other threads: choosing the
+        photos, their marks (``store/reading.py``) and storing the texts stay on this one. When a
+        run dies, every photo open then has a mark, and only one of them did it. So photos with a
+        mark are read last, one by one: the next death leaves a second mark on the guilty one only.
+        """
+        photos = _PhotoQueue(scans.waiting(self._conn, reader.key, photos=True))
+        photos.waiting = likely_first(self._conn, self._settings, self._image_model, photos.waiting)
+        words = self._settings.ocr.min_photo_words
+        try:
+            self._store_texts(
+                reader.key,
+                photos,
+                reader.read_many(self._to_read(reader.key, photos), min_words=words),
+            )
+            photos.waiting, photos.alone = photos.suspects, True
+            self._store_texts(
+                reader.key,
+                photos,
+                one_by_one(reader, self._to_read(reader.key, photos), min_words=words),
+            )
+        except ModelError as exc:
+            log.warning("Text in photos is left for the next run: %s", exc)
+            return
+        finally:  # not reached when the process dies: then the marks stay
+            for path in photos.open:
+                reading.finish(self._conn, path)
+        share.set_photos_out_of_reach(
+            self._conn, sum(content_id not in photos.done for content_id in photos.out_of_reach)
+        )
+
+    def _to_read(
+        self, reader_key: str, photos: "_PhotoQueue"
+    ) -> Iterator[tuple["_Photo", OpenPicture]]:
+        """The photos to read now, each marked just before the reader gets it."""
+        opener = Opener(int(self._settings.images.decode_budget_mb * MB))
+        for photo in photos.waiting:
+            if photo.content_id in photos.done:  # a copy
                 continue
             self._stop_if_asked()
             found = self._to_look_at(photo)
             if found is None:
-                out_of_reach.append(photo.content_id)
+                photos.out_of_reach.append(photo.content_id)
                 continue
             if _changed(found, photo):
                 continue
-            done.add(photo.content_id)
-            try:
-                self._read_photo(reader, photo, found)
-            except ModelError as exc:
-                log.warning("Text in photos is left for the next run: %s", exc)
+            version = f"photo text {_version(found)}"
+            deaths = reading.deaths(self._conn, photo.path, version)
+            if deaths and not photos.alone:
+                photos.suspects.append(photo)
+                continue
+            photos.done.add(photo.content_id)
+            if deaths >= MAX_DEATHS:
+                log.warning("Text in %s skipped: DeepSearch stopped on it", photo.path)
+                scans.finish(self._conn, photo.content_id, reader_key)
+                reading.finish(self._conn, photo.path)
+                continue
+            reading.start(self._conn, photo.path, version)
+            photos.open.add(photo.path)
+            yield _Photo(photo, found), partial(opener.open, found.path)
+
+    def _store_texts(
+        self,
+        reader_key: str,
+        photos: "_PhotoQueue",
+        texts: Iterator[tuple["_Photo", PageText | Exception]],
+    ) -> None:
+        """Store and embed each photo's text as it comes."""
+        while True:
+            with self._timed("extract"):  # the wait for the next one
+                read = next(texts, None)
+            if read is None:
                 return
+            photo, text = read
+            self._store_text(reader_key, photo.file, text)
+            reading.finish(self._conn, photo.file.path)
+            photos.open.discard(photo.file.path)
             if self._on_embedded is not None:
-                self._on_embedded(found.path, self.report)
+                self._on_embedded(photo.found.path, self.report)
             if self._save_due():
                 self._save()
-        share.set_photos_out_of_reach(
-            self._conn, sum(content_id not in done for content_id in out_of_reach)
-        )
 
-    def _read_photo(self, reader: PageReader, photo: scans.Waiting, found: FoundFile) -> None:
-        """Look for text in one photo, and store and embed what can be used."""
+    def _store_text(
+        self, reader_key: str, photo: scans.Waiting, text: PageText | Exception
+    ) -> None:
         content_id = photo.content_id
-        version = f"photo text {_version(found)}"
-        if reading.deaths(self._conn, photo.path, version) >= MAX_DEATHS:
-            log.warning("Text in %s skipped: DeepSearch stopped on it", photo.path)
-            scans.finish(self._conn, content_id, reader.key)
-            reading.finish(self._conn, photo.path)
+        if isinstance(text, UnreadableNowError | OSError):  # locked, say: the next run tries again
+            log.info("Can't open %s now: %s", photo.path, _describe(text))
             return
-        budget = int(self._settings.images.decode_budget_mb * MB)
-        reading.start(self._conn, photo.path, version)
-        try:
-            with self._timed("extract"):
-                pixels = load_image(found.path, max_side=MAX_SIDE, budget_bytes=budget).pixels
-                page = reader.read(pixels, min_words=self._settings.ocr.min_photo_words)
-            if page.text:
-                scans.put_page(self._conn, content_id, 1, reader.key, page.text, page.confidence)
-            else:
-                scans.drop_page(self._conn, content_id, 1)
-        except ModelError:
-            raise
-        except (UnreadableNowError, OSError) as exc:  # locked, say: the next run tries again
-            log.info("Can't open %s now: %s", photo.path, _describe(exc))
-            return
-        except Exception as exc:  # one damaged photo never stops the run
-            log.warning("Can't look for text in %s: %s", photo.path, _describe(exc))
-        finally:  # not reached when the process dies: then the mark stays
-            reading.finish(self._conn, photo.path)
+        if isinstance(text, Exception):  # one damaged photo never stops the run
+            log.warning("Can't look for text in %s: %s", photo.path, _describe(text))
+        elif text.text:
+            scans.put_page(self._conn, content_id, 1, reader_key, text.text, text.confidence)
+        else:
+            scans.drop_page(self._conn, content_id, 1)
         self.report.photos_looked_at += 1
         self._store_photo_text(photo)
-        scans.finish(self._conn, content_id, reader.key)
+        scans.finish(self._conn, content_id, reader_key)
 
     def _store_photo_text(self, photo: scans.Waiting) -> None:
         cap = self._settings.chunking.max_chunks_per_file

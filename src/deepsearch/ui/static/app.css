@@ -362,6 +362,12 @@ kbd {
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
 }
 .add-folder input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sizes { width: 100%; margin: 0 0 12px; border-collapse: collapse; font-size: 13px; }
+.sizes caption { padding: 0 0 4px; text-align: start; font-weight: 600; }
+.sizes th { padding: 4px 0; text-align: start; font-weight: 400; overflow-wrap: anywhere; }
+.sizes td { padding: 4px 0; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sizes .note { display: block; color: var(--faint); font-size: 12px; }
+.sizes tfoot th, .sizes tfoot td { border-top: 1px solid var(--line-strong); font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .button {
   padding: 8px 14px; font: inherit; font-weight: 600; color: var(--text); cursor: pointer;

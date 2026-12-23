@@ -1,0 +1,30 @@
+{# What DeepSearch takes on the disk (Settings asks for this once it is open). #}
+{% macro line(label, bytes, note="") %}
+<tr><th scope="row">{{ label }}{% if note %}<span class="note">{{ note }}</span>{% endif %}</th><td>{{ human_size(bytes) }}</td></tr>
+{% endmacro %}
+{% if size %}
+<table class="sizes">
+  <caption>The index</caption>
+  <tbody>
+    {{ line("Photo thumbnails", size.thumbnails) }}
+    {{ line("Photo search", size.photo_vectors, "What each photo shows, as numbers") }}
+    {{ line("Text search by meaning", size.text_vectors, "What each passage means, as numbers") }}
+    {{ line("Text search by words", size.words) }}
+    {{ line("Text of your files", size.text, "Compressed, for the previews") }}
+    {{ line("List of files and the rest", size.other) }}
+    {{ line("Not in use", size.unused) }}
+  </tbody>
+  <tfoot>{{ line("Index in all", size.total) }}</tfoot>
+</table>
+{% else %}
+<p class="hint">There is no index yet.</p>
+{% endif %}
+{% if models.used %}
+<table class="sizes">
+  <caption>Downloaded models</caption>
+  <tbody>
+    {% for model in models.used %}{{ line(model.purpose, model.size, model.name) }}{% endfor %}
+  </tbody>
+  <tfoot>{{ line("Models in all", models.used_size) }}</tfoot>
+</table>
+{% endif %}

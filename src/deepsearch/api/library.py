@@ -24,7 +24,8 @@ from deepsearch.api.watcher import Change, Watcher
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_folders, save_pause_on_battery
 from deepsearch.ingest.scanner import is_within
-from deepsearch.store import jobs
+from deepsearch.models import installed
+from deepsearch.store import disk_use, jobs
 from deepsearch.store.db import StoreError, connect
 from deepsearch.store.jobs import NewJob, Priority
 
@@ -269,6 +270,15 @@ class Library:
         them on schedule; saved files alone start no run until then (``_held``)."""
         self._held = "stopped"
         return self._indexer.stop(timeout)
+
+    def index_size(self) -> disk_use.IndexSize | None:
+        """What each part of the index takes on the disk; ``None`` without an index."""
+        storage = self._service.settings.storage
+        return disk_use.measure(storage.db_path, storage.vectors_path)
+
+    def models(self) -> installed.Models:
+        """DeepSearch's models on this computer, in use and old (slow the first time)."""
+        return installed.find(self._service.settings)
 
     def delete_index(self) -> str:
         """Delete everything the index holds; the folder lists stay. The caller stops indexing

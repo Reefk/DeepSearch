@@ -108,5 +108,12 @@
     </div>
     <p class="hint small">Folder lists are saved in <bdi>{{ config_file }}</bdi></p>
   </section>
+
+  <section class="group">
+    <h3>Disk use</h3>
+    <div id="disk" hx-get="/ui/settings/disk" hx-trigger="load" hx-target="this" hx-swap="innerHTML">
+      <p class="hint">Adding it up…</p>
+    </div>
+  </section>
 </div>
 {% include "_progress.html" %}

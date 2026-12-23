@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from huggingface_hub import constants
+from tests.fixtures.model_cache import add_model
 
 from deepsearch.api.app import create_app
 from deepsearch.api.indexer import Indexer, Progress
@@ -22,6 +24,7 @@ from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.worker import WorkerThread
 from deepsearch.models.fake import FakeEmbedder
+from deepsearch.models.registry import get_model
 
 PORT = 47616
 TOKEN = "settings-test-token"
@@ -82,6 +85,15 @@ def docs(tmp_path: Path) -> Path:
     write(docs / "budget-notes.txt", "The budget review moved to Thursday.")
     write(docs / "private" / "diary.txt", "Dear diary, the soup was too salty today.")
     return docs.resolve()
+
+
+@pytest.fixture(autouse=True)
+def cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty model cache of the test's own: the real one is shared with other programs."""
+    cache = tmp_path / "hub"
+    cache.mkdir()
+    monkeypatch.setattr(constants, "HF_HUB_CACHE", str(cache))
+    return cache
 
 
 def make_world(tmp_path: Path, docs: Path, window: FakeWindow | None = None) -> World:
@@ -234,6 +246,26 @@ def test_deleting_the_index_asks_first_and_keeps_the_folders(world: World) -> No
     assert saved(world)["roots"] == [str(world.docs)]
     assert (world.docs / "budget-notes.txt").is_file()
     assert "Nothing is indexed yet" in world.client.get("/").text
+
+
+# --- disk use ------------------------------------------------------------------------------------
+
+USED = "Snowflake/snowflake-arctic-embed-l-v2.0"
+"""The default model, so the one in use."""
+OLD = "intfloat/multilingual-e5-small"
+
+
+def test_disk_use_shows_the_index_and_the_models(world: World, cache: Path) -> None:
+    add_model(cache, USED, get_model(USED).revision, {"model.onnx": b"0" * 2048})
+    assert "There is no index yet" in world.client.get("/ui/settings/disk").text
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+
+    assert 'hx-get="/ui/settings/disk"' in world.client.get("/ui/settings").text
+    page = world.client.get("/ui/settings/disk").text
+
+    assert "Photo thumbnails" in page and "Index in all" in page
+    assert USED in page and "2.0 KB" in page
 
 
 def test_the_footer_shows_a_run_and_stops_asking_when_it_ends(world: World) -> None:
@@ -443,6 +475,7 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("get", "/ui/settings"),
         ("post", "/ui/settings/folders"),
         ("post", "/ui/index/delete"),
+        ("get", "/ui/settings/disk"),
         ("get", "/ui/progress"),
         ("get", "/ui/share"),
     ],

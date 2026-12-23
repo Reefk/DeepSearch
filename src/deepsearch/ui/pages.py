@@ -181,6 +181,7 @@ def _environment() -> Environment:
         why=WHY,
         why_title=WHY_TITLE,
         groups=TYPE_GROUPS,
+        human_size=human_size,
     )
     return env
 
@@ -527,6 +528,14 @@ def _settings_routes(
             "Stopping after the current file. The files done so far are saved. "
             "Changes wait for the next scheduled check, or press Update."
         )
+
+    @router.get("/ui/settings/disk")
+    async def disk() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """What DeepSearch takes on the disk. The panel asks for it once it is open: adding it
+        up takes a moment, and the panel shouldn't wait."""
+        size = await run_in_threadpool(library.index_size)
+        models = await run_in_threadpool(library.models)
+        return render("_disk.html", size=size, models=models)
 
     @router.get("/ui/settings/delete")
     async def confirm_delete() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

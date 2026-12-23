@@ -17,8 +17,10 @@ Steps:
    Explorer's "Extract All" marks as downloaded and .NET would refuse (measured).
 4. Install the locked packages (``uv export --no-dev``: no PyTorch) and DeepSearch's wheel into
    ``lib`` with ``--link-mode copy`` (uv's default hard links would share files with uv's cache).
-5. Drop what a user never runs (launcher ``.exe``s, caches), compile the ``.pyc`` files so the
-   first start is quick, and zip the folder.
+5. Drop what a user never runs (launcher ``.exe``s, caches, tests, and transformers' model code,
+   which needs PyTorch) and compile the ``.pyc`` files so the first start is quick.
+6. Pack the packages that are only Python code into one file, ``lib.zip``, and zip the folder.
+   Windows unpacks thousands of small files slowly, one by one (13,004 files in v0.12.1).
 
 Windows only (the embeddable Python and the wheels are Windows builds).
 """
@@ -44,6 +46,8 @@ EMBED_SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3
 """Measured on the file from python.org, whose programs carry the PSF's signature (2026-12-18)."""
 FOLDER = "DeepSearch"
 LIB = "lib"
+PACKED = "lib.zip"
+"""Packages Python runs from inside one file (it reads code from a zip by itself)."""
 PTH_FILE = "python312._pth"
 APP_EXE = "DeepSearch.exe"
 PROGRAMS = ("python.exe", "pythonw.exe", APP_EXE)
@@ -53,12 +57,23 @@ READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 LICENSES = ROOT / "scripts" / "portable" / "licenses"
 """The LGPL (and the GPL it builds on) and a note on the two libraries under it (ADR-028)."""
 PLATFORM = "x86_64-pc-windows-msvc"
+TOKENIZER_CODE = ("__init__", "configuration_", "tokenization_")
+"""The files of a model in transformers that work without PyTorch and that a tokenizer needs."""
+TOKENIZER_MODELS = """
+from transformers.models.auto.configuration_auto import model_type_to_module_name
+from transformers.models.auto.tokenization_auto import TOKENIZER_MAPPING_NAMES
+print("models:", *{model_type_to_module_name(name) for name in TOKENIZER_MAPPING_NAMES})
+"""
+"""Asks transformers which models' folders it may open to find a tokenizer. It opens the first one
+listed with the tokenizer's name, often another model's: Gemma's, for our photo model."""
+DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"})
+"""For type checkers and compilers, never read by a running program."""
 
 
 def pth_text() -> str:
     """The embeddable Python's path: its standard library, the folder itself (for
     ``sitecustomize``), the packages; ``import site`` runs ``sitecustomize``."""
-    return f"python312.zip\n.\n{LIB}\nimport site\n"
+    return f"python312.zip\n.\n{PACKED}\n{LIB}\nimport site\n"
 
 
 def dotnet_config() -> str:
@@ -134,20 +149,78 @@ def install_packages(folder: Path, uv: str, work: Path) -> None:
     run([uv, "pip", "install", *target, "--no-deps", str(wheel)])
 
 
-def trim(lib: Path) -> int:
+def tokenizer_models(python: Path) -> frozenset[str]:
+    """The model folders in transformers that finding a tokenizer needs, asked of the installed
+    version. ``encoder_decoder`` is imported by the search itself."""
+    answer = subprocess.run(
+        [str(python), "-c", TOKENIZER_MODELS], check=True, capture_output=True, encoding="utf-8"
+    ).stdout
+    (line,) = (line for line in answer.splitlines() if line.startswith("models: "))
+    return frozenset(line.split()[1:]) | {"encoder_decoder"}
+
+
+def trim(lib: Path, models: frozenset[str]) -> int:
     """Drop what a user never needs; the bytes freed. ``lib/bin``: the packages' launcher
     ``.exe``s, unsigned (Smart App Control blocks them) and unused. ``__pycache__``: compiled
     at the build's end by the zip's own Python. ``direct_url.json``: where a package was
-    installed from, a path on the build machine (it would name its user)."""
+    installed from, a path on the build machine (it would name its user). ``models``: see
+    :func:`never_run`."""
     freed = 0
     for path in [lib / "bin", *lib.rglob("__pycache__")]:
         if path.is_dir():
             freed += sum(file.stat().st_size for file in path.rglob("*") if file.is_file())
             shutil.rmtree(path)
-    for path in lib.glob("*.dist-info/direct_url.json"):
+    for path in [*lib.glob("*.dist-info/direct_url.json"), *never_run(lib, models)]:
         freed += path.stat().st_size
         path.unlink()
     return freed
+
+
+def never_run(lib: Path, models: frozenset[str]) -> list[Path]:
+    """Files the app can't or doesn't run: the packages' own tests, developers' files, and
+    transformers' model code. The app uses only its tokenizers; the model code needs PyTorch,
+    which the zip doesn't have, yet transformers reads every one of those files as it loads.
+    ``models``: the model folders whose tokenizer and settings stay (:func:`tokenizer_models`)."""
+    found = {
+        file
+        for file in lib.rglob("*")
+        if file.is_file()
+        and (file.suffix in DEVELOPER_FILES or "tests" in file.relative_to(lib).parts[:-1])
+    }
+    folder = lib / "transformers" / "models"
+    for model in folder.iterdir() if folder.is_dir() else ():
+        if not model.is_dir() or model.name == "auto":
+            continue
+        kept = model.name in models or any(model.glob("tokenization_*.py"))
+        found.update(
+            file
+            for file in model.rglob("*")
+            if file.is_file() and not (kept and file.name.startswith(TOKENIZER_CODE))
+        )
+    return sorted(found)
+
+
+def pack(folder: Path) -> list[str]:
+    """Move the packages that are only Python code from ``lib`` into ``lib.zip``; their names.
+    A package with other files (programs, templates, data) may open them by path, which doesn't
+    work inside a zip, so it stays; so does transformers, which reads its own code that way."""
+    lib, packed = folder / LIB, list[str]()
+    # Not compressed: the whole folder is compressed later, and Python reads it faster this way.
+    with zipfile.ZipFile(folder / PACKED, "w", zipfile.ZIP_STORED) as archive:
+        for package in sorted(lib.iterdir()):
+            if package.name == "transformers" or not (package / "__init__.py").is_file():
+                continue
+            files = sorted(file for file in package.rglob("*") if file.is_file())
+            if any(f.suffix not in (".py", ".pyc") and f.name != "py.typed" for f in files):
+                continue
+            for file in files:
+                name = file.relative_to(lib)
+                if file.suffix == ".pyc":  # in a zip, Python looks for it beside the .py file
+                    name = name.parent.parent / f"{file.name.split('.')[0]}.pyc"
+                archive.write(file, name)
+            shutil.rmtree(package)
+            packed.append(package.name)
+    return packed
 
 
 def write_zip(folder: Path, destination: Path) -> None:
@@ -184,16 +257,19 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
         folder = work / FOLDER
         assemble(folder, embeddable)
         install_packages(folder, uv, work)
-        say(f"Trimmed {trim(folder / LIB) / 1e6:.0f} MB")
+        models = tokenizer_models(folder / "python.exe")
+        say(f"Trimmed {trim(folder / LIB, models) / 1e6:.0f} MB")
         if compile_pyc:  # with the zip's own Python, so the .pyc files match it
             # -s: the files name their source relative to the folder, not the build machine's path.
             python, lib = str(folder / "python.exe"), str(folder / LIB)
             run([python, "-m", "compileall", "-q", "-j", "0", "-s", str(folder), lib])
+        say(f"Packed {len(pack(folder))} packages into {PACKED}")
         size = sum(file.stat().st_size for file in folder.rglob("*") if file.is_file())
+        count = sum(file.is_file() for file in folder.rglob("*"))
         destination = out / zip_name(project_version())
         write_zip(folder, destination)
     zipped = destination.stat().st_size
-    say(f"{destination}: {zipped / 1e6:.0f} MB ({size / 1e6:.0f} MB unpacked)")
+    say(f"{destination}: {zipped / 1e6:.0f} MB ({size / 1e6:.0f} MB in {count:,} files unpacked)")
     return destination
 
 

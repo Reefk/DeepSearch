@@ -96,10 +96,15 @@ builds it when a release is published, tests it from a folder with a Hebrew name
 (`scripts/smoke_install.py` with the zip's own Python) and attaches it to the release.
 - **One folder, `DeepSearch`.** `DeepSearch.exe` must sit beside `python312.dll`, so Python's files
   are at the top, where the user sees `DeepSearch.exe` at once; the packages are in `lib`.
-  `python312._pth` lists `python312.zip`, `.`, `lib` and `import site`, which also keeps the user's
+  `python312._pth` lists `python312.zip`, `.`, `lib.zip`, `lib` and `import site`, which also keeps the user's
   own site-packages and `PYTHONPATH` out.
 - The Python download is checked against its SHA-256; the packages are installed from `uv export`
   of the lock file with `--require-hashes` and `--link-mode copy`.
+- **Few files** (2026-12-23): Windows unpacks small files slowly, and v0.12.1 had 13,004. Left out:
+  the packages' tests and developer files, and the parts of transformers that can't run without
+  PyTorch (the build asks transformers which model folders its tokenizer search opens). The packages
+  that are only Python code are in one file, `lib.zip`, which `python312._pth` lists before `lib`.
+  Measured on one PC: 5,758 files, a 102 MB zip (was 139), unpacked by `tar` in 24 s (was 49).
 - Dropped: the packages' launcher `.exe`s (unsigned, unused), and `direct_url.json` (it would hold
   a path on the build machine). The `.pyc` files are compiled by the zip's own Python, with the
   build folder stripped from the paths they record.

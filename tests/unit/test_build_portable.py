@@ -3,6 +3,8 @@ ADR-025): no download, no install. The whole build runs in CI's release and clea
 
 import hashlib
 import importlib.util
+import os
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -64,7 +66,13 @@ def test_every_other_start_goes_on_as_usual(start: ModuleType, argv: list[str], 
 def test_the_path_file_has_the_library_this_folder_and_the_packages_and_turns_site_on(
     build: ModuleType,
 ) -> None:
-    assert build.pth_text().splitlines() == ["python312.zip", ".", "lib", "import site"]
+    assert build.pth_text().splitlines() == [
+        "python312.zip",
+        ".",
+        "lib.zip",
+        "lib",
+        "import site",
+    ]
 
 
 def test_the_dotnet_config_allows_files_marked_as_downloaded(build: ModuleType) -> None:
@@ -146,7 +154,7 @@ def test_trim_drops_launchers_and_caches_but_keeps_package_folders_named_bin(
         "Name: deepsearch", encoding="utf-8"
     )
 
-    freed = build.trim(lib)
+    freed = build.trim(lib, frozenset())
 
     assert freed == 22
     assert not (lib / "deepsearch-0.9.0.dist-info" / "direct_url.json").exists()  # a build path
@@ -155,6 +163,84 @@ def test_trim_drops_launchers_and_caches_but_keeps_package_folders_named_bin(
     assert not (lib / "numpy" / "__pycache__").exists()
     assert (lib / "numpy" / "__init__.py").exists()
     assert (lib / "somepkg" / "bin" / "data.json").exists()
+
+
+def make(folder: Path, *names: str) -> None:
+    for name in names:
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(f"name = {name!r}\n", encoding="utf-8")
+
+
+def test_trim_keeps_only_what_a_tokenizer_needs_of_transformers(
+    build: ModuleType, tmp_path: Path
+) -> None:
+    models = "transformers/models"
+    kept = [
+        "transformers/modeling_utils.py",  # its own folder stays whole
+        f"{models}/__init__.py",
+        f"{models}/auto/modeling_auto.py",
+        f"{models}/bert/__init__.py",
+        f"{models}/bert/configuration_bert.py",
+        f"{models}/bert/tokenization_bert.py",
+        f"{models}/modernbert/configuration_modernbert.py",  # no tokenizer of its own, but listed
+    ]
+    dropped = [
+        f"{models}/bert/modeling_bert.py",
+        f"{models}/modernbert/modeling_modernbert.py",
+        f"{models}/vit/__init__.py",
+        f"{models}/vit/configuration_vit.py",
+    ]
+    make(tmp_path, *kept, *dropped)
+
+    build.trim(tmp_path, frozenset({"modernbert"}))
+
+    left = {file.relative_to(tmp_path).as_posix() for file in tmp_path.rglob("*.py")}
+    assert left == set(kept)
+
+
+def test_the_models_to_keep_are_asked_of_the_installed_transformers(build: ModuleType) -> None:
+    models = build.tokenizer_models(Path(sys.executable))
+
+    # Gemma's tokenizer (our photo model's) is looked for in every folder listed before Gemma's.
+    assert {"gemma", "xlm_roberta", "marian", "modernbert", "encoder_decoder"} <= models
+    assert "vit" not in models  # photos only: nothing to split into words
+
+
+def test_trim_drops_tests_and_developer_files(build: ModuleType, tmp_path: Path) -> None:
+    make(tmp_path, "numpy/tests/test_a.py", "numpy/core.pyi", "numpy/include/a.h")
+    make(tmp_path, "numpy/testing/__init__.py", "numpy/tests.py")
+
+    build.trim(tmp_path, frozenset())
+
+    left = {file.relative_to(tmp_path).as_posix() for file in tmp_path.rglob("*") if file.is_file()}
+    assert left == {"numpy/testing/__init__.py", "numpy/tests.py"}
+
+
+def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
+    build: ModuleType, tmp_path: Path
+) -> None:
+    lib = tmp_path / "lib"
+    make(lib, "purepkg/__init__.py", "purepkg/part/__init__.py", "purepkg/py.typed")
+    make(lib, "withdata/__init__.py", "withdata/page.html")
+    make(lib, "transformers/__init__.py", "purepkg-1.0.dist-info/METADATA", "single.py")
+    subprocess.run([sys.executable, "-m", "compileall", "-q", str(lib)], check=True)
+
+    assert build.pack(tmp_path) == ["purepkg"]
+
+    assert not (lib / "purepkg").exists()
+    for stays in ("withdata/page.html", "transformers/__init__.py", "single.py"):
+        assert (lib / stays).is_file()
+    assert (lib / "purepkg-1.0.dist-info" / "METADATA").is_file()  # versions are read there
+    code = "import purepkg.part as p; print(p.name, p.__cached__ or p.__file__)"
+    answer = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**os.environ, "PYTHONPATH": str(tmp_path / "lib.zip")},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert answer.startswith("purepkg/part/__init__.py")
+    assert answer.strip().endswith(".pyc")  # the compiled file is used: a quick start
 
 
 def test_the_zip_holds_one_folder_so_extract_all_gives_one_folder(

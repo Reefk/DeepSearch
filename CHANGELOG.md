@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- The Windows zip holds 5,800 files instead of 13,000, so unpacking is much quicker, and the
+  search model loads sooner: code that can never run in it is left out, and small libraries are
+  packed into one file.
+
 ### Fixed
 - While scanned pages are read, the note at the bottom says so and counts the pages. It showed a
   number of files that stood still, as if indexing were stuck. The green bar counts the last files

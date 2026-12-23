@@ -99,6 +99,22 @@ def test_with_models_only_deepsearchs_models_leave_the_shared_cache(
     assert (cache / THEIRS / "blobs" / "weights").exists()  # another program's model stays
 
 
+def test_the_photo_translation_and_scan_models_go_too(home: Path, cache: Path) -> None:
+    others = [
+        "models--onnx-community--siglip2-large-patch16-256-ONNX",
+        "models--OpenVoiceOS-Model-Exports--opus-mt-tc-big-he-en-onnx",
+        "models--Rivok--paddleocr-hebrew",
+    ]
+    for name in others:
+        (cache / name / "blobs").mkdir(parents=True)
+
+    result = runner.invoke(app, ["purge", "--models", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert not any((cache / name).exists() for name in others)
+    assert (cache / THEIRS).exists()
+
+
 def test_purge_refuses_while_the_app_runs(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli_app, "find_service", lambda db_path: object())
 

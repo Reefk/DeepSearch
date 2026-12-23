@@ -7,7 +7,7 @@ What stays: ``config.yaml`` (the folders chosen, the settings) and the desktop i
 
 The downloaded models go only with ``--models``: they take minutes to download again. They live in
 the Hugging Face cache, which other programs share, so only the folders of the models DeepSearch
-knows (``models/registry.py``) are deleted, never the rest of that cache.
+knows (``models/installed.py``) are deleted, never the rest of that cache.
 """
 
 import shutil
@@ -17,7 +17,7 @@ from pathlib import Path
 from deepsearch.api import service_file
 from deepsearch.core import crash_log
 from deepsearch.core.config import Settings
-from deepsearch.models.registry import MODELS
+from deepsearch.models.installed import known
 from deepsearch.store import maintenance
 
 
@@ -50,7 +50,7 @@ def model_items(cache: Path | None = None) -> list[Item]:
 
         cache = Path(constants.HF_HUB_CACHE)
     items: list[Item] = []
-    for name in MODELS:
+    for name in dict.fromkeys(version.name for version in known()):
         folder = cache / f"models--{name.replace('/', '--')}"
         if folder.is_dir():
             items.append(Item(folder, _folder_size(folder), model=name))

@@ -67,13 +67,15 @@ def draw(
     lines: list[str], size: tuple[int, int], letters: int, *, ink: str, paper: str
 ) -> Image.Image:
     """The lines under each other. Pillow draws from left to right, so a Hebrew line (these have no
-    numbers or English in them) is given to it backwards and set at the right."""
+    numbers or English in them) is given to it backwards and set at the right. The basic layout:
+    where Pillow finds the Raqm library (Linux), it would turn the line around once more."""
     picture = Image.new("RGB", size, paper)
     pen = ImageDraw.Draw(picture)
+    basic = ImageFont.Layout.BASIC
     english = ImageFont.load_default(letters)  # Pillow's own font; the Hebrew one has no English
     for number, line in enumerate(lines):
         hebrew = "א" <= line[0] <= "ת"
-        font = ImageFont.truetype(str(FONT), letters) if hebrew else english
+        font = ImageFont.truetype(str(FONT), letters, layout_engine=basic) if hebrew else english
         shown = line[::-1] if hebrew else line
         left = size[0] - letters - pen.textlength(shown, font) if hebrew else letters
         pen.text((left, letters * (2 + 2 * number)), shown, fill=ink, font=font)

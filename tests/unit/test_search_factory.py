@@ -12,7 +12,7 @@ from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.reranker import FakeReranker
 from deepsearch.search import factory, trust
 from deepsearch.search.fusion import RRF, Linear, ZScore
-from deepsearch.search.hybrid import HybridSearch
+from deepsearch.search.hybrid import HybridSearch, Searcher
 from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.rerank import RerankedSearch
 from deepsearch.search.semantic import SemanticSearch
@@ -128,6 +128,12 @@ def test_reports_describe_the_search(search: dict[str, object], text: str) -> No
     assert factory.describe(SearchSettings.model_validate(search)) == text
 
 
+def inside(searcher: Searcher) -> Searcher:
+    """The search that ``open_search`` puts photo text around (Phase 12)."""
+    assert isinstance(searcher, factory.WithPhotoText)
+    return searcher.base
+
+
 def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settings) -> None:
     embedder = FakeEmbedder(256)
 
@@ -135,9 +141,9 @@ def test_each_mode_opens_its_searcher(conn: sqlite3.Connection, settings: Settin
     lexical = factory.open_search(conn, with_search(settings, mode="lexical"), None)
     hybrid = factory.open_search(conn, with_search(settings, mode="hybrid"), embedder)
 
-    assert isinstance(semantic, SemanticSearch)
-    assert isinstance(lexical, HybridSearch)  # words and names, fused
-    assert isinstance(hybrid, HybridSearch)
+    assert isinstance(inside(semantic), SemanticSearch)
+    assert isinstance(inside(lexical), HybridSearch)  # words and names, fused
+    assert isinstance(inside(hybrid), HybridSearch)
     assert [factory.vector_index_kind(s) for s in (semantic, lexical, hybrid)] == [
         "exact",
         "none",
@@ -196,7 +202,7 @@ def test_without_names_lexical_search_is_keyword_search_alone(
 ) -> None:
     lexical = factory.open_search(conn, with_search(settings, mode="lexical", names=False), None)
 
-    assert isinstance(lexical, LexicalSearch)
+    assert isinstance(inside(lexical), LexicalSearch)
 
 
 def test_meaning_search_without_the_model_is_refused(
@@ -223,8 +229,9 @@ def test_hybrid_search_is_reranked_only_when_asked(
     off = factory.open_search(conn, settings, fake, reranker=FakeReranker())
     reranked = factory.open_search(conn, on, fake, reranker=FakeReranker())
 
-    assert isinstance(plain, HybridSearch) and isinstance(off, HybridSearch)
-    assert isinstance(reranked, RerankedSearch) and isinstance(reranked.base, HybridSearch)
+    assert isinstance(inside(plain), HybridSearch) and isinstance(inside(off), HybridSearch)
+    second = inside(reranked)
+    assert isinstance(second, RerankedSearch) and isinstance(second.base, HybridSearch)
     # Reports see through it: the vector index, the raw lists and the word coverage.
     assert factory.vector_index_kind(reranked) == "exact"
     found = factory.ranked(reranked, "tomato soup", 2)
@@ -235,9 +242,8 @@ def test_hybrid_search_is_reranked_only_when_asked(
 
 def test_only_hybrid_search_is_reranked(conn: sqlite3.Connection, settings: Settings) -> None:
     on = with_rerank(with_search(settings, mode="semantic"), enabled=True)
-    assert isinstance(
-        factory.open_search(conn, on, FakeEmbedder(256), reranker=FakeReranker()), SemanticSearch
-    )
+    semantic = factory.open_search(conn, on, FakeEmbedder(256), reranker=FakeReranker())
+    assert isinstance(inside(semantic), SemanticSearch)
 
 
 def test_reports_name_the_reranker() -> None:

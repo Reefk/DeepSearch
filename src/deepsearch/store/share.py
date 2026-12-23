@@ -1,0 +1,56 @@
+"""How much of the files is fully indexed: the green bar at the bottom of the window.
+
+Counted from the database, not from a run's messages, so it is right whichever process indexes, and
+between runs. A file counts as done when nothing is left to do for it: it isn't queued, its text has
+vectors, and, for a PDF, its scanned pages were looked at. Photos have their vectors in a file of
+their own, so the photo pass writes down how many still wait (:func:`set_photos_waiting`). A file
+kept by its name only, or that can't be read, has nothing left to do either.
+"""
+
+import sqlite3
+from dataclasses import dataclass
+
+from deepsearch.store.db import get_meta, set_meta, transaction
+
+PHOTOS_WAITING = "photos_waiting"
+
+
+@dataclass(frozen=True, slots=True)
+class Share:
+    done: int
+    total: int
+
+    @property
+    def percent(self) -> int:
+        """Rounded down, so 100 means every file."""
+        return self.done * 100 // self.total if self.total else 0
+
+
+def read(conn: sqlite3.Connection, *, scans: bool, photos: bool) -> Share:
+    """``scans`` and ``photos``: whether scanned pages are read and photos searched by what they
+    show; if not, nothing waits for that."""
+    waiting = (
+        "SELECT id FROM files WHERE status = 'pending'"
+        " UNION SELECT files.id FROM jobs JOIN files ON files.path = jobs.path"
+    )
+    if scans:
+        waiting += (
+            " UNION SELECT files.id FROM files LEFT JOIN scans"
+            " ON scans.content_id = files.content_id WHERE files.ext = 'pdf'"
+            " AND files.content_id IS NOT NULL AND scans.content_id IS NULL"
+        )
+    known, new, left = conn.execute(
+        "SELECT (SELECT count(*) FROM files),"
+        " (SELECT count(*) FROM jobs LEFT JOIN files ON files.path = jobs.path"
+        "  WHERE files.id IS NULL),"
+        f" (SELECT count(*) FROM ({waiting}))"
+    ).fetchone()
+    done = int(known) - int(left)
+    if photos:
+        done -= int(get_meta(conn, PHOTOS_WAITING) or 0)
+    return Share(max(done, 0), int(known) + int(new))
+
+
+def set_photos_waiting(conn: sqlite3.Connection, count: int) -> None:
+    with transaction(conn):
+        set_meta(conn, PHOTOS_WAITING, str(count))

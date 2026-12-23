@@ -26,6 +26,7 @@ from deepsearch.core import crash_log
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the desktop app is Windows-only")
 
 TITLE = "DeepSearch"
+STARTING_TITLE = "DeepSearch is starting"
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x80  # no taskbar button
 WS_EX_APPWINDOW = 0x40000  # a taskbar button
@@ -157,6 +158,11 @@ def app(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[App]:
 
 def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -> None:
     before = visible_windows(TITLE)
+    deadline = time.monotonic() + START_TIMEOUT
+    while not (splash := visible_windows(STARTING_TITLE)) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert splash, f"nothing on the screen while it starts\n{app.report()}"
+    assert not app.started.is_set(), "the starting window came after the app"
 
     assert app.started.wait(START_TIMEOUT), app.report()
 
@@ -174,3 +180,7 @@ def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -
     with urllib.request.urlopen(f"http://127.0.0.1:{app.port}/healthz", timeout=5) as answer:
         assert answer.status == 200
     assert app.process.poll() is None, app.report()  # still running
+    deadline = time.monotonic() + 15
+    while visible_windows(STARTING_TITLE) & splash and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not visible_windows(STARTING_TITLE) & splash, "the starting window stayed open"

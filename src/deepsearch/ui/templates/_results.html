@@ -36,7 +36,7 @@
   <p class="hint">Nothing in your files seems to answer this.</p>
   <details class="closest">
     <summary>Show closest matches</summary>
-    <ol class="list">
+    <ol class="list grid files">
       {% for r in results %}{% include "_hit.html" %}{% endfor %}
     </ol>
   </details>
@@ -46,7 +46,7 @@
 {% if searched_as | default(none) and not photos_first %}
 <p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
 {% endif %}
-<ol class="list{% if grid | default(false) %} grid lead{% endif %}">
+<ol class="list grid{% if not grid | default(false) %} files{% endif %}">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}
@@ -54,7 +54,7 @@
 {# Good matches the filters leave out: nothing is hidden silently. #}
 {% if outside | default([]) %}
 <h2 class="section outside">Outside this filter</h2>
-<ol class="list">
+<ol class="list grid files">
   {% for r in outside %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}

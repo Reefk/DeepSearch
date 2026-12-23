@@ -28,7 +28,7 @@ from deepsearch.search.hybrid import MEANING, PHOTO, WORDS
 from deepsearch.search.photo_folders import split
 from deepsearch.search.photos import RETRY_SECONDS, PhotoSearch, blend
 from deepsearch.search.results import FileHit
-from deepsearch.store import maintenance, thumbnails
+from deepsearch.store import maintenance, share, thumbnails
 from deepsearch.store.db import connect, get_meta, set_meta
 from deepsearch.store.filters import FileFilter, scope_of
 from deepsearch.store.vectors import image_index_path, load_index
@@ -314,6 +314,10 @@ def test_a_stop_keeps_the_photos_done_so_far(
     assert report.stopped
     assert (report.embedded, report.waiting, report.saves) == (1, 2, 1)
     assert len(stored(settings, model)) == 1
+    assert share.read(conn, scans=False, photos=True) == share.Share(2, 4)  # the bar: 2 photos wait
+
+    photo_pass(conn, settings, model, should_stop=lambda: False)
+    assert share.read(conn, scans=False, photos=True) == share.Share(4, 4)
 
 
 def test_thumbnails_are_made_before_the_slow_embedding(

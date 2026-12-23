@@ -50,7 +50,7 @@ from deepsearch.ingest.extract import ExtractionError
 from deepsearch.ingest.extract.image import UnreadableNowError, load_image
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.models.registry import ModelError
-from deepsearch.store import thumbnails
+from deepsearch.store import share, thumbnails
 from deepsearch.store.db import get_meta, set_meta, transaction
 from deepsearch.store.vectors import (
     VectorIndex,
@@ -64,6 +64,8 @@ log = logging.getLogger(__name__)
 
 IMAGE_MODEL_KEY = "image_model"
 """``meta`` key: the image model whose vectors the photo vector file holds."""
+SHARE_EVERY = 20
+"""Photos between two updates of how many still wait (the progress bar, ``store/share.py``)."""
 PIXELS = 256
 """Photos are decoded no bigger than this a side: what the image model reads."""
 
@@ -147,6 +149,9 @@ def photo_pass(
     embedding = index is not None and model is not None
     last_save = clock()
     done = 0
+    to_embed = sum(item.vector for item in todo)
+    if index is not None:
+        share.set_photos_waiting(conn, to_embed)
     try:
         for item in todo:
             if should_stop():
@@ -178,6 +183,8 @@ def photo_pass(
                     continue
                 report.embedded += 1
                 unsaved = True
+                if report.embedded % SHARE_EVERY == 0:
+                    share.set_photos_waiting(conn, to_embed - report.embedded - report.failed)
             done += 1
             if on_photo is not None:
                 on_photo(report)
@@ -195,6 +202,8 @@ def photo_pass(
         if cap > 0:
             report.dropped += thumbnails.drop_oldest(conn, cap)
         report.waiting = len(todo) - done - report.failed
+        if index is not None:
+            share.set_photos_waiting(conn, to_embed - report.embedded - report.failed)
         report.seconds = clock() - started
     return report
 

@@ -55,6 +55,14 @@ class FakeWindow:
     def set_taskbar(self, on: bool) -> None:
         self.taskbar = on
 
+    autostart: bool | None = False
+    refuses = ""
+
+    def set_autostart(self, on: bool) -> None:
+        if self.refuses:
+            raise OSError(self.refuses)
+        self.autostart = on
+
     full_screen = False
 
     def toggle_full_screen(self) -> bool:
@@ -239,6 +247,20 @@ def test_the_footer_shows_a_run_and_stops_asking_when_it_ends(world: World) -> N
     assert '<span id="count" hx-swap-oob="true">3 files</span>' in note  # the footer's number
 
 
+def test_the_green_bar_shows_how_many_files_are_indexed(world: World) -> None:
+    before = world.client.get("/ui/share").text
+    assert "%" not in before and 'hx-trigger="every' in before  # nothing yet, but it looks again
+
+    world.client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    bar = world.client.get("/ui/share").text
+
+    assert 'max="3" value="3"' in bar
+    assert "100%" in bar
+    assert "3 of 3 files fully indexed" in bar
+    assert 'hx-trigger="every 30s"' in bar  # nothing runs: it asks only now and then
+
+
 def test_update_with_no_folder_says_to_add_one(world: World) -> None:
     panel = world.client.post("/ui/index/update").text
 
@@ -317,6 +339,49 @@ def test_a_config_that_cannot_be_saved_leaves_the_button_as_it_was(
     assert window.taskbar is True
 
 
+def switch(panel: str, label: str) -> str:
+    """The checkbox beside ``label``."""
+    return panel.split(label)[0].rsplit("<label", 1)[1]
+
+
+def test_start_with_windows_is_off_until_switched_on(tmp_path: Path, docs: Path) -> None:
+    window = FakeWindow()
+    world = make_world(tmp_path, docs, window)
+    with world.client:
+        before = world.client.get("/ui/settings").text
+        on = world.client.post("/ui/settings/autostart", data={"on": "true"}).text
+        switched_on = window.autostart
+        off = world.client.post("/ui/settings/autostart", data={"on": "false"}).text
+        shut_down(world)
+
+    label = "<span>Start with Windows</span>"
+    assert "checked" not in switch(before, label)
+    assert switched_on is True
+    assert "checked" in switch(on, label)
+    assert "will start when you sign in" in text(on)
+    assert window.autostart is False
+    assert "checked" not in switch(off, label)
+
+
+def test_start_with_windows_says_why_it_was_refused(tmp_path: Path, docs: Path) -> None:
+    window = FakeWindow()
+    window.refuses = "Windows refused the change: access denied"
+    world = make_world(tmp_path, docs, window)
+    with world.client:
+        panel = world.client.post("/ui/settings/autostart", data={"on": "true"}).text
+        shut_down(world)
+
+    assert "access denied" in text(panel)
+    assert "checked" not in switch(panel, "<span>Start with Windows</span>")
+
+
+def test_in_a_browser_there_is_no_start_with_windows_switch(world: World) -> None:
+    assert "Start with Windows" not in world.client.get("/ui/settings").text
+    refused = text(world.client.post("/ui/settings/autostart", data={"on": "true"}).text)
+
+    assert "a setting of the desktop app" in refused
+
+
 def test_in_a_browser_there_is_no_taskbar_switch(world: World) -> None:
     assert "Show DeepSearch on the taskbar" not in world.client.get("/ui/settings").text
     refused = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
@@ -379,6 +444,7 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/settings/folders"),
         ("post", "/ui/index/delete"),
         ("get", "/ui/progress"),
+        ("get", "/ui/share"),
     ],
 )
 def test_every_settings_endpoint_needs_the_token(world: World, method: str, url: str) -> None:

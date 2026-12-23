@@ -20,6 +20,7 @@ Progress keeps the current file's name in memory for the Settings page, which on
 it's never logged.
 """
 
+import contextlib
 import logging
 import sqlite3
 import threading
@@ -42,8 +43,9 @@ from deepsearch.ingest.worker import (
     WorkerThread,
 )
 from deepsearch.models.embedder import Embedder
-from deepsearch.store import reading, run_lock
+from deepsearch.store import reading, run_lock, share
 from deepsearch.store.db import connect
+from deepsearch.store.share import Share
 
 log = logging.getLogger(__name__)
 
@@ -474,6 +476,20 @@ class Indexer:
         finally:
             conn.close()
         return int(row[0]) if row is not None else None
+
+    def share(self) -> Share | None:
+        """How many of the files are fully indexed, from the database (read only); ``None``
+        without one."""
+        settings, db_path = self._settings(), self._db_path()
+        if not db_path.exists():
+            return None
+        try:
+            with contextlib.closing(
+                sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=1)
+            ) as conn:
+                return share.read(conn, scans=settings.ocr.enabled, photos=settings.images.search)
+        except sqlite3.Error:  # an index of an older version, before its first run
+            return None
 
     def _db_path(self) -> Path:
         return self._settings().storage.db_path

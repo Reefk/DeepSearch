@@ -6,6 +6,18 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- A small "DeepSearch is starting" window shows at once after a double-click, until the app's own
+  window is ready. Loading takes from about 10 seconds to a minute, with nothing on the screen before.
+- **Start with Windows** (Settings → Window, off by default): DeepSearch starts when you sign in,
+  without opening its window.
+- A small green bar at the bottom shows how many of your files are fully indexed, in percent.
+- If the app can't start, a message says why, instead of nothing happening.
+
+### Changed
+- Files show as a large grid of cards, like photos: each card has the text that matched. The details
+  of the selected file are a narrow strip on the side.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

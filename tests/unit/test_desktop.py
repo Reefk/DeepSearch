@@ -696,6 +696,72 @@ def test_its_shortcuts_are_made_once_per_folder(
     assert portable[-1][1] == moved / "pythonw.exe"
 
 
+def test_start_with_windows_is_a_shortcut_in_the_startup_folder(
+    tmp_path: Path, portable: list[tuple[Path, Path]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    python = tmp_path / "הורדות" / "DeepSearch" / "pythonw.exe"
+    arguments: list[str] = []
+
+    def save(link: Path, target: shortcut.Launch, icon_file: Path) -> Path:
+        arguments.append(target.arguments)
+        link.parent.mkdir(exist_ok=True)
+        link.write_bytes(b"link")
+        return link
+
+    monkeypatch.setattr(shortcut, "create_link", save)
+    assert not shortcut.starts_with_windows()
+
+    shortcut.set_start_with_windows(tmp_path / "home", True, python)
+    assert shortcut.starts_with_windows()
+    assert arguments == ["-m deepsearch app --hidden"]  # no window pops up at sign-in
+
+    shortcut.set_start_with_windows(tmp_path / "home", False)
+    shortcut.set_start_with_windows(tmp_path / "home", False)  # already off: fine
+    assert not shortcut.starts_with_windows()
+
+
+def test_a_new_version_in_another_folder_takes_over_starting_with_windows(
+    tmp_path: Path, portable: list[tuple[Path, Path]]
+) -> None:
+    folder = tmp_path / "הורדות" / "DeepSearch"
+    startup = tmp_path / "Startup" / "DeepSearch.lnk"
+    shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
+    assert startup not in [link for link, _ in portable]  # never switched on by itself
+
+    startup.parent.mkdir()
+    startup.write_bytes(b"the old folder's")
+    moved = tmp_path / "new version"
+    folder.rename(moved)
+    shortcut.first_start(tmp_path / "home", moved / "pythonw.exe")
+
+    assert portable[-1] == (startup, moved / "pythonw.exe")
+
+
+def test_the_controller_reads_and_switches_starting_with_windows(
+    controller: desktop.WindowController,
+) -> None:
+    assert controller.autostart is None  # not connected to Windows: no switch
+    state: list[bool] = [False]
+    controller.read_autostart = lambda: state[-1]
+    controller.write_autostart = state.append
+
+    controller.set_autostart(True)
+    assert controller.autostart is True
+
+    def refuse(on: bool) -> None:
+        raise OSError("access denied")
+
+    controller.write_autostart = refuse
+    with pytest.raises(desktop.AppError, match="access denied"):
+        controller.set_autostart(False)
+
+    def unreadable() -> bool:
+        raise shortcut.ShortcutError("no Startup folder")
+
+    controller.read_autostart = unreadable
+    assert controller.autostart is None
+
+
 def test_a_developer_install_makes_no_shortcuts_by_itself(
     tmp_path: Path, portable: list[tuple[Path, Path]]
 ) -> None:

@@ -12,6 +12,15 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - for the whole run
 
-from deepsearch.cli.app import app  # after the streams exist
+from deepsearch.desktop import problem, splash
+
+splash.show_for(sys.argv[1:])  # before the import below, which takes seconds
+
+try:
+    from deepsearch.cli.app import app
+except Exception:
+    if sys.argv[1:2] == ["app"]:
+        problem.show(problem.CANT_LOAD)
+    raise
 
 app(prog_name="deepsearch")

@@ -74,7 +74,8 @@
     <span>{{ status.search_mode }} search</span>
     {% endif %}
     <span id="took"></span>
-    {% if has_settings %}{% include "_progress.html" %}{% endif %}
+    {% if has_settings %}{% include "_progress.html" %}
+    <span id="share" class="share" hx-get="/ui/share" hx-trigger="load" hx-swap="outerHTML"></span>{% endif %}
     <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Ctrl+Enter</kbd> folder · <kbd>Esc</kbd> {{ "clear · hide" if in_window else "clear" }}</span>
     {% if has_settings %}
     <button type="button" id="gear" class="icon-button gear" hx-get="/ui/settings" hx-target="#settings"

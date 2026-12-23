@@ -39,6 +39,7 @@ from deepsearch.api.security import new_token
 from deepsearch.api.service import SearchService
 from deepsearch.core import paths
 from deepsearch.core.config import Settings
+from deepsearch.desktop import splash
 from deepsearch.desktop.hotkey import Hotkey
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.loader import load_image_model, load_translator
@@ -118,6 +119,9 @@ class WindowController:
         self.wait = TASKBAR_CLICK_WAIT
         self.folder_dialog: Callable[[], str | None] = lambda: None
         """Shows the system's folder dialog (set once the window exists)."""
+        self.read_autostart: Callable[[], bool] | None = None
+        self.write_autostart: Callable[[bool], None] = lambda on: None
+        """Whether DeepSearch starts with Windows, and the switch (set by :func:`run`)."""
         self._dialog_open = False
         self.shown_at: float | None = None
         """``time.perf_counter()`` when the window was last shown (for the speed check)."""
@@ -229,6 +233,22 @@ class WindowController:
             elif on:
                 window.show()
                 self._minimize()
+
+    @property
+    def autostart(self) -> bool | None:
+        """Whether DeepSearch starts with Windows; ``None`` if that can't be told."""
+        try:
+            return self.read_autostart() if self.read_autostart is not None else None
+        except Exception as exc:  # the rest of Settings still opens
+            log.warning("Can't read the Startup folder: %s", exc)
+            return None
+
+    def set_autostart(self, on: bool) -> None:
+        """Raises :class:`AppError` if Windows refuses."""
+        try:
+            self.write_autostart(on)
+        except Exception as exc:
+            raise AppError(f"Windows refused the change: {exc}") from exc
 
     def on_state_changed(self) -> None:
         """The window was minimized or restored, perhaps from the taskbar: read its state.
@@ -419,6 +439,8 @@ def run(
     service.warm_up()
     library = make_library(service) if make_library is not None else None
     controller = WindowController(taskbar=settings.desktop.taskbar)
+    controller.read_autostart = shortcut.starts_with_windows
+    controller.write_autostart = lambda on: shortcut.set_start_with_windows(paths.app_dir(), on)
 
     def stopped() -> None:  # on the server's thread, after the last request
         if library is not None:
@@ -516,6 +538,7 @@ def _run_window(
             tray.start()
         except OSError:
             log.exception("The tray icon and shortcut couldn't start")
+            splash.close()
             controller.quit()
             return
         on_started(Started(tray.hotkey_registered, tray.icon_shown))
@@ -525,6 +548,7 @@ def _run_window(
             controller.show()  # with no tray icon, a hidden window couldn't be reached
         elif controller.taskbar:
             controller.show_minimized()
+        splash.close()  # after the window shows, so there is never nothing on the screen
 
     try:
         # The icon of the window and of its taskbar button (pywebview's Windows part uses it,

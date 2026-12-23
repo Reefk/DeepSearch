@@ -368,6 +368,11 @@ def _make_icon(*, large: bool = False) -> int | None:
     """The icon at the size Windows uses on this screen for small icons (the tray), or for large
     ones (the banner)."""
     size = user32.GetSystemMetrics(SM_CXICON if large else SM_CXSMICON) or (32 if large else 16)
+    return make_icon(size)
+
+
+def make_icon(size: int) -> int | None:
+    """The icon at ``size`` pixels; the caller frees it with ``DestroyIcon``."""
     bits = icon.icon_resource(size)
     handle = user32.CreateIconFromResourceEx(
         bits, len(bits), True, 0x00030000, size, size, LR_DEFAULTCOLOR
@@ -442,6 +447,11 @@ def style_window(hwnd: int, *, taskbar: bool) -> None:
     else:
         style = (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW
     user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style)
+    round_corners(hwnd)
+
+
+def round_corners(hwnd: int) -> None:
+    """Rounded corners on Windows 11; cosmetic, so a failure is ignored."""
     corner = ctypes.c_int(DWMWCP_ROUND)
     dwmapi.DwmSetWindowAttribute(
         hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(corner), ctypes.sizeof(corner)

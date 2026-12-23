@@ -12,6 +12,7 @@
   --line: #e6e3d9;
   --line-strong: #d6d2c5;
   --accent: #c96442;
+  --good: #4f8f5f;
   --accent-hover: #b4553a;
   --accent-soft: #f6e8e0;
   --accent-text: #a54e33;
@@ -43,6 +44,7 @@
     --line: #3d3c38;
     --line-strong: #4d4b46;
     --accent: #d97757;
+    --good: #6fb381;
     --accent-hover: #e48a6c;
     --accent-soft: #46302a;
     --accent-text: #eb9a7f;
@@ -100,9 +102,9 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
 }
 #type:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* --- two panes: results and preview -------------------------------------------------------- */
+/* --- two panes: a large grid of results and a narrow strip with the selected one's details --- */
 .panes {
-  display: grid; grid-template-columns: minmax(320px, 1fr) minmax(300px, 1fr); gap: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px;
   min-height: 0; padding: 0 18px 10px;
 }
 .hits, .preview {
@@ -111,7 +113,7 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
   scrollbar-width: thin;
 }
 .hits { padding: 6px; }
-.preview { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.preview { padding: 12px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; }
 
 .section {
   margin: 10px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
@@ -167,7 +169,6 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
 }
 .hit:hover .reveal, .hit[aria-selected="true"] .reveal { opacity: 1; color: var(--muted); }
 .reveal:hover { color: var(--accent); background: var(--accent-soft); }
-.compact .hit { padding-block: 7px; }
 
 mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; padding: 0 2px; }
 
@@ -192,9 +193,9 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 }
 .hit.offline .thumb { opacity: 0.55; }
 
-/* The Images filter: a grid of thumbnails, the name under each. */
+/* Photos: a grid of thumbnails, the name under each. */
 .list.grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px;
   padding: 4px;
 }
 .grid .hit { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; }
@@ -216,32 +217,56 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 }
 .all-photos:hover { text-decoration: underline; }
 
-/* When photos lead the results, the grid takes almost all of the window (owner, v0.11.2): the
-   preview is a narrow strip, with the photo's details and buttons. */
-.panes:has(.list.grid.lead) { grid-template-columns: minmax(0, 1fr) 190px; }
-.list.grid.lead { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.panes:has(.list.grid.lead) .preview { padding: 12px; gap: 9px; font-size: 12px; }
-.panes:has(.list.grid.lead) .preview .badge { display: none; }
-.panes:has(.list.grid.lead) .preview .name { font-size: 13px; }
-.panes:has(.list.grid.lead) .preview .folder { font-size: 11px; }
-.panes:has(.list.grid.lead) .preview-image { max-height: 130px; }
-.panes:has(.list.grid.lead) .preview .actions { flex-direction: column; align-items: stretch; }
-.panes:has(.list.grid.lead) .preview .actions button { justify-content: center; font-size: 12px; }
-.panes:has(.list.grid.lead) .preview kbd { display: none; }
-.panes:has(.list.grid.lead) .passage { font-size: 13px; line-height: 1.5; }
+/* Every other file (owner, 2026-12-23): cards like the photos'. In place of a picture, a small
+   sheet of paper with the matching text, the file type on its corner. */
+.list.grid.files { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.files .hit { position: relative; }
+.files .hit-body { display: flex; flex-direction: column; }
+.files .snippet, .files .hit:not(:has(.snippet)) .hit-body::before {
+  order: -1; height: 132px; margin: 0 0 7px; padding: 10px 11px; box-sizing: border-box;
+  background: var(--bg); border-radius: 8px; outline: 1px solid var(--line);
+  border-bottom: 31px solid var(--bg);  /* five whole lines, then room for the type label */
+}
+.files .hit:not(:has(.snippet)) .hit-body::before { content: ""; }
+.files .snippet {
+  display: -webkit-box;
+  font-size: 12.5px; line-height: 1.45; -webkit-line-clamp: 5; line-clamp: 5;
+  overflow-wrap: anywhere;
+}
+.files .badge {
+  position: absolute; z-index: 1; top: 112px; inset-inline-end: 13px; display: block;
+  width: 38px; padding: 3px 0; aspect-ratio: auto; font-size: 10px;
+}
+.files .thumb { height: 132px; aspect-ratio: auto; }
+.files .hit:has(.thumb) .snippet, .files .hit:has(.thumb) .hit-body::before { display: none; }
+.files .name { font-weight: 600; }
+.files .folder, .files .copies { display: block; font-size: 11px; }
+.files .place { display: inline-block; margin-top: 3px; font-size: 11px; }
+
+/* Found by name: there is no text to show, so short tiles, several in a row. */
+.list.grid.compact { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.compact .hit { flex-direction: row; align-items: center; gap: 10px; padding: 8px; }
+.compact .badge, .compact .thumb { width: 38px; height: auto; font-size: 10px; border-radius: 7px; }
+.compact .badge { display: block; aspect-ratio: auto; padding: 3px 0; }
+.compact .folder { display: block; font-size: 11px; }
 
 /* --- preview --------------------------------------------------------------------------------- */
 .preview-image {
-  align-self: center; max-width: 100%; max-height: 256px; border-radius: 10px;
+  align-self: center; max-width: 100%; max-height: 130px; border-radius: 10px;
   background: var(--line);
 }
 .preview-head { display: flex; gap: 12px; align-items: center; }
-.preview-head .name { font-size: 15px; }
+.preview .badge { display: none; }  /* the card beside it shows the type */
+.preview-head .name { font-size: 13px; }
+.preview .folder { font-size: 11px; }
+.preview .actions { flex-direction: column; align-items: stretch; }
+.preview .actions button { justify-content: center; font-size: 12px; }
+.preview kbd { display: none; }
 .preview-head .folder { white-space: normal; word-break: break-all; }  /* fill each line; a path has no words */
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
 .passage {
   flex: 1; white-space: pre-wrap; overflow-wrap: anywhere;
-  font-family: var(--serif); font-size: 15.5px; line-height: 1.65;
+  font-family: var(--serif); font-size: 13px; line-height: 1.5;
   padding-top: 12px; border-top: 1px solid var(--line);
 }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -281,7 +306,9 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
   font-size: 12px; color: var(--faint);
 }
 .brand { font-family: var(--serif); font-size: 13px; color: var(--muted); }
-.status .keys { margin-inline-start: auto; }
+.status > * { flex: none; }
+/* The keys give way first when the footer is full (a run going on, a narrow window). */
+.status .keys { flex: 0 1 auto; min-width: 0; margin-inline-start: auto; overflow: hidden; white-space: nowrap; }
 kbd {
   display: inline-block; min-width: 18px; padding: 0 5px; font: inherit; font-size: 11px;
   text-align: center; color: var(--muted); background: var(--panel);
@@ -360,6 +387,15 @@ kbd {
 .settings-open .gear { color: var(--accent); background: var(--accent-soft); }
 .run-state { color: var(--text); }
 .run-state .current { margin-top: 4px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+/* How much of the files is indexed: a small green bar at the bottom (owner, 2026-12-23). */
+.share { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+.share:empty { display: none; }
+.share progress {
+  width: 90px; height: 6px; border: 0; border-radius: 3px; overflow: hidden;
+  background: var(--line-strong); accent-color: var(--good);
+}
+.share progress::-webkit-progress-bar { background: var(--line-strong); }
+.share progress::-webkit-progress-value { background: var(--good); border-radius: 3px; }
 /* The model's first download (ADR-025): the browser's own bar, in the page's colors. */
 .run-state progress.download { display: block; width: 100%; height: 6px; margin-top: 6px; border: 0; border-radius: 3px; background: var(--line); accent-color: var(--accent); }
 .run-state progress.download::-webkit-progress-bar { background: var(--line); border-radius: 3px; }
@@ -383,6 +419,8 @@ kbd {
 .window-buttons .icon-button[aria-pressed="true"] { color: var(--accent); }
 
 @media (max-width: 720px) {
-  .panes, .panes:has(.list.grid.lead) { grid-template-columns: 1fr; }
+  .status .keys { display: none; }
+  .status .gear { margin-inline-start: auto; }
+  .panes { grid-template-columns: 1fr; }
   .preview { display: none; }
 }

@@ -1,7 +1,7 @@
 // DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
-// In a photo grid (the Images filter, or Photos in a search of all types), Left/Right move one photo and Up/Down one row; Ctrl or
+// Results are grids of cards (photos and files): Left/Right move one card and Up/Down one row; Ctrl or
 // Shift with Left/Right still edit the search text.
 // In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
 // another window, a file opened, the minimize button. The app does the hiding (POST
@@ -92,8 +92,7 @@
   }
 
   function moveRow(step) {
-    // Up or Down: from a photo, to the one above or below it, or out of the grid from its last
-    // row; from a list, one result, which may be a grid's first photo or one of its last row.
+    // Up or Down: to the card above or below, also from one grid to the next (names, photos, files).
     const list = allHits();
     const at = list.indexOf(selected());
     if (at < 0 || !inGrid()) return move(step);

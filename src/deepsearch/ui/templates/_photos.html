@@ -3,6 +3,6 @@
   <button type="button" class="all-photos" tabindex="-1" data-all-photos>Show all photos</button>
   {% endif %}
 </h2>
-<ol class="list grid{% if photos_first %} lead{% endif %}">
+<ol class="list grid">
   {% for r in photos %}{% include "_hit.html" %}{% endfor %}
 </ol>

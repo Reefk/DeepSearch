@@ -1999,6 +1999,11 @@ per-profile size and accuracy table is in the README and the vault, `v0.13.0`.
   - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
     signing for open-source projects): Smart App Control blocks unsigned programs on other machines.
     Without an installer, `uv tool install` plus `python -m deepsearch` works.
+    **Decided for this phase** (owner, 2026-12-23): without waiting for a signature, the app installs
+    itself from the zip (the programs stay Python's signed ones): it copies itself to the user's
+    programs folder, is listed in Windows' Settings → Apps with an uninstaller that asks about the
+    index, and a newer version opened from its zip replaces the old one. "Start with Windows" and
+    start-up error messages came earlier, in v0.12.1.
 - [ ] `v1.0.0` with a GitHub Release.
 - [ ] Vault: project summary, full Interview Prep and a LinkedIn post (draft).
 

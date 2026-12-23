@@ -202,6 +202,15 @@ class WindowControl(Protocol):
     def set_taskbar(self, on: bool) -> None: ...
 
     @property
+    def autostart(self) -> bool | None:
+        """Whether the app starts with Windows; ``None``: can't tell, so no switch."""
+        ...
+
+    def set_autostart(self, on: bool) -> None:
+        """Raises an error with a message for the user if Windows refuses."""
+        ...
+
+    @property
     def full_screen(self) -> bool:
         """Whether the window covers the whole screen."""
         ...
@@ -419,6 +428,7 @@ def _settings_routes(
             progress=library.progress(),
             can_pick=window is not None,
             taskbar=window.taskbar if window is not None else None,
+            autostart=window.autostart if window is not None else None,
             pause_on_battery=library.pause_on_battery,
             confirm_delete=confirm_delete,
             config_file=str(library.config_file),
@@ -476,6 +486,20 @@ def _settings_routes(
             return panel("DeepSearch now has a button on the taskbar; Esc minimizes it.")
         return panel("DeepSearch now lives in the tray only; Esc hides it.")
 
+    @router.post("/ui/settings/autostart")
+    async def autostart(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """Start with Windows, on or off: a shortcut in Windows' Startup folder."""
+        if window is None:
+            return panel("Starting with Windows is a setting of the desktop app.", "error")
+        on = await _form_value(request, "on") == "true"
+        try:
+            await run_in_threadpool(window.set_autostart, on)
+        except Exception as exc:
+            return panel(str(exc), "error")
+        if on:
+            return panel("DeepSearch will start when you sign in to Windows.")
+        return panel("DeepSearch no longer starts with Windows.")
+
     @router.post("/ui/settings/pick")
     async def pick(kind: str = "root") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         """The desktop app's folder dialog; the folder chosen is added (or skipped)."""
@@ -522,6 +546,11 @@ def _settings_routes(
         now = library.progress()
         count = None if now.active else files_indexed()  # the run ended: a new number of files
         return render("_progress.html", progress=now, oob=False, count=count)
+
+    @router.get("/ui/share")
+    async def share() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        now = await run_in_threadpool(library.indexer.share)
+        return render("_share.html", share=now, progress=library.progress())
 
     def files_indexed() -> int | None:
         try:

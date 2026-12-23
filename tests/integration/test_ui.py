@@ -298,7 +298,7 @@ def test_the_images_filter_shows_name_matches_in_its_grid(browser: TestClient) -
     results = browser.get("/ui/results", params={"q": "holiday", "type": "images"}).text
 
     assert names == ""
-    assert 'class="list grid lead"' in results
+    assert 'class="list grid"' in results
     assert "<bdi>holiday</bdi>.gif" in results
 
 
@@ -445,6 +445,11 @@ class FakeWindow:
 
     def set_taskbar(self, on: bool) -> None:
         self.taskbar = on
+
+    autostart: bool | None = None
+
+    def set_autostart(self, on: bool) -> None:
+        self.autostart = on
 
     full_screen = False
 

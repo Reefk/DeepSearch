@@ -75,6 +75,15 @@
     </label>
     <p class="hint">A button with the running apps at the bottom of the screen; Esc or a click elsewhere
       then minimizes the window. Off: it lives in the tray, by the clock.</p>
+    {% if autostart is not none %}
+    <label class="switch-row">
+      <input type="checkbox" {% if autostart %}checked{% endif %} hx-post="/ui/settings/autostart" hx-trigger="change"
+             hx-vals='{{ {"on": "false" if autostart else "true"} | tojson }}'>
+      <span>Start with Windows</span>
+    </label>
+    <p class="hint">DeepSearch starts by itself when you sign in, without opening its window, so the
+      shortcut works right away. It uses memory all the time it runs.</p>
+    {% endif %}
   </section>
   {% endif %}
 

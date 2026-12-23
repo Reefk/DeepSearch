@@ -13,7 +13,7 @@ the desktop app with a double-click (and, when it already runs, opens its window
 import logging
 import struct
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from deepsearch.desktop import icon
@@ -34,6 +34,8 @@ the ``deepsearch.exe`` launcher beside its Python."""
 MADE_FOR = "shortcuts-made-for.txt"
 """In the per-user folder: the portable folder the shortcuts were made for."""
 FOLDERS = ("Desktop", "Programs")
+STARTUP = "Startup"
+"""Windows opens the shortcuts in this folder when the user signs in."""
 APP_ID = "DeepSearch.App"
 """The app's ID for Windows (AppUserModelID): the running app and its shortcuts share it, so the
 taskbar shows DeepSearch's name and icon instead of Python's."""
@@ -103,12 +105,31 @@ def first_start(app_folder: Path, executable: Path | None = None) -> list[Path]:
         if record.is_file() and record.read_text(encoding="utf-8").strip() == folder:
             return []
         made = make_links(app_folder, launch(app_folder, current))
+        if starts_with_windows():
+            set_start_with_windows(app_folder, True, current)  # the new folder's program
         record.write_text(folder + "\n", encoding="utf-8")
     except (ShortcutError, OSError) as exc:
         log.warning("Couldn't make the DeepSearch shortcuts: %s", exc)
         return []
     log.info("Made the DeepSearch shortcuts on the Desktop and in the Start menu")
     return made
+
+
+def starts_with_windows() -> bool:
+    """Whether Windows opens DeepSearch at sign-in: its shortcut is in the Startup folder. The
+    folder is the only record, so removing the shortcut by hand counts too."""
+    return (special_folder(STARTUP) / LINK_NAME).is_file()
+
+
+def set_start_with_windows(app_folder: Path, on: bool, python: Path | None = None) -> None:
+    """Put DeepSearch's shortcut in the Startup folder, or take it out. It starts without opening
+    its window. ``ShortcutError`` or ``OSError`` if Windows refuses."""
+    link = special_folder(STARTUP) / LINK_NAME
+    if not on:
+        link.unlink(missing_ok=True)
+        return
+    target = replace(launch(app_folder, python), arguments=f"{APP_ARGUMENTS} --hidden")
+    create_link(link, target, write_icon(app_folder))
 
 
 def write_icon(app_folder: Path) -> Path:
@@ -121,7 +142,7 @@ def write_icon(app_folder: Path) -> Path:
 
 def special_folder(name: str) -> Path:
     """A Windows folder: ``Desktop`` (moved by OneDrive on some PCs, so it is asked for, not
-    guessed), or ``Programs`` (the Start menu's)."""
+    guessed), ``Programs`` (the Start menu's) or ``Startup``."""
     if sys.platform != "win32":
         raise ShortcutError("Desktop shortcuts are made on Windows only.")
     from deepsearch.desktop import shelllink

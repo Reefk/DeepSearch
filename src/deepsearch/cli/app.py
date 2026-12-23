@@ -368,10 +368,31 @@ def desktop_app(
     """Run DeepSearch as a desktop app (Windows): a search window that a global shortcut
     (Ctrl+Shift+Space; desktop.hotkey in config.yaml) or the tray icon opens. It keeps running in
     the tray; quit it from the tray icon's menu. `deepsearch search` uses it like `serve`."""
+    from deepsearch.desktop import problem
+
+    crash_log.install(paths.app_dir())  # from the desktop icon there is no console to show errors
+    running = False
+
+    def on_running() -> None:
+        nonlocal running
+        running = True
+
+    try:
+        _run_desktop_app(hidden, on_running)
+    except _Failure as exc:
+        problem.show(f"DeepSearch couldn't start.\n\n{exc.message}")
+        raise
+    except Exception:
+        text = problem.STOPPED if running else problem.CANT_START
+        problem.show(text.format(log=paths.app_dir() / crash_log.CRASH_LOG_NAME))
+        raise
+
+
+def _run_desktop_app(hidden: bool, on_running: Callable[[], None]) -> None:
+    """``deepsearch app`` itself; ``on_running`` is called once the app is up."""
     from deepsearch.desktop import app as desktop
     from deepsearch.desktop.hotkey import HotkeyError, parse_hotkey
 
-    crash_log.install(paths.app_dir())  # from the desktop icon there is no console to show errors
     out, err = _consoles()
     settings = _settings(err)
     try:
@@ -393,6 +414,7 @@ def desktop_app(
     embedder = _load_model(err, settings) if needed else None
 
     def started(state: desktop.Started) -> None:
+        on_running()
         lines = [Text(f"DeepSearch is running. Press {hotkey.label} to search.")]
         if not state.hotkey_registered:
             lines = [
@@ -607,9 +629,17 @@ def _print(console: Console, lines: list[Text]) -> None:
         console.print(line, soft_wrap=True)  # soft wrap: never break a path in two
 
 
+class _Failure(typer.Exit):
+    """The command ended with an error, already printed; the desktop app shows it too."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(1)
+        self.message = message
+
+
 def _fail(err: Console, message: str) -> NoReturn:
     _print(err, [Text(f"Error: {message}", style="red")])
-    raise typer.Exit(1)
+    raise _Failure(message)
 
 
 def _search_through_service(

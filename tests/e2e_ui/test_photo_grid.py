@@ -68,16 +68,21 @@ def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> N
     expect(page.locator("#names")).to_be_empty()  # name matches join the grid
 
 
-def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(page: Page) -> None:
-    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter."""
+def test_a_search_of_all_types_shows_photos_and_documents_in_grids_of_their_own(page: Page) -> None:
+    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter. 2026-12-23
+    (owner): documents as a grid too, each card with the text that matched."""
     search(page, "a red car")
 
-    grid = page.locator("#results .list.grid")
+    grid = page.locator("#results .list.grid:not(.files)")
     expect(grid.locator(".hit")).to_have_count(1)
     expect(grid.locator(".hit")).to_contain_text("IMG_0001.jpg")
-    documents = page.locator("#results .list:not(.grid)")
+    documents = page.locator("#results .list.grid.files")
     expect(documents.locator(".hit").first).to_be_visible()
     expect(documents.locator("img.thumb")).to_have_count(0)
+    expect(documents.locator(".snippet").first).to_be_visible()
+    expect(documents.locator(".snippet mark").first).to_be_visible()
+    tops = documents.locator(".hit").evaluate_all("hits => hits.map(hit => hit.offsetTop)")
+    assert tops[0] == tops[1]  # side by side
 
 
 def shares(page: Page) -> tuple[float, float]:
@@ -88,16 +93,18 @@ def shares(page: Page) -> tuple[float, float]:
     return results, preview
 
 
-def test_photos_take_almost_all_of_the_window_and_documents_half(page: Page) -> None:
-    """v0.11.2 (owner): with photos first, a narrow preview; its buttons stay usable."""
+def test_the_results_take_almost_all_of_the_window(page: Page) -> None:
+    """Photos since v0.11.2, every file since 2026-12-23 (owner): a large grid and a narrow
+    preview, whose buttons stay usable."""
     search(page, "vector search")
     expect(page.locator("#results .hit").first).to_be_visible()
     results, preview = shares(page)
-    assert abs(results - preview) < 0.02
+    assert results > 0.75
+    assert 0.1 < preview < 0.2
 
     page.locator("#type").select_option("images")
     search(page, "white")
-    expect(page.locator("#results .list.grid.lead .hit")).to_have_count(3)
+    expect(page.locator("#results .list.grid .hit")).to_have_count(3)
     results, preview = shares(page)
 
     assert results > 0.75
@@ -112,7 +119,8 @@ def test_a_search_that_starts_with_photo_shows_only_the_photo_grid(page: Page) -
     """2026-12-23 (owner): "photo ..." means photos, without the type menu."""
     search(page, "photo white")
 
-    expect(page.locator("#results .list.grid.lead .hit")).to_have_count(3)
+    # Documents that match are apart, under "Outside this filter".
+    expect(page.locator("#results .grid:not(.files) .hit")).to_have_count(3)
     expect(page.locator("[data-all-photos]")).to_have_count(0)  # these are all of them
 
 
@@ -127,19 +135,23 @@ def test_show_all_photos_switches_to_the_images_filter(page: Page) -> None:
 
 def test_the_arrows_go_from_the_photos_to_the_documents_and_back(page: Page) -> None:
     search(page, "a red car")
-    expect(page.locator("#results .list.grid .hit")).to_have_count(1)
+    expect(page.locator("#results .grid:not(.files) .hit")).to_have_count(1)
     selected = page.locator('#hits .hit[aria-selected="true"]')
     expect(selected).to_have_count(1)
     ids = page.locator("#hits .hit").evaluate_all("hits => hits.map(hit => hit.dataset.file)")
     for _ in ids:
-        page.locator("#q").press("ArrowUp")
+        page.locator("#q").press("ArrowLeft")
     expect(selected).to_have_attribute("data-file", ids[0])
 
-    for file_id in ids[1:]:  # a single photo: every result is passed, the photo too
-        page.locator("#q").press("ArrowDown")
+    for file_id in ids[1:]:  # one card at a time passes every result, from grid to grid
+        page.locator("#q").press("ArrowRight")
         expect(selected).to_have_attribute("data-file", file_id)
-    page.locator("#q").press("ArrowUp")
-    expect(selected).to_have_attribute("data-file", ids[-2])
+    for _ in ids:
+        page.locator("#q").press("ArrowUp")
+    first_row = page.locator("#hits .grid").first.locator('.hit[aria-selected="true"]')
+    expect(first_row).to_have_count(1)  # one row at a time, back out of the lower grid
+    page.locator("#q").press("ArrowDown")
+    expect(first_row).to_have_count(0)
 
 
 def test_a_thumbnail_needs_the_token_and_a_photo(page: Page, browser: Browser, site: Site) -> None:

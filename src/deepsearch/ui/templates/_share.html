@@ -1,0 +1,9 @@
+{# The footer's green bar: how many of the files are fully indexed. Asks again often while a run
+   goes on, else now and then (a run may start by itself). #}
+<span id="share" class="share" hx-get="/ui/share" hx-swap="outerHTML"
+      hx-trigger="every {{ '3s' if progress.active else '30s' }}"
+      {%- if share and share.total %} title="{{ '{:,}'.format(share.done) }} of {{ '{:,}'.format(share.total) }} files fully indexed"{% endif %}>
+  {%- if share and share.total -%}
+  <progress max="{{ share.total }}" value="{{ share.done }}" aria-label="Files indexed"></progress>{{ share.percent }}%
+  {%- endif -%}
+</span>

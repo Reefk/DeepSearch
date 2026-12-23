@@ -41,6 +41,8 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
   their name only, set `images: search: false` in `%LOCALAPPDATA%\DeepSearch\config.yaml`.
 - An icon is added to the Desktop and to the Start menu. DeepSearch waits in the tray (by the
   clock): press **Ctrl+Shift+Space** anywhere to open the search window.
+- To have it ready each time you sign in, turn on **Settings (the gear) → Window → Start with
+  Windows**. It starts without opening its window, and uses memory all the time it runs.
 
 ### Smart App Control
 Windows 11's Smart App Control blocks programs it doesn't trust. It should not block DeepSearch:
@@ -64,7 +66,8 @@ Quit DeepSearch (tray icon → Quit), extract the new zip, and delete the old `D
 Your index and settings stay; the icons are made again for the new folder on its first start.
 
 ### Uninstalling
-1. Quit DeepSearch (tray icon → Quit).
+1. Turn off **Settings → Window → Start with Windows** if it is on, then quit DeepSearch (tray
+   icon → Quit).
 2. Delete the `DeepSearch` folder you extracted.
 3. Delete `%LOCALAPPDATA%\DeepSearch` (the index and settings).
 4. Delete the models, in `%USERPROFILE%\.cache\huggingface\hub`:

@@ -269,7 +269,8 @@ milliseconds; Esc or a click elsewhere minimizes it to its taskbar button (Setti
 tray-only app instead). Two buttons at the top right minimize the window and switch it to full
 screen and back (also **F11**). The taskbar shows DeepSearch's own logo. `deepsearch desktop-icon` puts an icon on
 the Desktop and in the Start menu that starts it with no console window; clicking it while the
-app runs opens the window, and a notification says when it has started
+app runs opens the window, and a notification says when it has started. Settings has a **Start with
+Windows** switch (off by default)
 ([ADR-022](docs/adr/ADR-022-desktop-app-start.md)).
 
 **Looking after it.** `deepsearch doctor` checks the settings, the model, the database's health,

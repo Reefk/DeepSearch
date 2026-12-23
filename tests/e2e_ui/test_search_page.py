@@ -11,6 +11,16 @@ from deepsearch.search import factory
 from deepsearch.search.trust import Signals
 
 FIRST_HIT = "#hits .hit >> nth=0"
+
+
+def test_a_small_green_bar_shows_how_much_is_indexed(page: Page) -> None:
+    bar = page.locator("#share progress")
+    expect(bar).to_be_visible()
+    expect(page.locator("#share")).to_contain_text("%")
+    box = bar.bounding_box()
+    assert box is not None and box["height"] <= 8 and box["width"] <= 120  # not too big
+
+
 """The first row of the list: file names come first, then the best passages."""
 FIRST_PASSAGE = "#results .hit >> nth=0"
 SOURDOUGH = "recipe-sourdough-bread.txt"

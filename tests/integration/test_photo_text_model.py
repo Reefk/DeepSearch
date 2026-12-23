@@ -6,6 +6,7 @@ the owner's for scans: at least 85% of the words.
 Skipped unless the model is downloaded (~80 MB): CI's model job downloads it.
 """
 
+import contextlib
 import io
 import re
 from collections import Counter
@@ -16,8 +17,14 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from deepsearch.api.schemas import SearchRequest
+from deepsearch.api.service import SearchService
+from deepsearch.core.config import IndexSettings, Settings, StorageSettings
+from deepsearch.ingest.pipeline import index_folders
 from deepsearch.models import page_reader
+from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.page_reader import OnnxPageReader, get_page_reader
+from deepsearch.store.db import connect
 
 SPEC = get_page_reader(page_reader.DEFAULT_PAGE_READER)
 FONT = Path(__file__).parents[1] / "fixtures" / "fonts" / "NotoSansHebrew-Regular.ttf"
@@ -127,3 +134,35 @@ def test_most_words_in_a_picture_are_read(
     right = sum((truth & words(read.text)).values())
     assert right / sum(truth.values()) >= 0.85
     assert read.confidence > 0.7
+
+
+def test_a_screenshot_is_found_by_its_words(reader: OnnxPageReader, tmp_path: Path) -> None:
+    """The whole way with the real reader: files on disk, one indexing run, a search."""
+    folder = tmp_path / "Screenshots"
+    folder.mkdir()
+    phone(ENGLISH).save(folder / "one.png")
+    photo_of_page(HEBREW).save(folder / "two.jpg")
+    Image.new("RGB", (800, 600), "steelblue").save(folder / "sky.png")
+    data = tmp_path / "data"
+    settings = Settings(
+        index=IndexSettings(roots=[folder]),
+        storage=StorageSettings(db_path=data / "index.db", vectors_path=data / "vectors.index"),
+    )
+    with contextlib.closing(connect(settings.storage.db_path)) as conn:
+        report = index_folders(
+            [folder],
+            conn=conn,
+            embedder=FakeEmbedder(),
+            settings=settings,
+            page_reader=reader,
+            first_folders=(),
+        )
+
+    assert (report.photos_looked_at, report.photos_with_text) == (3, 2)
+    service = SearchService(settings, FakeEmbedder())
+    try:
+        for query, name in (("plumber arrive noon", "one.png"), ("השרברב הצהריים", "two.jpg")):
+            [found] = service.search(SearchRequest(query=query, mode="lexical")).results
+            assert (found.name, found.place) == (name, "text in photo")
+    finally:
+        service.close()

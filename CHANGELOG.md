@@ -6,13 +6,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-23
+
 ### Added
 - **Text inside photos and screenshots is searchable**, in Hebrew and English (Phase 12, ADR-012).
   A photo found by its text shows the matching line and says "text in photo". Every photo is looked
   at once, last of all and the likeliest to hold text first: about 20 minutes per 1,000 photos, in
   the background, and it can be stopped and go on later. The green bar drops at first, as these
   photos count as waiting. Text of fewer than 5 words isn't kept (`ocr.min_photo_words`);
-  `ocr.photos: false` turns it off.
+  `ocr.photos: false` turns it off. The text reader (~80 MB) is now downloaded for photos too.
 
 ## [0.12.2] - 2026-12-23
 
@@ -793,7 +795,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3
 [0.12.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2
 [0.12.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.1
 [0.12.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0

@@ -3,6 +3,7 @@ and in the Images filter, worked with the arrow keys, and the picture in the pre
 site's photos are one colour each (red, green, blue) and the fake image model finds them by it
 (``conftest.py``)."""
 
+import pytest
 from playwright.sync_api import Browser, Page, expect
 from ui_site import Site
 
@@ -146,12 +147,35 @@ def test_the_arrows_go_from_the_photos_to_the_documents_and_back(page: Page) -> 
     for file_id in ids[1:]:  # one card at a time passes every result, from grid to grid
         page.locator("#q").press("ArrowRight")
         expect(selected).to_have_attribute("data-file", file_id)
-    for _ in ids:
+
+
+@pytest.mark.parametrize("width", [760, 1000, 1280, 1600])
+def test_up_and_down_go_one_row_at_a_time_through_every_grid(page: Page, width: int) -> None:
+    """However many cards fit in a row, also from one grid to the next (names, photos, files)."""
+    page.set_viewport_size({"width": width, "height": 700})
+    search(page, "a red car")
+    expect(page.locator("#results .grid:not(.files) .hit")).to_have_count(1)
+    expect(page.locator('#hits .hit[aria-selected="true"]')).to_have_count(1)
+    top = (
+        "hit => Math.round(hit.getBoundingClientRect().top"
+        " + document.querySelector('#hits').scrollTop)"
+    )
+    rows = sorted(set(page.locator("#hits .hit").evaluate_all(f"hits => hits.map({top})")))
+    assert len(rows) > 2
+
+    def selected_row() -> int:
+        return rows.index(page.locator('#hits .hit[aria-selected="true"]').evaluate(top))
+
+    for _ in rows:
         page.locator("#q").press("ArrowUp")
-    first_row = page.locator("#hits .grid").first.locator('.hit[aria-selected="true"]')
-    expect(first_row).to_have_count(1)  # one row at a time, back out of the lower grid
-    page.locator("#q").press("ArrowDown")
-    expect(first_row).to_have_count(0)
+    passed = [selected_row()]
+    for _ in rows[1:]:
+        page.locator("#q").press("ArrowDown")
+        passed.append(selected_row())
+    page.locator("#q").press("ArrowUp")
+
+    assert passed == list(range(len(rows)))
+    assert selected_row() == len(rows) - 2
 
 
 def test_a_thumbnail_needs_the_token_and_a_photo(page: Page, browser: Browser, site: Site) -> None:

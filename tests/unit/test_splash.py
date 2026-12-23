@@ -42,6 +42,7 @@ def test_a_problem_with_it_never_stops_the_start(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a Windows window")
 def test_the_window_opens_and_closes() -> None:
+    assert sys.platform == "win32"  # for the type check on other systems
     from deepsearch.desktop import winapi
 
     window = splash.Splash()

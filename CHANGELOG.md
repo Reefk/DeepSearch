@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 - **Text in scanned PDFs is searchable**, in Hebrew and English (Phase 12, ADR-012). Pages that are
   only a picture are read after everything else is indexed, about 5 seconds each; results say
@@ -757,7 +759,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.11.3...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0
 [0.11.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.3
 [0.11.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.2
 [0.11.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.1

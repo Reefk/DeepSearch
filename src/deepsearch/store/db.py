@@ -136,7 +136,7 @@ def _use_wal(conn: sqlite3.Connection, wait: float = WAL_WAIT_SECONDS) -> None:
 
 
 @contextmanager
-def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection, None, None]:
+def transaction(conn: sqlite3.Connection) -> Generator[sqlite3.Connection]:
     """Run a block as one transaction: either all of its changes are saved, or none.
 
     ``BEGIN IMMEDIATE`` takes the write lock at the start, so two writers queue up instead of

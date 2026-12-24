@@ -199,7 +199,7 @@ class OnnxImageEmbedder:
     @classmethod
     def load(
         cls, spec: ImageModelSpec, *, threads: int | None = None, download: bool = False
-    ) -> "OnnxImageEmbedder":
+    ) -> OnnxImageEmbedder:
         """Checked now: from the local cache (``download``: fetched first if it isn't there)."""
         folder = ensure_downloaded(spec) if download else _folder(spec, local_only=True)
         return cls(spec, threads=threads, folder=folder)

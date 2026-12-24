@@ -225,7 +225,7 @@ def _work(
     settings: Callable[[], Settings],
     embedder: Callable[[], Embedder],
     control: Control,
-    runner: "_Runner",
+    runner: _Runner,
     first: str | None,
 ) -> int:
     started = settings()
@@ -526,7 +526,7 @@ class WorkerProcess:
                 message = _parse(line)
                 if message is not None:
                     yield message
-        except (OSError, ValueError):  # closed: detached
+        except OSError, ValueError:  # closed: detached
             return
 
     def send(self, command: str) -> None:

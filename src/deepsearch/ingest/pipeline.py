@@ -468,7 +468,7 @@ class _Run:
             if self._settings.images.thumbnails_mb > 0:
                 self._photo_pass(None, waiting_too=True)  # pictures first, vectors take longer
             self._embedding_pass()
-        except (KeyboardInterrupt, IndexingStopped):
+        except KeyboardInterrupt, IndexingStopped:
             log.warning("Stopped: saving the work done so far")
             self._save()
             raise
@@ -599,8 +599,8 @@ class _Run:
         )
 
     def _to_read(
-        self, reader_key: str, photos: "_PhotoQueue"
-    ) -> Iterator[tuple["_Photo", OpenPicture]]:
+        self, reader_key: str, photos: _PhotoQueue
+    ) -> Iterator[tuple[_Photo, OpenPicture]]:
         """The photos to read now, each marked just before the reader gets it."""
         opener = Opener(int(self._settings.images.decode_budget_mb * MB))
         for photo in photos.waiting:
@@ -631,8 +631,8 @@ class _Run:
     def _store_texts(
         self,
         reader_key: str,
-        photos: "_PhotoQueue",
-        texts: Iterator[tuple["_Photo", PageText | Exception]],
+        photos: _PhotoQueue,
+        texts: Iterator[tuple[_Photo, PageText | Exception]],
     ) -> None:
         """Store and embed each photo's text as it comes."""
         while True:
@@ -725,7 +725,7 @@ class _Run:
                 if self._on_embedded is not None:
                     self._on_embedded(found.path, self.report)
                 self._stop_if_asked()
-        except (IndexingStopped, ModelError):
+        except IndexingStopped, ModelError:
             raise
         except OSError as exc:  # locked, or its drive is gone: the next run tries again
             log.info("Can't open %s now: %s", file.path, _describe(exc))

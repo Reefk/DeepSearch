@@ -106,7 +106,7 @@ DEFAULT_BRANCH: main
 - Playwright: on failure upload traces + screenshots as artifacts.
 
 ## 5. Code standards
-- Python 3.12, `src/` layout, full type hints, `pyright` strict on `text/`, `search/`, `store/`.
+- Python 3.14, `src/` layout, full type hints, `pyright` strict on `text/`, `search/`, `store/`.
 - Small modules with clear interfaces (`Extractor`, `Embedder`, `Reranker`, `Fusion`, `Transcriber`).
   New implementations plug in without touching callers — this is what makes ablations possible.
 - Config via `config.yaml` (+ env override). No hardcoded paths, model names or thresholds in logic.
@@ -121,6 +121,9 @@ DEFAULT_BRANCH: main
   (e.g. hypothesis ≥ 6.156's `_native`). Run tools as `uv run python -m <tool>`. Before adopting a
   dependency with compiled code, import-test it locally; if blocked, find a pure-Python release or
   an alternative and record why in `THIRD_PARTY.md`.
+- **The dev environment uses python.org's signed Python 3.14**, because Smart App Control blocks uv's
+  own (unsigned) one. Make `.venv` with `uv venv --python <path to python.org's python.exe>`, then
+  `uv sync`; uv keeps that Python from then on.
 - **Console code page is cp1255** (Hebrew). Printing non-cp1255 text (e.g. `é`) raises
   `UnicodeEncodeError` unless the CLI handles output encoding. Tools that write files with the
   default encoding need `PYTHONUTF8=1` (e.g. `pre_commit install`). Our own code always passes

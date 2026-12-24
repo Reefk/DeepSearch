@@ -337,7 +337,7 @@ class Indexer:
             started.worker.wait(KILL_WAIT)
         return self._ending(end)
 
-    def _new_worker(self) -> "_Idle":
+    def _new_worker(self) -> _Idle:
         if self._start_worker is not None:
             worker = self._start_worker()
         else:

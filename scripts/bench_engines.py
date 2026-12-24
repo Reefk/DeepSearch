@@ -72,7 +72,7 @@ class Variant:
     ``saved`` (the optimized graph saved once, then loaded with the optimizer off)."""
 
     @classmethod
-    def parse(cls, text: str) -> "Variant":
+    def parse(cls, text: str) -> Variant:
         model, colon, engine = text.rpartition(":")
         engine, hash_sign, optimization = engine.partition("#")
         if not hash_sign:
@@ -277,7 +277,7 @@ def cpu_name() -> str:
         for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
-    except (OSError, subprocess.CalledProcessError):
+    except OSError, subprocess.CalledProcessError:
         pass
     return platform.processor() or platform.machine()
 

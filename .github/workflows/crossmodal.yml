@@ -39,7 +39,7 @@ jobs:
           enable-cache: true
 
       # As a user's install: no dev tools, no PyTorch.
-      - name: Install Python 3.12 and locked dependencies
+      - name: Install Python 3.14 and locked dependencies
         run: uv sync --locked --no-dev
 
       - name: Hugging Face model cache

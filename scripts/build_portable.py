@@ -9,10 +9,12 @@ Nothing in it is a program of ours. The model is downloaded on the first run, in
 
 Steps:
 
-1. Download the embeddable Python once (kept in ``build/``) and check its SHA-256.
-2. Unpack it; ``python312._pth`` puts ``lib`` on the path and turns ``site`` on (for
+1. Download the embeddable Python and SQLite's own library once (kept in ``build/``) and check
+   their SHA-256.
+2. Unpack it; ``python314._pth`` puts ``lib`` on the path and turns ``site`` on (for
    ``sitecustomize``). The ``._pth`` file also keeps the user's own site-packages and
-   ``PYTHONPATH`` out: the app runs only what is in its folder.
+   ``PYTHONPATH`` out: the app runs only what is in its folder. SQLite's library replaces
+   Python's older one, which has a bug that can damage the index (:data:`SQLITE_VERSION`).
 3. ``.config`` files beside each program let .NET load pywebview's ``Python.Runtime.dll``, which
    Explorer's "Extract All" marks as downloaded and .NET would refuse (measured).
 4. Install the locked packages (``uv export --no-dev``: no PyTorch) and DeepSearch's wheel into
@@ -37,18 +39,28 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON_VERSION = "3.12.10"
-"""The last 3.12 release with Windows binaries (ADR-025); the move to 3.14 is a later task."""
-EMBED_URL = (
-    f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
-)
-EMBED_SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
-"""Measured on the file from python.org, whose programs carry the PSF's signature (2026-12-18)."""
+PYTHON_VERSION = "3.14.11"
+EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embeddable-amd64.zip"
+EMBED_SHA256 = "516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47"
+"""Measured on the file from python.org, whose programs carry the PSF's signature (2026-12-24)."""
+SQLITE_VERSION = "3.55.0"
+"""Python 3.14 comes with SQLite 3.50.4, which has the WAL-reset bug: the app and the indexing
+worker write at the same time, and a rare race can damage the index (ADR-023). This is SQLite's
+own build, from sqlite.org. It isn't signed, but Smart App Control lets it load (measured)."""
+SQLITE_URL = "https://sqlite.org/2026/sqlite-dll-win-x64-3550000.zip"
+SQLITE_SHA256 = "7a33322371a02704554eace07eeb93d05f424533bd58ca4208c982d944e5e046"
+"""Measured on the file whose SHA3-256 is the one sqlite.org's download page gives (2026-12-24)."""
+SQLITE_DLL = "sqlite3.dll"
+SQLITE_CHECK = """
+import sqlite3
+sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
+print(sqlite3.sqlite_version)
+"""
 FOLDER = "DeepSearch"
 LIB = "lib"
 PACKED = "lib.zip"
 """Packages Python runs from inside one file (it reads code from a zip by itself)."""
-PTH_FILE = "python312._pth"
+PTH_FILE = "python314._pth"
 APP_EXE = "DeepSearch.exe"
 PROGRAMS = ("python.exe", "pythonw.exe", APP_EXE)
 SITECUSTOMIZE = ROOT / "scripts" / "portable" / "sitecustomize.py"
@@ -73,7 +85,7 @@ DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"}
 def pth_text() -> str:
     """The embeddable Python's path: its standard library, the folder itself (for
     ``sitecustomize``), the packages; ``import site`` runs ``sitecustomize``."""
-    return f"python312.zip\n.\n{PACKED}\n{LIB}\nimport site\n"
+    return f"python314.zip\n.\n{PACKED}\n{LIB}\nimport site\n"
 
 
 def dotnet_config() -> str:
@@ -103,9 +115,9 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fetch_embeddable(cache: Path, url: str = EMBED_URL, expected: str = EMBED_SHA256) -> Path:
-    """The embeddable Python's zip, downloaded once into ``cache``; ``SystemExit`` if its SHA-256
-    isn't the one measured (a changed or damaged file is never built into the zip)."""
+def fetch(cache: Path, url: str, expected: str) -> Path:
+    """The file at ``url``, downloaded once into ``cache``; ``SystemExit`` if its SHA-256 isn't
+    the one measured (a changed or damaged file is never built into the zip)."""
     path = cache / url.rsplit("/", 1)[-1]
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
@@ -232,10 +244,13 @@ def write_zip(folder: Path, destination: Path) -> None:
                 archive.write(path, Path(folder.name) / path.relative_to(folder))
 
 
-def assemble(folder: Path, embeddable: Path) -> None:
-    """The embeddable Python, set up to run DeepSearch from ``lib`` (steps 2 and 3)."""
+def assemble(folder: Path, embeddable: Path, sqlite: Path) -> None:
+    """The embeddable Python with SQLite's newer library, set up to run DeepSearch from ``lib``
+    (steps 2 and 3)."""
     with zipfile.ZipFile(embeddable) as archive:
         archive.extractall(folder)
+    with zipfile.ZipFile(sqlite) as archive:
+        archive.extract(SQLITE_DLL, folder)
     (folder / PTH_FILE).write_text(pth_text(), encoding="utf-8")
     shutil.copy2(folder / "pythonw.exe", folder / APP_EXE)  # the signature stays valid
     for program in PROGRAMS:
@@ -245,17 +260,28 @@ def assemble(folder: Path, embeddable: Path) -> None:
     shutil.copytree(LICENSES, folder / LICENSES.name)
 
 
+def check_sqlite(python: Path) -> None:
+    """``SystemExit`` unless the zip's Python runs the SQLite we put in, with full-text search."""
+    found = subprocess.run(
+        [str(python), "-c", SQLITE_CHECK], check=True, capture_output=True, encoding="utf-8"
+    ).stdout.strip()
+    if found != SQLITE_VERSION:
+        raise SystemExit(f"The zip's Python runs SQLite {found}, not {SQLITE_VERSION}.")
+
+
 def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
     if sys.platform != "win32":
         raise SystemExit("The portable build is made on Windows.")
     uv = shutil.which("uv")
     if uv is None:
         raise SystemExit("uv is needed: https://docs.astral.sh/uv/")
-    embeddable = fetch_embeddable(cache)
+    embeddable = fetch(cache, EMBED_URL, EMBED_SHA256)
+    sqlite = fetch(cache, SQLITE_URL, SQLITE_SHA256)
     with tempfile.TemporaryDirectory(prefix="deepsearch-build-") as temp:
         work = Path(temp)
         folder = work / FOLDER
-        assemble(folder, embeddable)
+        assemble(folder, embeddable, sqlite)
+        check_sqlite(folder / "python.exe")
         install_packages(folder, uv, work)
         models = tokenizer_models(folder / "python.exe")
         say(f"Trimmed {trim(folder / LIB, models) / 1e6:.0f} MB")
@@ -277,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the portable Windows zip (ADR-025).")
     parser.add_argument("--out", type=Path, default=ROOT / "dist", help="where the zip goes")
     parser.add_argument(
-        "--cache", type=Path, default=ROOT / "build", help="where the Python download is kept"
+        "--cache", type=Path, default=ROOT / "build", help="where the downloads are kept"
     )
     parser.add_argument(
         "--no-compile", action="store_true", help="skip the .pyc files (a quicker build)"

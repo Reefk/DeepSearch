@@ -179,7 +179,7 @@ def _open(path: Path) -> Image.Image:
 def _exif(im: Image.Image) -> Image.Exif:
     try:
         return im.getexif()
-    except (OSError, ValueError, SyntaxError):  # a broken EXIF block: the photo itself may be fine
+    except OSError, ValueError, SyntaxError:  # a broken EXIF block: the photo itself may be fine
         return Image.Exif()
 
 
@@ -195,7 +195,7 @@ def _taken(exif: Image.Exif) -> datetime | None:
     """The best date EXIF has: taken, then digitized, then last changed."""
     try:
         camera = exif.get_ifd(_EXIF_IFD)
-    except (OSError, ValueError, SyntaxError):
+    except OSError, ValueError, SyntaxError:
         camera = {}
     for value in (
         camera.get(_DATE_TIME_ORIGINAL),

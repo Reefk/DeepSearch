@@ -147,7 +147,7 @@ class OnnxEmbedder:
         threads: int | None = None,
         batch_size: int = 32,
         session_options: SessionOptionsHook | None = None,
-    ) -> "OnnxEmbedder":
+    ) -> OnnxEmbedder:
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
         folder = local_folder(spec, onnx_file)
         session = make_session(spec, folder / onnx_file, threads, session_options)
@@ -230,7 +230,7 @@ def pool(
 
 
 def download_onnx_model(
-    spec: ModelSpec, onnx_file: str, report: Callable[["Bytes"], None] | None = None
+    spec: ModelSpec, onnx_file: str, report: Callable[[Bytes], None] | None = None
 ) -> None:
     """Fetch the ONNX file, its weights file if it has a separate one (``<file>_data``), the
     tokenizer and the pooling settings, at the pinned version (``report`` hears the bytes); then

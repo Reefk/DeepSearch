@@ -39,7 +39,7 @@ jobs:
 
       # The script uses the standard library only: no project environment (no PyTorch download).
       - name: Build the zip
-        run: uv run --no-project --python 3.12 python scripts/build_portable.py
+        run: uv run --no-project --python 3.14 python scripts/build_portable.py
 
       - name: Unpack it into a folder with a Hebrew name, as a user would
         run: |
@@ -59,7 +59,7 @@ jobs:
 
       - name: Smoke test with the zip's own Python (no PyTorch, download, index, search, photos)
         run: |
-          uv run --no-project --python 3.12 python scripts/smoke_install.py --python "$env:PORTABLE\python.exe" --photos | Tee-Object -FilePath smoke.txt
+          uv run --no-project --python 3.14 python scripts/smoke_install.py --python "$env:PORTABLE\python.exe" --photos | Tee-Object -FilePath smoke.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Times in the run's summary

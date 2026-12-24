@@ -111,3 +111,29 @@ builds it when a release is published, tests it from a folder with a Hebrew name
 - **Shortcuts on the first start:** the portable app makes its Desktop and Start-menu icons itself
   (`shortcut.first_start`), once per folder: a deleted icon stays deleted; after the folder moves
   they are made again for the new place.
+
+## Amendment, 2026-12-24: Python 3.14 and SQLite's own library (Phase 14)
+The zip and the project move to **Python 3.14** (owner, 2026-12-18 and 2026-12-24): python.org still
+builds and signs it for Windows, so the zip gets security fixes again.
+
+**SQLite is replaced.** The app and the indexing worker write to one database, and SQLite before
+3.51.3 has the WAL-reset bug, a rare race that can damage it (ADR-023; fixed also in 3.50.7 and
+3.44.6). Development used a fixed build, but the zip didn't: Python 3.12.10 brings SQLite 3.49.1, and
+3.14.11 brings 3.50.4. Both have the bug.
+
+| Option | Result |
+|---|---|
+| **Python 3.14.11 with sqlite.org's own `sqlite3.dll`, 3.55.0** (chosen) | Loads with Smart App Control on; FTS5 works, Hebrew too |
+| Python 3.15.3, whose source tree lists SQLite 3.53.4 | ONNX Runtime, pi-heif and numkong have no 3.15 build yet |
+| Leave it and wait for Python | The bug stays in every zip until then |
+
+The library isn't signed, like several packages in the zip (numpy, usearch). Its download is pinned by
+SHA-256, and the build stops unless the zip's Python runs that exact version with full-text search.
+When Python brings a fixed SQLite, the replacement can go.
+
+**Checked on the dev machine, Smart App Control on,** every `.exe`, `.dll` and `.pyd` marked as
+downloaded: Python 3.14.11's programs are signed by the PSF, and every compiled package loads.
+
+**Development.** uv's own Python 3.14 isn't signed and Smart App Control blocks it, so on such a PC
+`.venv` is made from python.org's Python. Its SQLite has the bug, and `deepsearch doctor` says so.
+CI uses uv's Python 3.14.10, with SQLite 3.54.1.

@@ -123,7 +123,8 @@ Every dependency and model is recorded here **before** it is added. Policy:
 ## Shipped in the portable Windows zip (not in the repo)
 | Name | Version | License | Why |
 |---|---|---|---|
-| CPython, Windows embeddable package (python.org) | 3.12.10 (amd64) | PSF-2.0 (its `LICENSE.txt` is in the zip) | The portable build's Python (Phase 9, ADR-025): every program and library in it is signed by the Python Software Foundation, so Smart App Control lets it run. `DeepSearch.exe` is an unchanged copy of its `pythonw.exe`. Downloaded by `scripts/build_portable.py`, file sha256 `4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3`. The runtime packages above (no PyTorch) go in with their own licence files (`*.dist-info`). |
+| CPython, Windows embeddable package (python.org) | 3.14.11 (amd64) | PSF-2.0 (its `LICENSE.txt` is in the zip) | The portable build's Python (Phase 9, ADR-025): every program and library in it is signed by the Python Software Foundation, so Smart App Control lets it run. `DeepSearch.exe` is an unchanged copy of its `pythonw.exe`. Downloaded by `scripts/build_portable.py`, file sha256 `516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47`. The runtime packages above (no PyTorch) go in with their own licence files (`*.dist-info`). |
+| SQLite, Windows library (sqlite.org) | 3.55.0 (x64) | Public domain | Replaces the `sqlite3.dll` that comes with Python, which has a bug that can damage the index (ADR-025, amendment of 2026-12-24). Downloaded by `scripts/build_portable.py`, file sha256 `7a33322371a02704554eace07eeb93d05f424533bd58ca4208c982d944e5e046`. |
 
 ## Models
 | Name | Source | License | Commercial use | Used for |

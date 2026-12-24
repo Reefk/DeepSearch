@@ -63,7 +63,7 @@ class SemanticSearch:
         index: VectorIndex,
         embedder: Embedder,
         *,
-        follow: "_Files | None" = None,
+        follow: _Files | None = None,
     ) -> None:
         """``follow``: the saved files the index was loaded from, to keep up with (``open``)."""
         self._conn = conn
@@ -81,7 +81,7 @@ class SemanticSearch:
         settings: Settings,
         *,
         strict: bool = True,
-    ) -> "SemanticSearch":
+    ) -> SemanticSearch:
         """Check that the index was made with ``embedder``'s model, and load it.
 
         ``strict=False``: an index made with another model, or a vector file that is missing or

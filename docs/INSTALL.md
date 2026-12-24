@@ -83,7 +83,7 @@ Your index and settings stay; the icons are made again for the new folder on its
 Your own files are never changed, so nothing else needs cleaning up.
 
 ## Developers: `uv tool install`
-With [uv](https://docs.astral.sh/uv/) (it brings Python 3.12 itself):
+With [uv](https://docs.astral.sh/uv/) (it brings Python 3.14 itself):
 
 ```bash
 uv tool install git+https://github.com/Reefk/DeepSearch

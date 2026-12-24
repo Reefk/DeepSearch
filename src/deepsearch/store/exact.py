@@ -110,7 +110,7 @@ class ExactIndex:
         self._row: dict[int, int] = {}
 
     @classmethod
-    def load(cls, path: Path, *, dims: int) -> "ExactIndex":
+    def load(cls, path: Path, *, dims: int) -> ExactIndex:
         """Open an index saved by ``save()``. ``dims`` is the size the current model makes."""
         try:
             data = path.read_bytes()
@@ -249,7 +249,7 @@ class ExactIndex:
             ids, scores = ids[allowed], scores[allowed]
         return best_of(ids, scores, k)
 
-    def rebuilt(self) -> "ExactIndex":
+    def rebuilt(self) -> ExactIndex:
         """A copy that takes no more memory than its vectors need."""
         fresh = ExactIndex(self._dims, self._precision)
         fresh._ids = self._ids[: self._count].copy()

@@ -102,7 +102,7 @@ def _min_max(values: Sequence[float]) -> list[float]:
 def _weighted_sum(
     lists: Mapping[str, Sequence[FileHit]],
     weights: Mapping[str, float],
-    normalize: "_Normalize",
+    normalize: _Normalize,
 ) -> list[FileHit]:
     normalized: dict[str, dict[str, float]] = {}
     missing: dict[str, float] = {}

@@ -232,7 +232,7 @@ class OnnxReranker:
         onnx_file: str | None = None,
         threads: int | None = None,
         batch_size: int = 16,
-    ) -> "OnnxReranker":
+    ) -> OnnxReranker:
         """From the local cache only; ``ModelError`` if it isn't there. ``onnx_file`` replaces
         the registry's (the benchmark tries a model's other files)."""
         from deepsearch.models import onnx
@@ -250,7 +250,7 @@ class OnnxReranker:
     def spec(self) -> RerankerSpec:
         return self._spec
 
-    def with_max_tokens(self, max_tokens: int) -> "OnnxReranker":
+    def with_max_tokens(self, max_tokens: int) -> OnnxReranker:
         """The same loaded model, cutting query + passage at ``max_tokens`` (no more than its
         own limit): shorter pairs are faster (the speed benchmark measures how much)."""
         if not 16 <= max_tokens <= self._spec.max_tokens:
@@ -298,7 +298,7 @@ class TorchReranker:
     @classmethod
     def load(
         cls, spec: RerankerSpec, *, threads: int | None = None, local_files_only: bool = True
-    ) -> "TorchReranker":
+    ) -> TorchReranker:
         try:
             import torch
             from sentence_transformers import CrossEncoder

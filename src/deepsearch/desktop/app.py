@@ -594,7 +594,7 @@ def _place(screens: Any, width: int, height: int) -> tuple[int | None, int | Non
     try:
         main = screens[0]
         return place_window((main.x, main.y, main.width, main.height), width, height)
-    except (IndexError, AttributeError, TypeError):
+    except IndexError, AttributeError, TypeError:
         return None, None
 
 

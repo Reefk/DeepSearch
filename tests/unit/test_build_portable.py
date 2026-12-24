@@ -12,6 +12,8 @@ from types import ModuleType
 
 import pytest
 
+from deepsearch.cli.doctor import has_wal_reset_bug
+
 SCRIPTS = Path(__file__).parents[2] / "scripts"
 
 
@@ -67,7 +69,7 @@ def test_the_path_file_has_the_library_this_folder_and_the_packages_and_turns_si
     build: ModuleType,
 ) -> None:
     assert build.pth_text().splitlines() == [
-        "python312.zip",
+        "python314.zip",
         ".",
         "lib.zip",
         "lib",
@@ -87,19 +89,36 @@ def test_the_zip_is_named_by_version(build: ModuleType) -> None:
     assert build.project_version().count(".") == 2
 
 
-def test_the_python_download_is_pinned_to_3_12_10_from_python_org(build: ModuleType) -> None:
+def test_the_python_download_is_pinned_to_3_14_11_from_python_org(build: ModuleType) -> None:
     assert build.EMBED_URL == (
-        "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
+        "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embeddable-amd64.zip"
     )
     assert len(build.EMBED_SHA256) == 64
 
 
+def test_the_sqlite_in_the_zip_has_no_wal_reset_bug(build: ModuleType) -> None:
+    major, minor, patch = (int(part) for part in build.SQLITE_VERSION.split("."))
+
+    assert not has_wal_reset_bug(build.SQLITE_VERSION)
+    assert f"sqlite-dll-win-x64-{major}{minor:02}{patch:02}00.zip" in build.SQLITE_URL
+    assert len(build.SQLITE_SHA256) == 64
+
+
+def test_a_zip_whose_python_runs_another_sqlite_is_not_built(
+    build: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(build, "SQLITE_VERSION", "0.0.1")
+
+    with pytest.raises(SystemExit, match=r"not 0\.0\.1"):
+        build.check_sqlite(Path(sys.executable))
+
+
 def test_a_cached_download_with_the_right_hash_is_used(build: ModuleType, tmp_path: Path) -> None:
-    cached = tmp_path / "python-3.12.10-embed-amd64.zip"
+    cached = tmp_path / "python-3.14.11-embeddable-amd64.zip"
     cached.write_bytes(b"python")
     expected = hashlib.sha256(b"python").hexdigest()
 
-    found = build.fetch_embeddable(tmp_path, url=f"https://example.invalid/{cached.name}",
+    found = build.fetch(tmp_path, url=f"https://example.invalid/{cached.name}",
                                    expected=expected)  # fmt: skip
 
     assert found == cached  # no download: example.invalid would fail
@@ -109,25 +128,29 @@ def test_a_download_with_another_hash_is_never_built(build: ModuleType, tmp_path
     (tmp_path / "python.zip").write_bytes(b"changed")
 
     with pytest.raises(SystemExit, match="SHA-256"):
-        build.fetch_embeddable(
-            tmp_path, url="https://example.invalid/python.zip", expected="0" * 64
-        )
+        build.fetch(tmp_path, url="https://example.invalid/python.zip", expected="0" * 64)
 
 
 def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Path) -> None:
     embeddable = tmp_path / "embed.zip"
     with zipfile.ZipFile(embeddable, "w") as archive:
-        for name in ("python.exe", "pythonw.exe", "python312.dll", "python312.zip"):
+        for name in ("python.exe", "pythonw.exe", "python314.dll", "python314.zip", "sqlite3.dll"):
             archive.writestr(name, f"bytes of {name}")
-        archive.writestr("python312._pth", "python312.zip\n.\n# import site\n")
+        archive.writestr("python314._pth", "python314.zip\n.\n# import site\n")
+    sqlite = tmp_path / "sqlite.zip"
+    with zipfile.ZipFile(sqlite, "w") as archive:
+        archive.writestr("sqlite3.dll", "the newer SQLite")
+        archive.writestr("sqlite3.def", "for compilers")
     folder = tmp_path / "DeepSearch"
 
-    build.assemble(folder, embeddable)
+    build.assemble(folder, embeddable, sqlite)
+    assert (folder / "sqlite3.dll").read_text(encoding="utf-8") == "the newer SQLite"
+    assert not (folder / "sqlite3.def").exists()
     assert "LESSER GENERAL PUBLIC" in (folder / "licenses" / "LGPL-3.0.txt").read_text("utf-8")
     assert "libheif" in (folder / "licenses" / "README.txt").read_text("utf-8")  # ADR-028
 
     assert (folder / "DeepSearch.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
-    assert (folder / "python312._pth").read_text(encoding="utf-8") == build.pth_text()
+    assert (folder / "python314._pth").read_text(encoding="utf-8") == build.pth_text()
     for program in ("python.exe", "pythonw.exe", "DeepSearch.exe"):
         assert (folder / f"{program}.config").read_text(encoding="utf-8") == build.dotnet_config()
     hook = (folder / "sitecustomize.py").read_text(encoding="utf-8")

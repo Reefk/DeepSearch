@@ -158,7 +158,7 @@ def _day_start_ns(day: date, tz: tzinfo | None) -> int:
     start = datetime.combine(day, time.min, tzinfo=tz)
     try:
         seconds = start.timestamp()  # a naive time is read as local time, summer time included
-    except (OSError, OverflowError, ValueError):
+    except OSError, OverflowError, ValueError:
         # Windows can't place local times before 1970; a few hours off there changes nothing.
         seconds = start.replace(tzinfo=UTC).timestamp()
     return int(seconds) * NS_PER_SECOND

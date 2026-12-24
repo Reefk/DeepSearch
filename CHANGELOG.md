@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- **Python 3.14** (ADR-025), in the Windows zip and in development. The zip gets Python's security
+  fixes again.
+
+### Fixed
+- The Windows zip has a newer SQLite. The one that came with Python has a rare bug that could damage
+  the index when the app and the indexing wrote at the same moment.
+
 ## [0.13.1] - 2026-12-24
 
 ### Changed

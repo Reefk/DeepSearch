@@ -109,7 +109,7 @@ class SentenceTransformerEmbedder:
         device: Device = "auto",
         batch_size: int = 32,
         threads: int | None = None,
-    ) -> "SentenceTransformerEmbedder":
+    ) -> SentenceTransformerEmbedder:
         """Load the model from the local cache only. Raises ``ModelError`` if it isn't there."""
         model = _load(spec, device=device, local_files_only=True)
         if threads is not None:

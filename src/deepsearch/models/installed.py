@@ -131,7 +131,7 @@ def _cached() -> dict[Version, int]:
 
     try:
         cache = scan_cache_dir(constants.HF_HUB_CACHE)
-    except (CacheNotFound, OSError):  # nothing was ever downloaded
+    except CacheNotFound, OSError:  # nothing was ever downloaded
         return {}
     return {
         Version(repo.repo_id, revision.commit_hash): revision.size_on_disk

@@ -75,7 +75,7 @@ class HnswIndex:
     @classmethod
     def load(
         cls, path: Path, *, dims: int, settings: VectorIndexSettings | None = None
-    ) -> "HnswIndex":
+    ) -> HnswIndex:
         """Open an index saved by ``save()``. ``dims`` is the size the current model makes."""
         try:
             data = path.read_bytes()
@@ -166,7 +166,7 @@ class HnswIndex:
             for key, distance in zip(matches.keys, matches.distances, strict=True)
         ]
 
-    def rebuilt(self) -> "HnswIndex":
+    def rebuilt(self) -> HnswIndex:
         """A fresh graph over the same vectors, read back from this index: the unused slots are
         dropped, so the file shrinks, and searches are as accurate as on a new index."""
         fresh = HnswIndex(self._dims, self._settings)

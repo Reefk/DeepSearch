@@ -26,7 +26,7 @@ HINT_TEXT = "This can take up to a minute"
 WIDTH, HEIGHT = 340, 120
 """At 100% screen scaling."""
 
-_current: "Splash | None" = None
+_current: Splash | None = None
 
 
 def wanted(arguments: list[str], platform: str = sys.platform) -> bool:

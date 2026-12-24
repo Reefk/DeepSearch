@@ -358,7 +358,7 @@ def ui_router(
         """A photo's thumbnail, from the index database (never read from the photo itself)."""
         try:
             data = service.thumbnail(file_id)
-        except (ServiceError, StoreError):
+        except ServiceError, StoreError:
             data = None
         if data is None:
             return Response(status_code=404)
@@ -580,7 +580,7 @@ def _settings_routes(
     def files_indexed() -> int | None:
         try:
             files = service.status().files
-        except (ServiceError, StoreError):
+        except ServiceError, StoreError:
             return None
         return files.get("indexed", 0) + files.get("name_only", 0)
 

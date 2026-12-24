@@ -137,7 +137,7 @@ class OnnxTranslator:
         *,
         threads: int | None = None,
         download: bool = False,
-    ) -> "OnnxTranslator":
+    ) -> OnnxTranslator:
         folder = ensure_downloaded(spec) if download else _folder(spec, local_only=True)
         return cls(spec, folder, threads)
 

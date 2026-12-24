@@ -116,7 +116,7 @@ class VectorIndex(Protocol):
         count (ids that aren't here are ignored), and each is compared: exact in every index."""
         ...
 
-    def rebuilt(self) -> "VectorIndex":
+    def rebuilt(self) -> VectorIndex:
         """A new, compact index with the same vectors."""
         ...
 

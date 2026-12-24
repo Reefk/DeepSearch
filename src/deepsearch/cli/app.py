@@ -599,7 +599,7 @@ def _megabytes(size: int) -> str:
 
 
 @contextlib.contextmanager
-def _download_bar() -> Iterator[Callable[["Bytes"], None]]:
+def _download_bar() -> Iterator[Callable[[Bytes], None]]:
     """A progress bar for a model download, on stderr; gone once it ends."""
     _, err = _consoles()
     columns = (
@@ -611,7 +611,7 @@ def _download_bar() -> Iterator[Callable[["Bytes"], None]]:
     with Progress(*columns, console=err, transient=True) as bar:
         task = bar.add_task("download", total=None)
 
-        def report(now: "Bytes") -> None:
+        def report(now: Bytes) -> None:
             if now.total:  # 0: everything is in the cache already
                 bar.update(task, total=now.total, completed=now.shown)
 
@@ -643,7 +643,7 @@ def _fail(err: Console, message: str) -> NoReturn:
 
 
 def _search_through_service(
-    settings: Settings, query: str, top: int, mode: "SearchMode | None", *, filters: bool = True
+    settings: Settings, query: str, top: int, mode: SearchMode | None, *, filters: bool = True
 ) -> SearchResponse | None:
     """The results from a running service on this index, or ``None`` to search here: no service,
     another index, or any failure (a crashed service never breaks the command)."""
@@ -677,7 +677,7 @@ STOP_TIMEOUT = 60.0
 """Seconds a stopping service waits for a run to save its last file."""
 
 
-def _library(service: "SearchService") -> "Library":
+def _library(service: SearchService) -> Library:
     """Folder settings and background indexing for ``serve`` and ``app``. Indexing runs in a
     worker process (ADR-023) that loads the model itself and reads the settings the app saves."""
     from deepsearch.api.indexer import Indexer

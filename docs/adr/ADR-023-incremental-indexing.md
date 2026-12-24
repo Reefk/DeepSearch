@@ -294,3 +294,6 @@ first (`core/priority.py`). If Windows refuses, indexing goes on.
 
 **Cost.** Search is slower while indexing runs, more heat and fan noise, and more battery use:
 `index.pause_on_battery` is the setting for that.
+
+**Amended 2026-12-24:** the project is on Python 3.14, and the portable zip carries a fixed SQLite of its
+own ([ADR-025](ADR-025-portable-build.md), last amendment).

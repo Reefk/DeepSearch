@@ -87,7 +87,7 @@ class ScanRules:
     """Full folder paths never scanned, compared as Windows does (``os.path.normcase``)."""
 
     @classmethod
-    def from_settings(cls, settings: IndexSettings) -> "ScanRules":
+    def from_settings(cls, settings: IndexSettings) -> ScanRules:
         return cls(
             extensions=frozenset(ext.lower().removeprefix(".") for ext in settings.extensions),
             exclude=tuple(pattern.lower() for pattern in settings.exclude),

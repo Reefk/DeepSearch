@@ -42,7 +42,7 @@ jobs:
           version: "0.13.13" # keep in step with the local uv
           enable-cache: true
 
-      - name: Install Python 3.12 and locked dependencies
+      - name: Install Python 3.14 and locked dependencies
         run: uv sync --locked
 
       - name: Name the index

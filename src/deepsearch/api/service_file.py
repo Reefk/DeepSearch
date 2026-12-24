@@ -41,7 +41,7 @@ def read() -> ServiceInfo | None:
     try:
         data = json.loads(service_file().read_text(encoding="utf-8"))
         return ServiceInfo(port=int(data["port"]), token=str(data["token"]), pid=int(data["pid"]))
-    except (OSError, ValueError, KeyError, TypeError):
+    except OSError, ValueError, KeyError, TypeError:
         return None
 
 

@@ -651,7 +651,7 @@ def portable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path
     returns (link, program) for each one made."""
     folder = tmp_path / "הורדות" / "DeepSearch"
     folder.mkdir(parents=True)
-    for name in ("pythonw.exe", "python.exe", "DeepSearch.exe", "python312._pth"):
+    for name in ("pythonw.exe", "python.exe", "DeepSearch.exe", "python314._pth"):
         (folder / name).write_bytes(b"")
     made: list[tuple[Path, Path]] = []
     monkeypatch.setattr(shortcut, "special_folder", lambda name: tmp_path / name)

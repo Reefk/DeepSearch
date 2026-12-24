@@ -61,7 +61,7 @@ class Signs:
     normal: int = 0
     reversed: int = 0
 
-    def __add__(self, other: "Signs") -> "Signs":
+    def __add__(self, other: Signs) -> Signs:
         return Signs(self.normal + other.normal, self.reversed + other.reversed)
 
 

@@ -43,7 +43,7 @@ def load_embedder(settings: Settings, *, lazy: bool = False) -> Embedder:
     )
 
 
-def load_image_model(settings: Settings, *, download: bool = True) -> "ImageEmbedder | None":
+def load_image_model(settings: Settings, *, download: bool = True) -> ImageEmbedder | None:
     """The configured image model (Phase 10, ADR-008), or None when photo search is off
     (``images.search``). Nothing loads now: each half loads at its first use, and with
     ``download`` it is fetched then if it isn't in the local cache (~0.9 GB, once)."""
@@ -55,9 +55,7 @@ def load_image_model(settings: Settings, *, download: bool = True) -> "ImageEmbe
     return OnnxImageEmbedder(spec, threads=settings.models.cpu_threads, download=download)
 
 
-def load_translator(
-    settings: Settings, *, background: bool
-) -> "Callable[[str], str | None] | None":
+def load_translator(settings: Settings, *, background: bool) -> Callable[[str], str | None] | None:
     """Hebrew to English for photo search, or None when it is off (``images.search`` or
     ``images.translate_hebrew``). It loads at its first use, downloading once (~365 MB) if
     needed; ``background``: that first use doesn't wait, the query is searched untranslated
@@ -73,7 +71,7 @@ def load_translator(
     return lazy.translate
 
 
-def load_page_reader(settings: Settings) -> "PageReader | None":
+def load_page_reader(settings: Settings) -> PageReader | None:
     """The reader of scanned pages (Phase 12, ADR-012), or None when it is off (``ocr.enabled``).
     It loads, and downloads the first time (~80 MB), only when there is a page to read."""
     if not settings.ocr.enabled:

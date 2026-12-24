@@ -244,7 +244,7 @@ The [install guide](docs/INSTALL.md) has the details: the first start, where thi
 updating and uninstalling.
 
 ## Quick start
-From the source. Requires [uv](https://docs.astral.sh/uv/) and Python 3.12. Commands run as `uv run python -m ...`,
+From the source. Requires [uv](https://docs.astral.sh/uv/) and Python 3.14. Commands run as `uv run python -m ...`,
 which also works on Windows with Smart App Control on (it blocks the unsigned launcher `.exe`s).
 `uv sync` also installs the dev tools and the optional PyTorch engine; a user's install has only
 the default ONNX engine (`pip install .`), and `[torch]` adds PyTorch
@@ -583,7 +583,7 @@ the default.
 - **Secret files are never indexed** (keys, certificates, password databases, `.env` files).
 
 ## Stack
-Python 3.12 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
+Python 3.14 · uv · SQLite (WAL, FTS5) · exact vector search (HNSW optional) · ONNX Runtime ·
 SigLIP 2 (photos) + opus-mt (Hebrew → English for photo searches) ·
 PaddleOCR models (scanned pages, text in photos) · Pillow ·
 FastAPI + uvicorn · Jinja2 + HTMX (no JavaScript build) · pywebview (desktop window) ·

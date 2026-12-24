@@ -90,7 +90,7 @@ def fts5() -> Check:
             name,
             Status.PROBLEM,
             f"SQLite {sqlite3.sqlite_version} here has no FTS5.",
-            "Use uv's Python 3.12, whose SQLite has it: `uv python install 3.12`, then `uv sync`.",
+            "Use uv's Python 3.14, whose SQLite has it: `uv python install 3.14`, then `uv sync`.",
         )
     finally:
         conn.close()
@@ -122,7 +122,7 @@ def sqlite_version(version: str = sqlite3.sqlite_version) -> Check:
             Status.WARNING,
             f"SQLite {version} has a rare bug that can damage the index while indexing runs "
             f"(fixed in {'.'.join(map(str, WAL_RESET_FIXED))}).",
-            "Use uv's Python 3.12, which has a newer SQLite: `uv python install 3.12`, "
+            "Use uv's Python 3.14, which has a newer SQLite: `uv python install 3.14`, "
             "then `uv sync`.",
         )
     return Check(name, Status.OK, f"SQLite {version}")

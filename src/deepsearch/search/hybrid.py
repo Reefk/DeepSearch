@@ -73,7 +73,7 @@ class HybridSearch:
         """The ``top`` files for ``query``, best first, each saying which search found it."""
         return self.ranked(query, top, scope=scope).hits
 
-    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> "Ranked":
+    def ranked(self, query: str, top: int = 10, *, scope: Scope | None = None) -> Ranked:
         """Like :meth:`search`, and each search's own list too, with its raw scores (fusion
         replaces them; the "no answer" signs need them, :mod:`deepsearch.search.trust`)."""
         if top < 1:

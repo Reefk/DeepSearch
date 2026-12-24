@@ -87,7 +87,7 @@ def worker_version(db_path: Path) -> str | None:
     """The version of the worker holding the lock; ``None`` if it wrote none (up to v0.11.1)."""
     try:
         return _version_path(db_path).read_text(encoding="utf-8").strip() or None
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return None
 
 

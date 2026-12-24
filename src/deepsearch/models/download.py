@@ -94,7 +94,7 @@ class Tally:
     def finish(self) -> None:
         self._report(self.now)
 
-    def bar_class(self) -> "type[tqdm]":  # pyright: ignore[reportMissingTypeArgument]
+    def bar_class(self) -> type[tqdm]:  # pyright: ignore[reportMissingTypeArgument]
         """A ``tqdm`` class for ``snapshot_download`` that feeds this tally and prints nothing."""
         from tqdm.std import tqdm  # here: the CLI imports this module, and starts quickly
 

@@ -90,6 +90,11 @@ def create_app(
     async def not_found(request: Request, exc: LookupError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return JSONResponse({"detail": str(exc.args[0] if exc.args else exc)}, status_code=404)
 
+    @app.exception_handler(OverflowError)
+    async def no_such_id(request: Request, exc: OverflowError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        """An id too big for SQLite's 64 bits: no file has it."""
+        return JSONResponse({"detail": "No file with this id."}, status_code=404)
+
     @app.exception_handler(ServiceError)
     async def cannot(request: Request, exc: ServiceError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return JSONResponse({"detail": str(exc)}, status_code=409)

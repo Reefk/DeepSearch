@@ -8,7 +8,7 @@ from corpus_content import DOCUMENTS, DocxDoc
 from docx.document import Document as DocxDocument
 
 from deepsearch.ingest import fs
-from deepsearch.ingest.extract import ExtractionError, Locator, Segment, extract
+from deepsearch.ingest.extract import ExtractionError, Locator, Segment, extract, office
 
 CORPUS = Path(__file__).parents[1] / "fixtures" / "corpus" / "en"
 DOCX_DOCS = [doc for doc in DOCUMENTS if isinstance(doc, DocxDoc)]
@@ -83,6 +83,16 @@ def test_a_file_that_is_not_a_docx_is_an_extraction_error(tmp_path: Path, conten
     (tmp_path / "fake.docx").write_bytes(content)
     with pytest.raises(ExtractionError, match="Not a readable Word"):
         extract(tmp_path / "fake.docx")
+
+
+def test_a_file_that_unpacks_to_too_much_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = save(docx.Document(), tmp_path / "bomb.docx")
+    monkeypatch.setattr(office, "MAX_UNPACKED_BYTES", 100)
+
+    with pytest.raises(ExtractionError, match="too much"):
+        extract(path)
 
 
 def test_long_paths_and_upper_case_extensions_work(tmp_path: Path) -> None:

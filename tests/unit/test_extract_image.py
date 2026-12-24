@@ -292,6 +292,21 @@ def test_a_text_file_named_jpg_is_an_extraction_error(tmp_path: Path) -> None:
         load_image(path, max_side=32, budget_bytes=BUDGET)
 
 
+@pytest.mark.parametrize("kind", ["EPS", "TIFF", "PCX", "TGA"])
+def test_another_format_named_jpg_is_refused(tmp_path: Path, kind: str) -> None:
+    path = tmp_path / "photo.jpg"
+    Image.new("RGB", (8, 8)).save(path, format=kind)
+    with pytest.raises(ExtractionError, match="Not an image"):
+        load_image(path, max_side=32, budget_bytes=BUDGET)
+
+
+@pytest.mark.parametrize("kind", ["PNG", "GIF", "BMP", "MPO"])
+def test_a_picture_with_the_wrong_ending_is_still_read(tmp_path: Path, kind: str) -> None:
+    path = tmp_path / "photo.jpg"
+    Image.new("RGB", (8, 8), "blue").save(path, format=kind)
+    assert load_image(path, max_side=32, budget_bytes=BUDGET).pixels.size == (8, 8)
+
+
 def test_a_cut_off_photo_is_an_extraction_error(tmp_path: Path) -> None:
     whole = save(tmp_path / "whole.jpg", (400, 300)).read_bytes()
     path = tmp_path / "cut.jpg"

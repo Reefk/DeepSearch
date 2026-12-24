@@ -6,6 +6,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Security
+- A small Word file that unpacks to gigabytes is refused instead of filling the memory, as Excel
+  and PowerPoint files already were.
+- A photo is read only if its content is a common picture format. Before, a file named `.jpg` could
+  hold any of about 40 old formats, one of which starts another program (Ghostscript).
+
 ## [0.14.0] - 2026-12-24
 
 ### Added

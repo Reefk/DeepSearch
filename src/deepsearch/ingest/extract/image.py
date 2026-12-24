@@ -56,7 +56,11 @@ def _add_heic() -> bool:
     return True
 
 
-_add_heic()
+_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "AVIF", *(("HEIF",) if _add_heic() else ()))
+"""What a photo's content may be. Pillow goes by the content, not the name, and knows about 40 old
+formats besides these; for one of them (EPS) it even starts another program, Ghostscript. A file
+from the internet named ``.jpg`` must not reach those. GIF, BMP and AVIF are here because real
+pictures are often saved with the wrong ending."""
 
 # EXIF tags (numbers from the EXIF 2.3 standard).
 _EXIF_IFD = 0x8769  # the sub-directory that holds the camera's own tags
@@ -164,7 +168,7 @@ def load_image(path: Path, *, max_side: int, budget_bytes: int) -> LoadedImage:
 
 def _open(path: Path) -> Image.Image:
     try:
-        return Image.open(fs_path(path))
+        return Image.open(fs_path(path), formats=_FORMATS)
     except UnidentifiedImageError as exc:
         raise ExtractionError("Not an image Pillow can read (or not what its name says)") from exc
     except Image.DecompressionBombError as exc:

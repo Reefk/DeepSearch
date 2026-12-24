@@ -12,11 +12,14 @@ import docx
 from docx.table import Table
 
 from deepsearch.ingest.extract.base import ExtractionError, Locator, Segment, clean_text
-from deepsearch.ingest.fs import fs_path
+from deepsearch.ingest.extract.office import office_bytes
 
 
 def extract_docx(path: Path) -> list[Segment]:
-    data = Path(fs_path(path)).read_bytes()
+    try:
+        data = office_bytes(path)
+    except ExtractionError as exc:
+        raise ExtractionError(f"Not a readable Word (.docx) file: {exc}") from exc
     try:
         document = docx.Document(io.BytesIO(data))
     except Exception as exc:  # python-docx raises many kinds; all mean "not a readable .docx"

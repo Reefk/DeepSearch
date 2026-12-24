@@ -308,6 +308,8 @@ def test_reveal_shows_the_file_in_its_folder(
 def test_unknown_files_are_404(client: TestClient) -> None:
     assert client.get("/api/files/9999").status_code == 404
     assert client.post("/api/files/9999/open").status_code == 404
+    assert client.get(f"/api/files/{2**70}").status_code == 404  # more than SQLite can hold
+    assert client.get(f"/ui/thumb/{2**70}").status_code == 404
 
 
 def test_status_counts_the_index(client: TestClient) -> None:

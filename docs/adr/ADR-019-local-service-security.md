@@ -98,3 +98,24 @@ The page and its HTML pieces (`/`, `/ui/*`) hold the same private data as `/api`
   through a temporary file and an atomic replace, with a `.bak` copy of the previous file.
 - Progress shows the current file's name on the page only (the user's own screen); it's never
   logged.
+
+## Amendment (2026-12-24, Phase 14): security review
+Checked on a test copy with made-up files, by attacking it and by reading the code:
+- **Forged requests:** every address in the API description, without a token, with a wrong one, from another host name
+  and from another website. All 200 were refused. Tricks with `..` in `/static` reach nothing.
+- **Pages:** a file whose text is a script is shown as text; the browser rule above is on.
+- **Logs:** a search and a file's content did not appear in the console output; the crash log keeps no
+  messages or values at all (its own tests check that).
+- **Office files** that point at another file on the disk, or multiply their own text, read
+  nothing they shouldn't.
+- **The installer** deletes only files on its own list, refuses a list that names anything outside
+  the folder, and refuses a folder that is a link.
+- **Libraries:** `pip-audit` found one known hole, CVE-2026-137940 in Pillow 13.0.0 (no fixed
+  version yet). It is in `ImageMath`, which DeepSearch never uses.
+
+Fixed: a Word file wasn't checked for its unpacked size (a 0.7 MB one took 2.2 GB of memory);
+Pillow could open a "photo" as any format it knows, now only common ones; an id over 64 bits gave
+an internal error instead of 404.
+
+**Accepted limits:** another program the same user runs can read `service.json`, and also the
+files themselves. The index holds the text of the files unencrypted, in the user's own folder.

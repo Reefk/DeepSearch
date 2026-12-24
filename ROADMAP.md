@@ -1941,7 +1941,7 @@ Windows' device encryption instead.
   every compiled dependency has Windows 3.14 wheels and loads under Smart App Control, re-run all
   tests and both eval baselines (each baseline change in its own commit), then build the zip on
   the 3.14 embeddable Python.
-- [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
+- [x] Basic security review (2026-12-24, ADR-019): paths, local-only listening, and no content leaking into logs.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
   - ~~more file types: PowerPoint, Excel (MIT-licensed readers) and CSV~~ done (2026-12-24,
     ADR-029); old `.doc` files keep a name-only entry (reading them needs LibreOffice);

@@ -412,6 +412,9 @@ class ImageSettings(_Section):
     """In the results of all types, a photo joins only from this similarity up. Higher than
     ``min_similarity``, because the best photo for a question about documents scores higher the
     more photos there are (ADR-008 amendment of 2026-12-21)."""
+    unload_minutes: float = Field(default=10, ge=0)
+    """The app frees the image model's memory (~0.56 GB) after this many minutes without a search;
+    the next search loads it again, about a second. 0: never."""
     keep_documents: int = Field(default=3, ge=0)
     """When the documents clearly match the search, its first this many results stay documents,
     before any photo. 0: photos and documents are merged by rank alone."""

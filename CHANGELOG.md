@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- After 10 minutes without a search, the app frees about 0.6 GB of memory (the photo model). The next
+  search takes one to two seconds longer. `images.unload_minutes` changes the time; 0 keeps it loaded.
+
 ### Security
 - A small Word file that unpacks to gigabytes is refused instead of filling the memory, as Excel
   and PowerPoint files already were.

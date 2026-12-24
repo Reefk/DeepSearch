@@ -30,6 +30,7 @@ from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.models.embedder import Embedder
+from deepsearch.models.idle import FreedWhenIdle
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
@@ -122,7 +123,10 @@ class SearchService:
 
         ``image_model``: photos are also found by what they show (Phase 10), Hebrew searches
         translated by ``translate`` for that part. Without it, by name and folder only."""
-        self._image_model = image_model
+        quiet = settings.images.unload_minutes * 60
+        self._image_model = (
+            FreedWhenIdle(image_model, quiet) if image_model is not None and quiet else image_model
+        )
         self._translate = translate
         self._settings = settings
         self._embedder = embedder

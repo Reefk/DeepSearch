@@ -1925,10 +1925,10 @@ Windows' device encryption instead.
   Addition (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside review of v0.2.0):
   re-run Phase 3's indexing profile on the release build. Two more ideas moved to Future additions
   (owner, 2026-12-14, from the external review).
-  - [ ] **Unload the photo model's text half after 10 minutes without a photo search** (owner,
-    2026-12-24; after v0.14.0). Measured on a quiet PC, six rounds: it frees about 0.56 GB, and the
-    next photo search takes about 0.8 s longer. Windows probably still had the file in memory, so
-    measure the wait after a long break too.
+  - [x] **Unload the photo model's text half after 10 minutes without a search** (owner,
+    2026-12-24; `models/idle.py`, `images.unload_minutes`). Five rounds in the finished code: it frees
+    0.59 GB, and the next search takes 1.2 s for its photo part, or 1.5 s (up to 2.3) when Windows
+    no longer has the file in memory, as after a long break.
 - [ ] **Sort button** (owner, 2026-12-24, from the second Kensaku review): the results can be ordered by
   best match (the default, today's ranking), newest, largest or name. The service sorts, not the page,
   so the order covers more than the results on screen. To decide when building: which files a sorted

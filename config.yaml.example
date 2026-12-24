@@ -192,6 +192,9 @@ images:
   # When the documents clearly match, the first this many results stay documents. 0: merged by
   # rank alone.
   keep_documents: 3
+  # The app frees the image model's memory (~0.56 GB) after this many minutes without a search; the
+  # next search then takes about a second longer. 0: never.
+  unload_minutes: 10
   # The most disk all photo thumbnails may take (~6 KB each); past it the oldest are dropped.
   # 0: no thumbnails.
   thumbnails_mb: 500

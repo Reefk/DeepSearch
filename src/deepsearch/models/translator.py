@@ -15,7 +15,6 @@ Searches are short, so the input is cut to :data:`MAX_WORDS` words and the outpu
 """
 
 import logging
-import os
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from deepsearch.models.registry import ModelError
+from deepsearch.models.tokenizer import MarianText
 
 log = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ class OnnxTranslator:
         self._spec = spec
         self._encoder = make_session(spec, folder / "encoder_model.onnx", threads)
         self._decoder = make_session(spec, folder / "decoder_model.onnx", threads)
-        self._tokenizer = _marian_tokenizer(spec, folder)
+        self._text = _load_text(spec, folder)
         config = _read_config(folder)
         self._start = int(config["decoder_start_token_id"])
         self._end = int(config["eos_token_id"])
@@ -146,9 +146,8 @@ class OnnxTranslator:
         if not words:
             return ""
         with self._lock:  # one translation at a time: the sessions are shared
-            source = self._tokenizer([" ".join(words)], return_tensors="np")
-            ids = source["input_ids"].astype(np.int64)
-            mask = source["attention_mask"].astype(np.int64)
+            ids = np.array([self._text.encode(" ".join(words))], dtype=np.int64)
+            mask = np.ones_like(ids)
             hidden = self._encoder.run(
                 ["last_hidden_state"], {"input_ids": ids, "attention_mask": mask}
             )[0]
@@ -167,19 +166,12 @@ class OnnxTranslator:
                 if token == self._end:
                     break
                 written.append(token)
-            return str(self._tokenizer.decode(written[1:], skip_special_tokens=True)).strip()
+            return self._text.decode(written[1:])
 
 
-def _marian_tokenizer(spec: TranslatorSpec, folder: Path) -> Any:
-    os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-    import warnings
-
-    from transformers import MarianTokenizer
-
+def _load_text(spec: TranslatorSpec, folder: Path) -> MarianText:
     try:
-        with warnings.catch_warnings():  # "Recommended: pip install sacremoses": not needed
-            warnings.simplefilter("ignore", UserWarning)
-            return MarianTokenizer.from_pretrained(str(folder), local_files_only=True)
+        return MarianText(folder)
     except (OSError, ValueError, ImportError) as exc:
         raise ModelError(f"Can't load the tokenizer of {spec.name}: {exc}") from exc
 

@@ -18,12 +18,11 @@ What PyTorch's sentence-transformers does for us, done here by hand:
 
 Like the PyTorch engine, it never downloads anything while indexing or searching: the files come
 from the local Hugging Face cache, at the pinned version (``deepsearch models download``).
-onnxruntime and transformers are imported only when a model is loaded.
+onnxruntime and tokenizers are imported only when a model is loaded.
 """
 
 import json
 import logging
-import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -73,12 +72,13 @@ class HubModel(Protocol):
 
 
 class Tokenizer(Protocol):
-    """The parts of a Hugging Face tokenizer that we use (unit tests pass a stand-in)."""
+    """What we use of a tokenizer: :class:`~deepsearch.models.tokenizer.TextTokenizer` (unit tests
+    pass a stand-in)."""
 
     @property
     def pad_token_id(self) -> int | None: ...
 
-    def __call__(self, text: Any, **options: Any) -> Any: ...
+    def __call__(self, *args: Any, **options: Any) -> Any: ...
 
 
 class Session(Protocol):
@@ -297,14 +297,10 @@ def make_session(
 
 
 def load_tokenizer(spec: HubModel, folder: Path) -> Tokenizer:
-    # Without the optional PyTorch (ADR-025), transformers would print an "advice" that models
-    # aren't available on import: only its tokenizers are used here, so the advice is noise.
-    os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-    from transformers import AutoTokenizer
+    from deepsearch.models.tokenizer import TextTokenizer
 
     try:
-        # From the downloaded folder: no network, and no model code (only the tokenizer's files).
-        return AutoTokenizer.from_pretrained(str(folder), local_files_only=True)
+        return TextTokenizer.load(folder)
     except (OSError, ValueError) as exc:
         raise ModelError(f"Can't load the tokenizer of {spec.name}: {exc}") from exc
 

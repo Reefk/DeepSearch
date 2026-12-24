@@ -214,7 +214,7 @@ def test_trim_drops_launchers_and_caches_but_keeps_package_folders_named_bin(
         "Name: deepsearch", encoding="utf-8"
     )
 
-    freed = build.trim(lib, frozenset())
+    freed = build.trim(lib)
 
     assert freed == 22
     assert not (lib / "deepsearch-0.9.0.dist-info" / "direct_url.json").exists()  # a build path
@@ -231,46 +231,11 @@ def make(folder: Path, *names: str) -> None:
         (folder / name).write_text(f"name = {name!r}\n", encoding="utf-8")
 
 
-def test_trim_keeps_only_what_a_tokenizer_needs_of_transformers(
-    build: ModuleType, tmp_path: Path
-) -> None:
-    models = "transformers/models"
-    kept = [
-        "transformers/modeling_utils.py",  # its own folder stays whole
-        f"{models}/__init__.py",
-        f"{models}/auto/modeling_auto.py",
-        f"{models}/bert/__init__.py",
-        f"{models}/bert/configuration_bert.py",
-        f"{models}/bert/tokenization_bert.py",
-        f"{models}/modernbert/configuration_modernbert.py",  # no tokenizer of its own, but listed
-    ]
-    dropped = [
-        f"{models}/bert/modeling_bert.py",
-        f"{models}/modernbert/modeling_modernbert.py",
-        f"{models}/vit/__init__.py",
-        f"{models}/vit/configuration_vit.py",
-    ]
-    make(tmp_path, *kept, *dropped)
-
-    build.trim(tmp_path, frozenset({"modernbert"}))
-
-    left = {file.relative_to(tmp_path).as_posix() for file in tmp_path.rglob("*.py")}
-    assert left == set(kept)
-
-
-def test_the_models_to_keep_are_asked_of_the_installed_transformers(build: ModuleType) -> None:
-    models = build.tokenizer_models(Path(sys.executable))
-
-    # Gemma's tokenizer (our photo model's) is looked for in every folder listed before Gemma's.
-    assert {"gemma", "xlm_roberta", "marian", "modernbert", "encoder_decoder"} <= models
-    assert "vit" not in models  # photos only: nothing to split into words
-
-
 def test_trim_drops_tests_and_developer_files(build: ModuleType, tmp_path: Path) -> None:
     make(tmp_path, "numpy/tests/test_a.py", "numpy/core.pyi", "numpy/include/a.h")
     make(tmp_path, "numpy/testing/__init__.py", "numpy/tests.py")
 
-    build.trim(tmp_path, frozenset())
+    build.trim(tmp_path)
 
     left = {file.relative_to(tmp_path).as_posix() for file in tmp_path.rglob("*") if file.is_file()}
     assert left == {"numpy/testing/__init__.py", "numpy/tests.py"}
@@ -282,7 +247,7 @@ def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
     lib = tmp_path / "lib"
     make(lib, "purepkg/__init__.py", "purepkg/part/__init__.py", "purepkg/py.typed")
     make(lib, "withdata/__init__.py", "withdata/page.html")
-    make(lib, "transformers/__init__.py", "deepsearch-1.0.dist-info/METADATA", "single.py")
+    make(lib, "deepsearch-1.0.dist-info/METADATA", "single.py")
     (lib / "purepkg-1.0.dist-info").mkdir()
     (lib / "purepkg-1.0.dist-info" / "METADATA").write_text("Version: 1.0\n", encoding="utf-8")
     subprocess.run([sys.executable, "-m", "compileall", "-q", str(lib)], check=True)
@@ -291,7 +256,7 @@ def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
 
     # The installer reads DeepSearch's own version from its record in ``lib``.
     left = {path.name for path in lib.iterdir()}
-    assert left == {"withdata", "transformers", "deepsearch-1.0.dist-info"}
+    assert left == {"withdata", "deepsearch-1.0.dist-info"}
     code = (
         "import importlib.metadata as m, single, purepkg.part as p; assert single.__file__;"
         " assert m.version('purepkg') == '1.0'; print(p.name, p.__cached__ or p.__file__)"

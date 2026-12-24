@@ -84,10 +84,10 @@ def test_torch_is_an_extra_and_not_a_default_dependency() -> None:
     names = {_name(requirement) for requirement in project["dependencies"]}
     extra = {_name(requirement) for requirement in project["optional-dependencies"]["torch"]}
 
-    assert not names & {"torch", "sentence-transformers"}
-    assert extra == {"torch", "sentence-transformers"}
+    assert not names & {"torch", "sentence-transformers", "transformers"}
+    assert extra == {"torch", "sentence-transformers", "transformers"}
     # Used directly by the default ONNX engine, so listed rather than left to the extra.
-    assert {"transformers", "huggingface-hub", "onnxruntime"} <= names
+    assert {"tokenizers", "huggingface-hub", "onnxruntime"} <= names
 
 
 def _name(requirement: str) -> str:

@@ -34,24 +34,24 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx, python-pptx) XML handling. Compiled; import-tested under Smart App Control. |
 | pillow | 13.0.0 | MIT-CMU | Phase 10 (owner, 2026-12-20): opens photos (jpg, png, webp), reads their EXIF date, makes thumbnails. Was already here for the PDF test fixtures (via reportlab). Compiled; import-tested under Smart App Control (webp and jpg support present). |
 | pi-heif | 1.4.0 | BSD-3-Clause; bundles libheif and libde265 (LGPL-3.0) | Opens HEIC photos, what iPhones save (owner, 2026-12-22). The LGPL parts are an approved, narrowly checked exception: **ADR-028**. Its sister package pillow-heif also bundles x265 (GPL-2.0) and is not used. Compiled; import-tested under Smart App Control (2026-12-22). |
-| sentencepiece | 0.2.3 | Apache-2.0 | Phase 10 (owner, 2026-12-20): the Hebrew-to-English translator's tokenizer (`MarianTokenizer`, opus-mt) for Hebrew photo searches. Compiled; import-tested under Smart App Control. |
+| sentencepiece | 0.2.3 | Apache-2.0 | Phase 10 (owner, 2026-12-20): the Hebrew-to-English translator's tokenizer (opus-mt; `models/tokenizer.py`) for Hebrew photo searches. Compiled; import-tested under Smart App Control. |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | Vectors (float32 arrays) and their math. Compiled; import-tested under Smart App Control. |
 | sentence-transformers | 6.3.0 | Apache-2.0 | **Optional `torch` extra** (ADR-025): the PyTorch engine (`models.backend: torch`) and the reranker's PyTorch engine. Phase 1 D3. |
 | torch | 2.15.0+cpu | Apache-2.0 AND BSD-2/3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib (all permissive) | **Optional `torch` extra** (ADR-025; ~700 MB with scipy, scikit-learn and sympy): the neural-network runtime. CPU-only build from download.pytorch.org (the PyPI Linux build pulls several GB of CUDA). Loads under Smart App Control. |
-| transformers | 5.26.0 | Apache-2.0 | The ONNX engine's tokenizers (`AutoTokenizer`); with the `torch` extra also the model code. A direct dependency since Phase 9. |
-| tokenizers | 0.23.3 | Apache-2.0 | (via transformers) fast tokenizers; also counts tokens for the chunker |
-| safetensors | 0.8.0 | Apache-2.0 | (via transformers) safe model-weight files |
+| transformers | 5.26.0 | Apache-2.0 | **Optional `torch` extra** since 2026-12-24 (ADR-025): the PyTorch engine's models, and the reference our own tokenizer code is tested against. |
+| tokenizers | 0.23.3 | Apache-2.0 | The models' tokenizers (`models/tokenizer.py`), and the chunker's token counts. A direct dependency since 2026-12-24, instead of transformers. Compiled; loads under Smart App Control. |
+| safetensors | 0.8.0 | Apache-2.0 | (via transformers; `torch` extra only) safe model-weight files |
 | huggingface-hub | 2.6.0 | Apache-2.0 | Model download at a pinned revision, local cache. A direct dependency since Phase 9. |
 | filelock | 4.3.3 | MIT | (via huggingface-hub, torch) locks the model cache while it is written |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | (via huggingface-hub, transformers, kernels) version checks |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | (via huggingface-hub) version checks |
 | hf-xet | 1.8.0 | Apache-2.0 | (via huggingface-hub) faster downloads |
-| kernels | 0.19.1 | Apache-2.0 | (via transformers) faster layers downloaded from the Hugging Face Hub, mostly for GPUs. **Not used:** we load models with `use_kernels=False` (transformers 5.x turns it on by default). Its compiled part (`_rust.pyd`) loaded under Smart App Control until 2026-12-07, then was blocked; transformers accepts only 0.19.x, which always has it. So if it can't be imported, `models/sentence_transformer.py` hides it and models load without it. |
+| kernels | 0.19.1 | Apache-2.0 | (via transformers; `torch` extra only) faster layers downloaded from the Hugging Face Hub, mostly for GPUs. **Not used:** we load models with `use_kernels=False` (transformers 5.x turns it on by default). Its compiled part (`_rust.pyd`) loaded under Smart App Control until 2026-12-07, then was blocked; transformers accepts only 0.19.x, which always has it. So if it can't be imported, `models/sentence_transformer.py` hides it and models load without it. |
 | scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime (GPL-3.0-or-later WITH GCC-exception-3.1) and, on Linux, libquadmath (LGPL-2.1-or-later) | (via scikit-learn, sentence-transformers; `torch` extra only). Both bundled licenses are approved, narrowly checked exceptions: **ADR-013**. |
 | scikit-learn | 1.9.1 | BSD-3-Clause | (via sentence-transformers; `torch` extra only) |
 | joblib | 1.6.0 | BSD-3-Clause | (via scikit-learn; `torch` extra only) |
 | threadpoolctl | 3.8.0 | BSD-3-Clause | (via scikit-learn; `torch` extra only) |
 | tqdm | 4.70.1 | MPL-2.0 AND MIT | (via huggingface-hub, transformers) progress bars. MPL-2.0 is file-level copyleft, fine unmodified. |
-| regex | 2026.12.2 | Apache-2.0 AND CNRI-Python | (via transformers) |
+| regex | 2026.12.2 | Apache-2.0 AND CNRI-Python | (via transformers; `torch` extra only) |
 | sympy | 1.14.0 | BSD-3-Clause | (via torch; `torch` extra only) |
 | mpmath | 1.3.0 | BSD-3-Clause | (via sympy; `torch` extra only) |
 | networkx | 3.7 | BSD-3-Clause | (via torch; `torch` extra only) |
@@ -66,7 +66,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | click | 8.5.1 | BSD-3-Clause | (via huggingface-hub) |
 | cloudpickle | 3.1.3 | BSD-3-Clause | (via joblib; `torch` extra only) |
 | narwhals | 2.30.0 | MIT | (via scikit-learn) |
-| tomlkit | 0.15.3 | MIT | (via kernels) |
+| tomlkit | 0.15.3 | MIT | (via kernels; `torch` extra only) |
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
 | usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then DeepSearch falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
 | numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; blocked by Smart App Control on the dev machine since 2026-12-09 (see usearch). |

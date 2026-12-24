@@ -149,7 +149,7 @@ jobs:
       - name: The real image model and translator (offline)
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run python -m pytest tests/integration/test_image_model.py -rs
+        run: uv run python -m pytest tests/integration/test_image_model.py tests/integration/test_tokenizers_model.py -rs
 
   # Slow tests without a model: today the random-kill test (Phase 6, owner's choice: nightly, the
   # kills at each exact moment run on every push). 30 indexing runs killed from outside at random

@@ -137,3 +137,23 @@ downloaded: Python 3.14.11's programs are signed by the PSF, and every compiled 
 **Development.** uv's own Python 3.14 isn't signed and Smart App Control blocks it, so on such a PC
 `.venv` is made from python.org's Python. Its SQLite has the bug, and `deepsearch doctor` says so.
 CI uses uv's Python 3.14.10, with SQLite 3.54.1.
+
+## Amendment (2026-12-24, Phase 14): no transformers in the zip
+**Decision (owner).** The app uses Hugging Face's small `tokenizers` library directly instead of
+`transformers`, which only served to load tokenizers. `transformers` and the three libraries only it
+needs (kernels, regex, safetensors) move to the `torch` extra. `models/tokenizer.py` does the rest: cutting,
+padding, and the translator's SentencePiece files.
+
+**The condition was: exactly the same search.** The vectors in every index were made with
+transformers' numbers.
+- transformers doesn't run XLM-RoBERTa tokenizers (the default model's, and the CI model's) as their
+  `tokenizer.json` says; followed to the letter, 67 of 908 texts came out different, each by a
+  line break at its end. With the same first step (split at white space): none.
+- `tests/integration/test_tokenizers_model.py` compares both libraries on over 4,000 texts per model, among them Hebrew,
+  odd characters, very long texts and random mixtures: identical for both search models, the
+  photo model and the translator. It runs on every push (CI model) and nightly (shipped models).
+- All 253 test questions with the shipped models, old code against new: the same files, order and
+  scores.
+
+**Limits.** The other models in the registries (candidates, rerankers; off by default) were not compared:
+run the test on one before using it. The build no longer has to trim transformers.

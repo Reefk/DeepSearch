@@ -255,7 +255,7 @@ class OnnxImageEmbedder:
 
         with self._lock:
             if self._tokenizer is None:
-                self._tokenizer = _quietly(lambda: load_tokenizer(self._spec, self._files()))
+                self._tokenizer = load_tokenizer(self._spec, self._files())
             return self._tokenizer
 
     def _files(self) -> Path:
@@ -293,20 +293,6 @@ COLOURS = {
 }
 """The colour words :class:`FakeImageEmbedder` understands."""
 _WORD = re.compile(r"\w+")
-
-
-def _quietly[T](load: Callable[[], T]) -> T:
-    """Load without transformers' warnings: SigLIP 2's settings file names CLIP's start and end
-    token ids (49406, 49407), outside its 32,000-word vocabulary, and transformers says so on
-    every load. The tokenizer doesn't use them (it pads to 64 tokens and adds no start token)."""
-    from transformers.utils import logging as hf_logging
-
-    level = hf_logging.get_verbosity()
-    hf_logging.set_verbosity_error()
-    try:
-        return load()
-    finally:
-        hf_logging.set_verbosity(level)
 
 
 class FakeImageEmbedder:

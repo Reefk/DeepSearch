@@ -18,6 +18,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ### Changed
 - After 10 minutes without a search, the app frees about 0.6 GB of memory (the photo model). The next
   search takes one to two seconds longer. `images.unload_minutes` changes the time; 0 keeps it loaded.
+- **The app is about 35 MB smaller** (the download 13 MB), with 2,100 fewer files: the large `transformers` library
+  is out (ADR-025). Searches give exactly the same results, and nothing is indexed again.
 - **A cleaner search page:** white and light grey with one blue, the search box in the middle, and
   All, Documents and Images tabs. Files are a list again instead of cards, next to a preview that takes
   more than half the window. Where and how a file was found is under its "Details".

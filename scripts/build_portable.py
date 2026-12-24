@@ -25,8 +25,8 @@ Steps:
    Explorer's "Extract All" marks as downloaded and .NET would refuse (measured).
 4. Install the locked packages (``uv export --no-dev``: no PyTorch) and DeepSearch's wheel into
    ``lib`` with ``--link-mode copy`` (uv's default hard links would share files with uv's cache).
-5. Drop what a user never runs (launcher ``.exe``s, caches, tests, and transformers' model code,
-   which needs PyTorch) and compile the ``.pyc`` files so the first start is quick.
+5. Drop what a user never runs (launcher ``.exe``s, caches, tests) and compile the ``.pyc`` files
+   so the first start is quick.
 6. Pack the packages that are only Python code into one file, ``lib.zip``, and zip the folder.
    Windows unpacks thousands of small files slowly, one by one (13,004 files in v0.12.1).
 
@@ -99,15 +99,6 @@ READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 LICENSES = ROOT / "scripts" / "portable" / "licenses"
 """The LGPL (and the GPL it builds on) and a note on the two libraries under it (ADR-028)."""
 PLATFORM = "x86_64-pc-windows-msvc"
-TOKENIZER_CODE = ("__init__", "configuration_", "tokenization_")
-"""The files of a model in transformers that work without PyTorch and that a tokenizer needs."""
-TOKENIZER_MODELS = """
-from transformers.models.auto.configuration_auto import model_type_to_module_name
-from transformers.models.auto.tokenization_auto import TOKENIZER_MAPPING_NAMES
-print("models:", *{model_type_to_module_name(name) for name in TOKENIZER_MAPPING_NAMES})
-"""
-"""Asks transformers which models' folders it may open to find a tokenizer. It opens the first one
-listed with the tokenizer's name, often another model's: Gemma's, for our photo model."""
 DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"})
 """For type checkers and compilers, never read by a running program."""
 
@@ -196,67 +187,48 @@ def install_packages(folder: Path, uv: str, work: Path) -> None:
     run([uv, "pip", "install", *target, "--no-deps", str(wheel)])
 
 
-def tokenizer_models(python: Path) -> frozenset[str]:
-    """The model folders in transformers that finding a tokenizer needs, asked of the installed
-    version. ``encoder_decoder`` is imported by the search itself."""
-    answer = subprocess.run(
-        [str(python), "-c", TOKENIZER_MODELS], check=True, capture_output=True, encoding="utf-8"
-    ).stdout
-    (line,) = (line for line in answer.splitlines() if line.startswith("models: "))
-    return frozenset(line.split()[1:]) | {"encoder_decoder"}
-
-
-def trim(lib: Path, models: frozenset[str]) -> int:
-    """Drop what a user never needs; the bytes freed. ``lib/bin``: the packages' launcher
+def trim(lib: Path) -> int:
+    (
+        """Drop what a user never needs; the bytes freed. ``lib/bin``: the packages' launcher
     ``.exe``s, unsigned (Smart App Control blocks them) and unused. ``__pycache__``: compiled
     at the build's end by the zip's own Python. ``direct_url.json``: where a package was
-    installed from, a path on the build machine (it would name its user). ``models``: see
-    :func:`never_run`."""
+    installed from, a path on the build machine (it would name its user)."""
+        ""
+    )
     freed = 0
     for path in [lib / "bin", *lib.rglob("__pycache__")]:
         if path.is_dir():
             freed += sum(file.stat().st_size for file in path.rglob("*") if file.is_file())
             shutil.rmtree(path)
-    for path in [*lib.glob("*.dist-info/direct_url.json"), *never_run(lib, models)]:
+    for path in [*lib.glob("*.dist-info/direct_url.json"), *never_run(lib)]:
         freed += path.stat().st_size
         path.unlink()
     return freed
 
 
-def never_run(lib: Path, models: frozenset[str]) -> list[Path]:
-    """Files the app can't or doesn't run: the packages' own tests, developers' files, and
-    transformers' model code. The app uses only its tokenizers; the model code needs PyTorch,
-    which the zip doesn't have, yet transformers reads every one of those files as it loads.
-    ``models``: the model folders whose tokenizer and settings stay (:func:`tokenizer_models`)."""
-    found = {
+def never_run(lib: Path) -> list[Path]:
+    """Files the app doesn't run: the packages' own tests, and developers' files."""
+    return sorted(
         file
         for file in lib.rglob("*")
         if file.is_file()
         and (file.suffix in DEVELOPER_FILES or "tests" in file.relative_to(lib).parts[:-1])
-    }
-    folder = lib / "transformers" / "models"
-    for model in folder.iterdir() if folder.is_dir() else ():
-        if not model.is_dir() or model.name == "auto":
-            continue
-        kept = model.name in models or any(model.glob("tokenization_*.py"))
-        found.update(
-            file
-            for file in model.rglob("*")
-            if file.is_file() and not (kept and file.name.startswith(TOKENIZER_CODE))
-        )
-    return sorted(found)
+    )
 
 
 def pack(folder: Path) -> list[str]:
-    """Move the packages that are only Python code from ``lib`` into ``lib.zip``; their names.
+    (
+        """Move the packages that are only Python code from ``lib`` into ``lib.zip``; their names.
     A package with other files (programs, templates, data) may open them by path, which doesn't
-    work inside a zip, so it stays; so does transformers, which reads its own code that way."""
+    work inside a zip, so it stays."""
+        ""
+    )
     lib, packed = folder / LIB, list[str]()
     compiled = lib / "__pycache__"
     # Not compressed: the whole folder is compressed later, and Python reads it faster this way.
     with zipfile.ZipFile(folder / PACKED, "w", zipfile.ZIP_STORED) as archive:
         for package in sorted(lib.iterdir()):
-            if package.name == "transformers" or not (package / "__init__.py").is_file():
+            if not (package / "__init__.py").is_file():
                 continue
             files = sorted(file for file in package.rglob("*") if file.is_file())
             if any(f.suffix not in (".py", ".pyc") and f.name != "py.typed" for f in files):
@@ -379,8 +351,7 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
         assemble(folder, embeddable, sqlite)
         check_sqlite(folder / "python.exe")
         install_packages(folder, uv, work)
-        models = tokenizer_models(folder / "python.exe")
-        say(f"Trimmed {trim(folder / LIB, models) / 1e6:.0f} MB")
+        say(f"Trimmed {trim(folder / LIB) / 1e6:.0f} MB")
         if compile_pyc:  # with the zip's own Python, so the .pyc files match it
             run(compile_command(folder / "python.exe", folder))
         say(f"Packed {len(pack(folder))} packages into {PACKED}")

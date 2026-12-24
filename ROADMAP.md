@@ -1979,6 +1979,20 @@ the index ("find my lease contract") through MCP, the open protocol for giving a
 - [ ] Tests: unit (limits, folder check), integration (each tool; a file outside the chosen folders is
   refused by search and by reading), e2e (a real MCP client session over the test files).
 
+### Vague searches: test query expansion and HyDE
+Owner, 2026-12-24. A common recipe has a small language model rewrite the query in several ways (query
+expansion), or write a made-up answer and look for files like it (HyDE), before the search. Neither
+was ever measured here. The recipe's other steps were: its way of merging the lists (RRF) is worse
+on our sets (ADR-006), and rerankers gain too little for their time (ADR-009).
+- [ ] First collect real searches that failed because the words were vague; without them there is
+  nothing to test. They are private: they stay in `eval/private/`.
+- [ ] Measure each of the two alone against today's search: nDCG@10 on those searches and on the
+  existing sets (codes and file names must not get worse), time per search on the CPU, memory and
+  download size. Try it also only when the normal search finds no good match, so that most
+  searches stay fast.
+- [ ] Add one only if the gain is significant and the time acceptable (owner decides). It needs a new
+  ADR: ADR-010 rules out a language model for reading queries unless a measured need justifies it.
+
 ### Search inside recordings (audio transcription)
 Search recordings and videos by what was said in them, in English and Hebrew, and jump to the exact
 second. The plan, kept from the earlier roadmap:

@@ -33,7 +33,8 @@ Checks run in a middleware, before any endpoint (`api/security.py`, `api/app.py`
    - a file is opened only if it is inside `index.roots` after resolving `..` and links, and
      still exists;
    - a preview's passage must belong to the file asked for;
-   - previews come from the stored text, never by opening the file.
+   - previews come from the stored text, never by opening the file. (PDF pages do, since
+    Phase 14: see the last amendment.)
 6. **Privacy:** uvicorn's request log is off (a URL can hold query text), and the OpenAPI page
    (`/docs`), which loads scripts from the internet, is off; the description stays at
    `/api/openapi.json`, behind the token.
@@ -119,3 +120,16 @@ an internal error instead of 404.
 
 **Accepted limits:** another program the same user runs can read `service.json`, and also the
 files themselves. The index holds the text of the files unencrypted, in the user's own folder.
+
+## Amendment (2026-12-24, Phase 14): the PDF page in the preview
+`GET /ui/page/{id}` draws the page a passage is on from the PDF itself, so a preview now reads the
+user's file. Reviewed after it was added:
+- the same checks as opening a file (inside `index.roots` after resolving `..` and links, still
+  there), and the passage must belong to the file;
+- not for a file that changed since it was indexed, or whose content is only in the cloud (reading
+  it would download it);
+- the file is only read, and the picture is never stored. The answer needs the token and isn't cached.
+
+**Accepted limit:** the page is drawn inside the app, while indexing reads PDFs in a process of its
+own. A damaged PDF that crashes PDFium while drawing would close the app. Only PDFs that indexing
+already read get this far, which makes it unlikely.

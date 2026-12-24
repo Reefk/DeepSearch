@@ -47,6 +47,15 @@ def indexed(home: Path, tmp_path: Path) -> Path:
     return settings.storage.db_path
 
 
+@pytest.fixture
+def fixed_sqlite(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An SQLite without the WAL-reset bug, whatever this computer's Python comes with
+    (python.org's has it). The version check itself is tested in ``test_doctor_sqlite.py``."""
+    check = doctor.sqlite_version("3.55.0")
+    monkeypatch.setattr(doctor, "sqlite_version", lambda: check)
+
+
+@pytest.mark.usefixtures("fixed_sqlite")
 def test_a_healthy_index_passes_every_check(indexed: Path) -> None:
     checks = doctor.run_checks(model_check=downloaded)
 
@@ -169,6 +178,7 @@ def test_the_command_lists_the_checks_and_fails_on_a_problem(
     assert "1 problem(s) to fix." in result.output
 
 
+@pytest.mark.usefixtures("fixed_sqlite")
 def test_the_command_passes_when_everything_works(
     indexed: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -8,7 +8,6 @@ the results comparable to the last decimal."""
 
 import json
 import random
-import sys
 import time
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from crash_child import (
     child,
     child_env,
     file_path,
+    real_python,
     settings_for,
     text_for,
     write,
@@ -238,9 +238,9 @@ def test_runs_killed_at_random_moments_leave_a_whole_index(
             "save_every": 1 / 60,
             "merge_percent": rng.choice((1e-6, 20, 1000)),
         }
-        worker = WorkerProcess(
-            child_env(tmp_path), command=[sys.executable, str(CHILD), json.dumps(task)]
-        )
+        env = child_env(tmp_path)
+        python = real_python(env)
+        worker = WorkerProcess(env, command=[python, str(CHILD), json.dumps(task)])
         time.sleep(rng.uniform(0.5, 4.0))
         worker.kill()
         assert worker.wait(DEADLINE)

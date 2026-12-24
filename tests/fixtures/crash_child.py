@@ -223,6 +223,18 @@ def child_env(folder: Path) -> dict[str, str]:
     return env
 
 
+def real_python(env: dict[str, str]) -> str:
+    """The Python to start when the test kills it: the real program. A virtual environment's
+    ``python.exe`` on Windows only starts the real one, which outlives a kill by a few
+    milliseconds with the index still open (measured). ``env`` gets the variable that makes the
+    real one use this environment, as Python's own ``multiprocessing`` does it."""
+    base = str(getattr(sys, "_base_executable", sys.executable))
+    if sys.platform != "win32" or base == sys.executable:
+        return sys.executable
+    env["__PYVENV_LAUNCHER__"] = sys.executable
+    return base
+
+
 def child(root: Path, data: Path, **spec: object) -> int:
     """One run in a process of its own; its exit code (``DIED``: it died at its moment)."""
     task = json.dumps({"root": str(root), "data": str(data), **spec})

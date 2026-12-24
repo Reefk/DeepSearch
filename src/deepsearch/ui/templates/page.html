@@ -17,7 +17,8 @@
 <body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}{% if first_run %} data-first-run="1"{% endif %}>
   <header class="bar pywebview-drag-region">
     <div class="brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="brand-disc" cx="12" cy="12" r="12"/><circle cx="11" cy="11" r="4.2"/><path d="m17 17-2.8-2.8"/></svg>
+      {# The app's icon, as desktop/icon.py draws it. #}
+      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24"/><circle cx="44" cy="44" r="19.5"/><path d="m61 61 15 15"/></svg>
       <span>DeepSearch</span>
     </div>
     {% if in_window %}
@@ -44,14 +45,16 @@
   </header>
 
   <div class="tools">
-    {# Two views of the same search. They set the type menu below, which is what the server reads. #}
+    {# Views of the same search. They set the type menu below, which is what the server reads. #}
     <div class="tabs" role="group" aria-label="Show">
-      <button type="button" class="tab" data-tab="" aria-pressed="true">Documents</button>
+      <button type="button" class="tab" data-tab="" aria-pressed="true">All</button>
+      <button type="button" class="tab" data-tab="files" aria-pressed="false">Documents</button>
       <button type="button" class="tab" data-tab="images" aria-pressed="false">Images</button>
     </div>
     <div class="tool-row">
       <select id="type" name="type" class="pill" aria-label="File type">
         <option value="">All types</option>
+        <option value="files">All documents</option>
         {% for key, (label, _) in groups.items() %}
         <option value="{{ key }}">{{ label }}</option>
         {% endfor %}

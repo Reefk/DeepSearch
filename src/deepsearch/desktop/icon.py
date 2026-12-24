@@ -1,4 +1,4 @@
-"""The tray icon, drawn in code: a terracotta rounded square with a cream magnifying glass. Drawn
+"""The tray icon, drawn in code: a blue rounded square with a white magnifying glass. Drawn
 at the exact size Windows asks for (it depends on the screen's scaling), so it is always sharp, and
 the repository holds no image file.
 
@@ -8,8 +8,8 @@ smooths the edges (anti-aliasing)."""
 import math
 import struct
 
-BACKGROUND = (201, 100, 66)  # terracotta, the page's accent colour (--accent in app.css)
-FOREGROUND = (250, 249, 245)  # cream
+BACKGROUND = (37, 99, 235)  # blue, the page's accent colour (--accent in app.css)
+FOREGROUND = (255, 255, 255)
 SAMPLES = 4
 
 Pixel = tuple[int, int, int, int]

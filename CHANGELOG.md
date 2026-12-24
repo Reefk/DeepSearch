@@ -10,8 +10,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - After 10 minutes without a search, the app frees about 0.6 GB of memory (the photo model). The next
   search takes one to two seconds longer. `images.unload_minutes` changes the time; 0 keeps it loaded.
 - **A cleaner search page:** white and light grey with one blue, the search box in the middle, and
-  Documents and Images tabs. Files are a list again instead of cards, next to a preview that takes
+  All, Documents and Images tabs. Files are a list again instead of cards, next to a preview that takes
   more than half the window. Where and how a file was found is under its "Details".
+- The app's icon and its installer are blue, like the page.
+- The window opens larger (1100 x 700, before 880 x 560), and smaller on a small screen.
+
+### Fixed
+- On a display scaled to 125% or more, the window opened to the side of the middle.
 
 ### Security
 - A small Word file that unpacks to gigabytes is refused instead of filling the memory, as Excel

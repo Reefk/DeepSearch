@@ -90,7 +90,7 @@ def test_the_icon_is_drawn_at_the_size_asked() -> None:
     assert all(len(row) == 24 for row in pixels)
 
 
-def test_the_icon_has_round_corners_a_terracotta_square_and_a_cream_glass() -> None:
+def test_the_icon_has_round_corners_a_blue_square_and_a_white_glass() -> None:
     pixels = icon.render(32)
 
     assert pixels[0][0][3] == 0  # the corner is transparent
@@ -479,6 +479,32 @@ def test_the_window_is_centred_across_and_a_little_above_the_middle() -> None:
 def test_the_window_stays_on_its_screen() -> None:
     assert desktop.place_window((1920, 0, 1280, 720), 880, 560) == (2120, 64)
     assert desktop.place_window((0, 0, 800, 500), 880, 560) == (0, 0)
+
+
+def screen(width: int, height: int) -> list[SimpleNamespace]:
+    return [SimpleNamespace(x=0, y=0, width=width, height=height)]
+
+
+def test_the_window_has_the_size_asked_for_on_a_large_screen() -> None:
+    assert desktop._place(screen(1920, 1080), 1100, 700) == (410, 152, 1100, 700)
+
+
+def test_a_scaled_screen_is_measured_in_points() -> None:
+    """At 125%, 1920 x 1200 pixels are 1536 x 960 points: pywebview multiplies them back."""
+    assert desktop._place(screen(1920, 1200), 1100, 700, scale=1.25) == (218, 104, 1100, 700)
+
+
+def test_the_window_is_smaller_on_a_small_screen() -> None:
+    """A 1366 x 768 laptop at 125%."""
+    x, y, width, height = desktop._place(screen(1366, 768), 1100, 700, scale=1.25)
+
+    assert (width, height) == (983, 552)
+    assert x is not None and x + width <= 1093
+    assert y is not None and y + height <= 614
+
+
+def test_without_a_known_screen_pywebview_places_the_window() -> None:
+    assert desktop._place([], 1100, 700) == (None, None, 1100, 700)
 
 
 # --- the `deepsearch app` command -----------------------------------------------------------

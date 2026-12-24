@@ -61,7 +61,7 @@ NAMES_READ = 50
 """Name matches looked at: the photos among them go to the grid, the others to the top section."""
 
 TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "documents": ("Documents", ("txt", "md", "docx", "doc", "odt", "rtf")),
+    "documents": ("Word & text", ("txt", "md", "docx", "doc", "odt", "rtf")),
     "pdf": ("PDFs", ("pdf",)),
     "sheets": ("Spreadsheets", ("xlsx", "xls", "xlsm", "csv", "ods")),
     "slides": ("Presentations", ("pptx", "ppt", "odp", "key")),
@@ -79,6 +79,8 @@ TYPE_GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 """The type filter's choices: a label and the extensions it keeps (the service takes up to 20)."""
 
+FILES_TYPE = "files"
+"""The Documents tab: every file that isn't an image (owner, 2026-12-24)."""
 GRID_TYPE = "images"
 """The type filter that shows results as a grid of thumbnails (owner, 2026-12-20)."""
 WHY = {"meaning": "meaning", "words": "words", "name": "name", "photo": "picture"}
@@ -110,6 +112,11 @@ def segments(text: str, marks: Sequence[schemas.Mark]) -> list[tuple[str, bool]]
 def _without_photos(results: Sequence[schemas.Result]) -> list[schemas.Result]:
     """The results that aren't photos with a picture to show: those go to the photo grid."""
     return [r for r in results if not r.thumbnail]
+
+
+def _without_images(results: Sequence[schemas.Result]) -> list[schemas.Result]:
+    """The results of the Documents tab: no image of any kind, also one without a picture."""
+    return [r for r in results if type_group(r.extension) != GRID_TYPE]
 
 
 def _photo_grid(
@@ -287,6 +294,8 @@ def ui_router(
             named = service.names(query, top=NAMES_READ, types=types, ignore=removed)
         except (ServiceError, StoreError) as exc:
             return message(str(exc), "error")
+        if type == FILES_TYPE:
+            named = _without_images(named)
         return render("_names.html", results=_without_photos(named)[:NAMES_SHOWN])
 
     @router.get("/ui/results")
@@ -295,13 +304,17 @@ def ui_router(
         if not query:
             return render("_results.html", results=None, took=None)
         types, removed = _types(type), _ignored(ignore)
-        grid = type == GRID_TYPE
-        only_photos = not types and service.asks_for_photos(query, removed)  # "photo dog"
+        grid, files_only = type == GRID_TYPE, type == FILES_TYPE
+        only_photos = (
+            not types and not files_only and service.asks_for_photos(query, removed)
+        )  # "photo dog"
         photos_shown = GRID_SHOWN if only_photos else PHOTOS_SHOWN
         try:
             named = (
                 [] if grid else service.names(query, top=NAMES_READ, types=types, ignore=removed)
             )
+            if files_only:
+                named = _without_images(named)
             by_name = {r.file_id for r in _without_photos(named)[:NAMES_SHOWN]}
             request = schemas.SearchRequest(
                 query=query,
@@ -315,6 +328,14 @@ def ui_router(
             rebuild = service.rebuild()
         except (ServiceError, SearchError, StoreError) as exc:
             return message(str(exc), "error")
+        if files_only:  # room for them was asked for above, so the list stays as long
+            answer = answer.model_copy(
+                update={
+                    "results": _without_images(answer.results),
+                    "outside": _without_images(answer.outside),
+                    "photos_searched_as": None,
+                }
+            )
         photos = [] if grid else _photo_grid(answer, named, photos_shown)
         # The list is for the other files; with no answer, it holds the photos the grid left out.
         listed = answer.results if grid or answer.no_answer else _without_photos(answer.results)

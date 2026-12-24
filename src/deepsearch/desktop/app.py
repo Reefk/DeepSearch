@@ -51,8 +51,8 @@ APP_NAME = instance.APP_NAME
 
 STOP_TIMEOUT = 60.0
 """Seconds Quit waits for a run in progress to save its last file."""
-BACKGROUND = "#faf9f5"
-"""The window's colour before the page has drawn (the page's cream background)."""
+BACKGROUND = "#ffffff"
+"""The window's colour before the page has drawn (the page's background)."""
 MIN_SIZE = (560, 360)
 SERVER_START_TIMEOUT = 10.0
 PAGE_TIMEOUT = 10.0
@@ -499,10 +499,12 @@ def _run_window(
     on_started: Callable[[Started], None],
     may_quit: Callable[[], bool],
 ) -> None:
+    from deepsearch.desktop import winapi
+
     # Only the bar's own background drags the window; its search box stays a search box.
     webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
     width, height = settings.desktop.width, settings.desktop.height
-    x, y = _place(webview.screens, width, height)
+    x, y, width, height = _place(webview.screens, width, height, scale=winapi.screen_scale())
     window = webview.create_window(
         APP_NAME,
         url,
@@ -609,13 +611,31 @@ def place_window(screen: tuple[int, int, int, int], width: int, height: int) -> 
     return sx + max((sw - width) // 2, 0), sy + max(int((sh - height) * 0.4), 0)
 
 
-def _place(screens: Any, width: int, height: int) -> tuple[int | None, int | None]:
-    """On the main screen; ``None`` (pywebview's default) if it can't say which that is."""
+SCREEN_SHARE = 0.9
+"""The window takes at most this much of the screen's width and height."""
+
+
+def _place(
+    screens: Any, width: int, height: int, scale: float = 1.0
+) -> tuple[int | None, int | None, int, int]:
+    """Position and size on the main screen, smaller than asked if it wouldn't fit there. The
+    position is ``None`` (pywebview's default) if it can't say which screen that is.
+
+    ``scale``: pywebview gives the screen in pixels, but takes the window in points and multiplies
+    them by the display's scaling (1.25 at 125%), so the screen is turned into points first."""
     try:
         main = screens[0]
-        return place_window((main.x, main.y, main.width, main.height), width, height)
+        screen = (
+            round(main.x / scale),
+            round(main.y / scale),
+            round(main.width / scale),
+            round(main.height / scale),
+        )
     except IndexError, AttributeError, TypeError:
-        return None, None
+        return None, None, width, height
+    width = max(min(width, int(screen[2] * SCREEN_SHARE)), MIN_SIZE[0])
+    height = max(min(height, int(screen[3] * SCREEN_SHARE)), MIN_SIZE[1])
+    return *place_window(screen, width, height), width, height
 
 
 def _window_handle(window: Any, timeout: float = 10.0) -> int:

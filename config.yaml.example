@@ -211,8 +211,8 @@ desktop:
   # The desktop app (`deepsearch app`, Windows): a search window with a tray icon.
   # The shortcut that shows and hides the window: ctrl, shift, alt or win, and a key.
   hotkey: ctrl+shift+space
-  width: 880
-  height: 560
+  width: 1100
+  height: 700
   # Hide the window when you click another window (not while a search is running).
   hide_on_blur: true
   # When the app starts, show a notification that it runs and how to open it.

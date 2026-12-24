@@ -96,7 +96,7 @@ def test_details_say_where_and_how_a_file_was_found(page: Page) -> None:
 
 
 def test_a_long_passage_stays_on_its_sheet(page: Page) -> None:
-    page.set_viewport_size({"width": 880, "height": 560})  # the app's own size
+    page.set_viewport_size({"width": 880, "height": 560})  # a small window
     search(page, "hydration autolyse")
     page.locator(FIRST_PASSAGE).click()
     expect(page.locator("#preview .passage")).to_be_visible()

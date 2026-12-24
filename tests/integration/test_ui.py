@@ -341,6 +341,19 @@ def test_the_images_filter_shows_name_matches_in_its_grid(browser: TestClient) -
     assert "<bdi>holiday</bdi>.gif" in results
 
 
+def test_the_documents_tab_shows_every_file_but_images(browser: TestClient) -> None:
+    def pieces(query: str, kind: str) -> str:
+        params = {"q": query, "type": kind}
+        return browser.get("/ui/names", params=params).text + (
+            browser.get("/ui/results", params=params).text
+        )
+
+    assert "holiday.gif" in pieces("holiday", "").replace("<bdi>holiday</bdi>", "holiday")
+    assert "<bdi>holiday</bdi>.gif" not in pieces("holiday", "files")
+    assert "<bdi>budget-notes</bdi>.txt" in pieces("budget", "files")
+    assert "<bdi>seating-plan</bdi>.ods" in pieces("seating", "files")
+
+
 def test_an_unknown_type_means_all_types(browser: TestClient) -> None:
     piece = browser.get("/ui/names", params={"q": "holiday", "type": "nonsense"}).text
 

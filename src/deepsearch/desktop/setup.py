@@ -221,7 +221,7 @@ def show(setup: Setup) -> None:
         width=SIZE[0],
         height=SIZE[1],
         resizable=False,
-        background_color="#f5f4ee",
+        background_color="#ffffff",
     )
     assert window is not None
     setup._close = window.destroy  # pyright: ignore[reportPrivateUsage]

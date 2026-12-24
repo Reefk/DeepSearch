@@ -148,10 +148,10 @@ class Splash:
 
         icon_size = px(48)
         picture = winapi.make_icon(icon_size)
-        cream = gdi32.CreateSolidBrush(0xF5F9FA)  # colours are 0xBBGGRR; the page's background
+        white = gdi32.CreateSolidBrush(0xFFFFFF)  # colours are 0xBBGGRR; the page's background
         big = gdi32.CreateFontW(-px(20), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
         small = gdi32.CreateFontW(-px(13), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
-        green, track = gdi32.CreateSolidBrush(0x5A9A3E), gdi32.CreateSolidBrush(0xDDE4E6)
+        green, track = gdi32.CreateSolidBrush(0x5A9A3E), gdi32.CreateSolidBrush(0xEEEAE8)
         width, height = px(WIDTH), px(HEIGHT)
         # Drawn in memory and copied to the screen in one call. Drawn straight on the screen, the
         # window was empty between wiping it and writing the text, and with Python busy loading
@@ -167,7 +167,7 @@ class Splash:
             left, top, right, bottom = px(92), px(100), px(WIDTH - 24), px(106)
             filled = left + round((right - left) * share)
             for box, brush in (
-                ((0, 0, width, height), cream),
+                ((0, 0, width, height), white),
                 ((left, top, right, bottom), track),
                 ((left, top, filled, bottom), green),
             ):
@@ -241,7 +241,7 @@ class Splash:
                 user32.DestroyIcon(picture)
             gdi32.SelectObject(canvas, blank)
             gdi32.DeleteDC(canvas)
-            for thing in (bitmap, cream, green, track, big, small):
+            for thing in (bitmap, white, green, track, big, small):
                 gdi32.DeleteObject(thing)
 
 

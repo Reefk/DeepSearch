@@ -382,6 +382,12 @@ def _make_icon(*, large: bool = False) -> int | None:
     return make_icon(size)
 
 
+def screen_scale() -> float:
+    """The display's scaling as this process sees it: 1.25 at 125%, and 1.0 while Windows still
+    does the scaling for it (then the screen's size is given in points already)."""
+    return (user32.GetDpiForSystem() or 96) / 96
+
+
 def make_icon(size: int) -> int | None:
     """The icon at ``size`` pixels; the caller frees it with ``DestroyIcon``."""
     bits = icon.icon_resource(size)

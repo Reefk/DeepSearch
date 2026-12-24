@@ -306,9 +306,10 @@ class DesktopSettings(_Section):
     hotkey: str = "ctrl+shift+space"
     """The global shortcut that shows and hides the window: modifiers (ctrl, shift, alt, win) and
     a key, joined by ``+``. Checked when the app starts."""
-    width: int = Field(default=880, ge=480)
-    height: int = Field(default=560, ge=320)
-    """The window's size in screen points (it scales with the display)."""
+    width: int = Field(default=1100, ge=480)
+    height: int = Field(default=700, ge=320)
+    """The window's size in screen points (it scales with the display). Smaller on a
+    small screen."""
     hide_on_blur: bool = True
     """Hide the window when another window is clicked, like other quick-search boxes. Not while a
     search is running."""

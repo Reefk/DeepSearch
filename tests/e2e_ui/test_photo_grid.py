@@ -176,10 +176,22 @@ def test_left_and_right_edit_the_search_while_a_document_is_selected(page: Page)
     assert page.locator("#q").evaluate("q => q.selectionStart") == len("hydration autolyse") - 1
 
 
-def test_the_tabs_switch_between_documents_and_images(page: Page) -> None:
-    documents = page.get_by_role("button", name="Documents", exact=True)
-    images = page.get_by_role("button", name="Images", exact=True)
+def test_the_tabs_switch_between_all_documents_and_images(page: Page) -> None:
+    everything, documents, images = (
+        page.get_by_role("button", name=name, exact=True) for name in ("All", "Documents", "Images")
+    )
+    expect(everything).to_have_attribute("aria-pressed", "true")
+    search(page, "a red car")
+    expect(page.locator("#results .grid .hit")).to_have_count(1)  # the photo, then the files
+    expect(page.locator("#results .files .hit").first).to_be_visible()
+
+    documents.click()
+
+    expect(page.locator("#type")).to_have_value("files")
     expect(documents).to_have_attribute("aria-pressed", "true")
+    expect(everything).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#results .grid")).to_have_count(0)  # no photos
+    expect(page.locator("#results .files .hit").first).to_be_visible()
     search(page, "white")
 
     images.click()
@@ -190,11 +202,12 @@ def test_the_tabs_switch_between_documents_and_images(page: Page) -> None:
     expect(page.locator("#results .list.grid .hit")).to_have_count(3)
     expect(page.locator("#q")).to_be_focused()
 
-    documents.click()
+    everything.click()
 
     expect(page.locator("#type")).to_have_value("")
+    page.locator("#type").select_option("pdf")  # the menu moves the tab too
     expect(documents).to_have_attribute("aria-pressed", "true")
-    page.locator("#type").select_option("images")  # the menu moves the tab too
+    page.locator("#type").select_option("images")
     expect(images).to_have_attribute("aria-pressed", "true")
 
 

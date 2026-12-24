@@ -4,7 +4,7 @@
 // (in the desktop app it closes the window). Focus stays in the search box.
 // Files are a list. Photos are a grid of cards: there Left/Right move one card and Up/Down one row; Ctrl
 // or Shift with Left/Right still edit the search text.
-// The tabs (Documents, Images) set the file type menu, which is what the server reads.
+// The tabs (All, Documents, Images) set the file type menu, which is what the server reads.
 // In the desktop app (body[data-window]) it also hides the window: a click on another window, a file
 // opened, the minimize button (POST /ui/window/hide). Esc and the close button close it (POST
 // /ui/window/close): it leaves the taskbar too, and the app keeps running in the tray. F11, like the full screen button, switches the window to full screen and back.
@@ -153,16 +153,15 @@
     if (!input.value.trim()) document.getElementById("filters").replaceChildren();
   });
 
-  // The tabs: Images is the type menu's "Images"; Documents is every type, or the one chosen there.
+  // The tabs: All is every type, Images only photos; Documents is every other file, or the one type
+  // chosen in the menu.
   const type = document.getElementById("type");
   const tabs = Array.from(document.querySelectorAll(".tab"));
 
   function showTab() {
-    const images = type.value === "images";
-    document.body.dataset.view = images ? "images" : "documents";
-    for (const tab of tabs) {
-      tab.setAttribute("aria-pressed", String((tab.dataset.tab === "images") === images));
-    }
+    const view = ["", "images"].includes(type.value) ? type.value : "files";
+    document.body.dataset.view = view || "all";
+    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.tab === view));
   }
 
   function chooseType(value) {

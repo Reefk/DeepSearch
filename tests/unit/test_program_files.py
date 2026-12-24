@@ -154,6 +154,7 @@ def test_a_list_that_names_a_file_outside_the_folder_is_refused(tmp_path: Path, 
 
 
 def test_a_link_to_another_folder_is_not_ours(tmp_path: Path) -> None:
+    assert sys.platform == "win32"
     import _winapi
 
     real = make_program(tmp_path / "elsewhere")

@@ -126,6 +126,15 @@
     );
   }
 
+  // A PDF's page takes a moment to draw: the text is there first. These events don't bubble.
+  document.getElementById("preview").addEventListener(
+    "load",
+    (event) => {
+      if (event.target.matches(".page-picture")) event.target.classList.add("drawn");
+    },
+    true,
+  );
+
   function clearPreview() {
     document.getElementById("preview").innerHTML =
       '<div class="empty">Select a result to preview it here.</div>';

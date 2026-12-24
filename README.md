@@ -581,8 +581,8 @@ the default.
   every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
   rebinding ([ADR-019](docs/adr/ADR-019-local-service-security.md)).
 - **Files are opened only inside the indexed folders.** Requests name files by id, never by path.
-  Previews come from the stored text, so a preview never opens the file (and never downloads an
-  online-only OneDrive file).
+  Previews come from the stored text; only a PDF is read again, to draw its page. A preview never
+  downloads an online-only OneDrive file.
 - **No file contents or query text in logs.** Request lines aren't logged, since a URL can hold a
   query.
 - **Secret files are never indexed** (keys, certificates, password databases, `.env` files).

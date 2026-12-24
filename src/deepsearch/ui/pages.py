@@ -27,7 +27,7 @@ import datetime as dt
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Protocol, get_args
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
@@ -41,6 +41,9 @@ from deepsearch.api.library import FolderError, Library
 from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
+from deepsearch.ingest.extract.base import ExtractionError
+from deepsearch.ingest.page_picture import MEDIA_TYPE as PAGE_MEDIA_TYPE
+from deepsearch.ingest.page_picture import draw_page
 from deepsearch.search.query_parser import FilterKind
 from deepsearch.search.semantic import SearchError
 from deepsearch.search.sorting import SortOrder
@@ -459,13 +462,13 @@ def ui_router(
 
     @router.get("/ui/preview/{file_id}")
     async def preview(file_id: int, chunk: int | None = None, q: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        query = q[: schemas.MAX_QUERY_CHARS]
+        page_url = None
         try:
             info = service.file_info(file_id)
-            passage = (
-                service.preview(file_id, chunk, q[: schemas.MAX_QUERY_CHARS])
-                if chunk is not None
-                else None
-            )
+            passage = service.preview(file_id, chunk, query) if chunk is not None else None
+            if chunk is not None and service.page_to_draw(file_id, chunk, query):
+                page_url = f"/ui/page/{file_id}?{urlencode({'chunk': chunk, 'q': query})}"
         except LookupError as exc:
             return message(str(exc.args[0] if exc.args else exc), "error")
         except (ServiceError, StoreError) as exc:
@@ -476,6 +479,7 @@ def ui_router(
             info=info,
             folder=str(Path(info.path).parent),
             passage=passage,
+            page_url=page_url,
             size=human_size(info.size),
             modified=modified,
         )
@@ -490,6 +494,23 @@ def ui_router(
         if data is None:
             return Response(status_code=404)
         return Response(data, media_type=thumbnails.MEDIA_TYPE)
+
+    @router.get("/ui/page/{file_id}")
+    async def page_picture(file_id: int, chunk: int, q: str = "") -> Response:  # pyright: ignore[reportUnusedFunction]
+        """The PDF page a passage is on, drawn now from the file; 404 when it can't be, and the
+        preview keeps to the text. Drawn on another thread: a slow page doesn't hold up search."""
+        try:
+            wanted = service.page_to_draw(file_id, chunk, q[: schemas.MAX_QUERY_CHARS])
+            data = (
+                await run_in_threadpool(draw_page, wanted.path, wanted.number, wanted.words)
+                if wanted is not None
+                else None
+            )
+        except LookupError, ServiceError, StoreError, ExtractionError, OSError:
+            data = None
+        if data is None:
+            return Response(status_code=404)
+        return Response(data, media_type=PAGE_MEDIA_TYPE)
 
     @router.post("/ui/open/{file_id}")
     async def open_file(file_id: int) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

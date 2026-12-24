@@ -11,6 +11,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   else doesn't jump to the top, and each file shows its date or size.
 - **Folder and Date menus** next to the type menu: search in one folder, or only in files changed
   today, in the last 7 or 30 days, this year or last year.
+- **The preview shows the real page of a PDF,** with the search words marked, and the text found under
+  it. Nothing extra is stored. A PDF that is only in the cloud isn't downloaded for it: its text is
+  shown, as for other kinds of files.
 
 ### Changed
 - After 10 minutes without a search, the app frees about 0.6 GB of memory (the photo model). The next

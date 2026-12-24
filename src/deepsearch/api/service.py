@@ -30,6 +30,7 @@ from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
+from deepsearch.ingest.fs import file_attributes, fs_path, is_cloud_only
 from deepsearch.ingest.scanner import outermost_roots
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.idle import FreedWhenIdle
@@ -57,6 +58,15 @@ TYPE_FILTER_DEPTH = 5
 
 FOLDERS_LISTED = 60
 """How many folders of each indexed folder the folder menu lists."""
+
+
+@dataclass(frozen=True)
+class PageToDraw:
+    """A page of a PDF for the preview, and the words to mark on it."""
+
+    path: Path
+    number: int
+    words: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -575,6 +585,30 @@ class SearchService:
             text=marked.text,
             marks=[schemas.Mark(start=a, end=b) for a, b in marked.marks],
         )
+
+    def page_to_draw(self, file_id: int, chunk_id: int, query: str) -> PageToDraw | None:
+        """The PDF page a passage is on, for the preview; None when the preview should show only the
+        text: another kind of file, one that isn't there, that changed since it was indexed (the
+        page may be another one now), or whose content is only in the cloud: reading it would
+        download it. Only the file's facts are looked at here, not its content."""
+        record = self._record(file_id)
+        if Path(record.path).suffix.lower() != ".pdf":
+            return None
+        row = catalog.searchable_chunk_rows(self._db(), [chunk_id]).get(chunk_id)
+        if row is None or record.path not in row.paths or row.locator_kind != "page":
+            return None
+        try:
+            path = self._openable(file_id)
+            facts = Path(fs_path(path)).stat()
+        except ServiceError, OSError:
+            return None
+        if is_cloud_only(file_attributes(facts)):
+            return None
+        if (facts.st_size, facts.st_mtime_ns) != (record.size, record.mtime_ns):
+            return None
+        marked = mark_words(row.text, query)
+        words = tuple(dict.fromkeys(row.text[start:end] for start, end in marked.marks))
+        return PageToDraw(path, row.locator_start, words)
 
     def open_file(self, file_id: int) -> None:
         """Open the file with its default app, only if it is inside an indexed folder and still

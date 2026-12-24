@@ -4,6 +4,10 @@
 {% if info.thumbnail %}
 <img class="preview-image" src="/ui/thumb/{{ info.file_id }}" alt="">
 {% endif %}
+{% if page_url %}
+{# Shown once it is drawn (app.js); until then, and if it can't be, there is the text. #}
+<img class="page-picture" src="{{ page_url }}" alt="{{ passage.place }} of {{ info.name }}">
+{% endif %}
 {# A photo without text in it has only the word "Photo" stored: nothing to read. #}
 {% if passage and passage.place != "photo" %}
 <div class="sheet">

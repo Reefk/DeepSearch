@@ -1932,8 +1932,8 @@ Windows' device encryption instead.
   the 3.14 embeddable Python.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
-  - more file types: PowerPoint, Excel (MIT-licensed readers) and CSV; old `.doc` files keep a
-    name-only entry (reading them needs LibreOffice);
+  - ~~more file types: PowerPoint, Excel (MIT-licensed readers) and CSV~~ done (2026-12-24,
+    ADR-029); old `.doc` files keep a name-only entry (reading them needs LibreOffice);
   - ~~`build` and `dist` folders are skipped only inside code projects~~ done in Phase 2
     (2026-12-11, `index.build_folders` / `index.project_files`);
   - privacy: skip text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on

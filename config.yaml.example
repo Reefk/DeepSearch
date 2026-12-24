@@ -47,7 +47,10 @@ index:
   build_folders: [build, dist, out, target, bin, obj]
   project_files: [package.json, build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts, gradlew, pom.xml, Cargo.toml, go.mod, pyproject.toml, setup.py, CMakeLists.txt, Makefile, "*.sln", "*.csproj", "*.fsproj", "*.vbproj", "*.vcxproj"]
   # File types to index.
-  extensions: [txt, md, docx, pdf, jpg, jpeg, png, webp, heic, heif]
+  extensions: [txt, md, docx, pdf, xlsx, xlsm, csv, pptx, jpg, jpeg, png, webp, heic, heif]
+  # Excel and CSV files: the first rows of each sheet are read, enough to find the table without
+  # filling the index with numbers. A change applies to files read from then on.
+  table_rows: 200
   # Larger files are skipped.
   max_file_size_mb: 50
   # The app checks the folders for changes shortly after it starts (files added, changed or

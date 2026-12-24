@@ -127,11 +127,15 @@ class IndexSettings(_Section):
     extensions: list[str] = Field(
         default_factory=lambda: [
             *("txt", "md", "docx", "pdf"),
+            *("xlsx", "xlsm", "csv", "pptx"),
             *("jpg", "jpeg", "png", "webp", "heic", "heif"),
         ]
     )
     """File types to index (lower case, without the dot). Photos since Phase 10, HEIC since
-    v0.11.1."""
+    v0.11.1, tables and presentations since v0.14.0."""
+    table_rows: int = Field(default=200, ge=1)
+    """Rows read from each sheet of an Excel file and from a CSV file (ADR-029): enough to find the
+    table, without filling the index with numbers. A change applies to files read from then on."""
     max_file_size_mb: float = Field(default=50, gt=0)
     """Larger files are skipped."""
     check_on_start: bool = True

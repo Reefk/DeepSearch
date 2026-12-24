@@ -6,6 +6,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Excel (.xlsx, .xlsm), CSV and PowerPoint (.pptx) files are searched by what is in them**
+  (ADR-029), with the sheet or slide in the result. Of a table, the first 200 rows of each sheet
+  are read (`index.table_rows`), so large tables don't fill the index. Files already known by name
+  are read at the next check; nothing needs to be indexed again.
+- A table with a password column, such as passwords exported from a browser, is never read: it is
+  found by its name only.
+
 ## [0.13.2] - 2026-12-24
 
 ### Changed

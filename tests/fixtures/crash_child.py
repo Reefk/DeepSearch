@@ -131,10 +131,10 @@ def arm(die_at: str | None) -> None:
 def poison(name: str) -> None:
     real = pipeline.extract  # pyright: ignore[reportPrivateImportUsage]
 
-    def extract(path: Path) -> list[Segment]:
+    def extract(path: Path, *, table_rows: int) -> list[Segment]:
         if path.name == name:
             die()
-        return real(path)
+        return real(path, table_rows=table_rows)
 
     pipeline.extract = extract  # pyright: ignore[reportPrivateImportUsage]
 

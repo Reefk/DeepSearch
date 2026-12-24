@@ -6,6 +6,8 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
+import openpyxl
+import pptx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -38,7 +40,7 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         encoding="utf-8",
     )
     (root / "holiday.gif").write_bytes(b"\xff\xd8\xff not really a photo")  # kept by name only
-    (root / "seating-plan.csv").write_text("name,table\n", encoding="utf-8")  # by name only too
+    (root / "seating-plan.ods").write_bytes(b"not read")  # by name only too
     return root.resolve()
 
 
@@ -287,8 +289,43 @@ def test_when_only_a_file_found_by_name_matches_the_list_says_no_other_files(
     names = browser.get("/ui/names", params={"q": "seating", "type": "sheets"}).text
     results = browser.get("/ui/results", params={"q": "seating", "type": "sheets"}).text
 
-    assert "seating-plan.csv" in names
+    assert "seating-plan.ods" in names
     assert "No other files match." in results
+
+
+def test_spreadsheets_and_slides_are_found_by_what_is_in_them(tmp_path: Path) -> None:
+    docs = tmp_path / "מסמכים"
+    docs.mkdir()
+    book = openpyxl.Workbook()
+    book.worksheets[0].append(["Guest", "Meal"])
+    book.worksheets[0].append(["Noa", "vegan lasagna"])
+    book.save(docs / "wedding.xlsx")
+    (docs / "rooms.csv").write_text("room,view\n12,sunset terrace\n", encoding="utf-8")
+    deck = pptx.Presentation()
+    title = deck.slides.add_slide(deck.slide_layouts[5]).shapes.title
+    assert title is not None
+    title.text = "פתיחת המאפייה"
+    deck.save(str(docs / "plan.pptx"))
+    storage = StorageSettings(
+        db_path=tmp_path / "index.db", vectors_path=tmp_path / "vectors.usearch"
+    )
+    settings = Settings(index=IndexSettings(roots=[docs]), storage=storage)
+    conn = connect(storage.db_path)
+    try:
+        index_folders([docs], conn=conn, embedder=FakeEmbedder(64), settings=settings)
+    finally:
+        conn.close()
+
+    app = create_app(SearchService(settings, FakeEmbedder(64)), token=TOKEN, port=PORT)
+    with TestClient(app, base_url=BASE, headers={TOKEN_HEADER: TOKEN}) as client:
+        for query, kind, name, place in (
+            ("lasagna", "sheets", "wedding.xlsx", "sheet 1"),
+            ("sunset", "sheets", "rooms.csv", "lines 1-2"),
+            ("המאפייה", "slides", "plan.pptx", "slide 1"),
+        ):
+            page = client.get("/ui/results", params={"q": query, "type": kind}).text
+            assert name in page
+            assert place in page
 
 
 def test_the_images_filter_shows_name_matches_in_its_grid(browser: TestClient) -> None:

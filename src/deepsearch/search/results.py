@@ -28,7 +28,13 @@ NAME_LOCATOR = "name"
 TEXT_IN_PHOTO = "text in photo"
 """The place of a photo found by the text in it (Phase 12): its card shows that text."""
 
-_PLURALS = {"page": "pages", "line": "lines", "paragraph": "paragraphs"}
+_PLURALS = {
+    "page": "pages",
+    "line": "lines",
+    "paragraph": "paragraphs",
+    "sheet": "sheets",
+    "slide": "slides",
+}
 
 
 def place(kind: str, start: int, end: int) -> str:
@@ -55,7 +61,8 @@ class FileHit:
     similarity for meaning search, BM25 for keyword search."""
     chunk_id: int
     locator_kind: str
-    """What the locator counts: "page", "paragraph" or "line"; "image" for a photo (one unit)
+    """What the locator counts: "page", "paragraph", "line", "sheet" or "slide"; "image" for a
+    photo (one unit)
     and "photo_text" for the text read in it;
     :data:`NAME_LOCATOR` for a file found by name that has no chunk."""
     locator_start: int

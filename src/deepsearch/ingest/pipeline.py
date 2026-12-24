@@ -1182,7 +1182,8 @@ class _Run:
         reading.start(self._conn, facts.path, _version(found))
         try:
             with self._timed("extract"):
-                segments = extract(found.path)  # a list: the file is fully read here
+                # A list: the file is fully read here.
+                segments = extract(found.path, table_rows=self._settings.index.table_rows)
                 if found.ext == "pdf" and self._settings.ocr.enabled:
                     sure = self._settings.ocr.min_confidence
                     segments = with_scans(segments, scans.texts(self._conn, content_hash, sure))

@@ -26,7 +26,9 @@ def plain(lines: Sequence[Text]) -> list[str]:
         ("page", 3, 4, "pages 3-4"),
         ("line", 10, 24, "lines 10-24"),
         ("paragraph", 2, 5, "paragraphs 2-5"),
-        ("slide", 1, 2, "slide 1-2"),  # a kind without a plural keeps its name
+        ("sheet", 1, 2, "sheets 1-2"),
+        ("slide", 4, 4, "slide 4"),
+        ("chapter", 1, 2, "chapter 1-2"),  # a kind without a plural keeps its name
     ],
 )
 def test_locator(kind: str, start: int, end: int, expected: str) -> None:

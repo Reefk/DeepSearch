@@ -31,10 +31,11 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 
 | Kind of file | Works today | Coming |
 |---|---|---|
-| 📄 Documents (TXT, MD, DOCX, PDF) | ✅ by meaning, by words and by name, in Hebrew and English, scanned PDFs included; types and dates in the search are filters ("PDFs from last week") | — |
+| 📄 Documents (TXT, MD, DOCX, PDF, PPTX) | ✅ by meaning, by words and by name, in Hebrew and English, scanned PDFs included; types and dates in the search are filters ("PDFs from last week") | — |
+| 📊 Tables (XLSX, CSV) | ✅ by meaning, by words and by name: the first 200 rows of each sheet | — |
 | 🖼️ Pictures | ✅ by what they show, by the text in them (screenshots, photos of a page), in English or Hebrew, and by name and folder; an Images filter with thumbnails | — |
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
-| 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
+| 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
 > 🚧 **Early development.** [v0.13.2](CHANGELOG.md) is out. New lately: the text in **scanned
 > PDFs, photos and screenshots** is searchable, in Hebrew and English; files and photos show as a
@@ -92,8 +93,11 @@ a local search by meaning, fast, and not only by the exact name.
 - **Finds the text inside photos and screenshots** (v0.12.3), in Hebrew and English: a chat, a
   receipt, a photo of a page. The photo shows the matching line, marked "text in photo". Reading them
   takes 15 to 45 minutes per 1,000 photos, in the background, after everything else.
+- **Searches inside Excel, CSV and PowerPoint files.** "Phone number of the locksmith" finds the
+  spreadsheet it is in, with its sheet. The first 200 rows of each sheet are read, and a table with a
+  password column is left out ([ADR-029](docs/adr/ADR-029-tables-and-slides.md)).
 - **Finds files by name, typos included.** `budgt` finds `budget_2024.xlsx`. Photos, code,
-  spreadsheets, zips and other files whose text isn't read are found by name and folder, and the
+  zips and other files whose text isn't read are found by name and folder, and the
   type filter shows only Images, Code, PDFs and more.
 - **Understands types and dates** (v0.11.0). "PDFs from last week about taxes" searches only last
   week's PDFs, in English and Hebrew, and a search that starts with "photo" or "document" shows only
@@ -156,7 +160,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 
 ```mermaid
 flowchart TB
-    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF<br>photos by what they show and by name<br>code, anything else: by name")]
+    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF · PPTX · XLSX · CSV<br>photos by what they show and by name<br>code, anything else: by name")]
 
     subgraph indexing["1 · Indexing (folder watcher + background worker, or deepsearch index)"]
         direction LR

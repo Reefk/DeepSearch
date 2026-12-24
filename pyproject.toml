@@ -14,11 +14,13 @@ dependencies = [
     "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
+    "openpyxl>=3.1.5",
     "pi-heif>=1.4.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pypdfium2>=5.15.2",
     "python-docx>=1.2.0",
+    "python-pptx>=1.0.2",
     "pywebview>=6.2",
     "pyyaml>=6.0.4",
     "rich>=15.0.0",
@@ -78,7 +80,7 @@ select = [
 ]
 
 # Hebrew is a product language: the letter yod looks like a backtick to RUF001-003.
-allowed-confusables = ["י", "ו", "ן", "׳", "״"]
+allowed-confusables = ["י", "ו", "ן", "ט", "ס", "׳", "״"]
 
 [tool.ruff.lint.per-file-ignores]
 # Document prose: wrapping the strings would change the test documents.

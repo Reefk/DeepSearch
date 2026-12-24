@@ -27,7 +27,11 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | Pygments | 2.21.0 | BSD-2-Clause | (via rich) syntax highlighting |
 | charset-normalizer | 3.5.3 | MIT | Detects the encoding of TXT/MD files that aren't UTF-8 (e.g. cp1252, cp1255). Pure Python. |
 | python-docx | 1.2.0 | MIT | Reads Word (.docx) files: paragraphs and tables in document order. Also generates the DOCX test fixtures. |
-| lxml | 6.2.1 | BSD-3-Clause | (via python-docx) XML handling. Compiled; import-tested under Smart App Control. |
+| openpyxl | 3.1.5 | MIT | Phase 14 (owner, 2026-12-24): reads Excel files (.xlsx, .xlsm). Pure Python. python-calamine is faster, but Smart App Control blocks it (ADR-029). |
+| et-xmlfile | 2.0.0 | MIT | (via openpyxl) |
+| python-pptx | 1.0.2 | MIT | Phase 14 (owner, 2026-12-24): reads PowerPoint files (.pptx). Pure Python. |
+| xlsxwriter | 3.3.7 | BSD-2-Clause | (via python-pptx) for charts, which DeepSearch doesn't make. |
+| lxml | 6.2.1 | BSD-3-Clause | (via python-docx, python-pptx) XML handling. Compiled; import-tested under Smart App Control. |
 | pillow | 13.0.0 | MIT-CMU | Phase 10 (owner, 2026-12-20): opens photos (jpg, png, webp), reads their EXIF date, makes thumbnails. Was already here for the PDF test fixtures (via reportlab). Compiled; import-tested under Smart App Control (webp and jpg support present). |
 | pi-heif | 1.4.0 | BSD-3-Clause; bundles libheif and libde265 (LGPL-3.0) | Opens HEIC photos, what iPhones save (owner, 2026-12-22). The LGPL parts are an approved, narrowly checked exception: **ADR-028**. Its sister package pillow-heif also bundles x265 (GPL-2.0) and is not used. Compiled; import-tested under Smart App Control (2026-12-22). |
 | sentencepiece | 0.2.3 | Apache-2.0 | Phase 10 (owner, 2026-12-20): the Hebrew-to-English translator's tokenizer (`MarianTokenizer`, opus-mt) for Hebrew photo searches. Compiled; import-tested under Smart App Control. |

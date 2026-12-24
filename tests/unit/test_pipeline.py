@@ -1142,9 +1142,9 @@ def test_recent_files_then_the_users_folders_go_first_in_both_passes(
         os.utime(old, (ninety_days_ago, ninety_days_ago))
     read: list[Path] = []
 
-    def recording_extract(path: Path) -> list[Segment]:
+    def recording_extract(path: Path, *, table_rows: int) -> list[Segment]:
         read.append(path)
-        return extract(path)
+        return extract(path, table_rows=table_rows)
 
     monkeypatch.setattr(pipeline, "extract", recording_extract)
     embedded: list[Path] = []
@@ -1492,6 +1492,20 @@ def test_secret_hidden_and_excluded_files_get_no_entry(
 
     assert {".env", "id_rsa", ".hidden.txt"}.isdisjoint(statuses(conn, root))
     assert paths_found_by_name(conn, "rsa") == []
+
+
+def test_a_table_is_read_up_to_the_row_limit(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    write(root / "guests.csv", "name,meal\nnoa,vegan\nomer,fish\n")
+    two_rows = settings.index.model_copy(update={"table_rows": 2})
+    settings = settings.model_copy(update={"index": two_rows})
+
+    run(root, conn, settings)
+
+    assert statuses(conn, root)["guests.csv"] == "indexed"
+    assert [hit.path for hit in LexicalSearch(conn).search("vegan")] == [str(root / "guests.csv")]
+    assert LexicalSearch(conn).search("fish") == []
 
 
 def test_a_name_only_file_is_read_once_its_type_is_supported(

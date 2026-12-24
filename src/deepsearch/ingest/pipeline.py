@@ -221,6 +221,9 @@ class IndexReport:
     """Files read, cut into chunks and stored (the keyword pass)."""
     embedded: int = 0
     """Files whose stored chunks were embedded (the embedding pass)."""
+    left_to_embed: int | None = None
+    """Files the embedding pass still has to do, without PDFs and photos (they have a later step
+    too); ``None`` before it. The database only knows at the next save (``store/share.py``)."""
     copies: int = 0
     """New or changed files with the same bytes as a stored file: they share its chunks and
     vectors, and nothing was read or embedded for them (ADR-016)."""
@@ -1254,6 +1257,13 @@ class _Run:
                 file.path,
             ),
         )
+        later_step = {"pdf", *IMAGE_EXTENSIONS}
+        plain = Counter(
+            file.content_id
+            for file in waiting
+            if Path(file.path).suffix.lower().lstrip(".") not in later_step
+        )
+        self.report.left_to_embed = plain.total()
         for pending in waiting:
             if pending.content_id in embedded:
                 continue
@@ -1262,6 +1272,7 @@ class _Run:
                 continue
             embedded.add(pending.content_id)
             self._embed(pending, root)
+            self.report.left_to_embed -= plain[pending.content_id]
             if self._on_embedded is not None:
                 self._on_embedded(Path(pending.path), self.report)
             self._stop_if_asked()

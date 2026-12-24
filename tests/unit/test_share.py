@@ -95,3 +95,19 @@ def test_photos_wait_for_their_vectors_only_when_photo_search_is_on(
 def test_only_every_file_is_a_hundred_percent() -> None:
     assert Share(9_999, 10_000).percent == 99
     assert Share(10_000, 10_000).percent == 100
+
+
+def test_the_number_moves_between_two_saves(conn: sqlite3.Connection) -> None:
+    """Finished files stay ``pending`` until the vectors are saved, up to ten minutes later."""
+    for i in range(5):
+        add(conn, f"{i}.xlsx", "pending")
+    add(conn, "scan.pdf", "pending")  # still has to be looked at for scanned pages
+
+    def left(left_to_embed: int | None) -> int:
+        now = share.read(conn, scans=True, photos=True, left_to_embed=left_to_embed)
+        return now.total - now.done
+
+    assert [left(n) for n in (None, 5, 3, 0)] == [6, 6, 4, 1]
+
+    conn.execute("UPDATE files SET status = 'indexed' WHERE path IN ('0.xlsx', '1.xlsx')")
+    assert left(3) == 4  # a save doesn't count the same files twice

@@ -28,6 +28,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   with the last search selected. A click elsewhere still minimizes it.
 
 ### Fixed
+- The number of files left, at the bottom of the window, counts down file by file. It stood still for
+  up to ten minutes, until the finished files were saved.
 - Searches no longer slow down several times over when DeepSearch's window isn't in front: Windows
   could run the app in its power-saving mode.
 - Photo searches are faster with many photos: the folder names are read once per folder, not once

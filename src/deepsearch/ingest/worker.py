@@ -12,8 +12,8 @@ with it. A crash here can't take search down: search runs in the app's process.
 **The pipe.** The worker writes to its standard output one JSON object per line (ASCII only, so
 no code page can garble a file name), each with a ``type``:
 
-- ``progress``: ``checked``, ``read``, ``embedded``, ``failed`` so far, and ``current``, the name
-  of the file just done (shown only to the user, never logged);
+- ``progress``: ``checked``, ``read``, ``embedded``, ``failed`` so far, ``left_to_embed``, and
+  ``current``, the name of the file just done (shown only to the user, never logged);
 - ``paused``: the computer runs on battery and ``index.pause_on_battery`` is on (Phase 9); the
   run stopped after the current file (the work so far is saved) and waits for the charger;
   ``resumed``: plugged in again, the run starts over (files already done are skipped);
@@ -170,6 +170,7 @@ class Reporter:
                 "checked": report.found,
                 "read": report.read,
                 "embedded": report.embedded,
+                "left_to_embed": report.left_to_embed,
                 "failed": report.failed,
                 "scanned": report.pages_scanned,
                 "photos_looked_at": report.photos_looked_at,

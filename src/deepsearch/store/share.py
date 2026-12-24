@@ -33,9 +33,18 @@ class Share:
         return self.total - self.done if self.percent == 99 else 0
 
 
-def read(conn: sqlite3.Connection, *, scans: bool, photos: bool, photo_text: bool = False) -> Share:
+def read(
+    conn: sqlite3.Connection,
+    *,
+    scans: bool,
+    photos: bool,
+    photo_text: bool = False,
+    left_to_embed: int | None = None,
+) -> Share:
     """``scans``, ``photos`` and ``photo_text``: whether scanned pages are read, photos searched by
-    what they show, and the text in photos read; if not, nothing waits for that."""
+    what they show, and the text in photos read; if not, nothing waits for that.
+    ``left_to_embed``: what a run says it still has to embed. A finished file is ``pending`` here
+    until the next save, up to ten minutes later, so without this the number would stand still."""
     waiting = (
         "SELECT id FROM files WHERE status = 'pending'"
         " UNION SELECT files.id FROM jobs JOIN files ON files.path = jobs.path"
@@ -63,6 +72,13 @@ def read(conn: sqlite3.Connection, *, scans: bool, photos: bool, photo_text: boo
         # A photo gets its vector first, so those still without one are among the unread ones.
         pictures = max(pictures, int(unread) - int(get_meta(conn, PHOTOS_OUT_OF_REACH) or 0))
     done -= pictures
+    if left_to_embed is not None:
+        # PDFs and photos aren't done yet once embedded: they are looked at for text in pictures.
+        [pending] = conn.execute(
+            "SELECT count(*) FROM files WHERE status = 'pending' AND ext != 'pdf'"
+            " AND category != 'image' AND path NOT IN (SELECT path FROM jobs)"
+        ).fetchone()
+        done += max(int(pending) - left_to_embed, 0)  # after a save they agree again
     return Share(max(done, 0), int(known) + int(new))
 
 

@@ -551,6 +551,17 @@ def test_saves_every_few_minutes_during_a_long_run_and_marks_files_after_each_sa
     assert_in_step(conn, settings)
 
 
+def test_the_files_left_to_embed_count_down_before_the_save(
+    root: Path, conn: sqlite3.Connection, settings: Settings
+) -> None:
+    left: list[int | None] = []
+
+    report = run(root, conn, settings, on_embedded=lambda _, now: left.append(now.left_to_embed))
+
+    assert report.saves == 1  # at the end only
+    assert left == [3, 2, 1, 0]
+
+
 def test_a_save_is_not_due_while_nothing_changes(
     root: Path, conn: sqlite3.Connection, settings: Settings
 ) -> None:

@@ -79,6 +79,8 @@ class Progress:
     """New or changed files read so far: keyword search finds them already."""
     embedded: int = 0
     """Files embedded so far: meaning search finds them too."""
+    left_to_embed: int | None = None
+    """``IndexReport.left_to_embed``: keeps the bar moving between two saves."""
     failed: int = 0
     scanned: int = 0
     """Scanned pages read so far, the last part of a run: the other numbers stand still then."""
@@ -352,6 +354,9 @@ class Indexer:
                 checked=_number(message, "checked"),
                 read=_number(message, "read"),
                 embedded=_number(message, "embedded"),
+                left_to_embed=None
+                if message.get("left_to_embed") is None
+                else _number(message, "left_to_embed"),
                 failed=_number(message, "failed"),
                 scanned=_number(message, "scanned"),
                 photos_looked_at=_number(message, "photos_looked_at"),
@@ -374,7 +379,9 @@ class Indexer:
         if end is not None and kind == "failed":
             return Progress(state="failed", message=str(end.get("message", "")))
         if kind == "stopped" or stopping:  # asked to stop, or ended after the wait (killed)
-            return replace(now, state="stopped", current="", message=STOPPED_MESSAGE)
+            return replace(
+                now, state="stopped", current="", left_to_embed=None, message=STOPPED_MESSAGE
+            )
         log.error("The indexing worker ended without a word")
         return Progress(state="failed", message=UNEXPECTED)
 
@@ -499,6 +506,7 @@ class Indexer:
                     scans=ocr.enabled,
                     photos=settings.images.search,
                     photo_text=ocr.enabled and ocr.photos,
+                    left_to_embed=self.progress().left_to_embed,
                 )
         except sqlite3.Error:  # an index of an older version, before its first run
             return None

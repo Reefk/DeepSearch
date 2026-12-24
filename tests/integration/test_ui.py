@@ -250,7 +250,9 @@ def test_a_search_nothing_answers_shows_no_results_found_with_the_matches_folded
 
     assert "No results found" in piece
     assert "Best matches" not in piece
-    folded = piece[piece.index("<details") : piece.index("</details>")]
+    folded = piece[
+        piece.index("<details") : piece.rindex("</details>")
+    ]  # each file has a "Details"
     assert "<summary>Show closest matches</summary>" in folded
     assert "budget-notes.txt" in folded  # one click away
     assert "No results found" not in browser.get("/ui/results", params={"q": "Thursday"}).text

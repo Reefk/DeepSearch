@@ -137,6 +137,12 @@ def folder_html(folder: str) -> Markup:
     return Markup('<span class="path" dir="ltr">{}</span>').format(Markup(escape(sep)).join(parts))
 
 
+def folder_name(folder: str) -> str:
+    """The last folder of a path, for the result list (the whole path is its hover text). A
+    drive's root is shown as its letter (``D:``)."""
+    return folder.rstrip("\\/").replace("\\", "/").rpartition("/")[2] or folder
+
+
 def name_html(name: str) -> Markup:
     """A file name for the page, read like File Explorer shows it: the extension last.
 
@@ -176,6 +182,7 @@ def _environment() -> Environment:
         segments=segments,
         type_group=type_group,
         folder_html=folder_html,
+        folder_name=folder_name,
         name_html=name_html,
         text_dir=direction,
         why=WHY,

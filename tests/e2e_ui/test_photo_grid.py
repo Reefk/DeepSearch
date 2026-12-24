@@ -69,21 +69,21 @@ def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> N
     expect(page.locator("#names")).to_be_empty()  # name matches join the grid
 
 
-def test_a_search_of_all_types_shows_photos_and_documents_in_grids_of_their_own(page: Page) -> None:
-    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter. 2026-12-23
-    (owner): documents as a grid too, each card with the text that matched."""
+def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(page: Page) -> None:
+    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter. 2026-12-24
+    (owner): documents as a list, one under the other, each with the text that matched."""
     search(page, "a red car")
 
-    grid = page.locator("#results .list.grid:not(.files)")
+    grid = page.locator("#results .list.grid")
     expect(grid.locator(".hit")).to_have_count(1)
     expect(grid.locator(".hit")).to_contain_text("IMG_0001.jpg")
-    documents = page.locator("#results .list.grid.files")
+    documents = page.locator("#results .list.files")
     expect(documents.locator(".hit").first).to_be_visible()
     expect(documents.locator("img.thumb")).to_have_count(0)
     expect(documents.locator(".snippet").first).to_be_visible()
     expect(documents.locator(".snippet mark").first).to_be_visible()
     tops = documents.locator(".hit").evaluate_all("hits => hits.map(hit => hit.offsetTop)")
-    assert tops[0] == tops[1]  # side by side
+    assert len(set(tops)) == len(tops)  # one under the other
 
 
 @pytest.mark.parametrize("query", ["boarding passenger", "שער העלייה"])
@@ -111,22 +111,22 @@ def shares(page: Page) -> tuple[float, float]:
     return results, preview
 
 
-def test_the_results_take_almost_all_of_the_window(page: Page) -> None:
-    """Photos since v0.11.2, every file since 2026-12-23 (owner): a large grid and a narrow
-    preview, whose buttons stay usable."""
+def test_documents_get_a_large_preview_and_photos_a_large_grid(page: Page) -> None:
+    """2026-12-24 (owner): the preview takes more than half the window next to a list of files,
+    and the photo grid does in the Images tab. The buttons stay usable in both."""
     search(page, "vector search")
     expect(page.locator("#results .hit").first).to_be_visible()
     results, preview = shares(page)
-    assert results > 0.75
-    assert 0.1 < preview < 0.2
+    assert 0.3 < results < 0.45
+    assert preview > 0.5
 
     page.locator("#type").select_option("images")
     search(page, "white")
     expect(page.locator("#results .list.grid .hit")).to_have_count(3)
     results, preview = shares(page)
 
-    assert results > 0.75
-    assert 0.1 < preview < 0.2
+    assert results > 0.55
+    assert 0.25 < preview < 0.4
     expect(page.locator("#preview img.preview-image")).to_be_visible()
     for button in (".open", ".folder-button"):
         assert page.locator(f"#preview {button}").evaluate("b => b.scrollWidth <= b.clientWidth")
@@ -158,12 +158,54 @@ def test_the_arrows_go_from_the_photos_to_the_documents_and_back(page: Page) -> 
     expect(selected).to_have_count(1)
     ids = page.locator("#hits .hit").evaluate_all("hits => hits.map(hit => hit.dataset.file)")
     for _ in ids:
-        page.locator("#q").press("ArrowLeft")
+        page.locator("#q").press("ArrowUp")
     expect(selected).to_have_attribute("data-file", ids[0])
 
-    for file_id in ids[1:]:  # one card at a time passes every result, from grid to grid
-        page.locator("#q").press("ArrowRight")
+    for file_id in ids[1:]:  # one photo, so one row at a time passes every result
+        page.locator("#q").press("ArrowDown")
         expect(selected).to_have_attribute("data-file", file_id)
+
+
+def test_left_and_right_edit_the_search_while_a_document_is_selected(page: Page) -> None:
+    """In a list there is nothing to the side, so the keys move the cursor in the search box."""
+    search(page, "hydration autolyse")
+    expect(page.locator('#hits .files .hit[aria-selected="true"]')).to_have_count(1)
+
+    page.locator("#q").press("ArrowLeft")
+
+    assert page.locator("#q").evaluate("q => q.selectionStart") == len("hydration autolyse") - 1
+
+
+def test_the_tabs_switch_between_documents_and_images(page: Page) -> None:
+    documents = page.get_by_role("button", name="Documents", exact=True)
+    images = page.get_by_role("button", name="Images", exact=True)
+    expect(documents).to_have_attribute("aria-pressed", "true")
+    search(page, "white")
+
+    images.click()
+
+    expect(page.locator("#type")).to_have_value("images")
+    expect(images).to_have_attribute("aria-pressed", "true")
+    expect(documents).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#results .list.grid .hit")).to_have_count(3)
+    expect(page.locator("#q")).to_be_focused()
+
+    documents.click()
+
+    expect(page.locator("#type")).to_have_value("")
+    expect(documents).to_have_attribute("aria-pressed", "true")
+    page.locator("#type").select_option("images")  # the menu moves the tab too
+    expect(images).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_photo_without_text_shows_only_its_picture(page: Page) -> None:
+    page.locator("#type").select_option("images")
+    search(page, "white")
+    page.locator("#results .hit").filter(has_text="IMG_0001.jpg").click()
+
+    expect(page.locator("#preview .name")).to_have_text("IMG_0001.jpg")
+    expect(page.locator("#preview img.preview-image")).to_be_visible()
+    expect(page.locator("#preview .sheet")).to_have_count(0)
 
 
 @pytest.mark.parametrize("width", [760, 1000, 1280, 1600])

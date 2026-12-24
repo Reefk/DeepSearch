@@ -7,6 +7,7 @@ from deepsearch.api.schemas import Mark
 from deepsearch.ui.pages import (
     TYPE_GROUPS,
     folder_html,
+    folder_name,
     human_size,
     name_html,
     segments,
@@ -98,6 +99,20 @@ def test_human_size(size: int, expected: str) -> None:
 
 def test_human_size_stops_at_gigabytes() -> None:
     assert human_size(3 * 1024**4) == "3,072.0 GB"
+
+
+@pytest.mark.parametrize(
+    ("folder", "name"),
+    [
+        (r"C:\Users\me\Documents", "Documents"),
+        ("C:\\Users\\me\\מסמכים\\", "מסמכים"),
+        ("/home/me/notes", "notes"),
+        ("D:\\", "D:"),
+        ("/", "/"),
+    ],
+)
+def test_the_list_shows_the_last_folder_only(folder: str, name: str) -> None:
+    assert folder_name(folder) == name
 
 
 def test_type_group_by_extension_any_case() -> None:

@@ -1,4 +1,5 @@
 {% set compact = false %}
+{% set card = grid | default(false) %}
 {# While every file is embedded again (ADR-023 step 9): search works, meaning search catching up. #}
 {% if rebuild is defined and rebuild %}
 <div class="rebuild-note" role="status">
@@ -36,7 +37,7 @@
   <p class="hint">Nothing in your files seems to answer this.</p>
   <details class="closest">
     <summary>Show closest matches</summary>
-    <ol class="list grid files">
+    <ol class="list files">
       {% for r in results %}{% include "_hit.html" %}{% endfor %}
     </ol>
   </details>
@@ -46,7 +47,7 @@
 {% if searched_as | default(none) and not photos_first %}
 <p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
 {% endif %}
-<ol class="list grid{% if not grid | default(false) %} files{% endif %}">
+<ol class="list {{ "grid" if card else "files" }}">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}
@@ -54,7 +55,7 @@
 {# Good matches the filters leave out: nothing is hidden silently. #}
 {% if outside | default([]) %}
 <h2 class="section outside">Outside this filter</h2>
-<ol class="list grid files">
+<ol class="list files">
   {% for r in outside %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}

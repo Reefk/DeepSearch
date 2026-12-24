@@ -83,6 +83,28 @@ def test_clicking_a_result_shows_its_passage(page: Page) -> None:
     expect(preview.locator("button.open")).to_be_visible()
 
 
+def test_details_say_where_and_how_a_file_was_found(page: Page) -> None:
+    search(page, "hydration autolyse")
+    first = page.locator(FIRST_PASSAGE)
+    expect(first.locator(".why-words")).to_be_hidden()  # a quiet list
+
+    first.get_by_text("Details").click()
+
+    expect(first.locator(".place")).to_have_text(re.compile("^lines? "))
+    expect(first.locator(".why-words")).to_be_visible()
+    expect(first).to_have_attribute("aria-selected", "true")
+
+
+def test_a_long_passage_stays_on_its_sheet(page: Page) -> None:
+    page.set_viewport_size({"width": 880, "height": 560})  # the app's own size
+    search(page, "hydration autolyse")
+    page.locator(FIRST_PASSAGE).click()
+    expect(page.locator("#preview .passage")).to_be_visible()
+
+    assert page.locator("#preview .sheet").evaluate("s => s.scrollHeight <= s.clientHeight")
+    expect(page.locator("#preview button.open")).to_be_in_viewport()
+
+
 def test_enter_opens_the_selected_file_and_ctrl_enter_its_folder(page: Page, site: Site) -> None:
     search(page, "sourdough")
     expect(page.locator(FIRST_HIT).locator(".name")).to_have_text(SOURDOUGH)

@@ -1,32 +1,33 @@
-<div class="preview-head">
-  <span class="badge big t-{{ type_group(info.extension) }}">{{ (info.extension or "file")[:4]|upper }}</span>
-  <div>
-    <div class="name" dir="ltr">{{ name_html(info.name) }}</div>
-    <div class="folder">{{ folder_html(folder) }}</div>
-  </div>
-</div>
+{# The passage (or the photo) on a sheet of paper; the file's name and its buttons in a bar below,
+   which never scrolls out of sight. #}
+<div class="sheet-area">
 {% if info.thumbnail %}
 <img class="preview-image" src="/ui/thumb/{{ info.file_id }}" alt="">
 {% endif %}
-<div class="meta">
-  {% if passage %}<span>{{ passage.place }}</span>{% endif %}
-  <span>{{ size }}</span><span>modified {{ modified }}</span>
+{# A photo without text in it has only the word "Photo" stored: nothing to read. #}
+{% if passage and passage.place != "photo" %}
+<div class="sheet">
+  <div class="sheet-place">{{ passage.place }}</div>
+  <div class="passage" dir="{{ text_dir(passage.text) }}">
+    {%- for text, marked in segments(passage.text, passage.marks) -%}
+      {%- if marked -%}<mark>{{ text }}</mark>{%- else -%}{{ text }}{%- endif -%}
+    {%- endfor -%}
+  </div>
 </div>
-{# The buttons come before the passage, so they never scroll out of sight. #}
-<div class="actions">
-  <button class="open" type="button" hx-post="/ui/open/{{ info.file_id }}" hx-target="#toast">
-    Open <kbd>Enter</kbd>
-  </button>
-  <button class="folder-button" type="button" hx-post="/ui/reveal/{{ info.file_id }}" hx-target="#toast">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg> Show in folder <kbd>Ctrl+Enter</kbd>
-  </button>
-</div>
-{% if passage %}
-<div class="passage" dir="{{ text_dir(passage.text) }}">
-  {%- for text, marked in segments(passage.text, passage.marks) -%}
-    {%- if marked -%}<mark>{{ text }}</mark>{%- else -%}{{ text }}{%- endif -%}
-  {%- endfor -%}
-</div>
-{% else %}
+{% elif not passage %}
 <div class="hint">Found by its name: this file's text isn't in the index.</div>
 {% endif %}
+</div>
+<div class="preview-bar">
+  <div class="preview-file">
+    <div class="name" dir="ltr">{{ name_html(info.name) }}</div>
+    <div class="folder" title="{{ folder }}">{{ folder_html(folder) }}</div>
+    <div class="meta"><span>{{ size }}</span><span>modified {{ modified }}</span></div>
+  </div>
+  <div class="actions">
+    <button class="folder-button" type="button" title="Show in folder (Ctrl+Enter)" hx-post="/ui/reveal/{{ info.file_id }}" hx-target="#toast">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg> Show in folder
+    </button>
+    <button class="open" type="button" title="Open (Enter)" hx-post="/ui/open/{{ info.file_id }}" hx-target="#toast">Open</button>
+  </div>
+</div>

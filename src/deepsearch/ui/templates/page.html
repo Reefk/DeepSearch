@@ -16,18 +16,10 @@
    own background drags the frameless window (pywebview's drag region). #}
 <body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}{% if first_run %} data-first-run="1"{% endif %}>
   <header class="bar pywebview-drag-region">
-    <div class="search">
-      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" name="q" type="search" dir="auto" autofocus autocomplete="off" spellcheck="false"
-             maxlength="500" placeholder="Search your files" aria-label="Search your files"
-             role="combobox" aria-controls="hits" aria-expanded="true">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="brand-disc" cx="12" cy="12" r="12"/><circle cx="11" cy="11" r="4.2"/><path d="m17 17-2.8-2.8"/></svg>
+      <span>DeepSearch</span>
     </div>
-    <select id="type" name="type" aria-label="File type">
-      <option value="">All types</option>
-      {% for key, (label, _) in groups.items() %}
-      <option value="{{ key }}">{{ label }}</option>
-      {% endfor %}
-    </select>
     {% if in_window %}
     {# The frameless window's own buttons: minimize, full screen (F11) and close (Esc). #}
     <div class="window-buttons">
@@ -43,12 +35,33 @@
       </button>
     </div>
     {% endif %}
+    <div class="search">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" name="q" type="search" dir="auto" autofocus autocomplete="off" spellcheck="false"
+             maxlength="500" placeholder="Search your files" aria-label="Search your files"
+             role="combobox" aria-controls="hits" aria-expanded="true">
+    </div>
   </header>
 
-  {# The filters read in the query, each with an ✕ (filled with the results, out of band). The
-     hidden field holds the kinds the user removed. #}
-  <input type="hidden" id="ignore" name="ignore" value="">
-  <div id="filters" class="filters" role="group" aria-label="Filters"></div>
+  <div class="tools">
+    {# Two views of the same search. They set the type menu below, which is what the server reads. #}
+    <div class="tabs" role="group" aria-label="Show">
+      <button type="button" class="tab" data-tab="" aria-pressed="true">Documents</button>
+      <button type="button" class="tab" data-tab="images" aria-pressed="false">Images</button>
+    </div>
+    <div class="tool-row">
+      <select id="type" name="type" class="pill" aria-label="File type">
+        <option value="">All types</option>
+        {% for key, (label, _) in groups.items() %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+      {# The filters read in the query, each with an ✕ (filled with the results, out of band). The
+         hidden field holds the kinds the user removed. #}
+      <input type="hidden" id="ignore" name="ignore" value="">
+      <div id="filters" class="filters" role="group" aria-label="Filters"></div>
+    </div>
+  </div>
 
   <main class="panes">
     <div id="hits" class="hits" role="listbox" aria-label="Results">
@@ -63,7 +76,7 @@
       </section>
     </div>
     <aside id="preview" class="preview" aria-live="polite">
-      <div class="empty">Select a result to see its passage here.</div>
+      <div class="empty">Select a result to preview it here.</div>
     </aside>
     {% if has_settings %}
     {# Filled when opened (the gear below, or at once when no folder is set yet). #}
@@ -72,7 +85,6 @@
   </main>
 
   <footer class="status">
-    <span class="brand">DeepSearch</span>
     {% if status %}
     <span id="count">{{ "{:,}".format(status.files.get("indexed", 0) + status.files.get("name_only", 0)) }} files</span>
     <span>{{ status.search_mode }} search</span>

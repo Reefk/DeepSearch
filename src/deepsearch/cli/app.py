@@ -38,6 +38,7 @@ from deepsearch.api.schemas import MAX_TOP, SearchResponse
 from deepsearch.cli import output
 from deepsearch.core import crash_log, paths
 from deepsearch.core.config import ConfigError, Settings, config_file_for_writing, load_settings
+from deepsearch.core.priority import full_speed
 from deepsearch.eval.compare import GATED, LABELS, CompareError, compare, drops, latency
 from deepsearch.eval.pool import (
     KEYWORDS,
@@ -324,6 +325,7 @@ def serve(
     from deepsearch.api.service import SearchService
 
     crash_log.install(paths.app_dir())  # it runs for long: keep a record of what breaks
+    full_speed()  # its console window is usually behind others
     out, err = _consoles()
     settings = _settings(err)
     chosen = port or settings.service.port

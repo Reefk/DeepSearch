@@ -295,5 +295,18 @@ first (`core/priority.py`). If Windows refuses, indexing goes on.
 **Cost.** Search is slower while indexing runs, more heat and fan noise, and more battery use:
 `index.pause_on_battery` is the setting for that.
 
+## Amendment (2026-12-24): no efficiency mode for the app either
+The app's window is often behind others or closed, and Windows can then run it in efficiency mode.
+
+**Decision (owner, 2026-12-24).** The app and `deepsearch serve` turn it off for themselves
+(`full_speed` in `core/priority.py`), at normal priority.
+
+**Measured** on a copy of the owner's index (18,700 files), one search for photos, the same process
+switched back and forth: 0.7 s at full speed, 3.6-4.1 s in efficiency mode.
+Reading the folder names of 17,690 photos once per folder instead of once per photo
+(`photo_folders.split`, same answers on 122 queries) took it from 0.66 to 0.49 s.
+
+**Cost.** A little more battery while it searches; waiting for a search, it uses hardly any CPU.
+
 **Amended 2026-12-24:** the project is on Python 3.14, and the portable zip carries a fixed SQLite of its
 own ([ADR-025](ADR-025-portable-build.md), last amendment).

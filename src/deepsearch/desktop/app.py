@@ -40,6 +40,7 @@ from deepsearch.api.security import new_token
 from deepsearch.api.service import SearchService
 from deepsearch.core import paths
 from deepsearch.core.config import Settings
+from deepsearch.core.priority import full_speed
 from deepsearch.desktop import splash
 from deepsearch.desktop.hotkey import Hotkey
 from deepsearch.models.embedder import Embedder
@@ -446,6 +447,7 @@ def run(
         raise AppError(
             f"DeepSearch is already running. Press {hotkey.label} or click its tray icon."
         )
+    full_speed()  # also with its window closed or behind others
     port = settings.service.port
     token = new_token()
     service = SearchService(

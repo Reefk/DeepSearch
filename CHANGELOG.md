@@ -19,6 +19,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   same. DeepSearch keeps running by the clock: the shortcut or its icon there opens the window again,
   with the last search selected. A click elsewhere still minimizes it.
 
+### Fixed
+- Searches no longer slow down several times over when DeepSearch's window isn't in front: Windows
+  could run the app in its power-saving mode.
+- Photo searches are faster with many photos: the folder names are read once per folder, not once
+  per photo.
+
 ## [0.13.2] - 2026-12-24
 
 ### Changed

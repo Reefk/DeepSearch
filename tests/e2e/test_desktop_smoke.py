@@ -79,6 +79,23 @@ def extended_style(hwnd: int) -> int:
     return int(user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE))
 
 
+def runs_at_full_speed(pid: int) -> bool:
+    """Whether the process turned Windows' efficiency mode off for itself."""
+    assert sys.platform == "win32"
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    process = ctypes.c_void_p(kernel32.OpenProcess(0x1000, False, pid))  # may ask about it
+    if not process:
+        raise ctypes.WinError()
+    try:
+        state = (ctypes.c_uint32 * 3)(1, 0, 0)  # version, what it decides, what it turned on
+        if not kernel32.GetProcessInformation(process, 4, state, 12):
+            raise ctypes.WinError()
+        return (state[1], state[2]) == (1, 0)
+    finally:
+        kernel32.CloseHandle(process)
+
+
 def shortcut_is_free(hotkey: str) -> bool:
     """Try to take the shortcut in this process; give it back at once if that worked."""
     assert sys.platform == "win32"
@@ -188,7 +205,9 @@ def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -
     assert not visible_windows(STARTING_TITLE) & splash, "the starting window stayed open"
 
     # Closing it (Esc, the close button) takes it off the screen; the app keeps running.
-    token = json.loads((app.home / "service.json").read_text(encoding="utf-8"))["token"]
+    service = json.loads((app.home / "service.json").read_text(encoding="utf-8"))
+    assert runs_at_full_speed(service["pid"])  # searches stay fast behind other windows
+    token = service["token"]
     close = urllib.request.Request(
         f"http://127.0.0.1:{app.port}/ui/window/close", method="POST", headers={TOKEN_HEADER: token}
     )

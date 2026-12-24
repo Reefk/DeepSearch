@@ -1,4 +1,5 @@
-"""Run the indexing worker out of the user's way (ADR-023).
+"""How fast Windows lets our processes run: the indexing worker out of the user's way (ADR-023),
+and the app that answers searches at full speed (:func:`full_speed`).
 
 Only the CPU priority is lowered: other programs get the processor first, for every thread of the
 worker, ONNX Runtime's included. On Windows the priority class becomes *below normal*; elsewhere
@@ -15,6 +16,9 @@ Windows 11 may also run a process without a visible window in its power-saving *
 2026-12-22, the image model on an i7-13620H: 3.47 s a photo instead of 0.16 s), so the worker asks
 not to be. It still gives way: that is what the priority is for. ``index.pause_on_battery`` is the
 setting for a laptop on battery.
+
+The app asks the same, at normal priority: its window is often behind others or closed, and a search
+on the owner's index took 3.9 s in efficiency mode instead of 0.7 s (measured 2026-12-24).
 """
 
 import logging
@@ -51,6 +55,31 @@ def lower_priority(
     if not agreed:
         log.warning("Windows refused a lower priority; indexing runs at normal priority")
     return agreed
+
+
+def full_speed(*, platform: str = sys.platform, windows: Callable[[], bool] | None = None) -> bool:
+    """Keep this process out of Windows' efficiency mode; its priority stays normal. Returns
+    whether that is settled: other systems have no such mode. Never an error."""
+    if platform != "win32":
+        return True
+    try:
+        agreed = (windows or _windows_full_speed)()
+    except OSError as exc:
+        log.info("Couldn't turn efficiency mode off (%s); searches may be slower", exc)
+        return False
+    if not agreed:  # Windows 10 before 1709 doesn't know it
+        log.info("Windows keeps the choice of speed; searches may be slower in the background")
+    return agreed
+
+
+def _windows_full_speed() -> bool:
+    if sys.platform != "win32":  # also tells the type checker ctypes.WinDLL exists below
+        return False
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+    return _full_speed(kernel32, kernel32.GetCurrentProcess())
 
 
 def _windows_below_normal() -> bool:

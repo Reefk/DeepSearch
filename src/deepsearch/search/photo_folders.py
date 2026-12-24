@@ -10,6 +10,7 @@ them (measured on a folder of 161 photos: one with snow came 123rd for both word
 :meth:`deepsearch.search.photos.PhotoSearch.find_in_folder` compares with what those photos show.
 """
 
+import os
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass
@@ -68,7 +69,8 @@ def split(conn: sqlite3.Connection, query: str, scope: Scope | None = None) -> F
         return None
     normalizer = get_normalizer(None, NAME_PREFIXES)
     forms = [{form for group in normalizer.term_groups(word) for form in group} for word in words]
-    matched: dict[PurePath, frozenset[int]] = {}
+    matched: dict[str, frozenset[int]] = {}
+    """By folder, as text: a path object for each of 18,000 photos took most of a photo search."""
     photos: dict[frozenset[int], list[tuple[int, int, str]]] = {}
     count: Counter[frozenset[int]] = Counter()
     rows = conn.execute(
@@ -77,14 +79,15 @@ def split(conn: sqlite3.Connection, query: str, scope: Scope | None = None) -> F
     for file_id, path, content_id in rows:
         if scope is not None and file_id not in scope.files:
             continue
-        folder = PurePath(path).parent
-        named = matched.get(folder)
+        key = path.rpartition(os.sep)[0]
+        named = matched.get(key)
         if named is None:
+            folder = PurePath(path).parent
             inside = folder.parts[1:] if folder.anchor else folder.parts
             text = " ".join(clean_name(part) for part in inside[-NAME_INDEX_FOLDERS:])
             terms = set(normalizer.terms(text))
             named = frozenset(i for i, word in enumerate(forms) if not terms.isdisjoint(word))
-            matched[folder] = named
+            matched[key] = named
         if named:
             photos.setdefault(named, []).append((int(file_id), int(content_id), str(path)))
             count[named] += 1

@@ -76,7 +76,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ✅ [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | ✅ |
-| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
+| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | 🚧 |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
@@ -1903,6 +1903,21 @@ gigabytes of plain text.
 ---
 
 ## Phase 14 — Polish & release
+**Plan (approved by the owner, 2026-12-24).** In this order:
+1. Python 3.14. Checked first on the dev machine with Smart App Control on: the signed 3.14.11 build
+   loads every compiled package the app ships with.
+2. The contents of Excel (`.xlsx`), PowerPoint (`.pptx`) and **CSV** files (added to the plan), with a
+   limit per file, so a large table doesn't fill the index. Readers: openpyxl and python-pptx (MIT);
+   python-calamine is faster, but Smart App Control blocks it. Search quality is measured before
+   and after.
+3. Text files that hold a private key are skipped by their content too.
+4. The app installs, updates and uninstalls itself.
+5. Security review. 6. Speed, with targets. 7. Documentation and README. 8. `v1.0.0`.
+
+**Decided: the index isn't encrypted in v1.0.** SQLCipher would cover the database but not the vector
+files, and any program running as the same user could get the key. The install guide recommends
+Windows' device encryption instead.
+
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa and Kensaku.
 - [ ] **Performance:** profiling of indexing and search, with documented time targets.
@@ -1917,14 +1932,12 @@ gigabytes of plain text.
   the 3.14 embeddable Python.
 - [ ] Basic security review: paths, local-only listening, and no content leaking into logs.
 - [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
-  - more file types: PowerPoint and Excel (MIT-licensed readers); old `.doc` files get a name-only
-    entry (reading them needs LibreOffice);
+  - more file types: PowerPoint, Excel (MIT-licensed readers) and CSV; old `.doc` files keep a
+    name-only entry (reading them needs LibreOffice);
   - ~~`build` and `dist` folders are skipped only inside code projects~~ done in Phase 2
     (2026-12-11, `index.build_folders` / `index.project_files`);
-  - privacy: decide on encrypting the index (SQLCipher, with the key protected by Windows); even
-    without stored text, vectors can be partly turned back into text. Also decide whether to skip
-    text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on top of the
-    names skipped since Phase 1;
+  - privacy: skip text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on
+    top of the names skipped since Phase 1; the index isn't encrypted (see the plan above);
   - ~~`deepsearch models prune`~~ moved to Phase 13, as a button in Settings (owner, 2026-12-23);
   - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
     signing for open-source projects): Smart App Control blocks unsigned programs on other machines.

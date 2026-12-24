@@ -539,7 +539,7 @@ flowchart LR
         P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR: scanned PDFs,<br>photos + screenshots"] --> P13["13 · Disk use"]
         P5 --> P6
     end
-    subgraph next["⬜ Next"]
+    subgraph next["🚧 Now"]
         P14["14 · Polish, installer,<br>v1.0"]
     end
     done --> next
@@ -561,7 +561,7 @@ flowchart LR
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | ✅ [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0) |
-| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
+| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | 🚧 |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):
 a question in Hebrew or English finds documents in either language, photos by what they show, and

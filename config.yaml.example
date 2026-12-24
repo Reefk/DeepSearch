@@ -207,7 +207,7 @@ desktop:
   hotkey: ctrl+shift+space
   width: 880
   height: 560
-  # Hide the window when you click another window.
+  # Hide the window when you click another window (not while a search is running).
   hide_on_blur: true
   # When the app starts, show a notification that it runs and how to open it.
   start_banner: true

@@ -19,6 +19,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - The first start of the zip no longer compiles about half of Python's files again.
 - The loading screen no longer flashes white while DeepSearch starts, and the app's window opens with
   its page ready instead of as an empty white box.
+- The window no longer hides in the middle of a search when another window takes the focus. A slow
+  search looked like a crash.
 
 ## [0.13.1] - 2026-12-24
 

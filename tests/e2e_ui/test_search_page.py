@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from model_cache import add_model
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 from ui_site import Site, wait_until
 
 from deepsearch.models.registry import get_model
@@ -177,3 +177,63 @@ def test_a_search_nothing_answers_says_so_and_shows_the_closest_matches_on_a_cli
     results.get_by_text("Show closest matches").click()
 
     expect(hidden).to_be_visible()
+
+
+def in_the_window(page: Page, site: Site) -> list[str]:
+    """Open the page as the desktop window shows it, hiding when it loses the focus. Returns the
+    requests to hide the window, a list that grows as they come."""
+    hidden: list[str] = []
+
+    def as_window(route: Route) -> None:
+        answer = route.fetch()
+        body = answer.text().replace("<body", '<body data-window="1" data-hide-on-blur="1"', 1)
+        route.fulfill(response=answer, body=body)
+
+    def hide(route: Route) -> None:
+        hidden.append(route.request.url)
+        route.fulfill(status=204)
+
+    page.route(site.url.split("?")[0], as_window)
+    page.route("**/ui/window/hide", hide)
+    page.reload()
+    expect(page.locator("body")).to_have_attribute("data-hide-on-blur", "1")
+    return hidden
+
+
+def click_another_window(page: Page) -> None:
+    with_answer = (
+        "async () => { window.dispatchEvent(new Event('blur')); await fetch('/healthz'); }"
+    )
+    page.evaluate(with_answer)  # a request to hide is sent before this one, so it has been seen
+
+
+@pytest.mark.parametrize("section", ["names", "results"])
+def test_the_window_stays_open_while_a_search_runs(page: Page, site: Site, section: str) -> None:
+    hidden = in_the_window(page, site)
+    waiting: list[Route] = []
+    page.route(f"**/ui/{section}?*", waiting.append)  # a slow search: no answer yet
+
+    other = "results" if section == "names" else "names"
+    with page.expect_response(f"**/ui/{other}?*"):
+        search(page, "sourdough")
+    expect(page.locator(f"#{other}")).not_to_have_class(re.compile("htmx-request"))
+    expect(page.locator(f"#{section}")).to_have_class(re.compile("htmx-request"))  # still running
+    click_another_window(page)
+    assert hidden == []
+
+    waiting[0].continue_()
+    expect(page.locator(f"#{section}")).not_to_have_class(re.compile("htmx-request"))
+    click_another_window(page)
+    assert len(hidden) == 1  # the search is done: it hides as before
+
+
+def test_the_window_hides_after_a_search_that_failed(page: Page, site: Site) -> None:
+    hidden = in_the_window(page, site)
+    page.route("**/ui/results?*", lambda route: route.abort())
+
+    with page.expect_event("requestfailed"):
+        search(page, "sourdough")
+    expect(page.locator("#results")).not_to_have_class(re.compile("htmx-request"))
+    click_another_window(page)
+
+    assert len(hidden) == 1

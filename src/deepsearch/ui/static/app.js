@@ -8,7 +8,7 @@
 // /ui/window/hide). F11, like the full screen button, switches the window to full screen and back.
 // Settings (the gear, or at once when no folder is set yet) replace the results while open; Esc
 // closes them. While they're open, a click on another window doesn't hide this one: the user may be
-// copying a folder's path from Explorer.
+// copying a folder's path from Explorer. Nor while a search runs: a slow one would look like a crash.
 "use strict";
 
 (function () {
@@ -35,6 +35,11 @@
 
   function hideWindow() {
     if (inWindow) fetch("/ui/window/hide", { method: "POST" });
+  }
+
+  function searching() {
+    // HTMX marks a section while its request runs, also until one that fails has ended.
+    return Boolean(hits.querySelector("#names.htmx-request, #results.htmx-request"));
   }
 
   function allHits() {
@@ -188,7 +193,7 @@
     input.select();
   });
   window.addEventListener("blur", () => {
-    if (hideOnBlur && !settingsOpen()) hideWindow();
+    if (hideOnBlur && !settingsOpen() && !searching()) hideWindow();
   });
 
   if (gear) {

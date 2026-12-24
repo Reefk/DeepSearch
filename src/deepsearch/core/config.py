@@ -306,7 +306,8 @@ class DesktopSettings(_Section):
     height: int = Field(default=560, ge=320)
     """The window's size in screen points (it scales with the display)."""
     hide_on_blur: bool = True
-    """Hide the window when another window is clicked, like other quick-search boxes."""
+    """Hide the window when another window is clicked, like other quick-search boxes. Not while a
+    search is running."""
     start_banner: bool = True
     """When the app starts, show a Windows notification that it runs and how to open it."""
     taskbar: bool = True

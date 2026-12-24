@@ -20,8 +20,8 @@ Everything stays on this computer: your files and searches never leave it.
 To update: open DeepSearch.exe from the new version's zip. Your index and
 settings are kept. To uninstall: Windows Settings, Apps.
 
-You can also choose "Run without installing". Then keep this folder where it
-is: the icons point to it.
+You can also choose "Just try it without installing". Then keep this folder
+where it is: the icons point to it.
 
 The full guide (updating, uninstalling, Smart App Control):
 https://github.com/Reefk/DeepSearch/blob/main/docs/INSTALL.md

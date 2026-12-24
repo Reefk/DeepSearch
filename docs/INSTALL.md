@@ -24,7 +24,7 @@ WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current upd
 3. Open it and double-click **`DeepSearch.exe`**.
 4. Choose **Install**. DeepSearch is installed for you only, without an administrator, and a tick
    box puts a shortcut on the Desktop. Then you can delete the zip and the extracted folder.
-   **Run without installing** uses the extracted folder as it is; keep that folder then.
+   **Just try it without installing** uses the extracted folder as it is; keep that folder then.
 
 If Windows asks whether to run it, the publisher shown is the **Python Software Foundation**:
 `DeepSearch.exe` is Python's own program, signed by them, renamed. Choose **Run**.

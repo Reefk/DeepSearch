@@ -8,8 +8,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ### Added
 - **DeepSearch installs itself** (ADR-030): open `DeepSearch.exe` from the extracted zip and choose
-  Install. No administrator is needed, and a tick box puts a shortcut on the Desktop. "Run without
-  installing" works as before.
+  Install. No administrator is needed, and a tick box puts a shortcut on the Desktop. "Just try
+  it without installing" runs it from the extracted folder, as before.
 - **Updating:** open a newer version from its zip and it replaces the installed one. The index and
   settings stay, and if something goes wrong the old version is put back. Quit version 0.13.2 or
   older from its icon by the clock first.

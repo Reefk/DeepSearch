@@ -19,7 +19,8 @@ usual installer (`.exe` or `.msi`) needs a paid signature, or Smart App Control 
 ## Decision
 - **Opened from an extracted folder, DeepSearch offers to install itself**, for this user only, in
   `%LOCALAPPDATA%\Programs\DeepSearch`: no administrator. A tick box, on at first, puts a shortcut
-  on the Desktop. "Run without installing" keeps the portable way, and is asked once per folder.
+  on the Desktop. A small link, "Just try it without installing", keeps the portable way, and is
+  asked once per folder.
 - **A newer version opened from its zip offers to update** the installed one. The same or an older
   one opens the installed app.
 - **Settings → Apps lists it** (a key in the user's own registry). Uninstalling removes the program

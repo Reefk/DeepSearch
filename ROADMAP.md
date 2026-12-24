@@ -74,7 +74,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | 🚧 |
+| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ✅ [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | ✅ |
 | 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ⬜ |
 
@@ -1803,7 +1803,10 @@ and an updated app takes over from an older version's indexing process.
 - **Left out unless the tests show a need:** page-image vectors and look-alike matching.
 
 **Decided (owner, 2026-12-23):** build it, with paddleocr-hebrew's models and our own code instead of
-OpenCV (ADR-012). Scanned PDFs are done; screenshots and photos of documents are next.
+OpenCV (ADR-012). Scanned PDFs came in v0.12.0, screenshots and photos of documents in v0.12.3.
+
+**Closed (owner, 2026-12-24)**, after trying the photo text on real photos. Two tasks weren't built and
+moved to [Future additions](#future-additions): page-image vectors and look-alike matching.
 
 **Detection, per page**
 - Most PDFs (exported from Word, browsers or billing systems) have a real text layer and go through
@@ -1842,28 +1845,25 @@ reranker can't work.
 - [x] OCR engine research + comparison on the scanned fixtures (ADR-012).
 - [x] OCR pipeline: render, OCR, store the text and the per-page confidence **in our database**. The
   user's files are never modified (tools like OCRmyPDF write a text layer into the PDF; we only read).
-- [ ] Page-image vectors with the Phase 10 image model; confidence-weighted merging in search.
+- Page-image vectors: not built, moved to Future additions.
 - [x] OCR runs in a separate low-priority queue (Phase 6), after all regular files are indexed; it is
   the slowest part of indexing. A page limit per file.
 - [x] Every chunk keeps its page number in the locator, as for regular PDFs.
-- [ ] **Look-alike matching for OCR errors** (from the Kensaku review, 2026-12-07): OCR turns
-  `INV-2024` into `INV-2O24`. A trigram index over OCR'd text only (so it stays small); query and
-  text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
-  ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
+- Look-alike matching for OCR errors: not built, moved to Future additions.
 - [x] Rendered pages are held to the same memory budget as decoded images (Phase 10).
 - [x] Images that contain text (screenshots, photos of documents) are OCR'd too (v0.12.3, ADR-012
   amendment). Their text is searched apart, so thousands of screenshots don't push documents down.
-- [ ] Hebrew: OCR quality is usually lower than in English; compare several engines on our own real
-  Hebrew scans first. HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the
-  organizers) is only an optional outside check.
+- Comparing several engines on real Hebrew scans: only one could be tested (Tesseract's package is
+  blocked by Smart App Control, RapidOCR has no Hebrew). It read 92% of the words on 6 real pages.
+  HebOCRBench (printed Modern Hebrew; its answers are withheld and scored by the organizers) is only an optional outside check.
 
 **Tests**
 - Fixtures: a fully scanned PDF, a mixed PDF (some text pages, some scanned), and a low-quality scan,
   in English and Hebrew.
 - Detection marks only the scanned pages, including a page with a gibberish text layer.
 - Known queries find content that exists only in scanned pages.
-- Scanned fixtures with planted OCR errors are found by look-alike matching, after exact hits.
-- A page where OCR fails is still found through its image vector.
+- With the two moved tasks: planted OCR errors found by look-alike matching, after exact hits; a page
+  where OCR fails found through its image vector.
 - OCR time per page is measured and recorded in the phase note.
 
 **Definition of Done:** scanned pages are searchable in both languages, OCR time per page recorded,
@@ -2130,6 +2130,14 @@ index, not the vectors.
 
 **Definition of Done:** the profile choice works end to end on both operating systems, the
 per-profile size and accuracy table is in the README and the vault.
+
+### Better search in scans (moved here from Phase 12, owner, 2026-12-24)
+Neither was built, because no test showed the need yet (ADR-012).
+- [ ] Page-image vectors with the Phase 10 image model; confidence-weighted merging in search.
+- [ ] **Look-alike matching for OCR errors** (from the Kensaku review, 2026-12-07): OCR turns
+  `INV-2024` into `INV-2O24`. A trigram index over OCR'd text only (so it stays small); query and
+  text are folded for look-alike characters (0/O, 1/l/I, 5/S, rn/m; in Hebrew ה/ח, ו/ז/ן, ס/ם,
+  ד/ר, ב/כ); each candidate is checked against the raw text and ranked after exact hits.
 
 ### Long-term ideas, low priority (owner, 2026-12-14, from the external review)
 - Search history.

@@ -536,17 +536,13 @@ flowchart LR
     subgraph done["✅ Done"]
         direction TB
         P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"]
-        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo search"] --> P11["11 · Query<br>understanding"]
+        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR: scanned PDFs,<br>photos + screenshots"] --> P13["13 · Disk use"]
         P5 --> P6
     end
-    subgraph now["🚧 Now"]
-        P12["12 · OCR: scanned PDFs,<br>photos + screenshots"]
+    subgraph next["⬜ Next"]
+        P14["14 · Polish, installer,<br>v1.0"]
     end
-    subgraph later["⬜ Later"]
-        direction TB
-        P13["13 · Disk use"] --> P14["14 · Polish, installer,<br>v1.0"]
-    end
-    done --> now --> later
+    done --> next
 ```
 
 | # | Phase | What it adds | Status |
@@ -563,7 +559,7 @@ flowchart LR
 | 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
 | 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | 🚧 [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
+| 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | ✅ [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0) |
 | 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ⬜ |
 

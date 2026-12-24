@@ -6,11 +6,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-24
+
 ### Changed
 - The text in photos is read faster on a PC with 8 or more logical cores: about 1.4 times on usual
   photos and 1.1 times on photos full of text (1.6 and 1.3 times while other programs are busy).
   Several photos are open at once, and each core reads words of its own. The text is the same, and
-  photos already read aren't read again. It takes about 0.3 GB more memory while it runs.
+  photos already read aren't read again. It takes about 0.4 GB more memory while it runs.
 
 ## [0.13.0] - 2026-12-24
 
@@ -818,7 +820,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.1
 [0.13.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0
 [0.12.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3
 [0.12.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2

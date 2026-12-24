@@ -1910,7 +1910,8 @@ gigabytes of plain text.
    limit per file, so a large table doesn't fill the index. Readers: openpyxl and python-pptx (MIT);
    python-calamine is faster, but Smart App Control blocks it. Search quality is measured before
    and after.
-3. Text files that hold a private key are skipped by their content too.
+3. ~~Text files that hold a private key are skipped by their content too.~~ Dropped (owner,
+   2026-12-24): such a file should be found by what is in it.
 4. The app installs, updates and uninstalls itself.
 5. Security review. 6. Speed, with targets. 7. Documentation and README. 8. `v1.0.0`.
 
@@ -1936,8 +1937,8 @@ Windows' device encryption instead.
     ADR-029); old `.doc` files keep a name-only entry (reading them needs LibreOffice);
   - ~~`build` and `dist` folders are skipped only inside code projects~~ done in Phase 2
     (2026-12-11, `index.build_folders` / `index.project_files`);
-  - privacy: skip text files that contain a private-key block (`-----BEGIN ... PRIVATE KEY-----`), on
-    top of the names skipped since Phase 1; the index isn't encrypted (see the plan above);
+  - ~~privacy: skip text files that contain a private-key block~~ dropped (owner, 2026-12-24): the
+    names skipped since Phase 1 stay, and such a file is found by its content; the index isn't encrypted (see the plan above);
   - ~~`deepsearch models prune`~~ moved to Phase 13, as a button in Settings (owner, 2026-12-23);
   - packaging: an installer for the desktop app, with code signing (check SignPath Foundation's free
     signing for open-source projects): Smart App Control blocks unsigned programs on other machines.

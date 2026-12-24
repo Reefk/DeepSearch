@@ -12,7 +12,10 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - for the whole run
 
-from deepsearch.desktop import problem, splash
+from deepsearch.desktop import problem, setup, splash
+
+if setup.handled(sys.argv[1:]):  # opened from an extracted zip: installed or updated instead
+    sys.exit()
 
 splash.show_for(sys.argv[1:])  # before the import below, which takes seconds
 

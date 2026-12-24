@@ -18,9 +18,7 @@ and switch it to full screen and back (also F11): it then covers the whole scree
 included, until switched back, also across hiding and showing.
 """
 
-import hashlib
 import logging
-import os
 import socket
 import sys
 import threading
@@ -41,23 +39,14 @@ from deepsearch.api.service import SearchService
 from deepsearch.core import paths
 from deepsearch.core.config import Settings
 from deepsearch.core.priority import full_speed
-from deepsearch.desktop import splash
+from deepsearch.desktop import instance, splash
 from deepsearch.desktop.hotkey import Hotkey
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.loader import load_image_model, load_translator
 
 log = logging.getLogger(__name__)
 
-APP_NAME = "DeepSearch"
-
-
-def instance_names(app_folder: Path) -> tuple[str, str]:
-    """The names of the app's lock and of the message a second start sends it ("open your
-    window"), for one per-user folder: one app runs per folder (owner, 2026-12-13), so an app on
-    another folder, like the Windows smoke test's, neither blocks nor opens the user's app."""
-    folder = os.path.normcase(str(app_folder.resolve()))
-    tag = hashlib.sha256(folder.encode("utf-8")).hexdigest()[:16]
-    return f"{APP_NAME}.App.{tag}", f"{APP_NAME}.Open.{tag}"
+APP_NAME = instance.APP_NAME
 
 
 STOP_TIMEOUT = 60.0
@@ -383,12 +372,12 @@ def open_running() -> bool:
         return False
     from deepsearch.desktop import winapi
 
-    lock_name, open_message = instance_names(paths.app_dir())
-    lock = winapi.single_instance(lock_name)
+    names = instance.names(paths.app_dir())
+    lock = winapi.single_instance(names.lock)
     if lock is not None:
         lock.release()  # nobody runs it; ``run`` takes the lock for good
         return False
-    winapi.open_running(open_message)
+    winapi.open_running(names.open)
     return True
 
 
@@ -440,14 +429,15 @@ def run(
         winapi.set_app_id(shortcut.APP_ID)
     except OSError:
         log.warning("Windows refused the app's ID; the taskbar may show Python's icon")
-    lock_name, open_message = instance_names(paths.app_dir())
-    lock = winapi.single_instance(lock_name)
+    names = instance.names(paths.app_dir())
+    lock = winapi.single_instance(names.lock)
     if lock is None:  # started in the moment since `open_running` looked
-        winapi.open_running(open_message)
+        winapi.open_running(names.open)
         raise AppError(
             f"DeepSearch is already running. Press {hotkey.label} or click its tray icon."
         )
     full_speed()  # also with its window closed or behind others
+    knows_quit = winapi.single_instance(names.quit)  # tells an update that it can ask
     port = settings.service.port
     token = new_token()
     service = SearchService(
@@ -493,6 +483,8 @@ def run(
     finally:
         service_file.remove()
         server.stop()
+        if knows_quit is not None:
+            knows_quit.release()
         lock.release()
 
 
@@ -542,7 +534,9 @@ def _run_window(
         on_hotkey=controller.toggle,
         on_open=controller.show,
         on_quit=lambda: controller.quit() if may_quit() else None,
-        open_message=instance_names(paths.app_dir())[1],
+        open_message=instance.names(paths.app_dir()).open,
+        quit_message=instance.names(paths.app_dir()).quit,
+        on_quit_message=controller.quit,
     )
 
     def started() -> None:

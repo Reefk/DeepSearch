@@ -22,7 +22,7 @@ from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
 from deepsearch.core.config import DesktopSettings, Settings
 from deepsearch.desktop import app as desktop
-from deepsearch.desktop import icon, shortcut
+from deepsearch.desktop import icon, instance, shortcut
 from deepsearch.desktop.hotkey import (
     MOD_ALT,
     MOD_CONTROL,
@@ -891,16 +891,44 @@ def test_one_folder_has_one_lock_and_message_however_it_is_written(tmp_path: Pat
     folder = tmp_path / "home"
     folder.mkdir()
 
-    same = desktop.instance_names(tmp_path / "sub" / ".." / "home")
+    same = instance.names(tmp_path / "sub" / ".." / "home")
 
-    assert desktop.instance_names(folder) == same
-    lock, message = same
-    assert lock.startswith("DeepSearch.App.") and message.startswith("DeepSearch.Open.")
-    assert lock.removeprefix("DeepSearch.App.") == message.removeprefix("DeepSearch.Open.")
+    assert instance.names(folder) == same
+    tag = same.lock.removeprefix("DeepSearch.App.")
+    assert (same.open, same.quit) == (f"DeepSearch.Open.{tag}", f"DeepSearch.Quit.{tag}")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows locks and messages")
+def test_an_update_can_close_the_running_app(tmp_path: Path) -> None:
+    assert sys.platform == "win32"
+    from deepsearch.desktop import winapi
+
+    known = instance.names(tmp_path)
+    assert instance.close_running(tmp_path)  # nothing runs
+    lock = winapi.single_instance(known.lock)
+    assert lock is not None
+    assert not instance.close_running(tmp_path)  # a version that doesn't know the message
+
+    knows_quit = winapi.single_instance(known.quit)
+    assert knows_quit is not None
+    tray = winapi.Tray(
+        tooltip="test", hotkey=None, on_hotkey=stay, on_open=stay, on_quit=stay,
+        quit_message=known.quit, on_quit_message=lock.release,
+    )  # fmt: skip
+    tray.start()
+    try:
+        assert instance.close_running(tmp_path, timeout=10)
+    finally:
+        tray.stop()
+        knows_quit.release()
+
+
+def stay() -> None:
+    pytest.fail("only the message to close was sent")
 
 
 def test_another_folder_has_its_own_lock_and_message(tmp_path: Path) -> None:
-    assert desktop.instance_names(tmp_path / "a") != desktop.instance_names(tmp_path / "b")
+    assert instance.names(tmp_path / "a") != instance.names(tmp_path / "b")
 
 
 # --- full screen (the page's button and F11) ----------------------------------------------------

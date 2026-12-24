@@ -198,7 +198,8 @@ class Tray:
 
     The callbacks run on the tray's own thread. ``start`` returns once both are set up and tells
     whether the shortcut could be registered: another app may already use it. ``open_message``:
-    the name of the message :func:`open_running` sends, which opens the window too."""
+    the name of the message :func:`open_running` sends, which opens the window too.
+    ``quit_message``: the name of the one an update sends (``instance.close_running``)."""
 
     def __init__(
         self,
@@ -209,9 +210,13 @@ class Tray:
         on_open: Callable[[], None],
         on_quit: Callable[[], None],
         open_message: str | None = None,
+        quit_message: str | None = None,
+        on_quit_message: Callable[[], None] = lambda: None,
     ) -> None:
         self._tooltip = tooltip[:127]
         self._open_message = user32.RegisterWindowMessageW(open_message) if open_message else 0
+        self._quit_message = user32.RegisterWindowMessageW(quit_message) if quit_message else 0
+        self._on_quit_message = on_quit_message
         self._hotkey = hotkey
         self._on_hotkey = on_hotkey
         self._on_open = on_open
@@ -289,6 +294,9 @@ class Tray:
                 return 0
             if self._open_message and message == self._open_message:
                 self._on_open()  # a second start of the app (e.g. its desktop icon)
+                return 0
+            if self._quit_message and message == self._quit_message:
+                self._on_quit_message()  # an update or an uninstall, which the user confirmed
                 return 0
             if message == WM_TRAY:
                 event = lparam & 0xFFFF
@@ -413,6 +421,12 @@ def open_running(message_name: str) -> bool:
         return False
     user32.AllowSetForegroundWindow(ASFW_ANY)
     return bool(user32.PostMessageW(HWND_BROADCAST, message, 0, 0))
+
+
+def send_to_running(message_name: str) -> bool:
+    """Send ``message_name`` to every top-level window; only the app's tray window knows it."""
+    message = user32.RegisterWindowMessageW(message_name)
+    return bool(message and user32.PostMessageW(HWND_BROADCAST, message, 0, 0))
 
 
 def set_app_id(app_id: str) -> None:

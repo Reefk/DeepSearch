@@ -38,6 +38,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from deepsearch.desktop.program_files import LIST_NAME, list_text
+
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_VERSION = "3.14.11"
 EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embeddable-amd64.zip"
@@ -235,6 +237,13 @@ def pack(folder: Path) -> list[str]:
     return packed
 
 
+def write_list(folder: Path) -> None:
+    """The list of the folder's files, last: installing and uninstalling go by it."""
+    files = sorted(path for path in folder.rglob("*") if path.is_file())
+    listed = ((path.relative_to(folder).as_posix(), path.stat().st_size) for path in files)
+    (folder / LIST_NAME).write_text(list_text(listed), encoding="utf-8", newline="\n")
+
+
 def write_zip(folder: Path, destination: Path) -> None:
     """``folder`` and everything in it, under its own name, so "Extract All" gives one folder."""
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -301,6 +310,7 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
         if compile_pyc:  # with the zip's own Python, so the .pyc files match it
             run(compile_command(folder / "python.exe", folder))
         say(f"Packed {len(pack(folder))} packages into {PACKED}")
+        write_list(folder)
         size = sum(file.stat().st_size for file in folder.rglob("*") if file.is_file())
         count = sum(file.is_file() for file in folder.rglob("*"))
         destination = out / zip_name(project_version())

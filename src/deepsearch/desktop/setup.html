@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DeepSearch Setup</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f5f4ee; --panel: #fdfcf9; --text: #1f1e1c; --muted: #6b6a63; --line: #e6e3d9;
+    --accent: #c96442; --accent-hover: #b4553a; --on-accent: #fffaf5; --good: #3e9a5a;
+    --error: #b3261e; --error-soft: #fbe9e6; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #262624; --panel: #30302e; --text: #f0eee6;
+    --muted: #bfbdb3; --line: #3d3c38; --accent: #d97757; --accent-hover: #e48a6c;
+    --on-accent: #1f1e1c; --good: #6fb381; --error: #f2a097; --error-soft: #472622; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    user-select: none; cursor: default; }
+  header { display: flex; align-items: center; gap: 16px; padding: 28px 32px 20px; }
+  header svg { width: 56px; height: 56px; flex: none; }
+  h1 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25; }
+  header p { margin: 2px 0 0; color: var(--muted); }
+  main { flex: 1; padding: 0 32px; }
+  .lead { margin: 0 0 16px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 0; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+  label { display: flex; gap: 10px; align-items: center; margin: 18px 2px 0; }
+  input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+  .track { height: 8px; margin: 26px 0 10px; background: var(--line); border-radius: 4px;
+    overflow: hidden; }
+  .bar { height: 100%; width: 0; background: var(--good); transition: width .15s linear; }
+  .row { display: flex; justify-content: space-between; color: var(--muted); }
+  .error { padding: 14px 16px; border-radius: 12px; color: var(--error);
+    background: var(--error-soft); }
+  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 32px 24px; }
+  button { font: inherit; padding: 8px 20px; border-radius: 9px; cursor: pointer;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); }
+  button.main { color: var(--on-accent); background: var(--accent); border-color: var(--accent);
+    font-weight: 600; }
+  button.main:hover { background: var(--accent-hover); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect width="100" height="100" rx="22" fill="#c96442"/>
+    <circle cx="43" cy="43" r="19" fill="none" stroke="#faf9f5" stroke-width="9"/>
+    <line x1="58" y1="58" x2="76" y2="76" stroke="#faf9f5" stroke-width="10" stroke-linecap="round"/>
+  </svg>
+  <div><h1 id="title"></h1><p id="subtitle"></p></div>
+</header>
+<main>
+  <p class="lead" id="lead"></p>
+  <dl id="facts"></dl>
+  <label id="option"><input type="checkbox" id="tick"><span id="tick-text"></span></label>
+  <div id="progress" role="status">
+    <div class="track"><div class="bar" id="bar"></div></div>
+    <div class="row"><span id="step"></span><span id="percent"></span></div>
+  </div>
+  <p class="error" id="error" role="alert"></p>
+</main>
+<footer>
+  <button id="other"></button>
+  <button id="main" class="main"></button>
+</footer>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const TEXT = {
+  install: {
+    ask: ["Install DeepSearch", "Search your files by what is in them. Everything stays on this computer."],
+    facts: (s) => [["Version", s.version], ["Folder", s.folder], ["Disk space", s.size_mb + " MB"],
+      ["For", "Only you. No administrator password is needed."]],
+    tick: ["Put a shortcut on the Desktop", true],
+    main: "Install", other: "Run without installing", working: "Installing DeepSearch",
+    done: ["DeepSearch is installed", "You can find it in the Start menu. The zip and the extracted folder can now be deleted."],
+  },
+  update: {
+    ask: ["Update DeepSearch", "Your index, folders and settings stay as they are."],
+    facts: (s) => [["Installed", s.old_version], ["New version", s.version], ["Folder", s.folder]],
+    main: "Update", other: "Not now", working: "Updating DeepSearch",
+    done: ["DeepSearch is up to date", "The zip and the extracted folder can now be deleted."],
+  },
+  uninstall: {
+    ask: ["Uninstall DeepSearch", "This removes the program and its shortcuts. Your own files are never touched."],
+    facts: (s) => [["Version", s.version], ["Folder", s.folder]],
+    tick: ["Also delete the search index, the settings and the search models", false],
+    main: "Uninstall", other: "Cancel", working: "Uninstalling DeepSearch",
+    done: ["DeepSearch was uninstalled", "Your own files are where they were."],
+  },
+};
+let shown = "";
+
+function show(id, on) { $(id).hidden = !on; }
+
+function render(s) {
+  const text = TEXT[s.kind];
+  $("bar").style.width = Math.round(s.share * 100) + "%";
+  $("percent").textContent = Math.round(s.share * 100) + "%";
+  $("step").textContent = s.step;
+  if (s.screen === shown) return;
+  shown = s.screen;
+  const ask = s.screen === "ask", done = s.screen === "done", failed = s.screen === "failed";
+  $("title").textContent = done ? text.done[0] : s.screen === "working" ? text.working
+    : text.ask[0];
+  $("subtitle").textContent = "Version " + s.version;
+  $("lead").textContent = ask ? text.ask[1] : done ? text.done[1] : "";
+  show("lead", ask || done);
+  $("facts").replaceChildren(...text.facts(s).flatMap(([name, value]) => {
+    const term = document.createElement("dt"), fact = document.createElement("dd");
+    term.textContent = name; fact.textContent = value;
+    return [term, fact];
+  }));
+  show("facts", ask);
+  show("option", ask && Boolean(text.tick));
+  show("progress", s.screen === "working");
+  $("error").textContent = s.error;
+  show("error", failed);
+  const uninstalled = done && s.kind === "uninstall";
+  $("main").textContent = failed ? "Try again" : uninstalled ? "Close" : done ? "Open DeepSearch" : text.main;
+  $("other").textContent = done || failed ? "Close" : text.other;
+  show("main", s.screen !== "working");
+  show("other", s.screen !== "working" && !uninstalled);
+  // Enter must not uninstall by accident.
+  if (s.screen !== "working") $(ask && s.kind === "uninstall" ? "other" : "main").focus();
+}
+
+async function refresh() { render(await pywebview.api.state()); }
+
+window.addEventListener("pywebviewready", async () => {
+  const s = await pywebview.api.state();
+  const tick = TEXT[s.kind].tick;
+  if (tick) { $("tick-text").textContent = tick[0]; $("tick").checked = tick[1]; }
+  render(s);
+  setInterval(refresh, 120);
+});
+$("main").addEventListener("click", () => {
+  if (shown === "done") {
+    if ($("main").textContent === "Close") pywebview.api.close(); else pywebview.api.open_app();
+  } else pywebview.api.start($("tick").checked);
+});
+$("other").addEventListener("click", () => {
+  if (shown === "ask") pywebview.api.skip(); else pywebview.api.close();
+});
+document.addEventListener("contextmenu", (event) => event.preventDefault());
+</script>
+</body>
+</html>

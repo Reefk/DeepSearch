@@ -1925,6 +1925,10 @@ Windows' device encryption instead.
   Addition (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside review of v0.2.0):
   re-run Phase 3's indexing profile on the release build. Two more ideas moved to Future additions
   (owner, 2026-12-14, from the external review).
+  - [ ] **Unload the photo model's text half after 10 minutes without a photo search** (owner,
+    2026-12-24; after v0.14.0). Measured on a quiet PC, six rounds: it frees about 0.56 GB, and the
+    next photo search takes about 0.8 s longer. Windows probably still had the file in memory, so
+    measure the wait after a long break too.
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
 - [x] **Move to Python 3.14** (owner, 2026-12-18, ADR-025): python.org's last signed Windows
   build of 3.12 is 3.12.10, so the portable build misses 3.12's later security fixes. Check that

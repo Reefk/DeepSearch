@@ -10,10 +10,15 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **Python 3.14** (ADR-025), in the Windows zip and in development. The zip gets Python's security
   fixes again.
 
+### Added
+- The loading screen has a green bar that fills to 100% as DeepSearch starts.
+
 ### Fixed
 - The Windows zip has a newer SQLite. The one that came with Python has a rare bug that could damage
   the index when the app and the indexing wrote at the same moment.
 - The first start of the zip no longer compiles about half of Python's files again.
+- The loading screen no longer flashes white while DeepSearch starts, and the app's window opens with
+  its page ready instead of as an empty white box.
 
 ## [0.13.1] - 2026-12-24
 

@@ -23,4 +23,5 @@ except Exception:
         problem.show(problem.CANT_LOAD)
     raise
 
+splash.reached(splash.PROGRAM)
 app(prog_name="deepsearch")

@@ -24,6 +24,31 @@ def test_it_shows_only_when_the_app_window_will_open(
     assert splash.wanted(arguments, platform) is shown
 
 
+def test_the_bar_follows_the_steps_and_fills_only_at_the_end() -> None:
+    now = 0.0
+    progress = splash.Progress(clock=lambda: now)
+    assert progress.share() == 0
+
+    seen = [0.0]
+    for mark in (splash.PROGRAM, splash.MODEL, splash.READY):
+        for _ in range(100):  # a step much slower than usual: it creeps, but never passes the end
+            now += 1
+            seen.append(progress.share())
+            assert seen[-1] < mark
+        progress.reached(mark)
+        seen.append(progress.share())
+        assert seen[-1] == pytest.approx(mark)
+
+    assert seen == sorted(seen)
+    progress.reached(splash.PROGRAM)  # news out of order
+    assert progress.share() == 1.0
+
+
+def test_steps_without_a_window_are_fine() -> None:
+    splash.reached(splash.MODEL)
+    splash.finish()
+
+
 def test_closing_without_a_window_is_fine() -> None:
     splash.close()
     splash.close()

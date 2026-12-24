@@ -64,6 +64,8 @@ BACKGROUND = "#faf9f5"
 """The window's colour before the page has drawn (the page's cream background)."""
 MIN_SIZE = (560, 360)
 SERVER_START_TIMEOUT = 10.0
+PAGE_TIMEOUT = 10.0
+"""Seconds the first show waits for the page."""
 TASKBAR_CLICK_WAIT = 0.5
 """Seconds a click on the taskbar may take before minimizing (``WindowController.hide``)."""
 
@@ -412,6 +414,7 @@ def run(
             "The desktop app runs on Windows for now. On this system, use `deepsearch serve` "
             "and open the link it prints in a browser."
         )
+    splash.reached(splash.MODEL)
     import webview  # here, not at the top: it loads .NET, which only this command needs
 
     from deepsearch.desktop import shortcut, winapi
@@ -545,6 +548,10 @@ def _run_window(
         if settings.desktop.start_banner:
             tray.show_banner(*start_banner(hotkey, tray.hotkey_registered))
         if not start_hidden or not tray.icon_shown:
+            # Shown before its page is there, the window is an empty white box for a moment.
+            if not window.events.loaded.wait(PAGE_TIMEOUT):
+                log.warning("The page is slow to load; showing the window anyway")
+            splash.finish()
             controller.show()  # with no tray icon, a hidden window couldn't be reached
         elif controller.taskbar:
             controller.show_minimized()

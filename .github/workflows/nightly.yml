@@ -184,3 +184,33 @@ jobs:
     uses: ./.github/workflows/portable.yml
     with:
       model-cache: false
+
+  # Libraries with a publicly known security hole (owner, 2026-12-24; ADR-019). Every library in the
+  # lock file that DeepSearch installs, on both systems: some are for Windows only. A red run means:
+  # read the report, then update the library, or add it to IGNORED with the reason.
+  library-holes:
+    name: known security holes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      PYTHONUTF8: "1"
+      # CVE-2026-137940: Pillow's ImageMath, which DeepSearch never uses; no fixed version yet.
+      IGNORED: --ignore-vuln CVE-2026-137940
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - name: List the locked libraries
+        run: uv export --locked --no-dev --all-extras --no-emit-project --quiet --output-file locked.txt
+
+      - name: Check them against the public list
+        shell: bash
+        run: uvx --python 3.14 pip-audit@2.10.1 --requirement locked.txt --no-deps --disable-pip $IGNORED

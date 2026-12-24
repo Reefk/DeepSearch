@@ -93,6 +93,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 |---|---|---|---|
 | uv_build | 0.13.x | MIT OR Apache-2.0 | Build backend |
 | ruff | 0.17.6 | MIT | Lint + format |
+| pip-audit | 2.10.1 | Apache-2.0 | Nightly check of the locked libraries for known security holes (owner, 2026-12-24; ADR-019). Runs with `uvx` on GitHub only, not installed here |
 | pyright | 1.1.414 | MIT | Static type checking (strict on `text/`, `search/`, `store/`) |
 | pytest | 9.2.0 | MIT | Test runner |
 | pytest-cov | 7.1.0 | MIT | Coverage |

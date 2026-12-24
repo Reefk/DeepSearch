@@ -43,6 +43,7 @@ from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
 from deepsearch.search.query_parser import FilterKind
 from deepsearch.search.semantic import SearchError
+from deepsearch.search.sorting import SortOrder
 from deepsearch.store import thumbnails
 from deepsearch.store.db import StoreError
 from deepsearch.text.lang import direction
@@ -168,6 +169,50 @@ def type_group(extension: str) -> str:
     return _GROUP_OF.get(extension.lower(), "other")
 
 
+DATE_CHOICES = {
+    "today": "Today",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "year": "This year",
+    "last-year": "Last year",
+}
+"""The date menu: when a file was last changed."""
+
+SORT_CHOICES: dict[SortOrder, str] = {
+    "best": "Best match",
+    "newest": "Newest",
+    "largest": "Largest",
+    "name": "Name",
+}
+
+
+def date_range(choice: str, today: dt.date) -> tuple[dt.date | None, dt.date | None]:
+    """The first and last day of a date menu choice; no limits for an unknown or empty one."""
+    if choice == "last-year":
+        return dt.date(today.year - 1, 1, 1), dt.date(today.year - 1, 12, 31)
+    starts = {
+        "today": today,
+        "week": today - dt.timedelta(days=6),
+        "month": today - dt.timedelta(days=29),
+        "year": dt.date(today.year, 1, 1),
+    }
+    return starts.get(choice), None
+
+
+def _order(sort: str) -> SortOrder:
+    """The sort menu's choice; best match for an unknown or empty one."""
+    for order in SORT_CHOICES:
+        if order == sort:
+            return order
+    return "best"
+
+
+def short_date(modified_ns: int) -> str:
+    """The day of a file's last change: "24 Dec 2026"."""
+    day = dt.datetime.fromtimestamp(modified_ns / 1e9)
+    return f"{day.day} {day:%b} {day.year}"
+
+
 def human_size(size: int) -> str:
     value = float(size)
     for unit in ("bytes", "KB", "MB", "GB"):
@@ -196,6 +241,9 @@ def _environment() -> Environment:
         why_title=WHY_TITLE,
         groups=TYPE_GROUPS,
         human_size=human_size,
+        short_date=short_date,
+        date_choices=DATE_CHOICES,
+        sort_choices=SORT_CHOICES,
     )
     return env
 
@@ -285,13 +333,30 @@ def ui_router(
         return render("page.html", status=status, problem=None, **shell())
 
     @router.get("/ui/names")
-    async def names(q: str = "", type: str = "", ignore: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+    async def names(  # pyright: ignore[reportUnusedFunction]
+        q: str = "",
+        type: str = "",
+        ignore: str = "",
+        folder: str = "",
+        date: str = "",
+        sort: str = "",
+    ) -> HTMLResponse:
         query = q.strip()[: schemas.MAX_QUERY_CHARS]
-        if not query or type == GRID_TYPE:  # the photo grid shows name matches among the rest
+        # The photo grid and a sorted list show name matches among the rest.
+        if not query or type == GRID_TYPE or _order(sort) != "best":
             return HTMLResponse("")
+        start, end = date_range(date, dt.date.today())
         try:
             types, removed = _types(type), _ignored(ignore)
-            named = service.names(query, top=NAMES_READ, types=types, ignore=removed)
+            named = service.names(
+                query,
+                top=NAMES_READ,
+                types=types,
+                ignore=removed,
+                folder=folder or None,
+                date_from=start,
+                date_to=end,
+            )
         except (ServiceError, StoreError) as exc:
             return message(str(exc), "error")
         if type == FILES_TYPE:
@@ -299,11 +364,20 @@ def ui_router(
         return render("_names.html", results=_without_photos(named)[:NAMES_SHOWN])
 
     @router.get("/ui/results")
-    async def results(q: str = "", type: str = "", ignore: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+    async def results(  # pyright: ignore[reportUnusedFunction]
+        q: str = "",
+        type: str = "",
+        ignore: str = "",
+        folder: str = "",
+        date: str = "",
+        sort: str = "",
+    ) -> HTMLResponse:
         query = q.strip()[: schemas.MAX_QUERY_CHARS]
         if not query:
             return render("_results.html", results=None, took=None)
         types, removed = _types(type), _ignored(ignore)
+        order = _order(sort)
+        start, end = date_range(date, dt.date.today())
         grid, files_only = type == GRID_TYPE, type == FILES_TYPE
         only_photos = (
             not types and not files_only and service.asks_for_photos(query, removed)
@@ -311,7 +385,17 @@ def ui_router(
         photos_shown = GRID_SHOWN if only_photos else PHOTOS_SHOWN
         try:
             named = (
-                [] if grid else service.names(query, top=NAMES_READ, types=types, ignore=removed)
+                []
+                if grid or order != "best"
+                else service.names(
+                    query,
+                    top=NAMES_READ,
+                    types=types,
+                    ignore=removed,
+                    folder=folder or None,
+                    date_from=start,
+                    date_to=end,
+                )
             )
             if files_only:
                 named = _without_images(named)
@@ -323,6 +407,10 @@ def ui_router(
                 else RESULTS_SHOWN + len(by_name) + photos_shown,
                 types=list(types),
                 ignore=removed,
+                folder=folder or None,
+                date_from=start,
+                date_to=end,
+                sort=order,
             )
             answer = service.search(request)
             rebuild = service.rebuild()
@@ -360,7 +448,14 @@ def ui_router(
             understood=answer.understood,
             removed=answer.removed,
             outside=answer.outside,
+            chosen=bool(folder or start or end),
+            order=order,
         )
+
+    @router.get("/ui/folders")
+    async def folders(folder: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """The folder menu's choices; ``folder`` stays chosen if it is still one of them."""
+        return render("_folders.html", choices=service.folders(), chosen=folder)
 
     @router.get("/ui/preview/{file_id}")
     async def preview(file_id: int, chunk: int | None = None, q: str = "") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

@@ -20,6 +20,7 @@ a file changed at 23:59 that evening, as Windows Explorer would show it.
 """
 
 import json
+import os
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -36,10 +37,21 @@ class FileFilter:
     ext: tuple[str, ...] = ()
     date_from: date | None = None
     date_to: date | None = None
+    folder: str | None = None
+    """Only files inside this folder, at any depth."""
 
     @property
     def is_empty(self) -> bool:
-        return not self.ext and self.date_from is None and self.date_to is None
+        dated = self.date_from is not None or self.date_to is not None
+        return not self.ext and not dated and self.folder is None
+
+
+def inside(folder: str) -> tuple[str, str]:
+    """The paths inside ``folder``: from the first text (included) to the second (not included).
+    A range, not ``LIKE``: it uses the index on paths, and a ``%`` or ``_`` in a name is only a
+    letter."""
+    start = folder.rstrip(os.sep) + os.sep
+    return start, start[:-1] + chr(ord(os.sep) + 1)
 
 
 def matching_files(
@@ -149,6 +161,9 @@ def _where(file_filter: FileFilter, tz: tzinfo | None) -> tuple[str, list[object
     if file_filter.date_to is not None and file_filter.date_to < date.max:
         clauses.append("mtime_ns < ?")  # before the next day starts: the whole last day counts
         params.append(_day_start_ns(file_filter.date_to + timedelta(days=1), tz))
+    if file_filter.folder is not None:
+        clauses.append("path >= ? AND path < ?")
+        params.extend(inside(file_filter.folder))
     return " AND ".join(clauses), params
 
 

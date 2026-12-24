@@ -1,0 +1,11 @@
+<option value="">All folders</option>
+{% for choice in choices %}
+{% set root = choice.root | string %}
+<optgroup label="{{ folder_name(root) }}">
+  <option value="{{ root }}" dir="auto"{% if root == chosen %} selected{% endif %}>All of {{ folder_name(root) }}</option>
+  {% for name in choice.inside %}
+  {% set folder = (choice.root / name) | string %}
+  <option value="{{ folder }}" dir="auto"{% if folder == chosen %} selected{% endif %}>{{ name }}</option>
+  {% endfor %}
+</optgroup>
+{% endfor %}

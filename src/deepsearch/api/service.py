@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -29,21 +30,23 @@ from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import IndexSettings, Settings
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
+from deepsearch.ingest.scanner import outermost_roots
 from deepsearch.models.embedder import Embedder
 from deepsearch.models.idle import FreedWhenIdle
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
 from deepsearch.search.filtered import date_label, search_filtered, type_label
-from deepsearch.search.hybrid import MEANING, PHOTO, Searcher
+from deepsearch.search.hybrid import MEANING, NAME, PHOTO, Ranked, Searcher
 from deepsearch.search.photos import Translate
 from deepsearch.search.query_parser import FilterKind, ParsedQuery, parse
 from deepsearch.search.results import FileHit, place
 from deepsearch.search.semantic import model_of
+from deepsearch.search.sorting import SORT_POOL, good_matches, in_order
 from deepsearch.store import catalog, maintenance, scans, thumbnails
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
-from deepsearch.store.filters import FileFilter, scope_of
+from deepsearch.store.filters import Scope, scope_of
 from deepsearch.store.vectors import image_index_path
 from deepsearch.text.snippets import make_snippet, mark_words
 
@@ -51,6 +54,17 @@ log = logging.getLogger(__name__)
 
 TYPE_FILTER_DEPTH = 5
 """With a type filter, search ``top * 5`` files (at least 50) and keep the matching ones."""
+
+FOLDERS_LISTED = 60
+"""How many folders of each indexed folder the folder menu lists."""
+
+
+@dataclass(frozen=True)
+class FolderChoice:
+    """An indexed folder in the folder menu, and the names of the folders right inside it."""
+
+    root: Path
+    inside: tuple[str, ...]
 
 
 NOTHING_INDEXED = (
@@ -217,18 +231,21 @@ class SearchService:
         if pending:  # the model is still downloading: words and file names meanwhile
             mode = "lexical"
         searcher = self._searcher(mode)
-        parsed = self._understand(request.query, request.types, request.ignore)
+        read = self._understand(request.query, request.types, _ignored(request))
+        parsed = self._with_menus(request, read)
         if parsed is not None:
-            return self._answer_filtered(request, parsed, searcher, pending, started)
+            return self._answer_filtered(request, parsed, read, searcher, pending, started)
         photos_wanted = _wants_photos(request.types)
-        found = factory.ranked(
-            searcher, request.query, _depth(request.top, request.types), photos_wanted=photos_wanted
-        )
+        depth = _depth(request.top, request.types)
+        if request.sort != "best":
+            depth = max(depth, SORT_POOL)
+        found = factory.ranked(searcher, request.query, depth, photos_wanted=photos_wanted)
         # Judged on the whole search, before the type filter: "nothing answers this" is about
         # the files, not about one type of them.
         rule = factory.no_answer_rule(self._settings, self._embedder)
         no_answer = rule is not None and rule.hides(trust.signals(found.lists, found.coverage))
-        results = self._shown(found.hits, request.query, request.top, request.types)
+        hits = self._sorted(found, request.query, request)
+        results = self._shown(hits, request.query, request.top, request.types)
         photos_shown = photos_wanted or any(PHOTO in r.matched_by for r in results)
         took = (time.perf_counter() - started) * 1000
         return schemas.SearchResponse(
@@ -255,25 +272,88 @@ class SearchService:
         parsed = parse(query, date.today(), ignore={*ignore, "type"} if types else ignore)
         return None if parsed.file_filter().is_empty else parsed
 
+    def _with_menus(
+        self, request: schemas.SearchRequest, read: ParsedQuery | None
+    ) -> ParsedQuery | None:
+        """The filters read in the query (``read``) with those of the page's folder and date menus;
+        None when there are none at all."""
+        folder = self._folder(request.folder)
+        dated = _has_dates(request)
+        if folder is None and not dated:
+            return read
+        parsed = replace(read or ParsedQuery(text=request.query.strip()), folder=folder)
+        if dated:
+            parsed = replace(parsed, date_from=request.date_from, date_to=request.date_to)
+        return parsed
+
+    def _folder(self, folder: str | None) -> str | None:
+        """``folder`` as the index writes it; an error unless it is inside an indexed folder."""
+        if not folder:
+            return None
+        path = Path(folder)
+        if not path.is_absolute() or not inside_roots(path, self._settings.index.roots):
+            raise ServiceError("This folder isn't one of the indexed folders, or inside one.")
+        return str(path)
+
+    def folders(self) -> list[FolderChoice]:
+        """The folders to choose from in the folder menu: each indexed folder and the folders right
+        inside it that hold files."""
+        roots = outermost_roots(self._settings.index.roots)
+        try:
+            conn = self._db()
+        except ServiceError:  # nothing is indexed yet
+            return []
+        return [
+            FolderChoice(root, tuple(catalog.folders_inside(conn, str(root), FOLDERS_LISTED)))
+            for root in roots
+        ]
+
+    def _sorted(
+        self,
+        found: Ranked,
+        query: str,
+        request: schemas.SearchRequest,
+        *,
+        scope: Scope | None = None,
+        first: Sequence[str] = (),
+    ) -> list[FileHit]:
+        """The hits of ``found`` in the order asked for (:mod:`deepsearch.search.sorting`)."""
+        if request.sort == "best":
+            return found.hits
+        conn, embedder = self._db(), self._embedder
+        sure = None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims)
+        hits = good_matches(conn, found, query, sure, scope)
+        # Files with every word in their name, also where the search itself doesn't look at names.
+        listed = {path for hit in hits for path in hit.paths}
+        hits += [
+            replace(hit, matched_by=(NAME,))
+            for hit in NameSearch(conn).search(query, SORT_POOL, scope=scope)
+            if hit.score >= trust.ALL_WORDS and listed.isdisjoint(hit.paths)
+        ]
+        return in_order(conn, hits or found.hits[: request.top], request.sort, first=first)
+
     def _answer_filtered(
         self,
         request: schemas.SearchRequest,
         parsed: ParsedQuery,
+        read: ParsedQuery | None,
         searcher: Searcher,
         pending: bool,
         started: float,
     ) -> schemas.SearchResponse:
-        """The answer to a query with filters (:mod:`deepsearch.search.filtered`)."""
+        """The answer to a query with filters (:mod:`deepsearch.search.filtered`): ``parsed`` has
+        all of them, ``read`` those that come from the query's own words."""
         photos_wanted = _wants_photos(request.types or parsed.ext)
         embedder = self._embedder
         answer = search_filtered(
             self._db(),
             searcher,
             parsed,
-            request.top,
+            request.top if request.sort == "best" else max(request.top, SORT_POOL),
             ext=sorted(_wanted(request.types)),
             sure=None if embedder is None else trust.sure_for(embedder.spec.name, embedder.dims),
             photos_wanted=photos_wanted,
+            order=request.sort,
         )
         rule = factory.no_answer_rule(self._settings, embedder)
         every = answer.everything  # judged on all the files, like a search without filters
@@ -282,24 +362,24 @@ class SearchService:
             and every is not None
             and rule.hides(trust.signals(every.lists, every.coverage))
         )
-        results = self._shown(answer.found.hits, parsed.text, request.top, ())
+        hits = answer.found.hits
+        if parsed.text:  # without words, the files are already listed in that order
+            ext = tuple(sorted(_wanted(request.types))) or (*parsed.ext, *parsed.related_ext())
+            scope = scope_of(self._db(), replace(parsed.file_filter(), ext=ext))
+            hits = self._sorted(answer.found, parsed.text, request, scope=scope, first=parsed.ext)
+        results = self._shown(hits, parsed.text, request.top, ())
         photos_shown = photos_wanted or any(PHOTO in r.matched_by for r in results)
-        outside = [] if no_answer else self._shown(answer.outside, parsed.text, request.top, ())
+        # Filters chosen in a menu are meant; only those read in the query may be a misreading.
+        chosen = parsed.folder is not None or _has_dates(request)
+        left_out = [] if no_answer or chosen else answer.outside
+        outside = self._shown(left_out, parsed.text, request.top, ())
         return schemas.SearchResponse(
             results=results,
             took_ms=round((time.perf_counter() - started) * 1000, 2),
             no_answer=no_answer,
             meaning_pending=pending,
             photos_searched_as=answer.found.photo_query if photos_shown else None,
-            understood=schemas.Understood(
-                text=parsed.text,
-                types=list(parsed.ext),
-                related=list(parsed.related_ext()),
-                date_from=parsed.date_from,
-                date_to=parsed.date_to,
-                type_label=type_label(parsed.ext),
-                date_label=date_label(parsed.date_from, parsed.date_to),
-            ),
+            understood=None if read is None else _understood(read),
             removed=self._removed(request),
             outside=outside,
         )
@@ -326,17 +406,20 @@ class SearchService:
         top: int,
         types: Sequence[str] = (),
         ignore: Sequence[FilterKind] = (),
+        folder: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> list[schemas.Result]:
         """The files whose *name* matches ``query``: no model, so it answers at once. The search
         page shows these first, while the full search is still running. The query's filters
         apply here too; a query that is only filters has no name to look for."""
-        parsed = self._understand(query, types, ignore)
+        asked = schemas.SearchRequest(
+            query=query, ignore=list(ignore), folder=folder, date_from=date_from, date_to=date_to
+        )
+        parsed = self._with_menus(asked, self._understand(query, types, _ignored(asked)))
         if parsed is not None:
-            wanted = FileFilter(
-                ext=tuple(sorted(_wanted(types))) or parsed.ext,
-                date_from=parsed.date_from,
-                date_to=parsed.date_to,
-            )
+            ext = tuple(sorted(_wanted(types))) or parsed.ext
+            wanted = replace(parsed.file_filter(), ext=ext)
             if not parsed.text:
                 return []
             scope = scope_of(self._db(), wanted)
@@ -360,6 +443,7 @@ class SearchService:
             hits = [hit for hit in hits if Path(hit.path).suffix.lower().lstrip(".") in wanted]
         hits = hits[:top]
         ids = catalog.file_ids(self._db(), [hit.path for hit in hits])
+        facts = catalog.sizes_and_dates(self._db(), [hit.path for hit in hits])
         # Photos found by name too (their hit has no chunk), not only by what they show.
         pictured = thumbnails.files_with(
             self._db(), [ids[h.path] for h in hits if _is_photo(h.path) and h.path in ids]
@@ -367,9 +451,15 @@ class SearchService:
         # A file the worker removed between the search and this lookup (renamed or deleted a
         # moment ago) is left out: it isn't there any more.
         return [
-            self._result(hit, ids[hit.path], query, thumbnail=ids[hit.path] in pictured)
+            self._result(
+                hit,
+                ids[hit.path],
+                query,
+                facts[hit.path],
+                thumbnail=ids[hit.path] in pictured,
+            )
             for hit in hits
-            if hit.path in ids
+            if hit.path in ids and hit.path in facts
         ]
 
     def _searcher(self, mode: str) -> Searcher:
@@ -401,7 +491,13 @@ class SearchService:
         return path.stat().st_mtime if path.exists() else 0.0
 
     def _result(
-        self, hit: FileHit, file_id: int, query: str, *, thumbnail: bool = False
+        self,
+        hit: FileHit,
+        file_id: int,
+        query: str,
+        facts: catalog.SizeAndDate,
+        *,
+        thumbnail: bool = False,
     ) -> schemas.Result:
         path = Path(hit.path)
         if hit.has_text:
@@ -425,6 +521,8 @@ class SearchService:
             score=round(hit.score, 4),
             offline=self._offline(path),
             thumbnail=thumbnail,
+            size=facts.size,
+            modified_ns=facts.modified_ns,
         )
 
     def _place(self, file_id: int, kind: str, start: int, end: int) -> str:
@@ -575,6 +673,28 @@ def _reasons(hit: FileHit) -> list[str]:
     if PHOTO in reasons and MEANING in reasons:
         reasons.remove(MEANING)
     return reasons
+
+
+def _has_dates(request: schemas.SearchRequest) -> bool:
+    return request.date_from is not None or request.date_to is not None
+
+
+def _ignored(request: schemas.SearchRequest) -> list[FilterKind]:
+    """The kinds of filter not to read in the query: a date chosen in the menu wins over one in the
+    words, as the type menu does."""
+    return [*request.ignore, "date"] if _has_dates(request) else list(request.ignore)
+
+
+def _understood(read: ParsedQuery) -> schemas.Understood:
+    return schemas.Understood(
+        text=read.text,
+        types=list(read.ext),
+        related=list(read.related_ext()),
+        date_from=read.date_from,
+        date_to=read.date_to,
+        type_label=type_label(read.ext),
+        date_label=date_label(read.date_from, read.date_to),
+    )
 
 
 def _wants_photos(types: Sequence[str]) -> bool:

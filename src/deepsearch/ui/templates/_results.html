@@ -28,7 +28,7 @@
 <div class="hint">Type to search by meaning, words or file name.</div>
 {% elif not results %}
 {# Files found by name are listed above, under "Names", and left out here. #}
-{% set filtered = understood | default(none) %}
+{% set filtered = understood | default(none) or chosen | default(false) %}
 {% if not photos %}<div class="hint">{{ "No other files match." if named | default(false) else "No files match these filters." if filtered else "No files match. Try other words." }}</div>{% endif %}
 {% elif no_answer | default(false) %}
 {# Nothing in the files seems to answer the query (ADR-024); the closest matches stay one click away. #}
@@ -43,7 +43,7 @@
   </details>
 </div>
 {% else %}
-<h2 class="section">Best matches</h2>
+<h2 class="section">{{ {"newest": "Newest first", "largest": "Largest first", "name": "By name"}.get(order | default("best"), "Best matches") }}</h2>
 {% if searched_as | default(none) and not photos_first %}
 <p class="searched-as">Photos searched as: <q dir="ltr">{{ searched_as }}</q></p>
 {% endif %}

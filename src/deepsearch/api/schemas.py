@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from deepsearch.search.sorting import SortOrder
+
 MAX_QUERY_CHARS = 500
 MAX_TOP = 50
 MAX_PATH_CHARS = 1000
@@ -24,6 +26,15 @@ class SearchRequest(_Model):
     """Only files with these extensions, e.g. ``["pdf", "docx"]``; empty means all."""
     ignore: list[Literal["date", "type"]] = Field(default_factory=list[Literal["date", "type"]])
     """Filters the user removed: their words are searched for instead."""
+    folder: str | None = Field(default=None, max_length=MAX_PATH_CHARS)
+    """Only files inside this folder, which must be an indexed folder or inside one."""
+    date_from: date | None = None
+    date_to: date | None = None
+    """Only files last changed between these days, both included. They replace a date in the
+    query, whose words are then searched for."""
+    sort: SortOrder = "best"
+    """The order of the results. Not ``best``: only good matches are listed
+    (:mod:`deepsearch.search.sorting`)."""
 
 
 class Understood(_Model):
@@ -68,6 +79,8 @@ class Result(_Model):
     openable until it is back."""
     thumbnail: bool = False
     """A photo with a thumbnail to show (``GET /ui/thumb/<file id>``, Phase 10)."""
+    size: int = 0
+    modified_ns: int = 0
 
 
 class RemovedFilter(_Model):

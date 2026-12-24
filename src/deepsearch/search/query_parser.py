@@ -81,11 +81,15 @@ class ParsedQuery:
     date_from: date | None = None
     date_to: date | None = None
     lang: Language = "en"
+    folder: str | None = None
+    """Never read in the query: the page's folder menu sets it."""
 
     def file_filter(self) -> FileFilter:
         """The filters for the database (:mod:`deepsearch.store.filters`). The category needs
         no filter of its own: every category word already names all of its extensions."""
-        return FileFilter(ext=self.ext, date_from=self.date_from, date_to=self.date_to)
+        return FileFilter(
+            ext=self.ext, date_from=self.date_from, date_to=self.date_to, folder=self.folder
+        )
 
     def related_ext(self) -> tuple[str, ...]:
         """The extensions close to those asked for (``query_words.RELATED``), without them:

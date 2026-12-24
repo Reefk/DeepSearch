@@ -6,6 +6,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Added
+- **Sort by** newest, largest or name. Only good matches are sorted, so a new file about something
+  else doesn't jump to the top, and each file shows its date or size.
+- **Folder and Date menus** next to the type menu: search in one folder, or only in files changed
+  today, in the last 7 or 30 days, this year or last year.
+
 ### Changed
 - After 10 minutes without a search, the app frees about 0.6 GB of memory (the photo model). The next
   search takes one to two seconds longer. `images.unload_minutes` changes the time; 0 keeps it loaded.

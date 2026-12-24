@@ -1,11 +1,15 @@
 """The search page's helpers: marked text, folder paths for mixed Hebrew/English, sizes and type
 groups (``deepsearch.ui.pages``)."""
 
+from datetime import date
+
 import pytest
 
 from deepsearch.api.schemas import Mark
 from deepsearch.ui.pages import (
+    DATE_CHOICES,
     TYPE_GROUPS,
+    date_range,
     folder_html,
     folder_name,
     human_size,
@@ -113,6 +117,26 @@ def test_human_size_stops_at_gigabytes() -> None:
 )
 def test_the_list_shows_the_last_folder_only(folder: str, name: str) -> None:
     assert folder_name(folder) == name
+
+
+@pytest.mark.parametrize(
+    ("choice", "first", "last"),
+    [
+        ("", None, None),
+        ("nonsense", None, None),
+        ("today", date(2026, 3, 2), None),
+        ("week", date(2026, 2, 24), None),  # seven days, today included
+        ("month", date(2026, 2, 1), None),
+        ("year", date(2026, 1, 1), None),
+        ("last-year", date(2025, 1, 1), date(2025, 12, 31)),
+    ],
+)
+def test_the_date_menu(choice: str, first: date | None, last: date | None) -> None:
+    assert date_range(choice, date(2026, 3, 2)) == (first, last)
+
+
+def test_every_date_choice_has_a_range() -> None:
+    assert all(date_range(choice, date(2026, 3, 2))[0] for choice in DATE_CHOICES)
 
 
 def test_type_group_by_extension_any_case() -> None:

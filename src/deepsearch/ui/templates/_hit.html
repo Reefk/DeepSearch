@@ -14,7 +14,7 @@
       {% for m in r.matched_by %}<span class="why why-{{ m }}"{% if m in why_title %} title="{{ why_title[m] }}"{% endif %}>{{ why.get(m, m) }}</span>{% endfor %}
       {% endif %}
     </div>
-    <div class="folder" title="{{ r.folder }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><bdi>{{ folder_name(r.folder) }}</bdi></div>
+    <div class="folder" title="{{ r.folder }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><bdi>{{ folder_name(r.folder) }}</bdi>{% if order | default("best") == "newest" %}<span class="fact">{{ short_date(r.modified_ns) }}</span>{% elif order | default("best") == "largest" %}<span class="fact">{{ human_size(r.size) }}</span>{% endif %}</div>
     {% if r.snippet and not compact %}
     <div class="snippet" dir="{{ text_dir(r.snippet) }}">
       {%- for text, marked in segments(r.snippet, r.marks) -%}

@@ -1,6 +1,7 @@
 """Which files a query's filters keep: type and last-change date (store/filters.py)."""
 
 import hashlib
+import os
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from deepsearch.search.query_parser import parse
-from deepsearch.store.catalog import FileFacts, write_file, write_name_only
+from deepsearch.store.catalog import FileFacts, folders_inside, write_file, write_name_only
 from deepsearch.store.db import connect
 from deepsearch.store.filters import FileFilter, matching_contents, matching_files
 
@@ -49,6 +50,32 @@ def test_the_type_filter_keeps_only_those_extensions(db: sqlite3.Connection) -> 
     add(db, "C:/docs/c.txt", datetime(2026, 5, 1, tzinfo=UTC))
     assert matching_files(db, FileFilter(ext=("pdf", "docx", "doc"))) == {pdf, docx}
     assert matching_files(db, FileFilter(ext=(".PDF",))) == {pdf}  # any case, with or without dot
+
+
+def test_the_folder_filter_keeps_files_at_any_depth_and_no_look_alike(
+    db: sqlite3.Connection,
+) -> None:
+    root = Path("C:/docs") if os.name == "nt" else Path("/docs")
+    when = datetime(2026, 5, 1, tzinfo=UTC)
+    kept = {
+        add(db, str(root / "עבודה" / name), when) for name in ("a.txt", str(Path("deep") / "b.txt"))
+    }
+    add(db, str(root / "עבודה ישנה" / "c.txt"), when)  # the same start, another folder
+    add(db, str(root / "d.txt"), when)
+
+    assert matching_files(db, FileFilter(folder=str(root / "עבודה"))) == kept
+    assert len(matching_files(db, FileFilter(folder=str(root))) or ()) == 4
+    assert folders_inside(db, str(root), 10) == ["עבודה", "עבודה ישנה"]
+    assert folders_inside(db, str(root), 1) == ["עבודה"]
+
+
+def test_a_percent_or_underscore_in_a_folder_name_is_only_a_letter(db: sqlite3.Connection) -> None:
+    root = Path("C:/docs") if os.name == "nt" else Path("/docs")
+    when = datetime(2026, 5, 1, tzinfo=UTC)
+    mine = add(db, str(root / "100%_done" / "a.txt"), when)
+    add(db, str(root / "100 xdone" / "b.txt"), when)
+
+    assert matching_files(db, FileFilter(folder=str(root / "100%_done"))) == {mine}
 
 
 def test_both_ends_of_the_date_range_are_whole_days(db: sqlite3.Connection) -> None:

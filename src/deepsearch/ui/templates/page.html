@@ -59,21 +59,39 @@
         <option value="{{ key }}">{{ label }}</option>
         {% endfor %}
       </select>
+      {# Filled when the page opens and after the settings close: folders may have changed there. #}
+      <select id="folder" name="folder" class="pill" aria-label="Folder"
+              hx-get="/ui/folders" hx-trigger="load, folders-changed" hx-include="this">
+        <option value="">All folders</option>
+      </select>
+      <select id="date" name="date" class="pill" aria-label="Last changed">
+        <option value="">Any date</option>
+        {% for key, label in date_choices.items() %}
+        <option value="{{ key }}">{{ label }}</option>
+        {% endfor %}
+      </select>
       {# The filters read in the query, each with an ✕ (filled with the results, out of band). The
          hidden field holds the kinds the user removed. #}
       <input type="hidden" id="ignore" name="ignore" value="">
       <div id="filters" class="filters" role="group" aria-label="Filters"></div>
+      <label class="sort">Sort by
+        <select id="sort" name="sort" class="pill">
+          {% for key, label in sort_choices.items() %}
+          <option value="{{ '' if key == 'best' else key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
     </div>
   </div>
 
   <main class="panes">
     <div id="hits" class="hits" role="listbox" aria-label="Results">
       <section id="names" class="names"
-               hx-get="/ui/names" hx-trigger="input changed delay:60ms from:#q, change from:#type, change from:#ignore"
-               hx-include="#q, #type, #ignore" hx-sync="this:replace"></section>
+               hx-get="/ui/names" hx-trigger="input changed delay:60ms from:#q, change from:.tools"
+               hx-include="#q, .tools" hx-sync="this:replace"></section>
       <section id="results" class="results"
-               hx-get="/ui/results" hx-trigger="input changed delay:200ms from:#q, change from:#type, change from:#ignore"
-               hx-include="#q, #type, #ignore" hx-sync="this:replace">
+               hx-get="/ui/results" hx-trigger="input changed delay:200ms from:#q, change from:.tools"
+               hx-include="#q, .tools" hx-sync="this:replace">
         {% set results = none %}{% set took = none %}
         {% include "_results.html" %}
       </section>

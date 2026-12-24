@@ -18,17 +18,19 @@ week") has nothing to rank: its files come newest first.
 
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from pathlib import PurePath
 
 from deepsearch.search import factory
 from deepsearch.search.hybrid import MEANING, NAME, PHOTO_TEXT, Ranked, Searcher
 from deepsearch.search.query_parser import ParsedQuery
 from deepsearch.search.query_words import CATEGORY_EXTENSIONS
 from deepsearch.search.results import NAME_LOCATOR, FileHit
+from deepsearch.search.sorting import SortOrder, in_order
 from deepsearch.search.trust import ALL_WORDS
 from deepsearch.store import catalog
-from deepsearch.store.filters import FileFilter, Scope, id_list, scope_of
+from deepsearch.store.filters import Scope, id_list, scope_of
 
 EXTRA_SHOWN = 3
 """How many related and how many outside matches are shown at least and at most (see above)."""
@@ -56,16 +58,18 @@ def search_filtered(
     ext: Sequence[str] = (),
     sure: float | None = None,
     photos_wanted: bool = False,
+    order: SortOrder = "best",
 ) -> Filtered:
     """The answer to ``parsed``, whose filter must not be empty. ``ext`` (the type menu) replaces
     the types the query names. ``sure``: the meaning score of a good match
-    (:func:`deepsearch.search.trust.sure_for`); None: every match counts as good."""
+    (:func:`deepsearch.search.trust.sure_for`); None: every match counts as good. ``order``
+    is for a query that is only filters; other results are sorted by the caller."""
     asked = _scope(conn, parsed, tuple(ext) or parsed.ext)
     related_ext = () if ext else parsed.related_ext()
     related = _scope(conn, parsed, related_ext) if related_ext else Scope(frozenset(), frozenset())
     if not parsed.text:
         newest = _with_related(
-            newest_files(conn, asked, top), newest_files(conn, related, top), top
+            listed_files(conn, asked, top, order), listed_files(conn, related, top, order), top
         )
         return Filtered(Ranked(hits=newest, lists={}))
 
@@ -96,12 +100,21 @@ def search_filtered(
     )
 
 
-def newest_files(conn: sqlite3.Connection, scope: Scope, top: int) -> list[FileHit]:
-    """The files of ``scope``, last changed first, each with its first passage."""
+def listed_files(
+    conn: sqlite3.Connection, scope: Scope, top: int, order: SortOrder = "best"
+) -> list[FileHit]:
+    """The files of ``scope``, each with its first passage: last changed first, unless ``order``
+    asks for the largest or for names."""
+    if order == "name":  # in Python, so that every language's capital letters count as small ones
+        by_name = catalog.paths_of(conn, scope.files)
+        by_name.sort(key=lambda path: (PurePath(path).name.casefold(), path))
+        ids = catalog.file_ids(conn, by_name[:top])
+        scope = Scope(frozenset(ids.values()), scope.contents)
+    column = "size" if order == "largest" else "mtime_ns"
     rows = conn.execute(
         "SELECT files.path, (SELECT id FROM chunks WHERE chunks.content_id = files.content_id"
         " ORDER BY ordinal LIMIT 1) FROM files WHERE files.id IN (SELECT value FROM json_each(?))"
-        " ORDER BY files.mtime_ns DESC, files.path LIMIT ?",
+        f" ORDER BY files.{column} DESC, files.path LIMIT ?",
         (id_list(scope.files), top),
     ).fetchall()
     first = [int(row[1]) for row in rows if row[1] is not None]
@@ -114,11 +127,11 @@ def newest_files(conn: sqlite3.Connection, scope: Scope, top: int) -> list[FileH
         else:
             place = (chunk.locator_kind, chunk.locator_start, chunk.locator_end)
             hits.append(FileHit(str(path), 0.0, chunk.id, *place, chunk.text))
-    return hits
+    return in_order(conn, hits, order) if order == "name" else hits
 
 
 def _scope(conn: sqlite3.Connection, parsed: ParsedQuery, ext: Sequence[str]) -> Scope:
-    wanted = FileFilter(ext=tuple(ext), date_from=parsed.date_from, date_to=parsed.date_to)
+    wanted = replace(parsed.file_filter(), ext=tuple(ext))
     scope = scope_of(conn, wanted)
     if scope is None:
         raise ValueError("this query has no filter: search it as usual")

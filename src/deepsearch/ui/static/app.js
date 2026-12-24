@@ -31,8 +31,13 @@
   }
 
   function closeSettings() {
-    document.body.classList.remove("settings-open");
+    leaveSettings();
     input.focus();
+  }
+
+  function leaveSettings() {
+    document.body.classList.remove("settings-open");
+    htmx.trigger("#folder", "folders-changed"); // a folder may have been added or removed
   }
 
   function hideWindow() {
@@ -128,7 +133,7 @@
 
   // Typing a search closes the settings: the results come back.
   input.addEventListener("input", () => {
-    if (settingsOpen()) document.body.classList.remove("settings-open");
+    if (settingsOpen()) leaveSettings();
   });
 
   // The filters read in the query (the chips under the search box): ✕ removes one, "+" puts it

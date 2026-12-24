@@ -17,8 +17,10 @@ This module knows nothing about extractors or models: the pipeline turns their o
 plain rows below, so search can read the database without importing them.
 """
 
+import json
+import os
 import sqlite3
-from collections.abc import Container, Sequence
+from collections.abc import Collection, Container, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -30,6 +32,7 @@ import numpy.typing as npt
 from deepsearch.store import chunk_text, keywords, name_index
 from deepsearch.store.chunk_text import ChunkTextStore
 from deepsearch.store.db import StoreError, delete_meta, get_meta, transaction
+from deepsearch.store.filters import inside
 
 ChunkIds = npt.NDArray[np.int64]
 
@@ -391,6 +394,54 @@ def file_ids(conn: sqlite3.Connection, paths: Sequence[str]) -> dict[str, int]:
         )
         found.update({str(path): int(file_id) for path, file_id in cursor})
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class SizeAndDate:
+    """What the index knows of a file besides its text."""
+
+    size: int
+    modified_ns: int
+
+
+def sizes_and_dates(conn: sqlite3.Connection, paths: Sequence[str]) -> dict[str, SizeAndDate]:
+    """The size and last change of the files with these paths; unknown paths are left out."""
+    rows = conn.execute(
+        "SELECT path, size, mtime_ns FROM files WHERE path IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(paths)),),
+    )
+    return {str(path): SizeAndDate(int(size), int(modified)) for path, size, modified in rows}
+
+
+def paths_of(conn: sqlite3.Connection, file_ids: Collection[int]) -> list[str]:
+    """The paths of these files, in no particular order."""
+    rows = conn.execute(
+        "SELECT path FROM files WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(file_ids)),),
+    )
+    return [str(row[0]) for row in rows]
+
+
+def paths_with_chunks(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> set[str]:
+    """The files that hold any of these passages, copies included."""
+    rows = conn.execute(
+        "SELECT DISTINCT files.path FROM chunks JOIN files ON files.content_id = chunks.content_id"
+        " WHERE chunks.id IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(chunk_ids)),),
+    )
+    return {str(row[0]) for row in rows}
+
+
+def folders_inside(conn: sqlite3.Connection, root: str, limit: int) -> list[str]:
+    """The names of the folders right inside ``root`` that hold a file of the index, by name."""
+    start, end = inside(root)
+    rows = conn.execute(
+        "SELECT DISTINCT substr(rest, 1, instr(rest, ?) - 1) AS folder FROM"
+        " (SELECT substr(path, ?) AS rest FROM files WHERE path >= ? AND path < ?)"
+        " WHERE instr(rest, ?) > 0 ORDER BY folder COLLATE NOCASE, folder LIMIT ?",
+        (os.sep, len(start) + 1, start, end, os.sep, limit),
+    )
+    return [str(row[0]) for row in rows]
 
 
 def file_records(conn: sqlite3.Connection) -> dict[str, FileRecord]:

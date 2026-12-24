@@ -13,6 +13,7 @@ from types import ModuleType
 import pytest
 
 from deepsearch.cli.doctor import has_wal_reset_bug
+from deepsearch.desktop import program_files
 
 SCRIPTS = Path(__file__).parents[2] / "scripts"
 
@@ -41,12 +42,13 @@ def start() -> ModuleType:
 # --- sitecustomize -------------------------------------------------------------------------------
 
 
-def test_a_double_click_on_deepsearch_exe_starts_the_app(start: ModuleType, tmp_path: Path) -> None:
+def test_a_double_click_starts_the_installer_or_the_app(start: ModuleType, tmp_path: Path) -> None:
     folder = tmp_path / "הורדות" / "DeepSearch"  # this system's paths: the hook runs on Windows
-    exe = str(folder / "DeepSearch.exe")
+    installer, app = str(folder / "DeepSearch Installer.exe"), str(folder / "app/DeepSearch.exe")
+    program = str(folder / "app" / "pythonw.exe")
 
-    assert start.is_double_click([exe], exe) is True
-    assert start.app_command(exe) == [str(folder / "pythonw.exe"), "-m", "deepsearch", "app"]
+    assert start.command([installer], installer) == [program, "-m", "deepsearch", "install"]
+    assert start.command([app], app) == [program, "-m", "deepsearch", "app"]
 
 
 @pytest.mark.parametrize(
@@ -59,7 +61,7 @@ def test_a_double_click_on_deepsearch_exe_starts_the_app(start: ModuleType, tmp_
     ],
 )
 def test_every_other_start_goes_on_as_usual(start: ModuleType, argv: list[str], exe: str) -> None:
-    assert start.is_double_click(argv, exe) is False
+    assert start.command(argv, exe) is None
 
 
 # --- the zip's set-up ----------------------------------------------------------------------------
@@ -69,8 +71,8 @@ def test_the_path_file_has_the_library_this_folder_and_the_packages_and_turns_si
     build: ModuleType,
 ) -> None:
     assert build.pth_text().splitlines() == [
-        "python314.zip",
-        ".",
+        "runtime\\python314.zip",
+        "runtime",
         "lib.zip",
         "lib",
         "import site",
@@ -134,29 +136,45 @@ def test_a_download_with_another_hash_is_never_built(build: ModuleType, tmp_path
 def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Path) -> None:
     embeddable = tmp_path / "embed.zip"
     with zipfile.ZipFile(embeddable, "w") as archive:
-        for name in ("python.exe", "pythonw.exe", "python314.dll", "python314.zip", "sqlite3.dll"):
+        for name in ("python.exe", "pythonw.exe", "python314.dll", "python314.zip", "sqlite3.dll",
+                     "vcruntime140.dll", "python.cat", "LICENSE.txt"):  # fmt: skip
             archive.writestr(name, f"bytes of {name}")
         archive.writestr("python314._pth", "python314.zip\n.\n# import site\n")
     sqlite = tmp_path / "sqlite.zip"
     with zipfile.ZipFile(sqlite, "w") as archive:
         archive.writestr("sqlite3.dll", "the newer SQLite")
         archive.writestr("sqlite3.def", "for compilers")
-    folder = tmp_path / "DeepSearch"
+    top = tmp_path / "DeepSearch"
+    folder = top / "app"
 
     build.assemble(folder, embeddable, sqlite)
-    assert (folder / "sqlite3.dll").read_text(encoding="utf-8") == "the newer SQLite"
-    assert not (folder / "sqlite3.def").exists()
+    build.add_installer(top)
+
+    assert {path.name for path in top.iterdir()} == {
+        "app", "DeepSearch Installer.exe", "Read me.txt",
+        "python314._pth", "python314.dll", "vcruntime140.dll",
+    }  # fmt: skip
+    assert {path.name for path in folder.iterdir()} == {
+        "runtime", "licenses", "DeepSearch.exe", "python314._pth", "python314.dll",
+        "vcruntime140.dll", "python.exe", "python.exe.config", "pythonw.exe", "pythonw.exe.config",
+    }  # fmt: skip
+    assert not (folder / "runtime" / "python.cat").exists()  # never used
+    assert (top / "DeepSearch Installer.exe").read_bytes() == b"bytes of pythonw.exe"
+    assert (top / "python314._pth").read_text("utf-8") == build.installer_pth_text()
+    assert (folder / "licenses" / "Python.txt").is_file()
+    assert (folder / "runtime" / "sqlite3.dll").read_text(encoding="utf-8") == "the newer SQLite"
+    assert not (folder / "runtime" / "sqlite3.def").exists()
     assert "LESSER GENERAL PUBLIC" in (folder / "licenses" / "LGPL-3.0.txt").read_text("utf-8")
     assert "libheif" in (folder / "licenses" / "README.txt").read_text("utf-8")  # ADR-028
 
     assert (folder / "DeepSearch.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
     assert (folder / "python314._pth").read_text(encoding="utf-8") == build.pth_text()
-    for program in ("python.exe", "pythonw.exe", "DeepSearch.exe"):
+    for program in ("python.exe", "pythonw.exe"):
         assert (folder / f"{program}.config").read_text(encoding="utf-8") == build.dotnet_config()
-    hook = (folder / "sitecustomize.py").read_text(encoding="utf-8")
-    assert "def is_double_click" in hook
-    read_me = (folder / "Read me.txt").read_text(encoding="utf-8")
-    assert "double-click DeepSearch.exe" in read_me
+    hook = (folder / "runtime" / "sitecustomize.py").read_text(encoding="utf-8")
+    assert "def command" in hook
+    read_me = (top / "Read me.txt").read_text(encoding="utf-8")
+    assert "double-click DeepSearch Installer.exe" in read_me
     assert "docs/INSTALL.md" in read_me
 
 
@@ -165,7 +183,8 @@ def test_compiled_files_hold_no_build_path_and_need_no_source_time(
 ) -> None:
     folder = tmp_path / "someone" / "DeepSearch"
     (folder / "lib").mkdir(parents=True)
-    hook, package = folder / "sitecustomize.py", folder / "lib" / "package.py"
+    (folder / "runtime").mkdir()
+    hook, package = folder / "runtime" / "sitecustomize.py", folder / "lib" / "package.py"
     for source in (hook, package):
         source.write_text("def f(): pass\n", encoding="utf-8")
     subprocess.run([sys.executable, "-m", "py_compile", str(hook)], check=True)  # as a run does
@@ -263,16 +282,20 @@ def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
     lib = tmp_path / "lib"
     make(lib, "purepkg/__init__.py", "purepkg/part/__init__.py", "purepkg/py.typed")
     make(lib, "withdata/__init__.py", "withdata/page.html")
-    make(lib, "transformers/__init__.py", "purepkg-1.0.dist-info/METADATA", "single.py")
+    make(lib, "transformers/__init__.py", "deepsearch-1.0.dist-info/METADATA", "single.py")
+    (lib / "purepkg-1.0.dist-info").mkdir()
+    (lib / "purepkg-1.0.dist-info" / "METADATA").write_text("Version: 1.0\n", encoding="utf-8")
     subprocess.run([sys.executable, "-m", "compileall", "-q", str(lib)], check=True)
 
     assert build.pack(tmp_path) == ["purepkg"]
 
-    assert not (lib / "purepkg").exists()
-    for stays in ("withdata/page.html", "transformers/__init__.py", "single.py"):
-        assert (lib / stays).is_file()
-    assert (lib / "purepkg-1.0.dist-info" / "METADATA").is_file()  # versions are read there
-    code = "import purepkg.part as p; print(p.name, p.__cached__ or p.__file__)"
+    # The installer reads DeepSearch's own version from its record in ``lib``.
+    left = {path.name for path in lib.iterdir()}
+    assert left == {"withdata", "transformers", "deepsearch-1.0.dist-info"}
+    code = (
+        "import importlib.metadata as m, single, purepkg.part as p; assert single.__file__;"
+        " assert m.version('purepkg') == '1.0'; print(p.name, p.__cached__ or p.__file__)"
+    )
     answer = subprocess.run(
         [sys.executable, "-c", code],
         env={**os.environ, "PYTHONPATH": str(tmp_path / "lib.zip")},
@@ -298,3 +321,31 @@ def test_the_zip_holds_one_folder_so_extract_all_gives_one_folder(
     with zipfile.ZipFile(destination) as archive:
         names = sorted(archive.namelist())
     assert names == ["DeepSearch/DeepSearch.exe", "DeepSearch/lib/deepsearch/__init__.py"]
+
+
+def test_the_installers_support_files_are_hidden_and_the_apps_are_not(
+    build: ModuleType, tmp_path: Path
+) -> None:
+    folder = tmp_path / "DeepSearch"
+    seen = ("DeepSearch Installer.exe", "Read me.txt", "app/python314.dll")
+    make(folder, "python314._pth", "python314.dll", "vcruntime140.dll", *seen)
+
+    build.write_zip(folder, tmp_path / "a.zip")
+
+    with zipfile.ZipFile(tmp_path / "a.zip") as archive:
+        shown = {e.filename for e in archive.infolist() if not e.external_attr & build.HIDDEN}
+    assert shown == {f"DeepSearch/{name}" for name in seen}
+
+
+def test_the_installer_reads_the_builds_list_of_files(build: ModuleType, tmp_path: Path) -> None:
+    make(tmp_path, "DeepSearch.exe", "lib/קובץ.txt")
+
+    build.write_list(tmp_path)
+
+    assert set(program_files.read_list(tmp_path)) == {"DeepSearch.exe", "lib/קובץ.txt"}
+
+
+def test_the_build_needs_nothing_installed(tmp_path: Path) -> None:
+    """The release builds the zip without the project's environment."""
+    command = [sys.executable, "-S", str(SCRIPTS / "build_portable.py"), "--help"]
+    subprocess.run(command, cwd=tmp_path, capture_output=True, check=True, timeout=60)

@@ -12,10 +12,12 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - for the whole run
 
-from deepsearch.desktop import problem, setup, splash
+from deepsearch.desktop import installed, problem, setup, splash
 
-if setup.handled(sys.argv[1:]):  # opened from an extracted zip: installed or updated instead
+if setup.handled(sys.argv[1:]):  # installed, updated or uninstalled
     sys.exit()
+if sys.argv[1:] == [installed.INSTALL_ARGUMENT]:  # "Just try it without installing"
+    sys.argv[1:] = ["app"]
 
 splash.show_for(sys.argv[1:])  # before the import below, which takes seconds
 

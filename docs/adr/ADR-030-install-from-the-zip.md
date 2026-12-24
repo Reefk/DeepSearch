@@ -17,10 +17,12 @@ usual installer (`.exe` or `.msi`) needs a paid signature, or Smart App Control 
 | Stay with the portable folder | nothing to build | updating and uninstalling by hand |
 
 ## Decision
-- **Opened from an extracted folder, DeepSearch offers to install itself**, for this user only, in
+- **The zip shows one program, `DeepSearch Installer.exe`**, beside a read-me and an `app` folder with
+  everything else, which is all that gets installed. The installer is a second copy of Python's signed
+  program. Three files that Windows wants beside it are there too, marked hidden (7 MB, twice).
+- **It offers to install DeepSearch**, for this user only, in
   `%LOCALAPPDATA%\Programs\DeepSearch`: no administrator. A tick box, on at first, puts a shortcut
-  on the Desktop. A small link, "Just try it without installing", keeps the portable way, and is
-  asked once per folder.
+  on the Desktop. A small link, "Just try it without installing", keeps the portable way.
 - **A newer version opened from its zip offers to update** the installed one. The same or an older
   one opens the installed app.
 - **Settings → Apps lists it** (a key in the user's own registry). Uninstalling removes the program

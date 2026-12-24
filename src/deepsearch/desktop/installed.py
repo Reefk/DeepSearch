@@ -19,6 +19,7 @@ log = logging.getLogger(__name__)
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 KEY_NAME = "DeepSearch"
+INSTALL_ARGUMENT = "install"
 REMOVE_ARGUMENT = "uninstall"
 WEBSITE = "https://github.com/Reefk/DeepSearch"
 ALL_LINKS = ("Desktop", "Programs", shortcut.STARTUP)
@@ -120,7 +121,6 @@ def delete_data() -> None:
         config.with_name(config.name + BACKUP_SUFFIX),
         folder / shortcut.ICON_NAME,
         folder / shortcut.MADE_FOR,
-        folder / NOT_WANTED,
     )
     for path in records:
         path.unlink(missing_ok=True)
@@ -128,20 +128,3 @@ def delete_data() -> None:
         folder.rmdir()
     except OSError:
         log.info("Files of someone else are in DeepSearch's data folder; it stays")
-
-
-NOT_WANTED = "run-without-installing.txt"
-"""In the per-user folder: the extracted folder the user chose to run from, so that one doesn't ask
-again at every start."""
-
-
-def runs_without_installing(folder: Path) -> bool:
-    try:
-        return (paths.app_dir() / NOT_WANTED).read_text(encoding="utf-8").strip() == str(folder)
-    except OSError:
-        return False
-
-
-def run_without_installing(folder: Path) -> None:
-    paths.app_dir().mkdir(parents=True, exist_ok=True)
-    (paths.app_dir() / NOT_WANTED).write_text(f"{folder}\n", encoding="utf-8")

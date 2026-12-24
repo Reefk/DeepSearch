@@ -1,9 +1,10 @@
 """Installing, updating and uninstalling DeepSearch (Phase 14, ADR-030).
 
-:func:`handled` runs first in ``deepsearch app``. Opened from an extracted zip, it offers
-to install that version, or to update the installed one. ``deepsearch uninstall`` is what Windows'
-Settings → Apps runs. Both show one window (``setup.html``), which asks, shows the progress and says
-how it ended. The page only shows a :class:`State` and sends back what was clicked.
+:func:`handled` runs first in every start. ``DeepSearch Installer.exe`` in the extracted zip starts
+``deepsearch install``: install that version, or update the installed one. ``deepsearch
+uninstall`` is what Windows' Settings → Apps runs. Both show one window (``setup.html``), which
+asks, shows the progress and says how it ended. The page only shows a :class:`State` and sends back
+what was clicked.
 """
 
 import logging
@@ -72,9 +73,11 @@ def plan_for(source: Path, target: Path) -> Plan | None:
 
 
 def handled(arguments: Sequence[str]) -> bool:
-    """Whether setup took care of this start, so the app shouldn't open here. Only for the app
-    opened from an extracted zip by an ordinary user: tests and developers set their own folder."""
-    if list(arguments) == [installed.REMOVE_ARGUMENT] and shortcut.is_portable():
+    """Whether setup took care of this start. If not after ``install``, the user chose to run
+    DeepSearch from the extracted folder. Only in the portable build."""
+    if not shortcut.is_portable():
+        return False
+    if list(arguments) == [installed.REMOVE_ARGUMENT]:
         folder = Path(sys.executable).parent
         if installed.running_from(installed.program_folder()):
             version = program_files.version(folder) or "0"
@@ -87,18 +90,17 @@ def handled(arguments: Sequence[str]) -> bool:
                 logging.shutdown()
                 os._exit(0)
         return True
-    if list(arguments) != ["app"] or not shortcut.is_portable() or paths.has_own_folder():
+    if list(arguments) != [installed.INSTALL_ARGUMENT]:
         return False
     source, target = Path(sys.executable).parent, installed.program_folder()
-    if installed.running_from(target) or not program_files.is_ours(source):
-        return False
+    if installed.running_from(target):
+        installed.start(target)
+        return True
     program_files.recover(target)
     plan = plan_for(source, target)
     if plan is None:
         installed.start(target)
         return True
-    if plan.kind is Kind.INSTALL and installed.runs_without_installing(source):
-        return False
     setup = Setup(plan)
     show(setup)
     return not setup.run_from_here
@@ -138,7 +140,6 @@ class Setup:
     def skip(self) -> None:
         """The other button: run without installing, open the installed version, or cancel."""
         if self._plan.kind is Kind.INSTALL:
-            installed.run_without_installing(self._plan.source)
             self.run_from_here = True
         elif self._plan.kind is Kind.UPDATE:
             installed.start(self._plan.target)
@@ -214,7 +215,7 @@ def show(setup: Setup) -> None:
     import webview
 
     window = webview.create_window(
-        "DeepSearch Setup",
+        "DeepSearch Installer",
         html=PAGE.read_text(encoding="utf-8"),
         js_api=setup,
         width=SIZE[0],

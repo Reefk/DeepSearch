@@ -239,7 +239,7 @@ flowchart TB
 ## Install
 - **Windows, no tools needed**: download the zip from the
   [latest release](https://github.com/Reefk/DeepSearch/releases/latest), extract it,
-  double-click `DeepSearch.exe` and choose Install. The search model downloads on the first start, with progress.
+  double-click `DeepSearch Installer.exe` and choose Install. The search model downloads on the first start, with progress.
   It runs with Smart App Control on: every program in it is signed by the Python Software
   Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
 - **Developers:** `uv tool install git+https://github.com/Reefk/DeepSearch`, then `deepsearch app`.

@@ -38,11 +38,6 @@ def app_dir(environ: Mapping[str, str] | None = None, platform: str | None = Non
     return base / "deepsearch"
 
 
-def has_own_folder() -> bool:
-    """Someone chose the per-user folder (``DEEPSEARCH_HOME``): a test or a developer."""
-    return bool(os.environ.get(ENV_HOME))
-
-
 def old_index(cwd: Path, db_path: Path) -> Path | None:
     """The database of an index from before v0.4.0 in ``cwd/data/``, if there is one and the
     settings don't already point at it (then it is simply in use)."""

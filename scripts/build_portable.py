@@ -2,9 +2,15 @@
 
     uv run python scripts/build_portable.py     # -> dist/DeepSearch-<version>-windows-x64.zip
 
-The zip holds one folder, ``DeepSearch``: the python.org embeddable Python (every file signed by
-the PSF, so Smart App Control lets it run), ``DeepSearch.exe`` (a copy of its signed
-``pythonw.exe``), the locked runtime packages without PyTorch in ``lib``, and DeepSearch itself.
+The zip holds one folder, ``DeepSearch`` (ADR-030):
+
+- ``DeepSearch Installer.exe``, a copy of Python's signed ``pythonw.exe``, and ``Read me.txt``. The
+  three files Windows wants beside the installer are there too, hidden.
+- ``app``: the whole program, and all that is installed. It holds the python.org embeddable Python
+  (signed by the PSF, so Smart App Control lets it run) with its parts in ``runtime``, the
+  locked packages without PyTorch and DeepSearch itself in ``lib`` and ``lib.zip``, and the
+  ``licenses``.
+
 Nothing in it is a program of ours. The model is downloaded on the first run, in the app.
 
 Steps:
@@ -38,9 +44,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from deepsearch.desktop.program_files import LIST_NAME, list_text
-
 ROOT = Path(__file__).resolve().parents[1]
+LIST_NAME = "files.txt"
+"""The installer's list, read by ``deepsearch.desktop.program_files`` (not imported here: the
+release builds the zip without the project's environment)."""
+
 PYTHON_VERSION = "3.14.11"
 EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embeddable-amd64.zip"
 EMBED_SHA256 = "516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47"
@@ -64,7 +72,27 @@ PACKED = "lib.zip"
 """Packages Python runs from inside one file (it reads code from a zip by itself)."""
 PTH_FILE = "python314._pth"
 APP_EXE = "DeepSearch.exe"
-PROGRAMS = ("python.exe", "pythonw.exe", APP_EXE)
+INSTALLER_EXE = "DeepSearch Installer.exe"
+PROGRAMS = ("python.exe", "pythonw.exe")
+APP = "app"
+RUNTIME = "runtime"
+"""In ``app``: Python's standard library and its compiled parts."""
+BESIDE_PROGRAMS = frozenset(
+    {*PROGRAMS, "python314.dll", "python3.dll", "vcruntime140.dll", "vcruntime140_1.dll"}
+)
+"""Of the embeddable Python, what Windows looks for beside the program; the rest is ``runtime``."""
+UNUSED = (
+    "__install__.json",
+    "python.cat",
+    "libtommath.dll",
+    "winsound.pyd",
+    "_remote_debugging.pyd",
+)
+"""Of the embeddable Python, what DeepSearch never uses: records for Python's own installer, sounds,
+and the debugger's way into another process."""
+INSTALLER_NEEDS = ("python314.dll", "vcruntime140.dll")
+HIDDEN = 0x02
+"""Windows' "hidden" file attribute, as a zip stores it; "Extract All" keeps it (measured)."""
 SITECUSTOMIZE = ROOT / "scripts" / "portable" / "sitecustomize.py"
 READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 """What to do first, for someone who opens the folder before reading anything else."""
@@ -85,9 +113,14 @@ DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"}
 
 
 def pth_text() -> str:
-    """The embeddable Python's path: its standard library, the folder itself (for
-    ``sitecustomize``), the packages; ``import site`` runs ``sitecustomize``."""
-    return f"python314.zip\n.\n{PACKED}\n{LIB}\nimport site\n"
+    """The embeddable Python's path: its standard library, its compiled parts and
+    ``sitecustomize``, the packages; ``import site`` runs ``sitecustomize``."""
+    return f"{RUNTIME}\\python314.zip\n{RUNTIME}\n{PACKED}\n{LIB}\nimport site\n"
+
+
+def installer_pth_text() -> str:
+    """The installer's path: only enough of ``app`` to run ``sitecustomize``, which starts it."""
+    return f"{APP}\\{RUNTIME}\\python314.zip\n{APP}\\{RUNTIME}\nimport site\n"
 
 
 def dotnet_config() -> str:
@@ -219,6 +252,7 @@ def pack(folder: Path) -> list[str]:
     A package with other files (programs, templates, data) may open them by path, which doesn't
     work inside a zip, so it stays; so does transformers, which reads its own code that way."""
     lib, packed = folder / LIB, list[str]()
+    compiled = lib / "__pycache__"
     # Not compressed: the whole folder is compressed later, and Python reads it faster this way.
     with zipfile.ZipFile(folder / PACKED, "w", zipfile.ZIP_STORED) as archive:
         for package in sorted(lib.iterdir()):
@@ -234,14 +268,28 @@ def pack(folder: Path) -> list[str]:
                 archive.write(file, name)
             shutil.rmtree(package)
             packed.append(package.name)
+        for module in sorted(lib.glob("*.py")):  # packages of one file
+            archive.write(module, module.name)
+            module.unlink()
+            for pyc in compiled.glob(f"{module.stem}.*.pyc"):
+                archive.write(pyc, f"{module.stem}.pyc")
+                pyc.unlink()
+        for record in sorted(lib.glob("*.dist-info")):  # names, versions and licenses of packages
+            if record.name.startswith("deepsearch-"):  # read by ``program_files.version``
+                continue
+            for file in sorted(path for path in record.rglob("*") if path.is_file()):
+                archive.write(file, file.relative_to(lib))
+            shutil.rmtree(record)
+    if compiled.is_dir() and not any(compiled.iterdir()):
+        compiled.rmdir()
     return packed
 
 
 def write_list(folder: Path) -> None:
     """The list of the folder's files, last: installing and uninstalling go by it."""
     files = sorted(path for path in folder.rglob("*") if path.is_file())
-    listed = ((path.relative_to(folder).as_posix(), path.stat().st_size) for path in files)
-    (folder / LIST_NAME).write_text(list_text(listed), encoding="utf-8", newline="\n")
+    lines = (f"{path.stat().st_size}\t{path.relative_to(folder).as_posix()}\n" for path in files)
+    (folder / LIST_NAME).write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
 def write_zip(folder: Path, destination: Path) -> None:
@@ -250,23 +298,48 @@ def write_zip(folder: Path, destination: Path) -> None:
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for path in sorted(folder.rglob("*")):
             if path.is_file():
-                archive.write(path, Path(folder.name) / path.relative_to(folder))
+                name = Path(folder.name) / path.relative_to(folder)
+                if path.parent == folder and path.name in (PTH_FILE, *INSTALLER_NEEDS):
+                    entry = zipfile.ZipInfo.from_file(path, name)
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.create_system, entry.external_attr = 0, HIDDEN  # 0: Windows' attributes
+                    archive.writestr(entry, path.read_bytes())
+                else:
+                    archive.write(path, name)
 
 
 def assemble(folder: Path, embeddable: Path, sqlite: Path) -> None:
-    """The embeddable Python with SQLite's newer library, set up to run DeepSearch from ``lib``
-    (steps 2 and 3)."""
+    """``app``: the embeddable Python with SQLite's newer library, set up to run DeepSearch from
+    ``lib`` (steps 2 and 3)."""
+    runtime = folder / RUNTIME
     with zipfile.ZipFile(embeddable) as archive:
-        archive.extractall(folder)
+        archive.extractall(runtime)
     with zipfile.ZipFile(sqlite) as archive:
-        archive.extract(SQLITE_DLL, folder)
+        archive.extract(SQLITE_DLL, runtime)
+    for name in UNUSED:
+        (runtime / name).unlink(missing_ok=True)
+    (runtime / PTH_FILE).unlink(missing_ok=True)
+    for name in BESIDE_PROGRAMS:
+        if (runtime / name).exists():
+            (runtime / name).replace(folder / name)
     (folder / PTH_FILE).write_text(pth_text(), encoding="utf-8")
     shutil.copy2(folder / "pythonw.exe", folder / APP_EXE)  # the signature stays valid
     for program in PROGRAMS:
         (folder / f"{program}.config").write_text(dotnet_config(), encoding="utf-8")
-    shutil.copy2(SITECUSTOMIZE, folder / "sitecustomize.py")
-    shutil.copy2(READ_ME, folder / READ_ME.name)
+    shutil.copy2(SITECUSTOMIZE, runtime / SITECUSTOMIZE.name)
     shutil.copytree(LICENSES, folder / LICENSES.name)
+    if (runtime / "LICENSE.txt").exists():
+        (runtime / "LICENSE.txt").replace(folder / LICENSES.name / "Python.txt")
+
+
+def add_installer(top: Path) -> None:
+    """What the user sees beside ``app``: the installer and the read-me."""
+    app = top / APP
+    shutil.copy2(app / "pythonw.exe", top / INSTALLER_EXE)  # the signature stays valid
+    for name in INSTALLER_NEEDS:
+        shutil.copy2(app / name, top / name)
+    (top / PTH_FILE).write_text(installer_pth_text(), encoding="utf-8")
+    shutil.copy2(READ_ME, top / READ_ME.name)
 
 
 def check_sqlite(python: Path) -> None:
@@ -287,7 +360,7 @@ def compile_command(python: Path, folder: Path) -> list[str]:
     By default it compares the source file's time, but a zip keeps times to 2 seconds only, so
     half of them were compiled again on the user's computer."""
     options = ["-q", "-f", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", str(folder)]
-    sources = [str(folder / LIB), str(folder / SITECUSTOMIZE.name)]
+    sources = [str(folder / LIB), str(folder / RUNTIME / SITECUSTOMIZE.name)]
     return [str(python), "-m", "compileall", *options, *sources]
 
 
@@ -301,7 +374,8 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
     sqlite = fetch(cache, SQLITE_URL, SQLITE_SHA256)
     with tempfile.TemporaryDirectory(prefix="deepsearch-build-") as temp:
         work = Path(temp)
-        folder = work / FOLDER
+        top = work / FOLDER
+        folder = top / APP
         assemble(folder, embeddable, sqlite)
         check_sqlite(folder / "python.exe")
         install_packages(folder, uv, work)
@@ -311,10 +385,11 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
             run(compile_command(folder / "python.exe", folder))
         say(f"Packed {len(pack(folder))} packages into {PACKED}")
         write_list(folder)
-        size = sum(file.stat().st_size for file in folder.rglob("*") if file.is_file())
-        count = sum(file.is_file() for file in folder.rglob("*"))
+        add_installer(top)
+        size = sum(file.stat().st_size for file in top.rglob("*") if file.is_file())
+        count = sum(file.is_file() for file in top.rglob("*"))
         destination = out / zip_name(project_version())
-        write_zip(folder, destination)
+        write_zip(top, destination)
     zipped = destination.stat().st_size
     say(f"{destination}: {zipped / 1e6:.0f} MB ({size / 1e6:.0f} MB in {count:,} files unpacked)")
     return destination

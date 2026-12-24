@@ -152,7 +152,7 @@ def test_an_uninstall_keeps_the_index_unless_asked(
     assert kept == {"my own file.txt"} or not delete_data
 
 
-def test_running_without_installing_is_asked_once_a_folder(sandbox: Sandbox) -> None:
+def test_running_without_installing_changes_nothing(sandbox: Sandbox) -> None:
     plan = plan_for(sandbox.source, sandbox.target)
     assert plan is not None
     work = Setup(plan)
@@ -160,9 +160,38 @@ def test_running_without_installing_is_asked_once_a_folder(sandbox: Sandbox) -> 
     work.skip()
 
     assert work.run_from_here
-    assert installed.runs_without_installing(sandbox.source)
-    assert not installed.runs_without_installing(sandbox.target)
     assert not sandbox.target.exists()
+    assert sandbox.links == set()
+
+
+@pytest.fixture
+def opened(sandbox: Sandbox, monkeypatch: pytest.MonkeyPatch) -> list[Setup]:
+    """The portable build in ``sandbox.source`` is running; its setup windows, never shown."""
+    shown: list[Setup] = []
+    (sandbox.source / "python314._pth").write_text("", encoding="utf-8")
+    monkeypatch.setattr(sys, "executable", str(sandbox.source / "pythonw.exe"))
+    monkeypatch.setattr(installed, "program_folder", lambda: sandbox.target)
+    monkeypatch.setattr(setup, "show", shown.append)
+    return shown
+
+
+def test_only_the_installer_offers_to_install(opened: list[Setup]) -> None:
+    assert not setup.handled(["app"])  # the app from the extracted folder just opens
+    assert opened == []
+
+    assert setup.handled(["install"])
+    assert setup.handled(["install"])  # and always asks
+    assert [work.state()["kind"] for work in opened] == ["install", "install"]
+
+
+def test_the_installer_of_the_installed_version_opens_the_app(
+    sandbox: Sandbox, opened: list[Setup]
+) -> None:
+    make_program(sandbox.target)
+
+    assert setup.handled(["install"])
+
+    assert (opened, sandbox.started) == ([], [sandbox.target])
 
 
 def test_not_now_opens_the_installed_version(sandbox: Sandbox) -> None:
@@ -175,7 +204,7 @@ def test_not_now_opens_the_installed_version(sandbox: Sandbox) -> None:
     assert sandbox.started == [sandbox.target]
 
 
-@pytest.mark.parametrize("arguments", [["app"], ["search", "x"], ["uninstall"], []])
+@pytest.mark.parametrize("arguments", [["app"], ["search", "x"], ["install"], ["uninstall"], []])
 def test_nothing_is_offered_to_a_developer(arguments: list[str]) -> None:
     assert not setup.handled(arguments)  # not the portable build
 

@@ -21,13 +21,13 @@ WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current upd
    zip is v0.9.0).
 2. Right-click the zip → **Extract All…** → choose a folder you own, such as `Documents` or
    `Downloads` (not `Program Files`). You get one folder, `DeepSearch`.
-3. Open it and double-click **`DeepSearch.exe`**.
+3. Open it and double-click **`DeepSearch Installer.exe`**.
 4. Choose **Install**. DeepSearch is installed for you only, without an administrator, and a tick
    box puts a shortcut on the Desktop. Then you can delete the zip and the extracted folder.
    **Just try it without installing** uses the extracted folder as it is; keep that folder then.
 
 If Windows asks whether to run it, the publisher shown is the **Python Software Foundation**:
-`DeepSearch.exe` is Python's own program, signed by them, renamed. Choose **Run**.
+`DeepSearch Installer.exe` is Python's own program, signed by them, renamed. Choose **Run**.
 ([Why it is built this way](adr/ADR-025-portable-build.md).)
 
 ### The first start
@@ -71,7 +71,7 @@ The index holds the text of your files and isn't encrypted. On a laptop, Windows
 covers it: **Settings → Privacy & security → Device encryption** (or BitLocker).
 
 ### Updating
-Download the new zip, extract it, and open `DeepSearch.exe` in it. It offers to update the installed
+Download the new zip, extract it, and open `DeepSearch Installer.exe` in it. It offers to update the installed
 version, closes it, and replaces it. Your index and settings stay, and if something goes wrong the
 old version is put back. DeepSearch doesn't look for new versions by itself.
 

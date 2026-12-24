@@ -7,7 +7,7 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
-- **DeepSearch installs itself** (ADR-030): open `DeepSearch.exe` from the extracted zip and choose
+- **DeepSearch installs itself** (ADR-030): open `DeepSearch Installer.exe` from the extracted zip and choose
   Install. No administrator is needed, and a tick box puts a shortcut on the Desktop. "Just try
   it without installing" runs it from the extracted folder, as before.
 - **Updating:** open a newer version from its zip and it replaces the installed one. The index and
@@ -23,6 +23,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
   found by its name only.
 
 ### Changed
+- The extracted zip shows only `DeepSearch Installer.exe`, `Read me.txt` and one `app` folder, instead of
+  about 45 loose files. Files that DeepSearch never uses are gone.
 - **Esc closes the window** at once, also with text in the search box, and a new ✕ button does the
   same. DeepSearch keeps running by the clock: the shortcut or its icon there opens the window again,
   with the last search selected. A click elsewhere still minimizes it.

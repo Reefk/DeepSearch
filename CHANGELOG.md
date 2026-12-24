@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-24
+
 ### Changed
 - **Python 3.14** (ADR-025), in the Windows zip and in development. The zip gets Python's security
   fixes again.
@@ -836,7 +838,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.2...HEAD
+[0.13.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.2
 [0.13.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.1
 [0.13.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0
 [0.12.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3

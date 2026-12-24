@@ -36,7 +36,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (spreadsheets, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.13.1](CHANGELOG.md) is out. New lately: the text in **scanned
+> 🚧 **Early development.** [v0.13.2](CHANGELOG.md) is out. New lately: the text in **scanned
 > PDFs, photos and screenshots** is searchable, in Hebrew and English; files and photos show as a
 > **large grid**; and Settings shows the **disk space** DeepSearch takes and can clean it up. See [what works today](#feature-status).
 

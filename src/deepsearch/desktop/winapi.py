@@ -69,6 +69,8 @@ ASFW_ANY = 0xFFFFFFFF  # any process may take the foreground (as DWORD -1)
 MENU_OPEN, MENU_QUIT = 1, 2
 MB_YESNOCANCEL, MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST = 0x3, 0x20, 0x10000, 0x40000
 IDYES, IDNO = 6, 7
+HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
+SWP_NOSIZE, SWP_NOMOVE, SWP_ASYNCWINDOWPOS = 0x1, 0x2, 0x4000
 
 
 class WNDCLASSW(ctypes.Structure):
@@ -159,6 +161,7 @@ def _declare() -> None:
     user32.GetForegroundWindow.restype = h
     user32.GetClassNameW.argtypes = [h, wintypes.LPWSTR, ctypes.c_int]
     user32.GetClassNameW.restype = ctypes.c_int
+    user32.SetWindowPos.argtypes = [h, h, *[ctypes.c_int] * 4, u]
     user32.IsWindowVisible.argtypes = [h]
     user32.IsWindowVisible.restype = wintypes.BOOL
     user32.IsIconic.argtypes = [h]
@@ -476,6 +479,13 @@ def bring_to_front(hwnd: int) -> bool:
     """Put the window in front and give it the keyboard. Windows allows this right after the app
     received the shortcut or a tray click."""
     return bool(user32.SetForegroundWindow(hwnd))
+
+
+def raise_window(hwnd: int) -> None:
+    """Put the window above the others, and give it the keyboard if Windows allows."""
+    for place in (HWND_TOPMOST, HWND_NOTOPMOST):  # above all, then an ordinary window again
+        user32.SetWindowPos(hwnd, place, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS)
+    bring_to_front(hwnd)
 
 
 def is_visible(hwnd: int) -> bool:

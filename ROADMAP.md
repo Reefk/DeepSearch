@@ -1947,7 +1947,7 @@ Windows' device encryption instead.
     itself from the zip (the programs stay Python's signed ones): it copies itself to the user's
     programs folder, is listed in Windows' Settings → Apps with an uninstaller that asks about the
     index, and a newer version opened from its zip replaces the old one. "Start with Windows" and
-    start-up error messages came earlier, in v0.12.1.
+    start-up error messages came earlier, in v0.12.1. **Done** (2026-12-24, ADR-030).
 - [ ] `v1.0.0` with a GitHub Release.
 - [ ] Vault: project summary, full Interview Prep and a LinkedIn post (draft).
 

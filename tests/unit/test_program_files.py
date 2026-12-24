@@ -1,7 +1,9 @@
 """Copying, replacing and deleting the program folder (``desktop/program_files.py``): only
 DeepSearch's own files, and all or nothing."""
 
+import importlib.metadata
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -112,6 +114,25 @@ def test_deleting_leaves_the_users_own_files(tmp_path: Path) -> None:
 
 def test_deleting_an_untouched_program_removes_its_folder(tmp_path: Path) -> None:
     folder = make_program(tmp_path / "DeepSearch")
+
+    program_files.delete(folder)
+
+    assert not folder.exists()
+
+
+def test_a_program_deletes_itself_though_python_keeps_its_zip_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = make_program(tmp_path / "DeepSearch")
+    with zipfile.ZipFile(folder / "lib.zip", "w") as packed:
+        packed.writestr("some_package/__init__.py", "")
+    with (folder / LIST_NAME).open("a", encoding="utf-8") as file:
+        file.write(f"{(folder / 'lib.zip').stat().st_size}\tlib.zip\n")
+    monkeypatch.syspath_prepend(str(folder / "lib.zip"))
+    with pytest.raises(importlib.metadata.PackageNotFoundError):
+        importlib.metadata.version("not-there")  # looks in every zip on the path
+    with pytest.raises(PermissionError):
+        (folder / "lib.zip").rename(folder / "moved.zip")
 
     program_files.delete(folder)
 

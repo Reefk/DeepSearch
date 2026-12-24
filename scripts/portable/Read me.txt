@@ -1,7 +1,8 @@
 DeepSearch - search all your files by meaning, words and names
 =================================================================
 
-To start: double-click DeepSearch.exe (in this folder).
+To start: double-click DeepSearch.exe (in this folder) and choose Install.
+You can then delete the zip and this folder.
 
 If Windows asks whether to run it, the publisher is the Python Software
 Foundation: DeepSearch.exe is Python's own signed program. Choose Run.
@@ -11,14 +12,16 @@ The first start:
   first choice).
 - The search model downloads once (about 0.6 GB), with a progress bar.
   You can already search by file names and words meanwhile.
-- Icons are added to the Desktop and the Start menu. DeepSearch waits in the
-  tray: press Ctrl+Shift+Space anywhere to search.
+- DeepSearch is in the Start menu, and waits in the tray: press
+  Ctrl+Shift+Space anywhere to search.
 
 Everything stays on this computer: your files and searches never leave it.
 
-Keep this folder where it is (the icons point to it). To update, quit
-DeepSearch (tray icon, Quit), extract the new version and delete this folder;
-your index and settings are kept.
+To update: open DeepSearch.exe from the new version's zip. Your index and
+settings are kept. To uninstall: Windows Settings, Apps.
+
+You can also choose "Run without installing". Then keep this folder where it
+is: the icons point to it.
 
 The full guide (updating, uninstalling, Smart App Control):
 https://github.com/Reefk/DeepSearch/blob/main/docs/INSTALL.md

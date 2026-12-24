@@ -5,6 +5,8 @@ The portable zip holds a list of its files (:data:`LIST_NAME`, written by
 extracted the zip straight into Downloads, or saved a file of their own in the program's folder.
 """
 
+import gc
+import importlib
 import os
 import shutil
 import tempfile
@@ -131,6 +133,7 @@ def delete(folder: Path) -> list[Path]:
     except ProgramFilesError:
         names = []  # the copying stopped before the list, which is copied first: nothing is there
     moved: Path | None = None
+    _let_go()
     for name in [*names, LIST_NAME]:
         path = folder / name
         try:
@@ -138,9 +141,16 @@ def delete(folder: Path) -> list[Path]:
         except PermissionError:
             if moved is None:
                 moved = Path(tempfile.mkdtemp(prefix="deepsearch-removed-"))
-            path.replace(moved / name.replace("/", "-"))
+            _rename(path, moved / name.replace("/", "-"))
     _delete_empty(folder)
     return [] if moved is None else [moved]
+
+
+def _let_go() -> None:
+    """Close the zips that Python keeps open to look up packages (``importlib.metadata``): when the
+    program uninstalls itself, its own ``lib.zip`` is one, and Windows won't move an open file."""
+    importlib.invalidate_caches()
+    gc.collect()
 
 
 def _delete_empty(folder: Path) -> None:
@@ -174,12 +184,13 @@ def _copy(
         on_share(done / total)
 
 
-def _rename(folder: Path, to: Path, timeout: float = 20.0) -> None:
-    """Windows refuses while a program in the folder still runs: one that is closing gets time."""
+def _rename(path: Path, to: Path, timeout: float = 20.0) -> None:
+    """Windows refuses while a program in the folder still runs, or has the file open: one that is
+    closing gets time."""
     deadline = time.monotonic() + timeout
     while True:
         try:
-            folder.rename(to)
+            path.rename(to)
             return
         except PermissionError:
             if time.monotonic() > deadline:

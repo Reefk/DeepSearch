@@ -22,6 +22,9 @@ WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current upd
 2. Right-click the zip → **Extract All…** → choose a folder you own, such as `Documents` or
    `Downloads` (not `Program Files`). You get one folder, `DeepSearch`.
 3. Open it and double-click **`DeepSearch.exe`**.
+4. Choose **Install**. DeepSearch is installed for you only, without an administrator, and a tick
+   box puts a shortcut on the Desktop. Then you can delete the zip and the extracted folder.
+   **Run without installing** uses the extracted folder as it is; keep that folder then.
 
 If Windows asks whether to run it, the publisher shown is the **Python Software Foundation**:
 `DeepSearch.exe` is Python's own program, signed by them, renamed. Choose **Run**.
@@ -39,7 +42,7 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
   Hebrew search that looks for photos downloads a small translator (about 365 MB): the picture
   model reads English, so the photo part of a Hebrew search is translated. To find photos by
   their name only, set `images: search: false` in `%LOCALAPPDATA%\DeepSearch\config.yaml`.
-- An icon is added to the Desktop and to the Start menu. DeepSearch waits in the tray (by the
+- DeepSearch is in the Start menu. It waits in the tray (by the
   clock): press **Ctrl+Shift+Space** anywhere to open the search window.
 - To have it ready each time you sign in, turn on **Settings (the gear) → Window → Start with
   Windows**. It starts without opening its window, and uses memory all the time it runs.
@@ -55,7 +58,7 @@ Security → App & browser control → Smart App Control settings**.
 ### Where things are
 | What | Where | Size |
 |---|---|---|
-| The app | the `DeepSearch` folder you extracted | ~0.4 GB |
+| The app | `%LOCALAPPDATA%\Programs\DeepSearch` (or the folder you extracted, if not installed) | ~0.3 GB |
 | The index and your settings | `%LOCALAPPDATA%\DeepSearch` | roughly 1.7 GB per GB of plain *text* (an estimate; documents hold much less text than their file size, so the index is usually far smaller than your folders) |
 | The search model | `%USERPROFILE%\.cache\huggingface\hub` | ~0.6 GB |
 | The picture model and the translator (only with photos) | `%USERPROFILE%\.cache\huggingface\hub` | ~1.3 GB |
@@ -64,21 +67,26 @@ Security → App & browser control → Smart App Control settings**.
 **Settings → Disk use** shows these sizes on your computer. *Clean up the index* gives back space the
 index no longer uses, and *Remove old models* deletes models DeepSearch no longer needs.
 
+The index holds the text of your files and isn't encrypted. On a laptop, Windows' own protection
+covers it: **Settings → Privacy & security → Device encryption** (or BitLocker).
+
 ### Updating
-Quit DeepSearch (tray icon → Quit), extract the new zip, and delete the old `DeepSearch` folder.
-Your index and settings stay; the icons are made again for the new folder on its first start.
+Download the new zip, extract it, and open `DeepSearch.exe` in it. It offers to update the installed
+version, closes it, and replaces it. Your index and settings stay, and if something goes wrong the
+old version is put back. DeepSearch doesn't look for new versions by itself.
+
+Versions up to 0.13.2 can't be closed by the update: quit DeepSearch first (tray icon → Quit). If you
+used one of those from an extracted folder, choose **Install** in the new version, then delete the
+old folder.
 
 ### Uninstalling
-1. Turn off **Settings → Window → Start with Windows** if it is on, then quit DeepSearch (tray
-   icon → Quit).
-2. Delete the `DeepSearch` folder you extracted.
-3. Delete `%LOCALAPPDATA%\DeepSearch` (the index and settings).
-4. Delete the models, in `%USERPROFILE%\.cache\huggingface\hub`:
-   `models--Snowflake--snowflake-arctic-embed-l-v2.0`, and if you had photos
-   `models--onnx-community--siglip2-large-patch16-256-ONNX` and
-   `models--OpenVoiceOS-Model-Exports--opus-mt-tc-big-he-en-onnx`, and if you had photos or scanned PDFs
-   `models--Rivok--paddleocr-hebrew`.
-5. Delete the DeepSearch icons on the Desktop and in the Start menu.
+Windows' **Settings → Apps → Installed apps → DeepSearch → Uninstall**. This removes the program and
+its shortcuts. Tick the box to delete the index, the settings and the search models too.
+
+If you ran it without installing: turn off **Settings → Window → Start with Windows**, quit
+DeepSearch (tray icon → Quit), and delete the extracted folder and the two DeepSearch icons. The
+index and settings are in `%LOCALAPPDATA%\DeepSearch`, the models in
+`%USERPROFILE%\.cache\huggingface\hub`.
 
 Your own files are never changed, so nothing else needs cleaning up.
 

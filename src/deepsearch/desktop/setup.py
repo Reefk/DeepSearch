@@ -7,6 +7,7 @@ how it ended. The page only shows a :class:`State` and sends back what was click
 """
 
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -77,7 +78,14 @@ def handled(arguments: Sequence[str]) -> bool:
         folder = Path(sys.executable).parent
         if installed.running_from(installed.program_folder()):
             version = program_files.version(folder) or "0"
-            show(Setup(Plan(Kind.UNINSTALL, folder, folder, version)))
+            setup = Setup(Plan(Kind.UNINSTALL, folder, folder, version))
+            show(setup)
+            for moved in setup.moved:  # now this program is about to end
+                _delete_later(moved)
+            if setup.moved:
+                # Python's normal end would look for files that are gone now, and crash in .NET.
+                logging.shutdown()
+                os._exit(0)
         return True
     if list(arguments) != ["app"] or not shortcut.is_portable() or paths.has_own_folder():
         return False
@@ -104,6 +112,7 @@ class Setup:
         self._plan = plan
         self._lock = threading.Lock()
         self.run_from_here = False
+        self.moved: list[Path] = []
         try:
             size = sum(program_files.read_list(plan.source).values())
         except ProgramFilesError:
@@ -183,9 +192,8 @@ class Setup:
                     "again when it has finished."
                 ) from exc
         self._show("working", step="Removing the program", share=0.5)
+        self.moved += program_files.delete(self._plan.target)
         installed.delete_links()
-        for moved in program_files.delete(self._plan.target):
-            _delete_later(moved)
         installed.unregister()
 
 
@@ -212,12 +220,20 @@ def show(setup: Setup) -> None:
         width=SIZE[0],
         height=SIZE[1],
         resizable=False,
-        on_top=True,  # in front of the folder it was opened from
         background_color="#f5f4ee",
     )
     assert window is not None
-    window.events.loaded += lambda: setattr(window, "on_top", False)  # then like any other window
     setup._close = window.destroy  # pyright: ignore[reportPrivateUsage]
     window.events.closing += lambda: setup.state()["screen"] != "working"
     icon = shortcut.write_icon(paths.app_dir())
-    webview.start(private_mode=True, icon=str(icon))
+
+    def in_front() -> None:  # of the folder it was opened from
+        # Earlier, asking for the handle can hang both threads (``app._window_handle``).
+        shown = window.events.before_show.wait(10)
+        if sys.platform == "win32" and shown and window.native is not None:
+            from deepsearch.desktop import winapi
+
+            winapi.raise_window(int(window.native.Handle.ToInt64()))
+
+    # Not pywebview's ``on_top``: switching it off again while the page loads hangs the window.
+    webview.start(in_front, private_mode=True, icon=str(icon))

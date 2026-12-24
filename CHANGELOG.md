@@ -7,6 +7,14 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ## [Unreleased]
 
 ### Added
+- **DeepSearch installs itself** (ADR-030): open `DeepSearch.exe` from the extracted zip and choose
+  Install. No administrator is needed, and a tick box puts a shortcut on the Desktop. "Run without
+  installing" works as before.
+- **Updating:** open a newer version from its zip and it replaces the installed one. The index and
+  settings stay, and if something goes wrong the old version is put back. Quit version 0.13.2 or
+  older from its icon by the clock first.
+- **Uninstalling** from Windows' Settings → Apps. The index, settings and search models are deleted
+  only if you tick the box.
 - **Excel (.xlsx, .xlsm), CSV and PowerPoint (.pptx) files are searched by what is in them**
   (ADR-029), with the sheet or slide in the result. Of a table, the first 200 rows of each sheet
   are read (`index.table_rows`), so large tables don't fill the index. Files already known by name

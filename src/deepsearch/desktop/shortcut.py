@@ -14,6 +14,7 @@ import logging
 import struct
 import sys
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 
 from deepsearch.desktop import icon
@@ -55,6 +56,7 @@ class Launch:
     """The folder it starts in."""
 
 
+@cache  # drawing it takes seconds, and an install needs it several times
 def ico_file(sizes: tuple[int, ...] = ICON_SIZES) -> bytes:
     """A ``.ico`` file holding the icon at each of ``sizes``: a directory of images, then the
     images (each a 32-bit bitmap with alpha, as ``icon.icon_resource`` makes them)."""

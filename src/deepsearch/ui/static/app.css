@@ -137,7 +137,16 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
   display: grid; grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); gap: 10px;
   min-height: 0; padding: 0 18px 8px 8px;
 }
-[data-view="images"] .panes { grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); }
+/* The Images tab: the photos fill the window; the button beside "Sort by" shows the preview too. */
+[data-view="images"] .panes { grid-template-columns: minmax(0, 1fr); padding-inline-end: 8px; }
+[data-view="images"] .preview { display: none; }
+[data-view="images"].with-preview .panes {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 34%); padding-inline-end: 18px;
+}
+[data-view="images"].with-preview .preview { display: flex; }
+#side { display: none; }
+[data-view="images"] #side { display: inline-grid; }
+#side[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
 .hits, .preview { min-height: 0; scrollbar-width: thin; }
 .hits { overflow-y: auto; padding: 0 2px; }
 .section { margin: 10px 10px 4px; font-size: 12px; font-weight: 600; color: var(--faint); }
@@ -235,7 +244,6 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
   display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px;
   padding: 2px 4px;
 }
-[data-view="images"] .list.grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .grid .hit { flex-direction: column; align-items: stretch; gap: 6px; margin: 0; padding: 6px; }
 .grid .thumb, .grid .badge {
   width: 100%; height: auto; aspect-ratio: 1; margin: 0; border-radius: 8px;
@@ -252,6 +260,34 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
   display: -webkit-box; margin-top: 3px; font-size: 11.5px; line-height: 1.4;
 }
 .grid .with-text .place { display: inline-block; margin-top: 3px; font-size: 11px; }
+.how { display: none; }
+/* The Images tab: only the pictures, close together. The name shows on the one pointed at or
+   selected, and a small sign in the corner says how a photo was found. */
+[data-view="images"] .list.grid {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding: 4px 8px 8px;
+}
+[data-view="images"] .grid .hit { position: relative; padding: 0; border-radius: 4px; overflow: hidden; }
+[data-view="images"] .grid .thumb, [data-view="images"] .grid .badge { border-radius: 0; }
+[data-view="images"] .grid .hit[aria-selected="true"] {
+  overflow: visible; outline: 3px solid var(--accent); outline-offset: 1px;
+}
+[data-view="images"] .grid .hit-body {
+  position: absolute; inset: auto 0 0; padding: 16px 6px 5px; color: #fff; opacity: 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 72%)); pointer-events: none;
+}
+[data-view="images"] .grid .hit:hover .hit-body,
+[data-view="images"] .grid .hit[aria-selected="true"] .hit-body,
+[data-view="images"] .grid .badge ~ .hit-body { opacity: 1; }
+[data-view="images"] .grid .name { font-size: 11px; }
+[data-view="images"] .grid :is(.why, .place, .snippet, .copies) { display: none; }
+[data-view="images"] .grid .how {
+  position: absolute; inset-block-start: 4px; inset-inline-end: 4px; display: grid; place-items: center;
+  width: 20px; height: 20px; color: #fff; background: rgb(0 0 0 / 45%); border-radius: 5px;
+}
+.how svg {
+  width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
 .photos-head { display: flex; align-items: baseline; justify-content: space-between; }
 .all-photos {
   padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer;
@@ -445,6 +481,6 @@ kbd { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 @media (max-width: 720px) {
   .status .keys { display: none; }
   .status .gear { margin-inline-start: auto; }
-  .panes, [data-view="images"] .panes { grid-template-columns: 1fr; }
-  .preview { display: none; }
+  .panes, [data-view="images"].with-preview .panes { grid-template-columns: 1fr; }
+  .preview, [data-view="images"].with-preview .preview, [data-view="images"] #side { display: none; }
 }

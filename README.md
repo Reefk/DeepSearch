@@ -123,11 +123,11 @@ a local search by meaning, fast, and not only by the exact name.
 
 | Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
 |---|---|---|
-| ![The query "food on a plate" with the Images filter on: a grid of photo thumbnails, a salad, a plate of falafel and slices of bread first, each marked "picture"; the preview shows the salad photo.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
+| ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
 
 | A Hebrew photo search | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
 |---|---|---|
-| ![The Hebrew query for "a dog running in a field" with the Images filter on: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+| ![The Hebrew query for "a dog running in a field" in the Images tab: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
 | A scanned letter, found by the text in the picture |
 |---|

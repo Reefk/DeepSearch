@@ -15,7 +15,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from deepsearch.api.client import ServiceUnavailableError
-from deepsearch.api.schemas import Mark, SearchResponse
+from deepsearch.api.schemas import MAX_TOP, Mark, SearchResponse
 from deepsearch.api.schemas import Result as ServiceResult
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import EXIT_INTERRUPTED, app
@@ -596,7 +596,7 @@ def test_search_falls_back_to_searching_here_when_the_service_fails(
     assert loader.loaded == [256, 256]  # the search loaded the model itself
 
 
-@pytest.mark.parametrize("args", [["--no-service"], ["--top", "60"]])
+@pytest.mark.parametrize("args", [["--no-service"], ["--top", str(MAX_TOP + 1)]])
 def test_search_skips_the_service_when_asked_or_when_it_cant_answer(
     docs: Path, loader: FakeLoader, monkeypatch: pytest.MonkeyPatch, args: list[str]
 ) -> None:

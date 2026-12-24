@@ -112,8 +112,8 @@ def shares(page: Page) -> tuple[float, float]:
 
 
 def test_documents_get_a_large_preview_and_photos_a_large_grid(page: Page) -> None:
-    """2026-12-24 (owner): the preview takes more than half the window next to a list of files,
-    and the photo grid does in the Images tab. The buttons stay usable in both."""
+    """2026-12-24 (owner): the preview takes more than half the window next to a list of files.
+    In the Images tab the photos fill the window, until the button brings the preview back."""
     search(page, "vector search")
     expect(page.locator("#results .hit").first).to_be_visible()
     results, preview = shares(page)
@@ -124,13 +124,63 @@ def test_documents_get_a_large_preview_and_photos_a_large_grid(page: Page) -> No
     search(page, "white")
     expect(page.locator("#results .list.grid .hit")).to_have_count(3)
     results, preview = shares(page)
+    assert results > 0.95
+    assert preview == 0
 
+    page.locator("#side").click()
+    results, preview = shares(page)
     assert results > 0.55
     assert 0.25 < preview < 0.4
     expect(page.locator("#preview img.preview-image")).to_be_visible()
     for button in (".open", ".folder-button"):
         assert page.locator(f"#preview {button}").evaluate("b => b.scrollWidth <= b.clientWidth")
     assert page.locator("#preview").evaluate("p => p.scrollWidth <= p.clientWidth")
+
+
+def test_the_images_tab_shows_square_photos_without_words(page: Page) -> None:
+    """2026-12-24 (owner): only the pictures; the name is on the one selected or pointed at."""
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    page.get_by_role("button", name="Images", exact=True).click()
+    search(page, "white")
+    photos = page.locator("#results .list.grid .hit")
+    expect(photos).to_have_count(3)
+    expect(photos.first).to_have_attribute("aria-selected", "true")
+
+    box = photos.nth(1).bounding_box()
+    assert box is not None
+    assert abs(box["width"] - box["height"]) < 1
+    assert 90 <= box["width"] < 140
+    shown = "body => getComputedStyle(body).opacity"
+    assert photos.nth(0).locator(".hit-body").evaluate(shown) == "1"
+    assert photos.nth(1).locator(".hit-body").evaluate(shown) == "0"
+    photos.nth(1).hover()
+    assert photos.nth(1).locator(".hit-body").evaluate(shown) == "1"
+    expect(photos.nth(1).locator(".how")).to_have_attribute(
+        "title", "Found by what the photo shows"
+    )
+    page.wait_for_timeout(200)  # past the preview's delay
+    assert not [url for url in asked if "/ui/preview/" in url]  # hidden, so not loaded
+
+
+def test_the_preview_button_keeps_its_state_and_is_only_for_photos(page: Page) -> None:
+    side = page.locator("#side")
+    expect(side).to_be_hidden()
+    search(page, "white")
+    page.get_by_role("button", name="Images", exact=True).click()
+    side.click()
+    expect(side).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#preview img.preview-image")).to_be_visible()
+    expect(page.locator("#q")).to_be_focused()
+
+    page.get_by_role("button", name="All", exact=True).click()
+    expect(side).to_be_hidden()
+    expect(page.locator("#preview")).to_be_visible()
+    page.get_by_role("button", name="Images", exact=True).click()
+    expect(page.locator("#preview")).to_be_visible()
+
+    side.click()
+    expect(page.locator("#preview")).to_be_hidden()
 
 
 def test_a_search_that_starts_with_photo_shows_only_the_photo_grid(page: Page) -> None:
@@ -214,6 +264,7 @@ def test_the_tabs_switch_between_all_documents_and_images(page: Page) -> None:
 def test_a_photo_without_text_shows_only_its_picture(page: Page) -> None:
     page.locator("#type").select_option("images")
     search(page, "white")
+    page.locator("#side").click()
     page.locator("#results .hit").filter(has_text="IMG_0001.jpg").click()
 
     expect(page.locator("#preview .name")).to_have_text("IMG_0001.jpg")

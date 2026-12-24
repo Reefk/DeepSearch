@@ -21,6 +21,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - **A cleaner search page:** white and light grey with one blue, the search box in the middle, and
   All, Documents and Images tabs. Files are a list again instead of cards, next to a preview that takes
   more than half the window. Where and how a file was found is under its "Details".
+- **The Images tab is a full grid:** square photos fill the window, up to 96 instead of 48. The name shows on
+  the photo you point at, a small sign says how it was found, and a button brings the preview back.
 - The app's icon and its installer are blue, like the page.
 - The window opens larger (1100 x 700, before 880 x 560), and smaller on a small screen.
 

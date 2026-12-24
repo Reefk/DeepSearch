@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from deepsearch.api.app import create_app
+from deepsearch.api.schemas import MAX_TOP
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import IndexSettings, SearchSettings, Settings, StorageSettings
@@ -206,7 +207,7 @@ def test_one_search_kind_can_be_asked_for(client: TestClient) -> None:
         {"query": ""},
         {"query": "x" * 501},
         {"query": "x", "top": 0},
-        {"query": "x", "top": 51},
+        {"query": "x", "top": MAX_TOP + 1},
         {"query": "x", "mode": "fuzzy"},
         {"query": "x", "unknown": 1},
     ],

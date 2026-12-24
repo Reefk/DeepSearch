@@ -81,6 +81,11 @@
           {% endfor %}
         </select>
       </label>
+      {# Only in the Images tab, where the photos fill the window until this is pressed. #}
+      <button type="button" id="side" class="icon-button" aria-pressed="false" aria-controls="preview"
+              aria-label="Show the preview" title="Show the selected photo beside the grid">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/></svg>
+      </button>
     </div>
   </div>
 

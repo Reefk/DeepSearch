@@ -4,6 +4,7 @@
 // (in the desktop app it closes the window). Focus stays in the search box.
 // Files are a list. Photos are a grid of cards: there Left/Right move one card and Up/Down one row; Ctrl
 // or Shift with Left/Right still edit the search text.
+// In the Images tab the photos fill the window; the button beside "Sort by" adds the preview.
 // The tabs (All, Documents, Images) set the file type menu, which is what the server reads.
 // In the desktop app (body[data-window]) it also hides the window: a click on another window, a file
 // opened, the minimize button (POST /ui/window/hide). Esc and the close button close it (POST
@@ -16,6 +17,7 @@
 (function () {
   const input = document.getElementById("q");
   const hits = document.getElementById("hits");
+  const side = document.getElementById("side"); // the preview beside the photos, on or off
   const PREVIEW_DELAY_MS = 80; // holding an arrow key doesn't fire a preview per step
   let previewTimer = null;
   const inWindow = document.body.dataset.window === "1";
@@ -79,7 +81,12 @@
     previewTimer = setTimeout(() => showPreview(hit), PREVIEW_DELAY_MS);
   }
 
+  function previewShown() {
+    return document.body.dataset.view !== "images" || side.getAttribute("aria-pressed") === "true";
+  }
+
   function showPreview(hit) {
+    if (!previewShown()) return; // the photos fill the window
     const params = new URLSearchParams({ q: input.value });
     if (hit.dataset.chunk) params.set("chunk", hit.dataset.chunk);
     htmx.ajax("GET", `/ui/preview/${hit.dataset.file}?${params}`, {
@@ -177,6 +184,16 @@
     document.body.dataset.view = view || "all";
     for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.tab === view));
   }
+
+  side.addEventListener("click", () => {
+    const shown = side.getAttribute("aria-pressed") !== "true";
+    side.setAttribute("aria-pressed", String(shown));
+    document.body.classList.toggle("with-preview", shown);
+    const hit = selected();
+    if (shown && hit) showPreview(hit);
+    if (hit) hit.scrollIntoView({ block: "nearest" }); // the rows have another length now
+    input.focus();
+  });
 
   function chooseType(value) {
     if (type.value !== value) {

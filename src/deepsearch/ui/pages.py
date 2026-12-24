@@ -59,8 +59,8 @@ RESULTS_SHOWN = 10
 """Content matches below it."""
 PHOTOS_SHOWN = 12
 """Photos in the grid of a search in all types (v0.11.1)."""
-GRID_SHOWN = 48
-"""Photos in the Images filter's grid."""
+GRID_SHOWN = 96
+"""Photos in the Images tab: it fills the window, about ten in a row."""
 NAMES_READ = 50
 """Name matches looked at: the photos among them go to the grid, the others to the top section."""
 

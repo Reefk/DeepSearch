@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from deepsearch.search.sorting import SortOrder
 
 MAX_QUERY_CHARS = 500
-MAX_TOP = 50
+MAX_TOP = 96
 MAX_PATH_CHARS = 1000
 
 

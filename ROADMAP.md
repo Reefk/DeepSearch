@@ -1929,6 +1929,12 @@ Windows' device encryption instead.
     2026-12-24; after v0.14.0). Measured on a quiet PC, six rounds: it frees about 0.56 GB, and the
     next photo search takes about 0.8 s longer. Windows probably still had the file in memory, so
     measure the wait after a long break too.
+- [ ] **Sort button** (owner, 2026-12-24, from the second Kensaku review): the results can be ordered by
+  best match (the default, today's ranking), newest, largest or name. The service sorts, not the page,
+  so the order covers more than the results on screen. To decide when building: which files a sorted
+  list holds, since meaning search gives every file some score and sorting all of them by date would
+  put unrelated files first. Tests: unit (each order, ties), integration (with type and date
+  filters), browser (choosing an order, keyboard selection still works).
 - [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
 - [x] **Move to Python 3.14** (owner, 2026-12-18, ADR-025): python.org's last signed Windows
   build of 3.12 is 3.12.10, so the portable build misses 3.12's later security fixes. Check that
@@ -1959,6 +1965,21 @@ Windows' device encryption instead.
 
 ## Future additions
 Not scheduled; picked up after v1.0 if there is time ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)).
+
+### Search from AI assistants (MCP) — first after v1.0
+Owner, 2026-12-24, from the second Kensaku review. An AI assistant such as Claude or Cursor can search
+the index ("find my lease contract") through MCP, the open protocol for giving assistants tools.
+- [ ] Short plan and ADR first: the MCP library (license, and an import test under Smart App Control),
+  and how the assistant starts it. Proposed: a small program that passes requests to the running
+  service, so the models aren't loaded twice.
+- [ ] Read-only tools: search, read the passage around a match, and index status. Nothing that
+  changes, opens or deletes files.
+- [ ] **Off by default**, switched on in Settings, with a choice of folders the assistant may see. The
+  limit applies to every tool, after resolving `..` and links. Settings says plainly that the text
+  found goes to the assistant, which may run in the cloud.
+- [ ] Limits on results and text per answer; no query text or file contents in the logs.
+- [ ] Tests: unit (limits, folder check), integration (each tool; a file outside the chosen folders is
+  refused by search and by reading), e2e (a real MCP client session over the test files).
 
 ### Search inside recordings (audio transcription)
 Search recordings and videos by what was said in them, in English and Hebrew, and jump to the exact

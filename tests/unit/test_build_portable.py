@@ -160,6 +160,24 @@ def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Pat
     assert "docs/INSTALL.md" in read_me
 
 
+def test_compiled_files_hold_no_build_path_and_need_no_source_time(
+    build: ModuleType, tmp_path: Path
+) -> None:
+    folder = tmp_path / "someone" / "DeepSearch"
+    (folder / "lib").mkdir(parents=True)
+    hook, package = folder / "sitecustomize.py", folder / "lib" / "package.py"
+    for source in (hook, package):
+        source.write_text("def f(): pass\n", encoding="utf-8")
+    subprocess.run([sys.executable, "-m", "py_compile", str(hook)], check=True)  # as a run does
+
+    subprocess.run(build.compile_command(Path(sys.executable), folder), check=True)
+
+    for source in (hook, package):
+        compiled = Path(importlib.util.cache_from_source(source)).read_bytes()
+        assert b"someone" not in compiled
+        assert int.from_bytes(compiled[4:8], "little") == 0b01  # by hash, never checked
+
+
 def test_trim_drops_launchers_and_caches_but_keeps_package_folders_named_bin(
     build: ModuleType, tmp_path: Path
 ) -> None:

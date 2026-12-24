@@ -13,6 +13,7 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ### Fixed
 - The Windows zip has a newer SQLite. The one that came with Python has a rare bug that could damage
   the index when the app and the indexing wrote at the same moment.
+- The first start of the zip no longer compiles about half of Python's files again.
 
 ## [0.13.1] - 2026-12-24
 

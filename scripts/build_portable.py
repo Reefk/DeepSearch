@@ -269,6 +269,19 @@ def check_sqlite(python: Path) -> None:
         raise SystemExit(f"The zip's Python runs SQLite {found}, not {SQLITE_VERSION}.")
 
 
+def compile_command(python: Path, folder: Path) -> list[str]:
+    """Compile the packages and the start-up hook in ``folder``.
+
+    ``-s``: the ``.pyc`` files name their source relative to the folder, not the build machine's
+    path, which holds a user name. ``-f``: also the hook's, which the build's own Python runs
+    have already written with that path. ``unchecked-hash``: Python uses the files as they are.
+    By default it compares the source file's time, but a zip keeps times to 2 seconds only, so
+    half of them were compiled again on the user's computer."""
+    options = ["-q", "-f", "-j", "0", "--invalidation-mode", "unchecked-hash", "-s", str(folder)]
+    sources = [str(folder / LIB), str(folder / SITECUSTOMIZE.name)]
+    return [str(python), "-m", "compileall", *options, *sources]
+
+
 def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
     if sys.platform != "win32":
         raise SystemExit("The portable build is made on Windows.")
@@ -286,9 +299,7 @@ def build(out: Path, cache: Path, *, compile_pyc: bool = True) -> Path:
         models = tokenizer_models(folder / "python.exe")
         say(f"Trimmed {trim(folder / LIB, models) / 1e6:.0f} MB")
         if compile_pyc:  # with the zip's own Python, so the .pyc files match it
-            # -s: the files name their source relative to the folder, not the build machine's path.
-            python, lib = str(folder / "python.exe"), str(folder / LIB)
-            run([python, "-m", "compileall", "-q", "-j", "0", "-s", str(folder), lib])
+            run(compile_command(folder / "python.exe", folder))
         say(f"Packed {len(pack(folder))} packages into {PACKED}")
         size = sum(file.stat().st_size for file in folder.rglob("*") if file.is_file())
         count = sum(file.is_file() for file in folder.rglob("*"))

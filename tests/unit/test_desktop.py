@@ -176,7 +176,7 @@ def test_showing_brings_the_window_to_the_front(controller: desktop.WindowContro
 
 
 def test_hiding_twice_hides_once(controller: desktop.WindowController, window: FakeWindow) -> None:
-    """Esc and the click-away both ask to hide; the second ask does nothing."""
+    """The minimize button and the click-away both ask to hide; the second ask does nothing."""
     controller.show()
     controller.hide()
     controller.hide()
@@ -301,6 +301,55 @@ def test_on_the_taskbar_hiding_minimizes_and_showing_restores(
 
     assert on_taskbar.visible
     assert window.calls == ["show", "minimize", "restore", "show"]
+
+
+def test_closing_takes_the_window_off_the_taskbar_and_showing_brings_it_back(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.in_tray = lambda: True
+    on_taskbar.show()
+
+    on_taskbar.close()
+    on_taskbar.hide()  # the page's blur, once the window is gone
+    assert not on_taskbar.visible
+    on_taskbar.toggle()  # the shortcut
+
+    assert on_taskbar.visible
+    assert window.calls == ["show", "hide", "show"]
+
+
+def test_alt_f4_closes_the_window_and_the_app_keeps_running(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.in_tray = lambda: True
+    on_taskbar.show()
+
+    assert on_taskbar.on_closing() is False
+    assert window.calls == ["show", "hide"]
+
+
+def test_without_a_tray_icon_closing_leaves_the_taskbar_button(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.show()
+    on_taskbar.close()
+
+    assert window.calls == ["show", "minimize"]
+
+
+def test_the_folder_dialog_keeps_the_window_from_closing(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    on_taskbar.in_tray = lambda: True
+    on_taskbar.show()
+
+    def dialog() -> None:
+        on_taskbar.close()
+
+    on_taskbar.folder_dialog = dialog
+    on_taskbar.pick_folder()
+
+    assert window.calls == ["show"]
 
 
 def test_a_press_on_the_taskbar_leaves_the_minimizing_to_windows(

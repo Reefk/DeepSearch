@@ -29,14 +29,18 @@
       {% endfor %}
     </select>
     {% if in_window %}
-    {# The frameless window's own buttons: minimize (as Esc does) and full screen (F11). #}
+    {# The frameless window's own buttons: minimize, full screen (F11) and close (Esc). #}
     <div class="window-buttons">
       <button type="button" class="icon-button" hx-post="/ui/window/hide" hx-swap="none"
               aria-label="{{ 'Minimize' if taskbar else 'Hide to the tray' }}"
-              title="{{ 'Minimize' if taskbar else 'Hide to the tray' }} (Esc)">
+              title="{{ 'Minimize' if taskbar else 'Hide to the tray' }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
       </button>
       {% include "_full_screen_button.html" %}
+      <button type="button" id="close" class="icon-button" hx-post="/ui/window/close" hx-swap="none"
+              aria-label="Close" title="Close (Esc). DeepSearch keeps running by the clock">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
     {% endif %}
   </header>
@@ -76,7 +80,7 @@
     <span id="took"></span>
     {% if has_settings %}{% include "_progress.html" %}
     <span id="share" class="share" hx-get="/ui/share" hx-trigger="load" hx-swap="outerHTML"></span>{% endif %}
-    <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Ctrl+Enter</kbd> folder · <kbd>Esc</kbd> {{ "clear · hide" if in_window else "clear" }}</span>
+    <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> open · <kbd>Ctrl+Enter</kbd> folder · <kbd>Esc</kbd> {{ "close" if in_window else "clear" }}</span>
     {% if has_settings %}
     <button type="button" id="gear" class="icon-button gear" hx-get="/ui/settings" hx-target="#settings"
             hx-swap="innerHTML" aria-label="Settings" title="Settings: folders and index">

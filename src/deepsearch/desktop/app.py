@@ -10,9 +10,10 @@ How it fits together:
 - pywebview's GUI loop takes the main thread, as Windows requires.
 
 Every show and hide goes through :class:`WindowController`, so it always knows whether the
-window is visible: the shortcut toggles, and the page asks to hide (Esc, a click elsewhere).
+window is visible: the shortcut toggles, and the page asks to hide it (a click elsewhere)
+or to close it (Esc), which leaves only the tray icon.
 With a taskbar button (``desktop.taskbar``, on by default) "hide" means minimize, so the button
-stays while the app runs, as with other apps. The page's buttons minimize the window (as Esc does)
+stays while the app runs, as with other apps. The page's buttons minimize the window
 and switch it to full screen and back (also F11): it then covers the whole screen, taskbar
 included, until switched back, also across hiding and showing.
 """
@@ -118,6 +119,8 @@ class WindowController:
         self.read_state: Callable[[], WindowState] | None = None
         self.taskbar_has_focus: Callable[[], bool] = lambda: False
         self.has_focus: Callable[[], bool] = lambda: False
+        self.in_tray: Callable[[], bool] = lambda: False
+        """Whether the tray icon is there, to open a closed window again."""
         self.wait = TASKBAR_CLICK_WAIT
         self.folder_dialog: Callable[[], str | None] = lambda: None
         """Shows the system's folder dialog (set once the window exists)."""
@@ -193,6 +196,19 @@ class WindowController:
                 timer.start()
                 return
             self._minimize()
+
+    def close(self) -> None:
+        """Take the window off the screen and the taskbar (Esc, its close button, Alt+F4); the
+        app keeps running in the tray. With no tray icon it hides as usual, which on the taskbar
+        leaves a button to open it with."""
+        if not self.in_tray():
+            self.hide()
+            return
+        with self._lock:
+            if self._window is None or not self._visible or self._quitting or self._dialog_open:
+                return
+            self._window.hide()
+            self._visible = False
 
     def _minimize_if_left(self) -> None:
         with self._lock:
@@ -286,11 +302,11 @@ class WindowController:
         window.destroy()
 
     def on_closing(self) -> bool:
-        """pywebview asks before closing (Alt+F4): hide instead, unless the app is quitting.
-        Returning ``False`` cancels the close."""
+        """pywebview asks before closing (Alt+F4): :meth:`close` it our way instead, unless the
+        app is quitting. Returning ``False`` cancels pywebview's close."""
         if self._quitting:
             return True
-        self.hide()
+        self.close()
         return False
 
 
@@ -537,6 +553,7 @@ def _run_window(
             controller.read_state = lambda: _window_state(winapi, hwnd)
             controller.taskbar_has_focus = winapi.taskbar_has_focus
             controller.has_focus = lambda: winapi.foreground_window() == hwnd
+            controller.in_tray = lambda: tray.icon_shown
         try:
             tray.start()
         except OSError:

@@ -472,10 +472,14 @@ def test_each_result_and_the_preview_offer_show_in_folder(browser: TestClient) -
 class FakeWindow:
     def __init__(self) -> None:
         self.hidden = 0
+        self.closed = 0
         self.taskbar = True
 
     def hide(self) -> None:
         self.hidden += 1
+
+    def close(self) -> None:
+        self.closed += 1
 
     def pick_folder(self) -> str | None:
         return None
@@ -513,6 +517,21 @@ def test_in_the_window_the_page_can_hide_it(settings: Settings) -> None:
     assert window.hidden == 1
 
 
+def test_in_the_window_the_page_can_close_it(settings: Settings) -> None:
+    window = FakeWindow()
+    with make_window_app(settings, window) as client:
+        assert client.post("/ui/window/close").status_code == 401
+        client.cookies.set(TOKEN_COOKIE, TOKEN)
+        page = client.get("/").text
+        other_site = client.post("/ui/window/close", headers={"Origin": "https://evil.example"})
+        assert other_site.status_code == 403 and window.closed == 0
+        response = client.post("/ui/window/close")
+
+    assert 'hx-post="/ui/window/close"' in page and 'title="Close (Esc)' in page
+    assert response.status_code == 204
+    assert (window.closed, window.hidden) == (1, 0)
+
+
 def test_hiding_on_blur_can_be_turned_off(settings: Settings) -> None:
     desktop = settings.desktop.model_copy(update={"hide_on_blur": False})
     calm = settings.model_copy(update={"desktop": desktop})
@@ -542,6 +561,7 @@ def test_in_a_browser_there_is_no_window_to_hide(browser: TestClient) -> None:
     assert "window-buttons" not in page
     assert browser.post("/ui/window/full-screen").status_code in (404, 405)
     assert browser.post("/ui/window/hide").status_code in (404, 405)
+    assert browser.post("/ui/window/close").status_code in (404, 405)
 
 
 def test_in_the_window_its_buttons_minimize_and_switch_full_screen(settings: Settings) -> None:
@@ -554,7 +574,7 @@ def test_in_the_window_its_buttons_minimize_and_switch_full_screen(settings: Set
         off = client.post("/ui/window/full-screen")
 
     assert 'class="window-buttons"' in page
-    assert 'hx-post="/ui/window/hide"' in page and 'title="Minimize (Esc)"' in page
+    assert 'hx-post="/ui/window/hide"' in page and 'title="Minimize"' in page
     assert 'id="full-screen"' in page and 'aria-pressed="false"' in page
     assert on.status_code == 200
     assert 'aria-pressed="true"' in on.text and "Exit full screen (F11)" in on.text
@@ -571,7 +591,7 @@ def test_without_a_taskbar_button_the_minimize_button_hides_to_the_tray(
         client.cookies.set(TOKEN_COOKIE, TOKEN)
         page = client.get("/").text
 
-    assert 'title="Hide to the tray (Esc)"' in page
+    assert 'title="Hide to the tray"' in page
 
 
 def test_full_screen_needs_the_token_and_this_site(settings: Settings) -> None:

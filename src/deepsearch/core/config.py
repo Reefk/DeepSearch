@@ -316,7 +316,7 @@ class DesktopSettings(_Section):
     """When the app starts, show a Windows notification that it runs and how to open it."""
     taskbar: bool = True
     """Keep a DeepSearch button on the taskbar while the app runs, like other apps (owner,
-    2026-12-13): Esc or a click elsewhere then minimizes the window instead of hiding it. Off: the
+    2026-12-13): a click elsewhere then minimizes the window instead of hiding it. Off: the
     app lives in the tray only. The app's Settings panel switches it."""
 
 

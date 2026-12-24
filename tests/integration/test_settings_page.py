@@ -54,6 +54,9 @@ class FakeWindow:
         self.hidden = 0
         self.taskbar = True
 
+    def close(self) -> None:
+        pass
+
     def hide(self) -> None:
         self.hidden += 1
 

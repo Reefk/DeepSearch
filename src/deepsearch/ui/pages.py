@@ -13,10 +13,10 @@ searched and skipped, updates or deletes the index, and shows the background run
 goes on). Forms are read from the URL-encoded body by hand, so no form library is needed.
 
 Inside the desktop app (``deepsearch app``) the page also asks the app to hide its window
-(``/ui/window/hide``: Esc on an empty search box, a click on another window, a file opened, or
-its minimize button) and to switch it to full screen and back (``/ui/window/full-screen``: its
-button or F11). Those routes exist only when the app passes its window: a page in a browser has
-nothing to hide.
+(``/ui/window/hide``: a click on another window, a file opened, or its minimize button), to close
+it (``/ui/window/close``: Esc or its close button; the app keeps running in the tray) and to
+switch it to full screen and back (``/ui/window/full-screen``: its button or F11). Those routes
+exist only when the app passes its window: a page in a browser has nothing to hide.
 
 The routes answer with HTML pieces, errors included (as a message), because HTMX only swaps in
 successful answers. All user text (names, folders, snippets) is escaped by Jinja2 and marked
@@ -190,6 +190,10 @@ class WindowControl(Protocol):
     """What the page may ask of the desktop app's window."""
 
     def hide(self) -> None: ...
+
+    def close(self) -> None:
+        """Off the screen and the taskbar; the app keeps running in the tray."""
+        ...
 
     def pick_folder(self) -> str | None:
         """Show the system's folder dialog; the folder chosen, or ``None``."""
@@ -394,6 +398,13 @@ def ui_router(
             """Hide the desktop app's window; the app keeps running in the tray."""
             hide()
 
+        close = window.close
+
+        @router.post("/ui/window/close", status_code=204)
+        async def close_window() -> None:  # pyright: ignore[reportUnusedFunction]
+            """Close the desktop app's window; the app keeps running in the tray."""
+            close()
+
         toggle_full_screen = window.toggle_full_screen
 
         @router.post("/ui/window/full-screen")
@@ -492,8 +503,8 @@ def _settings_routes(
             return panel(f"Couldn't save the settings to {library.config_file}: {exc}", "error")
         await run_in_threadpool(window.set_taskbar, on)  # waits for the window's own thread
         if on:
-            return panel("DeepSearch now has a button on the taskbar; Esc minimizes it.")
-        return panel("DeepSearch now lives in the tray only; Esc hides it.")
+            return panel("DeepSearch now has a button on the taskbar.")
+        return panel("DeepSearch now lives in the tray only.")
 
     @router.post("/ui/settings/autostart")
     async def autostart(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

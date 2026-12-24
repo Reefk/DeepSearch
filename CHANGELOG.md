@@ -14,6 +14,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - A table with a password column, such as passwords exported from a browser, is never read: it is
   found by its name only.
 
+### Changed
+- **Esc closes the window** at once, also with text in the search box, and a new ✕ button does the
+  same. DeepSearch keeps running by the clock: the shortcut or its icon there opens the window again,
+  with the last search selected. A click elsewhere still minimizes it.
+
 ## [0.13.2] - 2026-12-24
 
 ### Changed

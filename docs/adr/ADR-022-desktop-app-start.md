@@ -74,3 +74,10 @@ The shortcut's `.venv\Scripts\pythonw.exe` (and uv's own `pythonw.exe`) are not 
 2026-12-18 Smart App Control blocked them on the owner's PC, though they ran on 2026-12-13: their
 reputation verdict changed. `deepsearch desktop-icon` still works on PCs without Smart App
 Control. The portable build (ADR-025) starts from Python's own signed `pythonw.exe` instead.
+
+## Amendment (2026-12-24): Esc closes the window
+Owner's decision. Esc (one press, also with text in the search box), a new ✕ button and Alt+F4 take
+the window off the screen **and** the taskbar; the app keeps running in the tray. A click elsewhere,
+opening a file and the minimize button still minimize it. Before, Esc cleared the text first and then
+minimized. With no tray icon, closing only minimizes, so the window can always be reached. In a
+browser Esc still clears the search. Opening Settings or the list of file types: Esc closes those first.

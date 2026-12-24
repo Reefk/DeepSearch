@@ -8,6 +8,7 @@ may have open (one app per folder), with an unusual shortcut, no start banner, a
 """
 
 import ctypes
+import json
 import os
 import socket
 import subprocess
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from deepsearch.api.security import TOKEN_HEADER
 from deepsearch.core import crash_log
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the desktop app is Windows-only")
@@ -184,3 +186,18 @@ def test_the_desktop_app_starts_with_its_window_shortcut_and_service(app: App) -
     while visible_windows(STARTING_TITLE) & splash and time.monotonic() < deadline:
         time.sleep(0.1)
     assert not visible_windows(STARTING_TITLE) & splash, "the starting window stayed open"
+
+    # Closing it (Esc, the close button) takes it off the screen; the app keeps running.
+    token = json.loads((app.home / "service.json").read_text(encoding="utf-8"))["token"]
+    close = urllib.request.Request(
+        f"http://127.0.0.1:{app.port}/ui/window/close", method="POST", headers={TOKEN_HEADER: token}
+    )
+    with urllib.request.urlopen(close, timeout=5) as answer:
+        assert answer.status == 204
+    deadline = time.monotonic() + 15
+    while visible_windows(TITLE) & shown and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert not visible_windows(TITLE) & shown, "the window didn't close"
+    with urllib.request.urlopen(f"http://127.0.0.1:{app.port}/healthz", timeout=5) as answer:
+        assert answer.status == 200
+    assert app.process.poll() is None, app.report()

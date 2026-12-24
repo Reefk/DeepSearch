@@ -237,3 +237,52 @@ def test_the_window_hides_after_a_search_that_failed(page: Page, site: Site) -> 
     click_another_window(page)
 
     assert len(hidden) == 1
+
+
+def closing(page: Page) -> list[str]:
+    """The requests to close the window, a list that grows as they come."""
+    closed: list[str] = []
+
+    def close(route: Route) -> None:
+        closed.append(route.request.url)
+        route.fulfill(status=204)
+
+    page.route("**/ui/window/close", close)
+    return closed
+
+
+def test_esc_closes_the_window_at_once_and_keeps_the_search(page: Page, site: Site) -> None:
+    in_the_window(page, site)
+    closed = closing(page)
+    search(page, "sourdough")
+    expect(page.locator(FIRST_HIT)).to_be_visible()
+
+    page.locator("#q").press("Escape")
+
+    assert wait_until(lambda: page.evaluate("1") == 1 and len(closed) == 1)
+    expect(page.locator("#q")).to_have_value("sourdough")
+
+
+def test_esc_closes_the_window_from_the_file_types_too(page: Page, site: Site) -> None:
+    in_the_window(page, site)
+    closed = closing(page)
+
+    page.locator("#type").focus()
+    page.keyboard.press("Escape")
+
+    assert wait_until(lambda: page.evaluate("1") == 1 and len(closed) == 1)
+
+
+def test_esc_closes_the_settings_before_the_window(page: Page, site: Site) -> None:
+    in_the_window(page, site)
+    closed = closing(page)
+    page.locator("#gear").click()
+    expect(page.locator("body")).to_have_class(re.compile("settings-open"))
+
+    page.keyboard.press("Escape")
+    expect(page.locator("body")).not_to_have_class(re.compile("settings-open"))
+    page.evaluate("fetch('/healthz').then(() => 1)")  # a request to close would come before it
+    assert closed == []
+
+    page.keyboard.press("Escape")
+    assert wait_until(lambda: page.evaluate("1") == 1 and len(closed) == 1)

@@ -1,11 +1,12 @@
 // DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
-// Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search. Focus stays in the search box.
+// Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search
+// (in the desktop app it closes the window). Focus stays in the search box.
 // Results are grids of cards (photos and files): Left/Right move one card and Up/Down one row; Ctrl or
 // Shift with Left/Right still edit the search text.
-// In the desktop app (body[data-window]) it also hides the window: Esc on an empty box, a click on
-// another window, a file opened, the minimize button. The app does the hiding (POST
-// /ui/window/hide). F11, like the full screen button, switches the window to full screen and back.
+// In the desktop app (body[data-window]) it also hides the window: a click on another window, a file
+// opened, the minimize button (POST /ui/window/hide). Esc and the close button close it (POST
+// /ui/window/close): it leaves the taskbar too, and the app keeps running in the tray. F11, like the full screen button, switches the window to full screen and back.
 // Settings (the gear, or at once when no folder is set yet) replace the results while open; Esc
 // closes them. While they're open, a click on another window doesn't hide this one: the user may be
 // copying a folder's path from Explorer. Nor while a search runs: a slow one would look like a crash.
@@ -35,6 +36,10 @@
 
   function hideWindow() {
     if (inWindow) fetch("/ui/window/hide", { method: "POST" });
+  }
+
+  function closeWindow() {
+    fetch("/ui/window/close", { method: "POST" });
   }
 
   function searching() {
@@ -164,15 +169,11 @@
     } else if (event.key === "Enter") {
       event.preventDefault();
       openSelected(event.ctrlKey || event.metaKey ? "reveal" : "open");
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && !inWindow) {
       event.preventDefault();
-      if (input.value) {
-        input.value = "";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        clearPreview();
-      } else {
-        hideWindow();
-      }
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      clearPreview();
     }
   });
 
@@ -238,6 +239,15 @@
     if (!hit) return;
     select(hit);
     openSelected("open");
+  });
+
+  // Esc closes the desktop app's window, wherever the focus is. Not when it already did something
+  // else (closed the settings, above), nor while it closes the open list of file types.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !inWindow || event.defaultPrevented || event.isComposing) return;
+    if (CSS.supports("selector(select:open)") && document.querySelector("select:open")) return;
+    event.preventDefault(); // the search text stays, selected when the window comes back
+    closeWindow();
   });
 
   // After new results arrive: keep the selection if its section wasn't replaced, else select the

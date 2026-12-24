@@ -283,9 +283,9 @@ Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
 
 **Desktop app.** On Windows, `deepsearch app` runs it all as a desktop app: it waits in the tray,
 and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
-milliseconds; Esc or a click elsewhere minimizes it to its taskbar button (Settings can make it a
-tray-only app instead). Two buttons at the top right minimize the window and switch it to full
-screen and back (also **F11**). The taskbar shows DeepSearch's own logo. `deepsearch desktop-icon` puts an icon on
+milliseconds. **Esc** or the ✕ closes the window and DeepSearch keeps running in the tray; a click
+elsewhere minimizes it to its taskbar button (Settings can make it a tray-only app instead). Two more
+buttons at the top right minimize the window and switch it to full screen and back (also **F11**). The taskbar shows DeepSearch's own logo. `deepsearch desktop-icon` puts an icon on
 the Desktop and in the Start menu that starts it with no console window; clicking it while the
 app runs opens the window, and a notification says when it has started. Settings has a **Start with
 Windows** switch (off by default)

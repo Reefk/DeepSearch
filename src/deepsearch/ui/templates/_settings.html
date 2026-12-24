@@ -73,8 +73,9 @@
              hx-vals='{{ {"on": "false" if taskbar else "true"} | tojson }}'>
       <span>Show DeepSearch on the taskbar</span>
     </label>
-    <p class="hint">A button with the running apps at the bottom of the screen; Esc or a click elsewhere
-      then minimizes the window. Off: it lives in the tray, by the clock.</p>
+    <p class="hint">A button with the running apps at the bottom of the screen; a click elsewhere
+      then minimizes the window. Off: it lives in the tray, by the clock. Esc closes the window either way,
+      and DeepSearch keeps running in the tray.</p>
     {% if autostart is not none %}
     <label class="switch-row">
       <input type="checkbox" {% if autostart %}checked{% endif %} hx-post="/ui/settings/autostart" hx-trigger="change"

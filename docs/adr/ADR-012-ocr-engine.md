@@ -133,5 +133,11 @@ little. Smaller word batches (4 or 8) and more threads (10 or 12) changed that b
   Only the guilty photo gets the second mark, and is given up.
 - **Small PCs:** with fewer than 4 threads the photos are read one by one, as before. Scanned PDFs
   are too, on every PC.
-- **Not taken:** OpenVINO (about 2.7 times as fast in a prototype, but a large Intel library) and the
-  small reader of the same family (only 74% of the English and 80% of the Hebrew words right).
+- **Not taken:**
+  - OpenVINO, an 88 MB download. On a quiet computer, against the new code: 1.2x on random photos and
+    1.1x on photos full of text on the processor alone, with the same text. With the graphics chip
+    too, 1.4x and 1.2x, but 9-14% of the words came out different. (An early prototype seemed 2.7
+    times as fast, but it was measured beside a busy indexing run.)
+  - ONNX Runtime's WebGPU add-on, an 18 MB download, with the graphics chip helping the processor:
+    1.1x and 1.2x, with the same text. A separate graphics card was not tested.
+  - The small reader of the same family: only 74% of the English and 80% of the Hebrew words right.

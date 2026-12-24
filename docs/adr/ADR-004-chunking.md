@@ -132,3 +132,31 @@ old and new caps (an index made before the cap counts as having none). The cap i
 keyword search; `deepsearch stats` splits the chunks the same way. The cut text costs database
 space (about the size of that text) but no vectors. Phase 3 also needs a per-file text cap for the
 keyword index (Kensaku reads at most 4 MB of text per file).
+
+## Amendment (2026-12-24): the file name and folder stay in the first chunk only
+**Decision (owner, 2026-12-24):** no change. Putting the cleaned name and folder in front of
+**every** chunk was measured and not taken: no proven gain, one measured loss, and every index
+would have to be embedded again.
+
+**How it was measured:** private corpus (479 files, 4,924 vectors, 4,445 of them not a first chunk),
+shipped model (arctic-l ONNX int8, 512 numbers), exact vector search, photo search and scanned text
+off. Embedding the same text again gave slightly different vectors (mean cosine 0.979; probably
+because int8 results depend on the batch, not proven), so the baseline was embedded again without
+names in the same batches. Ranges are 95% bootstrap ranges of the paired difference.
+
+| Measure | First chunk only | Every chunk | Difference (95% range) |
+|---|---|---|---|
+| Hybrid nDCG@10 (167 questions) | 0.839 | 0.844 | +0.005 (-0.009 to +0.019) |
+| English set (112) | 0.890 | 0.897 | +0.006 (-0.007 to +0.021) |
+| Hebrew (55) | 0.734 | 0.736 | +0.002 (-0.028 to +0.035) |
+| Meaning only nDCG@10 (167) | 0.730 | 0.729 | -0.001 (-0.023 to +0.019) |
+| Right chunk first within its file | 69.8% | 72.5% | +2.8 points (-0.3 to +5.8) |
+| Right file first | 56.8% | 56.8% | 0.0 points (-3.8 to +3.8) |
+| Right chunk in the top 10 overall | 79.0% | 75.0% | **-4.0 points (-7.0 to -1.3)** |
+
+The last three rows search for 400 sentences taken from later chunks, by meaning only. In hybrid
+search 17 questions got better and 17 worse. Likely reasons: hybrid search already searches names on
+their own, and a repeated name makes the chunks of one file more alike.
+
+**Limits:** one model and one corpus; a small gain could still be hidden, above all in Hebrew.
+Context written by an LLM for each chunk, and late chunking, were not tested.

@@ -1987,7 +1987,9 @@ today's 28 questions.
   2026-12-12), measured with the Hebrew ones so that one analyzer decision covers both languages:
   - English BM25 with Snowball stemming (`snowballstemmer`, BSD-3) and with stopwords, against
     today's analyzer (neither);
-  - the file name and folder in every chunk vs. only in the first (needs a re-embedding).
+  - ~~the file name and folder in every chunk vs. only in the first~~ **Measured 2026-12-24, not
+    taken:** hybrid nDCG@10 0.839 -> 0.844, within chance (95% range -0.009 to +0.019), and the right
+    chunk is in the top 10 less often (79% -> 75%). ADR-004 amendment.
 - **Character 3-grams for Hebrew keyword search** (moved here from Phase 5's ablation): FTS5's
   `trigram` tokenizer (no language analysis, tolerates typos, bigger index) vs. language-aware
   analysis. Moved because the trigram index is large and the index should stay small.

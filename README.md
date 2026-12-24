@@ -19,7 +19,7 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
-![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then a grid of cards with the best matches by meaning and by words, among them a project README and a Hebrew budget file. A narrow strip on the right shows the selected file's details.](docs/images/search-light.png)
+![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. On the right, a large preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png)
 
 *One query, every kind of file: "budget" finds a spreadsheet, code and a PDF by
 name, then documents by meaning and by words, in English and Hebrew. (A demo index of made-up
@@ -111,9 +111,10 @@ a local search by meaning, fast, and not only by the exact name.
   Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
   in the other. When the best match is in the other language, exact words count less, since
   they can't match (v0.8.0).
-- **Search page and desktop app.** Names appear as you type and the best matches follow, as a large
-  grid of cards, each with the text that matched; a narrow strip on the side has the selected file's
-  details. On Windows, **Ctrl+Shift+Space** opens the search window from
+- **Search page and desktop app.** Names appear as you type and the best matches follow in a list,
+  next to a large preview: the real page of a PDF, the text of other files, or the photo. Tabs show
+  only documents or images, menus narrow the search to a type, folder or date, and results can be
+  sorted by newest, largest or name. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
 - **Keeps the index up to date by itself** (v0.6.0). The app watches your folders: a
   file you save, add, rename or delete is searchable again in a few seconds. Indexing runs in its
@@ -122,7 +123,7 @@ a local search by meaning, fast, and not only by the exact name.
 
 | Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
 |---|---|---|
-| ![The query "food on a plate" with the Images filter on: a grid of photo thumbnails, a salad, a plate of falafel and slices of bread first, each marked "picture"; the preview shows the salad photo.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with its Hebrew text marked in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
+| ![The query "food on a plate" with the Images filter on: a grid of photo thumbnails, a salad, a plate of falafel and slices of bread first, each marked "picture"; the preview shows the salad photo.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
 
 | A Hebrew photo search | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
 |---|---|---|
@@ -130,9 +131,9 @@ a local search by meaning, fast, and not only by the exact name.
 
 | A scanned letter, found by the text in the picture |
 |---|
-| ![The query "letter about the stolen bicycle" finds a scanned PDF first, marked "page 1 (scan)", with the words of the letter in the preview.](docs/images/search-scan.png) |
+| ![The query "letter about the stolen bicycle" finds a scanned PDF first, with the scanned page in the preview.](docs/images/search-scan.png) |
 
-The page has a warm cream design, with a matching dark theme that follows the system setting.
+The page is white and light grey with one blue, with a matching dark theme that follows the system setting.
 Screenshots come from a demo index of made-up files (the test corpus, plus made-up photos and a
 small made-up code project and a made-up scanned letter); the photo searches use the public-domain test photos.
 

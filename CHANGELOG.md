@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-24
+
 ### Added
 - **DeepSearch installs itself** (ADR-030): open `DeepSearch Installer.exe` from the extracted zip and choose
   Install. No administrator is needed, and a tick box puts a shortcut on the Desktop. "Just try
@@ -869,7 +871,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.13.2...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.14.0
 [0.13.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.2
 [0.13.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.1
 [0.13.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0

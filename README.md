@@ -37,10 +37,10 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.14.0](CHANGELOG.md) is out. New lately: DeepSearch **installs,
-> updates and uninstalls** like any other program; **Excel, CSV and PowerPoint** files are searched by
-> what is in them; and so is the text in **scanned PDFs, photos and screenshots**, in Hebrew and
-> English. See [what works today](#feature-status).
+> 🚧 **Early development.** [v0.15.0](CHANGELOG.md) is out. New lately: a **cleaner search
+> page** with a full grid of photos and the real page of a PDF in the preview; **sorting**, and search in
+> one **folder or date range**; and DeepSearch **installs, updates and uninstalls** like any other
+> program. See [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·

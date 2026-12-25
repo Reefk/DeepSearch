@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-25
+
 ### Added
 - **Sort by** newest, largest or name. Only good matches are sorted, so a new file about something
   else doesn't jump to the top, and each file shows its date or size.
@@ -905,7 +907,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.14.0
 [0.13.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.2
 [0.13.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.1

@@ -69,9 +69,9 @@ def test_the_images_filter_shows_a_grid_the_arrows_move_through(page: Page) -> N
     expect(page.locator("#names")).to_be_empty()  # name matches join the grid
 
 
-def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(page: Page) -> None:
-    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter. 2026-12-24
-    (owner): documents as a list, one under the other, each with the text that matched."""
+def test_a_search_of_all_types_shows_photos_and_documents_in_grids(page: Page) -> None:
+    """v0.11.1 (owner): photos as a grid of pictures also without the Images filter. 2026-12-25
+    (owner): documents as a grid of large cards, each with the text that matched."""
     search(page, "a red car")
 
     grid = page.locator("#results .list.grid")
@@ -83,7 +83,9 @@ def test_a_search_of_all_types_shows_photos_in_a_grid_and_documents_in_a_list(pa
     expect(documents.locator(".snippet").first).to_be_visible()
     expect(documents.locator(".snippet mark").first).to_be_visible()
     tops = documents.locator(".hit").evaluate_all("hits => hits.map(hit => hit.offsetTop)")
-    assert len(set(tops)) == len(tops)  # one under the other
+    assert len(tops) > 1
+    assert tops[0] == tops[1]  # side by side
+    assert documents.locator(".hit").first.evaluate("hit => hit.offsetWidth") >= 230
 
 
 @pytest.mark.parametrize("query", ["boarding passenger", "שער העלייה"])
@@ -111,14 +113,22 @@ def shares(page: Page) -> tuple[float, float]:
     return results, preview
 
 
-def test_documents_get_a_large_preview_and_photos_a_large_grid(page: Page) -> None:
-    """2026-12-24 (owner): the preview takes more than half the window next to a list of files.
+def test_files_and_photos_get_a_large_grid(page: Page) -> None:
+    """2026-12-25 (owner): the preview beside the files takes 21% of the window (it was 62%).
     In the Images tab the photos fill the window, until the button brings the preview back."""
     search(page, "vector search")
     expect(page.locator("#results .hit").first).to_be_visible()
-    results, preview = shares(page)
-    assert 0.3 < results < 0.45
-    assert preview > 0.5
+    for tab in ("Documents", "All"):
+        page.get_by_role("button", name=tab, exact=True).click()
+        expect(page.locator("#preview .open")).to_be_visible()
+        results, preview = shares(page)
+        assert results > 0.7
+        assert 0.18 < preview < 0.24
+        for button in (".open", ".folder-button"):
+            assert page.locator(f"#preview {button}").evaluate(
+                "b => b.scrollWidth <= b.clientWidth"
+            )
+        assert page.locator("#preview").evaluate("p => p.scrollWidth <= p.clientWidth")
 
     page.locator("#type").select_option("images")
     search(page, "white")
@@ -207,23 +217,34 @@ def test_the_arrows_go_from_the_photos_to_the_documents_and_back(page: Page) -> 
     selected = page.locator('#hits .hit[aria-selected="true"]')
     expect(selected).to_have_count(1)
     ids = page.locator("#hits .hit").evaluate_all("hits => hits.map(hit => hit.dataset.file)")
+    assert len(ids) > 2
     for _ in ids:
-        page.locator("#q").press("ArrowUp")
+        page.locator("#q").press("ArrowLeft")
     expect(selected).to_have_attribute("data-file", ids[0])
 
-    for file_id in ids[1:]:  # one photo, so one row at a time passes every result
-        page.locator("#q").press("ArrowDown")
+    for file_id in ids[1:]:  # across the grids, from the photo to every file
+        page.locator("#q").press("ArrowRight")
+        expect(selected).to_have_attribute("data-file", file_id)
+    for file_id in reversed(ids[:-1]):
+        page.locator("#q").press("ArrowLeft")
         expect(selected).to_have_attribute("data-file", file_id)
 
 
-def test_left_and_right_edit_the_search_while_a_document_is_selected(page: Page) -> None:
-    """In a list there is nothing to the side, so the keys move the cursor in the search box."""
-    search(page, "hydration autolyse")
-    expect(page.locator('#hits .files .hit[aria-selected="true"]')).to_have_count(1)
+def test_left_and_right_move_between_documents_and_with_ctrl_edit_the_search(page: Page) -> None:
+    """2026-12-25 (owner): documents are a grid too, so the keys work as they do on photos."""
+    search(page, "vector search")
+    selected = page.locator('#hits .files .hit[aria-selected="true"]')
+    expect(selected).to_have_count(1)
+    first = selected.get_attribute("data-file") or ""
 
+    page.locator("#q").press("ArrowRight")
+    expect(selected).not_to_have_attribute("data-file", first)
     page.locator("#q").press("ArrowLeft")
+    expect(selected).to_have_attribute("data-file", first)
+    assert page.locator("#q").evaluate("q => q.selectionStart") == len("vector search")
 
-    assert page.locator("#q").evaluate("q => q.selectionStart") == len("hydration autolyse") - 1
+    page.locator("#q").press("Control+ArrowLeft")
+    assert page.locator("#q").evaluate("q => q.selectionStart") == len("vector ")
 
 
 def test_the_tabs_switch_between_all_documents_and_images(page: Page) -> None:

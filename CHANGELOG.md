@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+### Changed
+- **Files are a grid of large cards** in the All and Documents tabs, and the preview beside them is a third of
+  its former width, so about 80% of the window is results. Left and Right move between files; with Ctrl
+  they move in the search box.
+
 ## [0.15.0] - 2026-12-25
 
 ### Added

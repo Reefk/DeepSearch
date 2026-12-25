@@ -1,5 +1,5 @@
 /* DeepSearch search page. A clean, quiet look (owner, 2026-12-24): white and light grey, one blue,
-   hardly any lines. The search box on top, the results as a plain list, and a large preview.
+   hardly any lines. The search box on top, the results as a grid, and a narrow preview.
    System fonts only (the app works offline); light and dark follow the system setting.
    No inline styles anywhere: the page runs under a strict CSP. */
 
@@ -132,10 +132,10 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
 .chip:hover, .chip:focus-visible { border-color: var(--accent); }
 .chip.off { color: var(--muted); background: none; border: 1px dashed var(--line-strong); }
 
-/* --- two panes: the list of results, and a large preview of the selected one ----------------- */
+/* --- two panes: the grid of results, and a narrow preview of the selected one ---------------- */
 .panes {
-  display: grid; grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); gap: 10px;
-  min-height: 0; padding: 0 18px 8px 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 21%); gap: 10px;
+  min-height: 0; padding: 0 12px 8px 8px;
 }
 /* The Images tab: the photos fill the window; the button beside "Sort by" shows the preview too. */
 [data-view="images"] .panes { grid-template-columns: minmax(0, 1fr); padding-inline-end: 8px; }
@@ -233,6 +233,19 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .t-images { background: #7d55c7; }
 .t-code { background: #177a80; }
 
+/* Files as large cards, as many in a row as fit: the icon and the name, then the text found. */
+.list.cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px;
+  padding: 4px 8px 8px;
+}
+.cards .hit { position: relative; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.cards .hit[aria-selected="true"] { border-color: var(--accent); }
+.cards .name {
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cards .snippet { -webkit-line-clamp: 4; line-clamp: 4; }
+.cards .reveal { position: absolute; inset-block-end: 8px; inset-inline-end: 8px; }
+
 /* Found by name: no text to show, so short rows. */
 .compact .hit { align-items: center; padding-block: 7px; }
 
@@ -300,11 +313,11 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
   border-radius: var(--radius);
 }
 .sheet-area {
-  flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 22px;
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .sheet {
-  flex: none; width: 100%; max-width: 680px; min-height: 100%; padding: 26px 30px; background: var(--panel);
+  flex: none; width: 100%; max-width: 680px; min-height: 100%; padding: 14px; background: var(--panel);
   border-radius: 4px; box-shadow: 0 1px 3px rgb(20 30 50 / 8%);
 }
 .preview-image + .sheet { min-height: 0; }
@@ -315,17 +328,20 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 }
 .page-picture.drawn { display: block; }
 .page-picture.drawn + .sheet { min-height: 0; max-width: 760px; }
-.sheet-place { margin-bottom: 12px; font-size: 12px; color: var(--faint); }
-.passage { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.65; }
+.sheet-place { margin-bottom: 8px; font-size: 12px; color: var(--faint); }
+.passage { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
 .preview-image { flex: none; max-width: 100%; border-radius: 8px; background: var(--line); }
 .preview-bar {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-  padding: 10px 16px; border-top: 1px solid var(--line);
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px; border-top: 1px solid var(--line);
 }
-.preview-file { flex: 1 1 200px; min-width: 0; }
-.preview-file .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview-file { flex: 1 1 180px; min-width: 0; }
+.preview-file .name {
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--faint); }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex: 1; gap: 6px; }
+.actions > button { flex: 1 1 auto; justify-content: center; padding-inline: 8px; }
 .open, .folder-button {
   display: inline-flex; gap: 7px; align-items: center; white-space: nowrap;
   height: 34px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 600;

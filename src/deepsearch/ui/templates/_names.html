@@ -1,7 +1,7 @@
 {% set compact = true %}{% set card = false %}
 {% if results %}
 <h2 class="section">Names</h2>
-<ol class="list files compact">
+<ol class="list files cards compact">
   {% for r in results %}{% include "_hit.html" %}{% endfor %}
 </ol>
 {% endif %}

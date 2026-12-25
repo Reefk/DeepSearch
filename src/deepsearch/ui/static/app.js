@@ -2,7 +2,7 @@
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search
 // (in the desktop app it closes the window). Focus stays in the search box.
-// Files are a list. Photos are a grid of cards: there Left/Right move one card and Up/Down one row; Ctrl
+// Files and photos are grids of cards: Left/Right move one card and Up/Down one row; Ctrl
 // or Shift with Left/Right still edit the search text.
 // In the Images tab the photos fill the window; the button beside "Sort by" adds the preview.
 // The tabs (All, Documents, Images) set the file type menu, which is what the server reads.
@@ -111,7 +111,7 @@
 
   function inGrid() {
     const hit = selected() || allHits()[0];
-    return Boolean(hit && hit.closest(".list.grid"));
+    return Boolean(hit && hit.closest(".list.grid, .list.cards"));
   }
 
   function moveRow(step) {

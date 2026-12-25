@@ -6,6 +6,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-26
+
 ### Changed
 - **Files are a grid of large cards** in the All and Documents tabs, and the preview beside them is a third of
   its former width, so about 80% of the window is results. Left and Right move between files; with Ctrl
@@ -912,7 +914,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.1
 [0.15.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.14.0
 [0.13.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.2

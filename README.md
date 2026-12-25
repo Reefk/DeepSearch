@@ -39,8 +39,8 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.15.0](CHANGELOG.md) is out. New lately: a **cleaner search
-> page** with a full grid of photos and the real page of a PDF in the preview; **sorting**, and search in
+> 🚧 **Early development.** [v0.15.1](CHANGELOG.md) is out. New lately: a **cleaner search
+> page** with a grid of large cards, a full grid of photos and the real page of a PDF in the preview; **sorting**, and search in
 > one **folder or date range**; and DeepSearch **installs, updates and uninstalls** like any other
 > program. See [what works today](#feature-status).
 

@@ -19,7 +19,7 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
-![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. On the right, a large preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png)
+![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png)
 
 *One query, every kind of file: "budget" finds a spreadsheet, code and a PDF by
 name, then documents by meaning and by words, in English and Hebrew. (A demo index of made-up
@@ -111,8 +111,8 @@ a local search by meaning, fast, and not only by the exact name.
   Hebrew that a PDF stored backwards is repaired; and a question in one language can find a file
   in the other. When the best match is in the other language, exact words count less, since
   they can't match (v0.8.0).
-- **Search page and desktop app.** Names appear as you type and the best matches follow in a list,
-  next to a large preview: the real page of a PDF, the text of other files, or the photo. Tabs show
+- **Search page and desktop app.** Names appear as you type and the best matches follow, as a grid of
+  large cards. Beside it, a preview shows the real page of a PDF, the text of other files, or the photo. Tabs show
   only documents or images, menus narrow the search to a type, folder or date, and results can be
   sorted by newest, largest or name. On Windows, **Ctrl+Shift+Space** opens the search window from
   anywhere.
@@ -159,6 +159,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Disk use in Settings: sizes, clean up the index, remove old models | ✅ done (v0.13.0) |
 
 ## How it works
+The short version; [docs/architecture.md](docs/architecture.md) has the whole of it.
 
 ```mermaid
 flowchart TB
@@ -332,6 +333,7 @@ touched.
   text is stored compressed.
 
 ## Measured results
+How these are measured, and their limits: [docs/evaluation.md](docs/evaluation.md).
 
 ### v0.2.0: the embedding model
 `deepsearch eval` scores search quality on a set of questions with graded answers (nDCG@10,
@@ -608,7 +610,9 @@ uv run python -m pytest -m "unit or integration or e2e or model"  # `slow` ones 
 uv run python -m pytest -m e2e_ui                    # the search page in a real browser (Playwright)
 ```
 
-Docs: [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·
+Docs: [docs/architecture.md](docs/architecture.md) (how it works) ·
+[docs/evaluation.md](docs/evaluation.md) (how search quality is measured) ·
+[ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·
 [docs/design/model-choices.md](docs/design/model-choices.md) (models and architecture) ·
 [CHANGELOG.md](CHANGELOG.md)
 

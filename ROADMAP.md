@@ -1933,7 +1933,7 @@ Windows' device encryption instead.
   new search page): best match (the default), newest, largest or name, with Folder and Date menus
   beside it. Of the 50 best matches, only the good ones are sorted (meaning search is sure, or every
   word is in the name or in one passage), before the list is cut (`search/sorting.py`).
-- [ ] **Documentation:** `docs/architecture.md` and `docs/evaluation.md`.
+- [x] **Documentation:** `docs/architecture.md` and `docs/evaluation.md` (2026-12-25).
 - [x] **Move to Python 3.14** (owner, 2026-12-18, ADR-025): python.org's last signed Windows
   build of 3.12 is 3.12.10, so the portable build misses 3.12's later security fixes. Check that
   every compiled dependency has Windows 3.14 wheels and loads under Smart App Control, re-run all

@@ -29,6 +29,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 - The window opens larger (1100 x 700, before 880 x 560), and smaller on a small screen.
 
 ### Fixed
+- **Full screen:** after the window came back from the taskbar, it could not be minimized again, and an
+  opened photo or file stayed behind it.
+- The taskbar shows the new blue icon after an update, instead of the old one.
 - On a display scaled to 125% or more, the window opened to the side of the middle.
 
 ### Security

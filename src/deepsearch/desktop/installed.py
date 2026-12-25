@@ -89,6 +89,7 @@ def make_links(folder: Path, *, desktop: bool | None) -> None:
     shortcut.make_links(app_folder, shortcut.launch(app_folder, python), folders)
     if shortcut.starts_with_windows():
         shortcut.set_start_with_windows(app_folder, True, python)
+    shortcut.delete_old_icons(app_folder)
     # Else the program's first start would make both shortcuts itself.
     (app_folder / shortcut.MADE_FOR).write_text(f"{folder}\n", encoding="utf-8")
 
@@ -124,6 +125,7 @@ def delete_data() -> None:
     )
     for path in records:
         path.unlink(missing_ok=True)
+    shortcut.delete_old_icons(folder)
     try:
         folder.rmdir()
     except OSError:

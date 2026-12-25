@@ -3,6 +3,7 @@ controller (with a fake window), where the window goes, and the `deepsearch app`
 the app itself replaced). The real window, tray and shortcut are in
 tests/integration/test_desktop.py (Windows only)."""
 
+import hashlib
 import logging
 import struct
 import sys
@@ -413,6 +414,38 @@ def test_restoring_from_the_taskbar_is_noticed_so_the_shortcut_then_hides(
     assert window.calls == ["show", "minimize", "minimize"]
 
 
+class FakeEvent:
+    """A pywebview event: handlers are added with ``+=``."""
+
+    def __init__(self) -> None:
+        self.handlers: list[Callable[[], object]] = []
+
+    def __iadd__(self, handler: Callable[[], object]) -> FakeEvent:
+        self.handlers.append(handler)
+        return self
+
+
+def test_full_screen_back_from_the_taskbar_can_be_minimized_again(
+    on_taskbar: desktop.WindowController, window: FakeWindow
+) -> None:
+    """2026-12-25 (owner): Windows then says "maximized", not "restored". The app missed it, so it
+    couldn't be minimized any more and covered the photos opened from it."""
+    names = ("closing", "minimized", "restored", "maximized")
+    events = SimpleNamespace(**{name: FakeEvent() for name in names})
+    desktop.follow(events, on_taskbar)
+    on_taskbar.show()
+    on_taskbar.toggle_full_screen()
+    on_taskbar.hide()
+    on_taskbar.read_state = lambda: desktop.WindowState(visible=True, minimized=False)
+
+    for handler in events.maximized.handlers:
+        handler()
+    on_taskbar.hide()
+
+    assert window.calls == ["show", "toggle_fullscreen", "minimize", "minimize"]
+    assert on_taskbar.full_screen
+
+
 def test_the_switch_gives_a_visible_window_its_button_and_keeps_it_in_front(
     controller: desktop.WindowController, window: FakeWindow
 ) -> None:
@@ -713,7 +746,7 @@ def test_desktop_icon_puts_the_icon_on_the_desktop_and_in_the_start_menu(
         tmp_path / "Desktop" / "DeepSearch.lnk",
         tmp_path / "Programs" / "DeepSearch.lnk",
     ]
-    icon_file = tmp_path / "home" / "DeepSearch.ico"
+    icon_file = tmp_path / "home" / shortcut.ICON_NAME
     assert icon_file.read_bytes() == b"icon"
     assert all(target.arguments == "-m deepsearch app" for _, target, _ in made)
     assert all(used == icon_file for _, _, used in made)
@@ -769,6 +802,35 @@ def test_its_shortcuts_are_made_once_per_folder(
     assert again == []
     assert len(after_move) == 2
     assert portable[-1][1] == moved / "pythonw.exe"
+
+
+def test_a_new_icon_reaches_the_shortcuts_that_are_there(
+    tmp_path: Path, portable: list[tuple[Path, Path]]
+) -> None:
+    """A new version unpacked over the old one: the taskbar shows the new icon only once the
+    shortcut names another file."""
+    python = tmp_path / "הורדות" / "DeepSearch" / "pythonw.exe"
+    home = tmp_path / "home"
+    shortcut.first_start(home, python)
+    (home / shortcut.ICON_NAME).rename(home / "DeepSearch.ico")  # as an older version left it
+    (tmp_path / "Programs").mkdir()
+    (tmp_path / "Programs" / "DeepSearch.lnk").write_bytes(b"link")  # the Desktop's was deleted
+
+    made = shortcut.first_start(home, python)
+
+    assert made == [tmp_path / "Programs" / "DeepSearch.lnk"]
+    assert (home / shortcut.ICON_NAME).is_file()
+    assert not (home / "DeepSearch.ico").exists()
+    assert shortcut.first_start(home, python) == []
+
+
+def test_a_new_drawing_has_a_new_file_name() -> None:
+    """If this fails, the icon was redrawn: give ``shortcut.ICON_NAME`` a new name, add the old one
+    to ``OLD_ICON_NAMES``, and put the new digest here. Else updated PCs keep the old picture."""
+    digest = hashlib.sha256(icon.icon_resource(32)).hexdigest()[:16]
+
+    assert (shortcut.ICON_NAME, digest) == ("DeepSearch-blue.ico", "a21e79f0536125ec")
+    assert shortcut.ICON_NAME not in shortcut.OLD_ICON_NAMES
 
 
 def test_start_with_windows_is_a_shortcut_in_the_startup_folder(

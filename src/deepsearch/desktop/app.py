@@ -521,9 +521,7 @@ def _run_window(
         background_color=BACKGROUND,
     )
     controller.attach(window)
-    window.events.closing += controller.on_closing
-    window.events.minimized += controller.on_state_changed
-    window.events.restored += controller.on_state_changed
+    follow(window.events, controller)
 
     def folder_dialog() -> str | None:
         chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
@@ -578,6 +576,16 @@ def _run_window(
         webview.start(started, private_mode=True, icon=str(_icon_file()))
     finally:
         tray.stop()
+
+
+def follow(events: Any, controller: WindowController) -> None:
+    """Tell ``controller`` what the user does to the window outside the page. A full screen window
+    that comes back from the taskbar is "maximized", not "restored": without that event the app
+    took it for still minimized, and then never hid it again."""
+    events.closing += controller.on_closing
+    events.minimized += controller.on_state_changed
+    events.restored += controller.on_state_changed
+    events.maximized += controller.on_state_changed
 
 
 def _window_state(winapi: Any, hwnd: int) -> WindowState:

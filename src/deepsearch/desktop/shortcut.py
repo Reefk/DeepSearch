@@ -21,7 +21,10 @@ from deepsearch.desktop import icon
 
 log = logging.getLogger(__name__)
 
-ICON_NAME = "DeepSearch.ico"
+ICON_NAME = "DeepSearch-blue.ico"
+"""A new drawing needs a new file name. The taskbar keeps the picture it has for an app until its
+shortcut names another file, so with the same name it went on showing the old one."""
+OLD_ICON_NAMES = ("DeepSearch.ico",)
 LINK_NAME = "DeepSearch.lnk"
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 """Windows picks the size it needs for the screen's scaling and the view (small to extra large)."""
@@ -104,11 +107,16 @@ def first_start(app_folder: Path, executable: Path | None = None) -> list[Path]:
     record = app_folder / MADE_FOR
     folder = str(current.parent)
     try:
+        folders = FOLDERS
         if record.is_file() and record.read_text(encoding="utf-8").strip() == folder:
-            return []
-        made = make_links(app_folder, launch(app_folder, current))
+            if (app_folder / ICON_NAME).is_file():
+                return []
+            # A new version unpacked over the old one, with a new icon: only the shortcuts there.
+            folders = tuple(n for n in FOLDERS if (special_folder(n) / LINK_NAME).is_file())
+        made = make_links(app_folder, launch(app_folder, current), folders)
         if starts_with_windows():
             set_start_with_windows(app_folder, True, current)  # the new folder's program
+        delete_old_icons(app_folder)
         record.write_text(folder + "\n", encoding="utf-8")
     except (ShortcutError, OSError) as exc:
         log.warning("Couldn't make the DeepSearch shortcuts: %s", exc)
@@ -140,6 +148,12 @@ def write_icon(app_folder: Path) -> Path:
     path = app_folder / ICON_NAME
     path.write_bytes(ico_file())
     return path
+
+
+def delete_old_icons(app_folder: Path) -> None:
+    """Earlier versions' icon files. Only once every shortcut names the new one."""
+    for name in OLD_ICON_NAMES:
+        (app_folder / name).unlink(missing_ok=True)
 
 
 def special_folder(name: str) -> Path:

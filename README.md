@@ -19,15 +19,13 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
-![The Hebrew query for "a dog running in a field" in the Images tab: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png)
+| 🖼️ Photos, by what they show | 💻 Code, by name and project |
+|---|---|
+| ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) |
+| **📄 Documents, by what they say** | **🌍 Works in Hebrew and English: one search finds files in both** |
+| ![The query "how much does the apartment cost each month" in the Documents tab: an apartment lease summary in Word comes first, and the preview shows its monthly rent.](docs/images/search-documents.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
 
-*A Hebrew photo search: "a dog running in a field", typed in Hebrew, finds photos by what they show.
-The first one is called only `IMG_2107.jpg`. (All pictures here are from a demo index of made-up files and public
-photos.)*
-
-| Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
-|---|---|---|
-| ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
+*All pictures here are from a demo index of made-up files and public photos.*
 
 ### Where it is today
 DeepSearch is built in phases, and each one is measured before it becomes the default
@@ -129,9 +127,9 @@ a local search by meaning, fast, and not only by the exact name.
 |---|---|---|
 | ![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
-| A scanned letter, found by the text in the picture |
-|---|
-| ![The query "letter about the stolen bicycle" finds a scanned PDF first, with the scanned page in the preview.](docs/images/search-scan.png) |
+| A scanned letter, found by the text in the picture | A photo search in Hebrew |
+|---|---|
+| ![The query "letter about the stolen bicycle" finds a scanned PDF first, with the scanned page in the preview.](docs/images/search-scan.png) | ![The Hebrew query for "a dog running in a field" in the Images tab: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png) |
 
 The page is white and light grey with one blue, with a matching dark theme that follows the system setting.
 Screenshots come from a demo index of made-up files (the test corpus, plus made-up photos and a
@@ -508,17 +506,17 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 
 ```mermaid
 flowchart TB
-    subgraph a["✅ Search"]
+    subgraph a["✅ Search and app"]
         direction LR
-        P0["0 · Infra-<br>structure"] --> P1["1 · Meaning<br>search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid<br>search"] --> P4["4 · Desktop<br>app"]
+        P0["0 · Infra-<br>structure"] --> P1["1 · Meaning<br>search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid<br>search"] --> P4["4 · Desktop<br>app"] --> P5["5 · Hebrew +<br>cross-lingual"]
     end
-    subgraph b["✅ Hebrew, speed and trust"]
+    subgraph b["✅ Speed, trust and photos"]
         direction LR
-        P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental<br>indexing"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"]
+        P6["6 · Incremental<br>indexing"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo<br>search"] --> P11["11 · Query<br>understanding"]
     end
-    subgraph c["✅ Photos and scans, then 🚧 now: phase 14"]
+    subgraph c["🚧 Phase 14 is now"]
         direction LR
-        P10["10 · Photo<br>search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["🚧 14 · Polish,<br>installer, v1.0"]
+        P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["🚧 14 · Polish,<br>installer, v1.0"]
     end
     a --> b --> c
 ```

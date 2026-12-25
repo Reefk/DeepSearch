@@ -133,9 +133,8 @@ flowchart LR
     fuse --> join["Photos<br>join"]
     ptext --> join
     pics --> join
-    join --> trust{"Any real<br>match?"}
-    trust -->|yes| results["Results"]
-    trust -->|no| none["No results<br>found"]
+    join --> trust["Is any match<br>good enough?"]
+    trust --> results["Results, or<br>No results found"]
 ```
 
 1. **Filters** (`search/query_parser.py`). "PDFs from last week about taxes" becomes a type, dates and the

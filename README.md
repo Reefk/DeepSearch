@@ -19,11 +19,15 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
-![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png)
+![The Hebrew query for "a dog running in a field" in the Images tab: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png)
 
-*One query, every kind of file: "budget" finds a spreadsheet, code and a PDF by
-name, then documents by meaning and by words, in English and Hebrew. (A demo index of made-up
-files.)*
+*A Hebrew photo search: "a dog running in a field", typed in Hebrew, finds photos by what they show.
+The first one is called only `IMG_2107.jpg`. (All pictures here are from a demo index of made-up files and public
+photos.)*
+
+| Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
+|---|---|---|
+| ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
 
 ### Where it is today
 DeepSearch is built in phases, and each one is measured before it becomes the default
@@ -121,13 +125,9 @@ a local search by meaning, fast, and not only by the exact name.
   own process, so search stays quick, and a small green bar shows how many files are done. Copies
   of a file are stored once, and chunk text is compressed.
 
-| Photos by what they show (Images filter) | Code (Code filter) | Hebrew: a question finds Hebrew and English files |
+| One search, every kind of file | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
 |---|---|---|
-| ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) | ![The Hebrew query for an apartment rental contract finds the Hebrew contract PDF first, with the search words marked on its page in the preview, then an English lease summary by meaning.](docs/images/search-hebrew.png) |
-
-| A Hebrew photo search | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
-|---|---|---|
-| ![The Hebrew query for "a dog running in a field" in the Images tab: the line "Photos searched as: A dog running in the field" and dog photos first.](docs/images/search-photos-he.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+| ![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
 | A scanned letter, found by the text in the picture |
 |---|
@@ -162,52 +162,19 @@ small made-up code project and a made-up scanned letter); the photo searches use
 The short version; [docs/architecture.md](docs/architecture.md) has the whole of it.
 
 ```mermaid
-flowchart TB
-    files[("Your folders<br>documents by content: TXT · MD · DOCX · PDF · PPTX · XLSX · CSV<br>photos by what they show and by name<br>code, anything else: by name")]
-
-    subgraph indexing["1 · Indexing (folder watcher + background worker, or deepsearch index)"]
-        direction LR
-        scan["Scan<br>ingest/scanner.py"] --> extract["Extract text<br>ingest/extract/"]
-        extract --> chunk["Chunk ~400 tokens<br>text/chunker.py"]
-        chunk --> embed["Embed (meaning)<br>models/onnx.py"]
-        chunk --> words["Normalize words, en + he<br>text/normalize.py"]
-        scan --> names["Clean file names<br>text/names.py"]
-        scan --> photo["Embed photos + thumbnails<br>ingest/photos.py"]
-    end
-
-    subgraph store["2 · Index (per-user folder)"]
-        direction LR
-        vec[("Vector index<br>store/exact.py")]
-        pvec[("Photo vectors<br>image-vectors.index")]
-        db[("SQLite: files, chunks (zlib),<br>FTS5 keyword + name indexes")]
-    end
-
-    subgraph search["3 · Hybrid search"]
-        direction LR
-        sem["Meaning<br>search/semantic.py"] --> fuse["Fusion, min-max<br>search/fusion.py"]
-        lex["Words, BM25<br>search/lexical.py"] --> fuse
-        byname["Names, typo-tolerant<br>search/by_name.py"] --> fuse
-        pics["Photos (Hebrew translated)<br>search/photos.py"] --> blend["Photos join by rank<br>search/photos.py"]
-        fuse --> blend
-    end
-
-    subgraph apps["4 · Ways to search"]
-        direction LR
-        service["Local service<br>FastAPI on 127.0.0.1 + token<br>api/"] --> page["Search page<br>Jinja2 + HTMX, ui/"]
-        page --> window["Desktop window + tray<br>Ctrl+Shift+Space, desktop/"]
-        service --> cli["CLI<br>cli/"]
-    end
-
-    files --> indexing
-    embed --> vec
-    words --> db
-    names --> db
-    photo --> pvec
-    vec --> sem
-    pvec --> pics
-    db --> lex
-    db --> byname
-    blend --> service
+flowchart LR
+    files[("Your<br>files")] --> text["Text,<br>cut in pieces"]
+    files --> names["Names<br>and folders"]
+    files --> photos["Photos"]
+    text --> vec[("Text<br>vectors")] --> sem["Search<br>by meaning"]
+    text --> kw[("Word<br>index")] --> lex["Search<br>by words"]
+    names --> nidx[("Name<br>index")] --> byname["Search<br>by name"]
+    photos --> pvec[("Photo<br>vectors")] --> pics["Search by what<br>photos show"]
+    sem --> one["One<br>ranked list"]
+    lex --> one
+    byname --> one
+    pics --> one
+    one --> app["App and<br>command line"]
 ```
 
 - **Meaning search.** Each chunk of text becomes a vector (a list of numbers) with a multilingual
@@ -540,17 +507,20 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 ## Roadmap and final goal
 
 ```mermaid
-flowchart LR
-    subgraph done["✅ Done"]
-        direction TB
-        P0["0 · Infrastructure"] --> P1["1 · Meaning search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid search"] --> P4["4 · Desktop app<br>+ local service"] --> P5["5 · Hebrew +<br>cross-lingual"]
-        P6["6 · Incremental indexing<br>+ reliability"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR: scanned PDFs,<br>photos + screenshots"] --> P13["13 · Disk use"]
-        P5 --> P6
+flowchart TB
+    subgraph a["✅ Search"]
+        direction LR
+        P0["0 · Infra-<br>structure"] --> P1["1 · Meaning<br>search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid<br>search"] --> P4["4 · Desktop<br>app"]
     end
-    subgraph next["🚧 Now"]
-        P14["14 · Polish, installer,<br>v1.0"]
+    subgraph b["✅ Hebrew, speed and trust"]
+        direction LR
+        P5["5 · Hebrew +<br>cross-lingual"] --> P6["6 · Incremental<br>indexing"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"]
     end
-    done --> next
+    subgraph c["✅ Photos and scans, then 🚧 now: phase 14"]
+        direction LR
+        P10["10 · Photo<br>search"] --> P11["11 · Query<br>understanding"] --> P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["🚧 14 · Polish,<br>installer, v1.0"]
+    end
+    a --> b --> c
 ```
 
 | # | Phase | What it adds | Status |

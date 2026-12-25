@@ -56,16 +56,15 @@ A run (`ingest/pipeline.py`) starts when a watched file changes, when the app st
 `deepsearch index`. Its steps are ordered so that files become findable as early as possible.
 
 ```mermaid
-flowchart TB
-    check["Check settings, repair vectors"] --> scan["1 · Scan folders,<br>queue what changed"]
-    scan --> words["2-4 · Keyword pass:<br>read, cut, store the words"]
-    words --> embed["5 · Embedding pass:<br>a vector for each piece of text"]
-    embed --> photos["6 · Photo pass:<br>a vector for each photo"]
-    photos --> pictures["7 · Text in pictures:<br>scanned pages, then photos"]
-    words -.->|"found by words and name"| found(("Search"))
-    embed -.->|"found by meaning"| found
-    photos -.->|"found by what they show"| found
-    pictures -.->|"found by the text in them"| found
+flowchart LR
+    scan["1 · Scan<br>queue what<br>changed"] --> words["2-4 · Keyword pass<br>read, cut, store<br>the words"]
+    words --> embed["5 · Embedding pass<br>a vector for each<br>piece of text"]
+    embed --> photos["6 · Photo pass<br>a vector for<br>each photo"]
+    photos --> pictures["7 · Text in pictures<br>scanned pages,<br>then photos"]
+    words -.-> f1(["found by words<br>and name"])
+    embed -.-> f2(["found by<br>meaning"])
+    photos -.-> f3(["found by what<br>they show"])
+    pictures -.-> f4(["found by the<br>text in them"])
 ```
 
 1. **Scan** (`ingest/scanner.py`). A file whose size and date did not change is left alone. Files that
@@ -121,22 +120,22 @@ closest ones and needs only numpy. Its time grows with the number of chunks, so 
 ## Search
 
 ```mermaid
-flowchart TB
-    q["Query"] --> parse["Filters: type, date<br>query_parser.py"]
-    parse --> meaning["Meaning<br>semantic.py"]
-    parse --> words["Words, BM25<br>lexical.py"]
-    parse --> names["Names<br>by_name.py"]
-    parse --> ptext["Photos: text in them<br>photo_text.py"]
-    parse --> pics["Photos: what they show<br>photos.py"]
-    meaning --> fuse["Fusion<br>fusion.py, routing.py"]
+flowchart LR
+    q["Query"] --> parse["Filters:<br>type, date"]
+    parse --> meaning["Meaning"]
+    parse --> words["Words (BM25)"]
+    parse --> names["Names"]
+    parse --> ptext["Photos: text<br>in them"]
+    parse --> pics["Photos: what<br>they show"]
+    meaning --> fuse["Fusion"]
     words --> fuse
     names --> fuse
-    fuse --> join["Photos join the list"]
+    fuse --> join["Photos<br>join"]
     ptext --> join
     pics --> join
-    join --> trust{"Does anything<br>really match?<br>trust.py"}
-    trust -->|yes| results["Results, with a snippet"]
-    trust -->|no| none["No results found"]
+    join --> trust{"Any real<br>match?"}
+    trust -->|yes| results["Results"]
+    trust -->|no| none["No results<br>found"]
 ```
 
 1. **Filters** (`search/query_parser.py`). "PDFs from last week about taxes" becomes a type, dates and the

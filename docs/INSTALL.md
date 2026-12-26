@@ -7,7 +7,8 @@
 | A contributor | [From the source](../README.md#quick-start) | `git clone` + `uv sync` |
 
 Everything runs on your computer. Your files and searches never leave it; the internet is used
-only to download the search model once.
+only to download the search model once. The one exception is off until you turn it on: letting an
+[AI assistant](ai-assistants.md) such as Claude search folders you choose.
 
 ## The portable zip (Windows)
 
@@ -75,7 +76,8 @@ covers it: **Settings → Privacy & security → Device encryption** (or BitLock
 ### Updating
 Download the new zip, extract it, and open `DeepSearch Installer.exe` in it. It offers to update the installed
 version, closes it, and replaces it. Your index and settings stay, and if something goes wrong the
-old version is put back. If you already have that version, it says so. DeepSearch doesn't look for new versions by itself.
+old version is put back. If you already have that version, it says so. If Claude is
+connected ([guide](ai-assistants.md)), start it again after an update. DeepSearch doesn't look for new versions by itself.
 
 Versions up to 0.13.2 can't be closed by the update: quit DeepSearch first (tray icon → Quit). If you
 used one of those from an extracted folder, choose **Install** in the new version, then delete the

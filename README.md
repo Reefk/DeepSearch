@@ -17,7 +17,8 @@ understands the meaning of a question and matches it with what each file holds:
 - 🌍 **Across languages**: a question in Hebrew finds a file in English, and the other way round.
 
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
-It all runs locally: no cloud, no account, and your files never leave the computer.
+It all runs locally: no cloud, no account, and your files never leave the computer, unless you choose to let an
+[AI assistant](docs/ai-assistants.md) search some of them.
 
 ![A 21-second demo of three searches. "How much does the apartment cost each month" finds the lease and shows the rent. "A dog running in a field" finds photos of dogs. A question in Hebrew about what to do before moving finds an English moving checklist.](docs/images/demo.webp)
 
@@ -60,7 +61,8 @@ a local search by meaning, fast, and not only by the exact name.
   meeting" finds the file even when those words are not in its name. It understands meaning
   (embeddings), and it still matches exact names and words (hybrid search).
 - **Everything stays on your PC.** The index, the model and the search all run locally. No cloud,
-  no account, and no file leaves the computer. It works offline.
+  no account, and no file leaves the computer. It works offline. (Search from
+  [AI assistants](docs/ai-assistants.md) sends them what they find; it is off until you turn it on.)
 - **Fast.** Results appear as you type, a warm search takes about 0.2 seconds (0.1 without photo search), and
   **Ctrl+Shift+Space** opens the search window from anywhere.
 - **Hebrew and English.** Built for English first ([ADR-001](docs/adr/ADR-001-english-first.md));
@@ -74,7 +76,7 @@ a local search by meaning, fast, and not only by the exact name.
 - **Measured**: every improvement is backed by numbers (nDCG@10, Recall@10, MRR) in an ablation
   table.
 - **Private by design**: everything runs locally; no paid APIs; your files never leave your
-  machine.
+  machine unless you say so.
 
 ## What it does today
 - **Searches by meaning.** "washer stuck full of water" finds `washing-machine-error-codes.txt`,
@@ -157,6 +159,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Files as a large grid; a "starting" window; start with Windows; an indexed bar | ✅ done (v0.12.1) |
 | Text inside photos and screenshots, Hebrew and English | ✅ done (v0.12.3, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 | Disk use in Settings: sizes, clean up the index, remove old models | ✅ done (v0.13.0) |
+| Claude Code and Claude Desktop can search the folders you share, off by default ([guide](docs/ai-assistants.md)) | 🚧 next (v1.1.0, [ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)) |
 
 ## How it works
 The short version; [docs/architecture.md](docs/architecture.md) has the whole of it.
@@ -551,6 +554,9 @@ the default.
 - **Local only.** No cloud and no paid APIs. The models are downloaded once (the photo model
   and the translator only if you have photos, the text reader only if you have photos or scanned PDFs); after that, `index` and `search` never use the
   network.
+- **The one exception is yours to turn on:** AI assistants such as Claude can search the folders you share, and
+  the text they find is sent to them ([guide](docs/ai-assistants.md)). It is off by default, read-only, and the app
+  checks the folders on every request.
 - **The service listens on 127.0.0.1 only**, never on the network. A new secret token is made at
   every start and every request needs it. `Host` and `Origin` checks stop other websites and DNS
   rebinding ([ADR-019](docs/adr/ADR-019-local-service-security.md)).

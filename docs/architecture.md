@@ -47,6 +47,7 @@ Three ideas shape the rest:
 | **App** (`desktop/app.py`) | The window, the icon by the clock, the global shortcut, and the local service in a thread | Keeps the search model in memory, so a search doesn't wait for it to load |
 | **Indexing worker** (`ingest/worker.py`) | Reads and embeds files, at background priority | A crash in a file reader can't take search down, and its memory is freed when it ends |
 | **Command line** (`cli/`) | `index`, `search`, `eval`, `doctor`… | `search` asks the running app when there is one, else it searches by itself |
+| **For AI assistants** (`mcp/`) | `deepsearch mcp`, started by Claude: passes its searches to the app ([ADR-031](adr/ADR-031-search-from-ai-assistants.md)) | An assistant starts its own programs; this one loads no model |
 
 Only one indexing run writes an index at a time: `store/run_lock.py` holds an operating-system lock,
 which is freed even after a crash.
@@ -187,6 +188,9 @@ it takes too long for what it adds ([ADR-009](adr/ADR-009-reranker.md)).
 ## Security and privacy
 
 - Your files and searches never leave the computer. The internet is used to download the models.
+- One exception, off by default: an [AI assistant](ai-assistants.md) gets the text it finds in the folders the user
+  shared. `api/assistant.py` checks the switch and the folders on every request, before ranking and again on
+  each path.
 - Listening on `127.0.0.1` is not enough, since any website can send requests to it. The service also checks
   the `Host` and `Origin` headers and a secret token that is new at every start
   ([ADR-019](adr/ADR-019-local-service-security.md)).
@@ -231,4 +235,5 @@ All run on the CPU with ONNX Runtime. Exact versions are pinned; licenses are in
 | `store/` | SQLite, the keyword and name indexes, the vector files |
 | `search/` | The searches, fusion, filters and trust |
 | `api/`, `ui/`, `desktop/`, `cli/` | The service, the page, the window and the command line |
+| `mcp/` | Search from AI assistants: the protocol and the three tools |
 | `eval/` | Measuring search quality ([evaluation.md](evaluation.md)) |

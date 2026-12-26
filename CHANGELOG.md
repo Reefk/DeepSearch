@@ -6,6 +6,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+### Added
+- **Claude Code and Claude Desktop can search your files** (`deepsearch mcp`, ADR-031,
+  [guide](docs/ai-assistants.md)): ask a question, and Claude searches, reads around the match and says which file
+  the answer is in. Off until you turn it on in Settings → AI assistants, and only in the folders you choose there.
+  The text it finds is sent to Claude. It can only search and read.
+- An update ends the program that Claude keeps running, so it doesn't stand in the way. Start Claude again after it.
+
 ## [1.0.0] - 2026-12-26
 
 The first full release: everything planned for v1.0 is done. The app searches as v0.15.1 does, and nothing is

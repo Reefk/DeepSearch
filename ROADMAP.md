@@ -1973,14 +1973,17 @@ the index ("find my lease contract") through MCP, the open protocol for giving a
 - [x] Short plan and ADR first ([ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)): the official
   library is partly blocked by Smart App Control, so DeepSearch speaks the small part of MCP it needs by
   itself. `deepsearch mcp` passes requests to the running app. For Claude Code and Claude Desktop.
-- [ ] Read-only tools: search, read the passage around a match, and index status. Nothing that
+- [x] Read-only tools: search, read the passage around a match, and index status. Nothing that
   changes, opens or deletes files.
-- [ ] **Off by default**, switched on in Settings, with a choice of folders the assistant may see. The
+- [x] **Off by default**, switched on in Settings, with a choice of folders the assistant may see. The
   limit applies to every tool, after resolving `..` and links. Settings says plainly that the text
   found goes to the assistant, which may run in the cloud.
-- [ ] Limits on results and text per answer; no query text or file contents in the logs.
-- [ ] Tests: unit (limits, folder check), integration (each tool; a file outside the chosen folders is
+- [x] Limits on results and text per answer; no query text or file contents in the logs.
+- [x] Tests: unit (limits, folder check), integration (each tool; a file outside the chosen folders is
   refused by search and by reading), e2e (a real MCP client session over the test files).
+- [x] Tried with Claude Code and the real models, on made-up files (2026-12-26): right answers in English
+  and Hebrew; asked to hunt for a file in a folder that wasn't shared, it found nothing.
+- [ ] Tried by the owner in Claude Desktop, then released as v1.1.0.
 
 ### Vague searches: test query expansion and HyDE
 Owner, 2026-12-24. A common recipe has a small language model rewrite the query in several ways (query

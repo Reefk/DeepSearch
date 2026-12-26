@@ -75,7 +75,7 @@ covers it: **Settings → Privacy & security → Device encryption** (or BitLock
 ### Updating
 Download the new zip, extract it, and open `DeepSearch Installer.exe` in it. It offers to update the installed
 version, closes it, and replaces it. Your index and settings stay, and if something goes wrong the
-old version is put back. DeepSearch doesn't look for new versions by itself.
+old version is put back. If you already have that version, it says so. DeepSearch doesn't look for new versions by itself.
 
 Versions up to 0.13.2 can't be closed by the update: quit DeepSearch first (tray icon → Quit). If you
 used one of those from an extracted folder, choose **Install** in the new version, then delete the

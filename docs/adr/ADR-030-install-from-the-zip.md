@@ -24,7 +24,8 @@ usual installer (`.exe` or `.msi`) needs a paid signature, or Smart App Control 
   `%LOCALAPPDATA%\Programs\DeepSearch`: no administrator. A tick box, on at first, puts a shortcut
   on the Desktop. A small link, "Just try it without installing", keeps the portable way.
 - **A newer version opened from its zip offers to update** the installed one. The same or an older
-  one opens the installed app.
+  one says that there is nothing to update, and offers to open the installed app (since v1.0.0: before,
+  it opened the app without a word, which looked like an update that failed).
 - **Settings → Apps lists it** (a key in the user's own registry). Uninstalling removes the program
   and its shortcuts. The index, settings and models stay unless a box, off at first, is ticked.
 - **All or nothing:** a new version is copied next to the old one, checked by size, and swapped in by

@@ -87,6 +87,12 @@ const TEXT = {
     main: "Update", other: "Not now", working: "Updating DeepSearch",
     done: ["DeepSearch is up to date", "The zip and the extracted folder can now be deleted."],
   },
+  present: {
+    ask: ["DeepSearch is already installed", "You already have this version, so there is nothing to update."],
+    newer: ["You already have a newer version", "This installer is older than the DeepSearch on this computer, so it changes nothing."],
+    facts: (s) => [["Installed", s.old_version], ["This installer", s.version], ["Folder", s.folder]],
+    main: "Open DeepSearch", other: "Close",
+  },
   uninstall: {
     ask: ["Uninstall DeepSearch", "This removes the program and its shortcuts. Your own files are never touched."],
     facts: (s) => [["Version", s.version], ["Folder", s.folder]],
@@ -106,11 +112,12 @@ function render(s) {
   $("step").textContent = s.step;
   if (s.screen === shown) return;
   shown = s.screen;
+  const intro = text.newer && s.version !== s.old_version ? text.newer : text.ask;
   const ask = s.screen === "ask", done = s.screen === "done", failed = s.screen === "failed";
   $("title").textContent = done ? text.done[0] : s.screen === "working" ? text.working
-    : text.ask[0];
-  $("subtitle").textContent = "Version " + s.version;
-  $("lead").textContent = ask ? text.ask[1] : done ? text.done[1] : "";
+    : intro[0];
+  $("subtitle").textContent = "Version " + (s.kind === "present" ? s.old_version : s.version);
+  $("lead").textContent = ask ? intro[1] : done ? text.done[1] : "";
   show("lead", ask || done);
   $("facts").replaceChildren(...text.facts(s).flatMap(([name, value]) => {
     const term = document.createElement("dt"), fact = document.createElement("dd");

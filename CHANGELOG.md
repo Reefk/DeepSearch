@@ -9,6 +9,8 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
 ### Added
 - **Speed targets, measured on the released app:** `docs/performance.md`, and `scripts/bench_app.py` to repeat
   the measurement. The install guide now recommends 16 GB of memory.
+- **The installer says when there is nothing to update:** you already have this version, or a newer one. Before,
+  it just opened the app.
 
 ## [0.15.1] - 2026-12-26
 

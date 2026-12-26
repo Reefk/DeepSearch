@@ -72,7 +72,6 @@ def finish(work: Setup, option: bool) -> dict[str, object]:
 def test_an_install_makes_the_shortcuts_asked_for(sandbox: Sandbox, on_desktop: bool) -> None:
     (sandbox.desktop / shortcut.LINK_NAME).write_text("to the extracted folder", encoding="utf-8")
     plan = plan_for(sandbox.source, sandbox.target)
-    assert plan is not None
     assert plan.kind is Kind.INSTALL
 
     state = finish(Setup(plan), on_desktop)
@@ -92,7 +91,6 @@ def test_an_update_keeps_the_index_and_the_users_choice_of_shortcuts(sandbox: Sa
     (sandbox.menu / shortcut.LINK_NAME).write_text("old", encoding="utf-8")
     (sandbox.startup / shortcut.LINK_NAME).write_text("old", encoding="utf-8")
     plan = plan_for(sandbox.source, sandbox.target)
-    assert plan is not None
     assert (plan.kind, plan.old_version) == (Kind.UPDATE, "0.13.2")
 
     assert finish(Setup(plan), True)["screen"] == "done"
@@ -103,10 +101,16 @@ def test_an_update_keeps_the_index_and_the_users_choice_of_shortcuts(sandbox: Sa
 
 
 @pytest.mark.parametrize("there", ["0.14.0", "0.15.0"])
-def test_the_same_or_a_newer_version_is_opened_instead(sandbox: Sandbox, there: str) -> None:
+def test_the_same_or_a_newer_version_is_never_replaced(sandbox: Sandbox, there: str) -> None:
     make_program(sandbox.target, there)
+    plan = plan_for(sandbox.source, sandbox.target)
+    assert (plan.kind, plan.version, plan.old_version) == (Kind.PRESENT, "0.14.0", there)
 
-    assert plan_for(sandbox.source, sandbox.target) is None
+    Setup(plan).start(True)  # its main button only opens the app
+
+    assert sandbox.started == [sandbox.target]
+    assert program_files.version(sandbox.target) == there
+    assert (sandbox.links, sandbox.registered) == (set(), [])
 
 
 def test_an_open_app_that_cant_be_closed_changes_nothing(
@@ -114,7 +118,6 @@ def test_an_open_app_that_cant_be_closed_changes_nothing(
 ) -> None:
     make_program(sandbox.target, "0.13.2")
     plan = plan_for(sandbox.source, sandbox.target)
-    assert plan is not None
     monkeypatch.setattr(instance, "close_running", lambda folder: False)
     work = Setup(plan)
 
@@ -154,7 +157,6 @@ def test_an_uninstall_keeps_the_index_unless_asked(
 
 def test_running_without_installing_changes_nothing(sandbox: Sandbox) -> None:
     plan = plan_for(sandbox.source, sandbox.target)
-    assert plan is not None
     work = Setup(plan)
 
     work.skip()
@@ -184,20 +186,22 @@ def test_only_the_installer_offers_to_install(opened: list[Setup]) -> None:
     assert [work.state()["kind"] for work in opened] == ["install", "install"]
 
 
-def test_the_installer_of_the_installed_version_opens_the_app(
+def test_the_installer_of_the_installed_version_says_so(
     sandbox: Sandbox, opened: list[Setup]
 ) -> None:
     make_program(sandbox.target)
 
     assert setup.handled(["install"])
 
-    assert (opened, sandbox.started) == ([], [sandbox.target])
+    assert [work.state()["kind"] for work in opened] == ["present"]
+    assert sandbox.started == []  # not before the user asks
+    opened[0].skip()  # Close
+    assert sandbox.started == []
 
 
 def test_not_now_opens_the_installed_version(sandbox: Sandbox) -> None:
     make_program(sandbox.target, "0.13.2")
     plan = plan_for(sandbox.source, sandbox.target)
-    assert plan is not None
 
     Setup(plan).skip()
 

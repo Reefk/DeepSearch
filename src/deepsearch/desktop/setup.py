@@ -1,7 +1,8 @@
 """Installing, updating and uninstalling DeepSearch (Phase 14, ADR-030).
 
 :func:`handled` runs first in every start. ``DeepSearch Installer.exe`` in the extracted zip starts
-``deepsearch install``: install that version, or update the installed one. ``deepsearch
+``deepsearch install``: install that version, update the installed one, or say that there is nothing
+to update. ``deepsearch
 uninstall`` is what Windows' Settings → Apps runs. Both show one window (``setup.html``), which
 asks, shows the progress and says how it ended. The page only shows a :class:`State` and sends back
 what was clicked.
@@ -31,6 +32,8 @@ SIZE = (560, 500)
 class Kind(StrEnum):
     INSTALL = "install"
     UPDATE = "update"
+    PRESENT = "present"
+    """This version, or a newer one, is installed already: nothing to do but say so."""
     UNINSTALL = "uninstall"
 
 
@@ -60,16 +63,15 @@ class Plan:
     old_version: str = ""
 
 
-def plan_for(source: Path, target: Path) -> Plan | None:
-    """What opening the program in ``source`` should offer. ``None``: nothing, because the same
-    version or a newer one is installed."""
+def plan_for(source: Path, target: Path) -> Plan:
+    """What opening the installer in ``source`` should offer."""
     version = program_files.version(source) or "0"
     installed_version = program_files.version(target) if program_files.is_ours(target) else None
     if installed_version is None:
         return Plan(Kind.INSTALL, source, target, version)
-    if program_files.is_newer(version, installed_version):
-        return Plan(Kind.UPDATE, source, target, version, installed_version)
-    return None
+    newer = program_files.is_newer(version, installed_version)
+    kind = Kind.UPDATE if newer else Kind.PRESENT
+    return Plan(kind, source, target, version, installed_version)
 
 
 def handled(arguments: Sequence[str]) -> bool:
@@ -97,11 +99,7 @@ def handled(arguments: Sequence[str]) -> bool:
         installed.start(target)
         return True
     program_files.recover(target)
-    plan = plan_for(source, target)
-    if plan is None:
-        installed.start(target)
-        return True
-    setup = Setup(plan)
+    setup = Setup(plan_for(source, target))
     show(setup)
     return not setup.run_from_here
 
@@ -131,6 +129,9 @@ class Setup:
     def start(self, option: bool) -> None:
         """The main button. ``option``: the tick box (a Desktop shortcut; for an uninstall, delete
         the index too)."""
+        if self._plan.kind is Kind.PRESENT:
+            self.open_app()
+            return
         with self._lock:
             if self._state.screen == "working":
                 return
@@ -138,7 +139,7 @@ class Setup:
         threading.Thread(target=self._work, args=(option,), name="deepsearch-setup").start()
 
     def skip(self) -> None:
-        """The other button: run without installing, open the installed version, or cancel."""
+        """The other button: run without installing, open the installed version, cancel or close."""
         if self._plan.kind is Kind.INSTALL:
             self.run_from_here = True
         elif self._plan.kind is Kind.UPDATE:

@@ -1921,7 +1921,10 @@ Windows' device encryption instead.
 
 - [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa and Kensaku.
-- [ ] **Performance:** profiling of indexing and search, with documented time targets.
+- [x] **Performance:** profiling of indexing and search, with documented time targets.
+  **Done 2026-12-26** (targets approved by the owner): `docs/performance.md`, measured on the public
+  v0.15.1 with `scripts/bench_app.py`. Every number is within its target; embedding is 89.5% of the
+  indexing time.
   Addition (proposed 2026-12-12, kept by the owner 2026-12-14; from an outside review of v0.2.0):
   re-run Phase 3's indexing profile on the release build. Two more ideas moved to Future additions
   (owner, 2026-12-14, from the external review).

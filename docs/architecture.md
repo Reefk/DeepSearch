@@ -2,7 +2,8 @@
 
 How DeepSearch works, from a file on the disk to a result on the screen. It is written for someone
 who opens the code for the first time. The *why* behind each choice is in the
-[decision records](adr/); how search quality is measured is in [evaluation.md](evaluation.md).
+[decision records](adr/); how search quality is measured is in [evaluation.md](evaluation.md), and
+speed in [performance.md](performance.md).
 
 **Contents:** [Overview](#overview) · [Processes](#processes) · [Indexing](#indexing) ·
 [What is stored](#what-is-stored) · [Search](#search) · [The app](#the-app) ·

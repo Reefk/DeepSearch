@@ -15,6 +15,8 @@ only to download the search model once.
 model (downloaded on the first start), about 1.3 GB more if your folders have photos (the
 picture model and the Hebrew translator, downloaded when first needed), and the Microsoft Edge
 WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current updates.
+**16 GB of memory is recommended:** while it indexes, DeepSearch can use about 4.5 GB
+([measured](performance.md)).
 
 1. Download `DeepSearch-<version>-windows-x64.zip` from the
    [latest release](https://github.com/Reefk/DeepSearch/releases/latest) (the first one with the

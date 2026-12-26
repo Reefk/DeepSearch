@@ -298,7 +298,8 @@ touched.
   text is stored compressed.
 
 ## Measured results
-How these are measured, and their limits: [docs/evaluation.md](docs/evaluation.md).
+How these are measured, and their limits: [docs/evaluation.md](docs/evaluation.md). How fast the app
+is, with targets: [docs/performance.md](docs/performance.md).
 
 ### v0.2.0: the embedding model
 `deepsearch eval` scores search quality on a set of questions with graded answers (nDCG@10,
@@ -580,6 +581,7 @@ uv run python -m pytest -m e2e_ui                    # the search page in a real
 
 Docs: [docs/architecture.md](docs/architecture.md) (how it works) ·
 [docs/evaluation.md](docs/evaluation.md) (how search quality is measured) ·
+[docs/performance.md](docs/performance.md) (speed: targets and results) ·
 [ROADMAP.md](ROADMAP.md) (plan and status) · [docs/adr/](docs/adr/) (decisions) ·
 [docs/design/model-choices.md](docs/design/model-choices.md) (models and architecture) ·
 [CHANGELOG.md](CHANGELOG.md)

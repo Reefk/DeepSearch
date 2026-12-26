@@ -76,7 +76,7 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 | 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ✅ [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | ✅ |
-| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | 🚧 |
+| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ✅ [v1.0.0](https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0) |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
@@ -1943,7 +1943,7 @@ Windows' device encryption instead.
   tests and both eval baselines (each baseline change in its own commit), then build the zip on
   the 3.14 embeddable Python.
 - [x] Basic security review (2026-12-24, ADR-019): paths, local-only listening, and no content leaking into logs.
-- [ ] **Before anyone else installs it** (owner's open questions, 2026-12-06):
+- [x] **Before anyone else installs it** (owner's open questions, 2026-12-06):
   - ~~more file types: PowerPoint, Excel (MIT-licensed readers) and CSV~~ done (2026-12-24,
     ADR-029); old `.doc` files keep a name-only entry (reading them needs LibreOffice);
   - ~~`build` and `dist` folders are skipped only inside code projects~~ done in Phase 2
@@ -1959,7 +1959,7 @@ Windows' device encryption instead.
     programs folder, is listed in Windows' Settings → Apps with an uninstaller that asks about the
     index, and a newer version opened from its zip replaces the old one. "Start with Windows" and
     start-up error messages came earlier, in v0.12.1. **Done** (2026-12-24, ADR-030).
-- [ ] `v1.0.0` with a GitHub Release.
+- [x] `v1.0.0` with a GitHub Release (2026-12-26). The installer now also says when there is nothing to update.
 - [ ] ~~Vault: project summary, full Interview Prep and a LinkedIn post (draft).~~ **Dropped** (owner, 2026-12-26).
 
 ---

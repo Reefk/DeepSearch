@@ -41,7 +41,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
-> 🚧 **Early development.** [v0.15.1](CHANGELOG.md) is out. New lately: a **cleaner search
+> ✅ **[v1.0.0](CHANGELOG.md) is out**, the first full release. New lately: a **cleaner search
 > page** with a grid of large cards, a full grid of photos and the real page of a PDF in the preview; **sorting**, and search in
 > one **folder or date range**; and DeepSearch **installs, updates and uninstalls** like any other
 > program. See [what works today](#feature-status).
@@ -517,9 +517,9 @@ flowchart TB
         direction LR
         P6["6 · Incremental<br>indexing"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo<br>search"] --> P11["11 · Query<br>understanding"]
     end
-    subgraph c["🚧 Phase 14 is now"]
+    subgraph c["✅ Scans, disk use and v1.0"]
         direction LR
-        P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["🚧 14 · Polish,<br>installer, v1.0"]
+        P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["14 · Polish,<br>installer, v1.0"]
     end
     a --> b --> c
 ```
@@ -540,7 +540,7 @@ flowchart TB
 | 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
 | 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | ✅ [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0) |
-| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | 🚧 |
+| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ✅ [v1.0.0](https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0) |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):
 a question in Hebrew or English finds documents in either language, photos by what they show, and

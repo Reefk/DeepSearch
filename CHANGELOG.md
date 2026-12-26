@@ -2,9 +2,14 @@
 
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the
-phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x`).
+phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-26
+
+The first full release: everything planned for v1.0 is done. The app searches as v0.15.1 does, and nothing is
+indexed again.
 
 ### Added
 - **Speed targets, measured on the released app:** `docs/performance.md`, and `scripts/bench_app.py` to repeat
@@ -920,7 +925,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0
 [0.15.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.1
 [0.15.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.14.0

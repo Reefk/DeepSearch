@@ -229,7 +229,7 @@ wheels = [
 
 [[package]]
 name = "deepsearch"
-version = "0.15.1"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "charset-normalizer" },

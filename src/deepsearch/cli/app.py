@@ -443,6 +443,15 @@ def _run_desktop_app(hidden: bool, on_running: Callable[[], None]) -> None:
         _fail(err, str(exc))
 
 
+@app.command(name="mcp")
+def mcp() -> None:
+    """For AI assistants such as Claude, which start it themselves (MCP): passes their searches to
+    the running app. Turn it on in the app: Settings, AI assistants."""
+    from deepsearch.mcp.tools import main
+
+    main()
+
+
 @app.command(name="desktop-icon")
 def desktop_icon(
     start_menu: Annotated[

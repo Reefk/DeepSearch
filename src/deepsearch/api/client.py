@@ -24,6 +24,10 @@ class ServiceUnavailableError(Exception):
     """The service didn't answer, or answered with an error: search without it."""
 
 
+class ServiceRefusedError(ServiceUnavailableError):
+    """The service is there but said no; the message is its reason, in plain words."""
+
+
 class ServiceClient:
     def __init__(self, port: int, token: str) -> None:
         self._base = f"http://127.0.0.1:{port}"
@@ -51,6 +55,20 @@ class ServiceClient:
         answer = self._call("POST", "/api/search", body.model_dump(), timeout=SEARCH_TIMEOUT)
         return schemas.SearchResponse.model_validate(answer)
 
+    # For an AI assistant (ADR-031): the service itself checks what it may see.
+
+    def assistant_search(self, query: str, top: int) -> schemas.AssistantFound:
+        body = {"query": query, "top": top}
+        answer = self._call("POST", "/api/assistant/search", body, timeout=SEARCH_TIMEOUT)
+        return schemas.AssistantFound.model_validate(answer)
+
+    def assistant_read(self, passage: int) -> schemas.AssistantText:
+        answer = self._call("POST", "/api/assistant/read", {"passage": passage})
+        return schemas.AssistantText.model_validate(answer)
+
+    def assistant_status(self) -> schemas.AssistantStatus:
+        return schemas.AssistantStatus.model_validate(self._call("GET", "/api/assistant/status"))
+
     def healthy(self) -> bool:
         try:
             return self._call("GET", "/healthz", timeout=HEALTH_TIMEOUT) == {"status": "ok"}
@@ -69,18 +87,34 @@ class ServiceClient:
             # Always our own 127.0.0.1 address, never a URL from outside.
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raise ServiceRefusedError(_reason(exc)) from exc
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
             raise ServiceUnavailableError(str(exc)) from exc
 
 
-def find_service(db_path: Path) -> ServiceClient | None:
-    """The running service that searches the index at ``db_path``, or ``None``."""
+def _reason(exc: urllib.error.HTTPError) -> str:
+    try:
+        return str(json.loads(exc.read().decode("utf-8"))["detail"])
+    except OSError, ValueError, KeyError, TypeError:
+        return str(exc)
+
+
+def running_service() -> ServiceClient | None:
+    """The service that runs now, whatever it searches, or ``None``."""
     info = service_file.read()
     if info is None:
         return None
     client = ServiceClient(info.port, info.token)
-    if not client.healthy():
-        return None  # a record left by a service that stopped without removing it
+    # Not healthy: a record left by a service that stopped without removing it.
+    return client if client.healthy() else None
+
+
+def find_service(db_path: Path) -> ServiceClient | None:
+    """The running service that searches the index at ``db_path``, or ``None``."""
+    client = running_service()
+    if client is None:
+        return None
     try:
         status = client.status()
     except ServiceUnavailableError:

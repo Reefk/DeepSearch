@@ -12,6 +12,12 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - for the whole run
 
+if sys.argv[1:] == ["mcp"]:  # started by an AI assistant, often: without loading the rest
+    from deepsearch.mcp.tools import main
+
+    main()
+    sys.exit()
+
 from deepsearch.desktop import installed, problem, setup, splash
 
 if setup.handled(sys.argv[1:]):  # installed, updated or uninstalled

@@ -1960,7 +1960,7 @@ Windows' device encryption instead.
     index, and a newer version opened from its zip replaces the old one. "Start with Windows" and
     start-up error messages came earlier, in v0.12.1. **Done** (2026-12-24, ADR-030).
 - [ ] `v1.0.0` with a GitHub Release.
-- [ ] Vault: project summary, full Interview Prep and a LinkedIn post (draft).
+- [ ] ~~Vault: project summary, full Interview Prep and a LinkedIn post (draft).~~ **Dropped** (owner, 2026-12-26).
 
 ---
 

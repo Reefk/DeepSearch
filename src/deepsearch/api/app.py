@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from deepsearch import __version__
 from deepsearch.api import schemas
+from deepsearch.api.assistant import AssistantAccess
 from deepsearch.api.library import Library
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER, host_ok, origin_ok, token_ok
 from deepsearch.api.service import SearchService, ServiceError
@@ -140,11 +141,31 @@ def create_app(
         """Show the file in its folder (the file manager opens with the file selected)."""
         service.show_in_folder(file_id)
 
+    _assistant_api(app, AssistantAccess(service), library)
     if library is not None:
         _settings_api(app, library)
     app.include_router(ui_router(service, window, library))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
+
+
+def _assistant_api(app: FastAPI, access: AssistantAccess, library: Library | None) -> None:
+    """What ``deepsearch mcp`` asks for an AI assistant (ADR-031). ``access`` checks the
+    switch and the shared folders on every request."""
+
+    @app.post("/api/assistant/search")
+    async def search(request: schemas.AssistantSearch) -> schemas.AssistantFound:  # pyright: ignore[reportUnusedFunction]
+        return access.search(request)
+
+    @app.post("/api/assistant/read")
+    async def read(request: schemas.AssistantRead) -> schemas.AssistantText:  # pyright: ignore[reportUnusedFunction]
+        return access.read(request)
+
+    @app.get("/api/assistant/status")
+    async def status() -> schemas.AssistantStatus:  # pyright: ignore[reportUnusedFunction]
+        answer = access.status()
+        running = library is not None and library.progress().active
+        return answer.model_copy(update={"indexing": running})
 
 
 def _settings_api(app: FastAPI, library: Library) -> None:

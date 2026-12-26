@@ -39,11 +39,14 @@ class FileFilter:
     date_to: date | None = None
     folder: str | None = None
     """Only files inside this folder, at any depth."""
+    within: tuple[str, ...] | None = None
+    """Only files inside one of these folders: a limit, on top of the other filters. Empty: no file
+    at all; ``None``: no limit."""
 
     @property
     def is_empty(self) -> bool:
         dated = self.date_from is not None or self.date_to is not None
-        return not self.ext and not dated and self.folder is None
+        return not self.ext and not dated and self.folder is None and self.within is None
 
 
 def inside(folder: str) -> tuple[str, str]:
@@ -164,6 +167,11 @@ def _where(file_filter: FileFilter, tz: tzinfo | None) -> tuple[str, list[object
     if file_filter.folder is not None:
         clauses.append("path >= ? AND path < ?")
         params.extend(inside(file_filter.folder))
+    if file_filter.within is not None:
+        ranges = " OR ".join(["(path >= ? AND path < ?)"] * len(file_filter.within))
+        clauses.append(f"({ranges or 'FALSE'})")
+        for folder in file_filter.within:
+            params.extend(inside(folder))
     return " AND ".join(clauses), params
 
 

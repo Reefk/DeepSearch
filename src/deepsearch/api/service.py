@@ -28,7 +28,7 @@ from deepsearch import __version__
 from deepsearch.api import schemas
 from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
-from deepsearch.core.config import IndexSettings, Settings
+from deepsearch.core.config import AssistantSettings, IndexSettings, Settings
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.ingest.fs import file_attributes, fs_path, is_cloud_only
 from deepsearch.ingest.scanner import outermost_roots
@@ -37,7 +37,7 @@ from deepsearch.models.idle import FreedWhenIdle
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
-from deepsearch.search.filtered import date_label, search_filtered, type_label
+from deepsearch.search.filtered import date_label, listed_files, search_filtered, type_label
 from deepsearch.search.hybrid import MEANING, NAME, PHOTO, Ranked, Searcher
 from deepsearch.search.photos import Translate
 from deepsearch.search.query_parser import FilterKind, ParsedQuery, parse
@@ -47,7 +47,7 @@ from deepsearch.search.sorting import SORT_POOL, good_matches, in_order
 from deepsearch.store import catalog, maintenance, scans, thumbnails
 from deepsearch.store.catalog import FileStatus
 from deepsearch.store.db import connect
-from deepsearch.store.filters import Scope, scope_of
+from deepsearch.store.filters import FileFilter, Scope, scope_of
 from deepsearch.store.vectors import image_index_path
 from deepsearch.text.snippets import make_snippet, mark_words
 
@@ -75,6 +75,20 @@ class FolderChoice:
 
     root: Path
     inside: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FoundWithin:
+    """The answer to :meth:`SearchService.search_within`."""
+
+    hits: list[FileHit]
+    asked: ParsedQuery
+    """The query with the filters read in it."""
+    meaning_pending: bool
+
+    @property
+    def words(self) -> str:
+        return self.asked.text
 
 
 NOTHING_INDEXED = (
@@ -212,6 +226,10 @@ class SearchService:
         in their folder follow it at once."""
         self._settings = self._settings.model_copy(update={"index": index})
 
+    def update_assistant_settings(self, assistants: AssistantSettings) -> None:
+        """What AI assistants may see (changed in Settings): their next request follows it."""
+        self._settings = self._settings.model_copy(update={"assistants": assistants})
+
     def delete_index(self) -> None:
         """Close the index and delete its files (``store/maintenance.py``); the next request
         finds nothing indexed. Indexing must not be running."""
@@ -235,12 +253,7 @@ class SearchService:
 
     def search(self, request: schemas.SearchRequest) -> schemas.SearchResponse:
         started = time.perf_counter()
-        self._take_arriving()
-        mode = request.mode or self._settings.search.mode
-        pending = mode != "lexical" and self._embedder is None and self._model_coming
-        if pending:  # the model is still downloading: words and file names meanwhile
-            mode = "lexical"
-        searcher = self._searcher(mode)
+        searcher, pending = self._ready(request.mode or self._settings.search.mode)
         read = self._understand(request.query, request.types, _ignored(request))
         parsed = self._with_menus(request, read)
         if parsed is not None:
@@ -266,6 +279,58 @@ class SearchService:
             photos_searched_as=found.photo_query if photos_shown else None,
             removed=self._removed(request),
         )
+
+    def _ready(self, mode: str) -> tuple[Searcher, bool]:
+        """The search for ``mode``, and whether it does without meaning for now: while the model is
+        still downloading, words and file names answer."""
+        self._take_arriving()
+        pending = mode != "lexical" and self._embedder is None and self._model_coming
+        return self._searcher("lexical" if pending else mode), pending
+
+    def search_within(self, query: str, top: int, folders: Sequence[str]) -> FoundWithin:
+        """A search that sees only the files inside ``folders`` (as the index writes them): nothing
+        else is ranked, counted or named. Filters in the query apply; related types count too."""
+        searcher, pending = self._ready(self._settings.search.mode)
+        asked = self._understand(query, (), ()) or ParsedQuery(text=query.strip())
+        ext = (*asked.ext, *asked.related_ext())
+        scope = scope_of(self._db(), replace(asked.file_filter(), ext=ext, within=tuple(folders)))
+        assert scope is not None  # ``within`` is a filter, also when it is empty
+        if not scope.files:
+            hits: list[FileHit] = []
+        elif not asked.text:  # only filters ("PDFs from last week"): the newest files
+            hits = listed_files(self._db(), scope, top)
+        else:
+            photos = _wants_photos(asked.ext)
+            hits = factory.ranked(
+                searcher, asked.text, top, photos_wanted=photos, scope=scope
+            ).hits[:top]
+        return FoundWithin(hits, asked, pending)
+
+    def count_within(self, folders: Sequence[str]) -> tuple[int, str | None]:
+        """How many files are indexed inside ``folders``, and when the last of them was."""
+        scope = scope_of(self._db(), FileFilter(within=tuple(folders)))
+        assert scope is not None
+        return len(scope.files), catalog.last_indexed(self._db(), scope.files)
+
+    def passages_around(self, chunk_id: int, each_way: int) -> list[catalog.ChunkRow]:
+        """The passage and those next to it in the file, in reading order; empty if it isn't in the
+        index. The caller checks who may read it."""
+        ids = catalog.neighbours(self._db(), chunk_id, each_way)
+        rows = catalog.searchable_chunk_rows(self._db(), ids)
+        return [rows[i] for i in ids if i in rows]
+
+    def place_in(self, path: str, kind: str, start: int, end: int) -> str:
+        """Where a passage of the file at ``path`` is, for people."""
+        return self._place(catalog.file_ids(self._db(), [path]).get(path, 0), kind, start, end)
+
+    def modified(self, path: str) -> int:
+        """When the file last changed (nanoseconds since 1970), as the index has it."""
+        facts = catalog.sizes_and_dates(self._db(), [path]).get(path)
+        return 0 if facts is None else facts.modified_ns
+
+    def reachable(self, root: Path) -> bool:
+        """Whether an indexed folder can be reached right now."""
+        return self._reach.reachable(root)
 
     def asks_for_photos(self, query: str, ignore: Sequence[FilterKind] = ()) -> bool:
         """Whether the query itself asks for photos only ("photo dog", "תמונות יוון")."""

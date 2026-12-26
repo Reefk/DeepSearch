@@ -321,6 +321,15 @@ class DesktopSettings(_Section):
     app lives in the tray only. The app's Settings panel switches it."""
 
 
+class AssistantSettings(_Section):
+    """Search from AI assistants such as Claude, through ``deepsearch mcp`` (ADR-031). What an
+    assistant finds usually goes to its maker's servers, so it is off until the user turns it on."""
+
+    enabled: bool = False
+    folders: list[Path] = Field(default_factory=list[Path])
+    """The only folders an assistant may see, each a searched folder or inside one. Empty: none."""
+
+
 class SearchSettings(_Section):
     mode: Literal["semantic", "lexical", "hybrid"] = "hybrid"
     """semantic: by meaning (the model); lexical: by words (BM25, no model needed); hybrid: both,
@@ -463,6 +472,7 @@ class Settings(_Section):
     ocr: OcrSettings = Field(default_factory=OcrSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
     desktop: DesktopSettings = Field(default_factory=DesktopSettings)
+    assistants: AssistantSettings = Field(default_factory=AssistantSettings)
 
 
 def load_settings(path: Path | None = None, environ: Mapping[str, str] | None = None) -> Settings:

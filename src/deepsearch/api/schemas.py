@@ -110,6 +110,50 @@ class SearchResponse(_Model):
     """A few good matches those filters leave out, so nothing is hidden silently."""
 
 
+class AssistantSearch(_Model):
+    """A search by an AI assistant (ADR-031), only in the folders shared with it."""
+
+    query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
+    top: int = Field(default=5, ge=1, le=10)
+
+
+class AssistantResult(_Model):
+    path: str
+    passage: int | None
+    """The best passage, to read more around it; ``None`` when there is only a name to give."""
+    place: str
+    text: str
+    modified: int
+    """Nanoseconds since 1970."""
+
+
+class AssistantFound(_Model):
+    results: list[AssistantResult]
+    filters: list[str]
+    """What the query was understood to ask for besides words: "PDF", "November 2026"."""
+    meaning_pending: bool
+
+
+class AssistantRead(_Model):
+    passage: int = Field(ge=1, le=2**63 - 1)
+
+
+class AssistantText(_Model):
+    path: str
+    place: str
+    text: str
+    earlier: int | None
+    later: int | None
+    """The passages just before and after this text; ``None`` at the file's start and end."""
+
+
+class AssistantStatus(_Model):
+    folders: list[str]
+    files: int
+    last_indexed_at: str | None
+    indexing: bool = False
+
+
 class FileInfo(_Model):
     file_id: int
     path: str

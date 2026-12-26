@@ -287,6 +287,19 @@ def searchable_chunk_rows(
     }
 
 
+def neighbours(conn: sqlite3.Connection, chunk_id: int, each_way: int) -> list[int]:
+    """The ids of the chunk and of up to ``each_way`` chunks before and after it in the same
+    content, in reading order; empty when there is no such chunk."""
+    rows = conn.execute(
+        "SELECT near.id FROM chunks AS this JOIN chunks AS near"
+        " ON near.content_id = this.content_id"
+        " AND near.ordinal BETWEEN this.ordinal - ? AND this.ordinal + ?"
+        " WHERE this.id = ? ORDER BY near.ordinal",
+        (each_way, each_way, chunk_id),
+    )
+    return [int(row[0]) for row in rows]
+
+
 def file_record(conn: sqlite3.Connection, file_id: int) -> FileRecord | None:
     """The file with this id, or ``None``."""
     row = conn.execute(
@@ -420,6 +433,15 @@ def paths_of(conn: sqlite3.Connection, file_ids: Collection[int]) -> list[str]:
         (json.dumps(list(file_ids)),),
     )
     return [str(row[0]) for row in rows]
+
+
+def last_indexed(conn: sqlite3.Connection, file_ids: Collection[int]) -> str | None:
+    """When the last of these files was indexed; ``None`` when none was."""
+    row = conn.execute(
+        "SELECT MAX(indexed_at) FROM files WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(sorted(file_ids)),),
+    ).fetchone()
+    return None if row[0] is None else str(row[0])
 
 
 def paths_with_chunks(conn: sqlite3.Connection, chunk_ids: Sequence[int]) -> set[str]:

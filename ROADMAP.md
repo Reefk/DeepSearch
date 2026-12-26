@@ -1967,12 +1967,12 @@ Windows' device encryption instead.
 ## Future additions
 Not scheduled; picked up after v1.0 if there is time ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)).
 
-### Search from AI assistants (MCP) — first after v1.0
+### 🚧 Search from AI assistants (MCP) — v1.1.0
 Owner, 2026-12-24, from the second Kensaku review. An AI assistant such as Claude or Cursor can search
 the index ("find my lease contract") through MCP, the open protocol for giving assistants tools.
-- [ ] Short plan and ADR first: the MCP library (license, and an import test under Smart App Control),
-  and how the assistant starts it. Proposed: a small program that passes requests to the running
-  service, so the models aren't loaded twice.
+- [x] Short plan and ADR first ([ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)): the official
+  library is partly blocked by Smart App Control, so DeepSearch speaks the small part of MCP it needs by
+  itself. `deepsearch mcp` passes requests to the running app. For Claude Code and Claude Desktop.
 - [ ] Read-only tools: search, read the passage around a match, and index status. Nothing that
   changes, opens or deletes files.
 - [ ] **Off by default**, switched on in Settings, with a choice of folders the assistant may see. The

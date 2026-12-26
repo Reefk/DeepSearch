@@ -1919,7 +1919,7 @@ gigabytes of plain text.
 files, and any program running as the same user could get the key. The install guide recommends
 Windows' device encryption instead.
 
-- [ ] Final **README**: what it is, demo (GIF or short video), architecture (diagram), ablation table,
+- [x] Final **README** (2026-12-26): what it is, demo (GIF or short video), architecture (diagram), ablation table,
   installation, licenses and credit to Mesa and Kensaku.
 - [x] **Performance:** profiling of indexing and search, with documented time targets.
   **Done 2026-12-26** (targets approved by the owner): `docs/performance.md`, measured on the public

@@ -19,6 +19,8 @@ understands the meaning of a question and matches it with what each file holds:
 Everything comes back in **one ranked list**, with a preview that shows *why* each file matched.
 It all runs locally: no cloud, no account, and your files never leave the computer.
 
+![A 21-second demo of three searches. "How much does the apartment cost each month" finds the lease and shows the rent. "A dog running in a field" finds photos of dogs. A question in Hebrew about what to do before moving finds an English moving checklist.](docs/images/demo.webp)
+
 | 🖼️ Photos, by what they show | 💻 Code, by name and project |
 |---|---|
 | ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) |

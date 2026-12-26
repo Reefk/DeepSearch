@@ -20,10 +20,15 @@ from typing import Literal
 from deepsearch.api.checks import START_DELAY, Checks
 from deepsearch.api.indexer import Indexer, Progress
 from deepsearch.api.model_setup import ModelSetup
+from deepsearch.api.security import inside_roots
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.api.watcher import Change, Watcher
-from deepsearch.core.config import ConfigError
-from deepsearch.core.settings_file import save_folders, save_pause_on_battery
+from deepsearch.core.config import AssistantSettings, ConfigError
+from deepsearch.core.settings_file import (
+    save_assistants,
+    save_folders,
+    save_pause_on_battery,
+)
 from deepsearch.ingest.scanner import is_within
 from deepsearch.models import installed
 from deepsearch.store import disk_use, jobs, maintenance
@@ -177,6 +182,46 @@ class Library:
         folder = _known(text, self.excluded, "isn't in the list of skipped folders")
         self._save(self.roots, [path for path in self.excluded if not _same(path, folder)])
         return f"{folder} is searched again. Indexing it now."
+
+    # --- what AI assistants may see (ADR-031) ----------------------------------------------------
+
+    @property
+    def assistants(self) -> AssistantSettings:
+        return self._service.settings.assistants
+
+    def set_assistants(self, on: bool) -> str:
+        self._save_assistants(self.assistants.model_copy(update={"enabled": on}))
+        if not on:
+            return "AI assistants can no longer search your files."
+        if not self.assistants.folders:
+            return "Turned on. Now choose the folders AI assistants may search."
+        return "AI assistants can now search the folders below."
+
+    def share_folder(self, text: str) -> str:
+        folder = parse_folder(text)
+        shared = self.assistants.folders
+        if any(is_within(folder, there) for there in shared):
+            raise FolderError(f"{folder} is already shared.")
+        if not inside_roots(folder, self.roots):
+            raise FolderError(f"{folder} isn't inside a searched folder. Add it there first.")
+        if inside_roots(folder, self.excluded):
+            raise FolderError(f"{folder} is skipped, so there's nothing in it to share.")
+        kept = [there for there in shared if not is_within(there, folder)]
+        self._save_assistants(self.assistants.model_copy(update={"folders": [*kept, folder]}))
+        return f"AI assistants may now search {folder}."
+
+    def unshare_folder(self, text: str) -> str:
+        folder = _known(text, self.assistants.folders, "isn't shared")
+        kept = [there for there in self.assistants.folders if not _same(there, folder)]
+        self._save_assistants(self.assistants.model_copy(update={"folders": kept}))
+        return f"AI assistants can no longer search {folder}."
+
+    def _save_assistants(self, chosen: AssistantSettings) -> None:
+        try:
+            save_assistants(self.config_file, chosen)
+        except (ConfigError, OSError) as exc:
+            raise FolderError(f"Couldn't save the settings to {self.config_file}: {exc}") from exc
+        self._service.update_assistant_settings(chosen)
 
     # --- the index -------------------------------------------------------------------------------
 
@@ -364,6 +409,12 @@ class Library:
         self._service.update_index_settings(
             current.model_copy(update={"roots": list(roots), "exclude_folders": list(excluded)})
         )
+        # A folder that is no longer searched stops being shared for good: searched again one day,
+        # it must not be shared without the user choosing it.
+        shared = self.assistants.folders
+        kept = [f for f in shared if inside_roots(f, roots) and not inside_roots(f, excluded)]
+        if kept != shared:
+            self._save_assistants(self.assistants.model_copy(update={"folders": kept}))
         self._held = None
         if self._watcher is not None:
             self._watcher.refresh()

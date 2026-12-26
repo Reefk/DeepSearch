@@ -117,6 +117,9 @@ class NOTIFYICONDATAW(ctypes.Structure):
     ]
 
 
+INFINITE = 0xFFFFFFFF
+
+
 def _declare() -> None:
     """Argument and result types, so 64-bit handles aren't cut to 32 bits."""
     h, u, w, lp = wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
@@ -191,6 +194,17 @@ def _declare() -> None:
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     dwmapi.DwmSetWindowAttribute.argtypes = [h, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    kernel32.CreateEventW.argtypes = [
+        wintypes.LPVOID,
+        wintypes.BOOL,
+        wintypes.BOOL,
+        wintypes.LPCWSTR,
+    ]
+    kernel32.CreateEventW.restype = wintypes.HANDLE
+    kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+    kernel32.ResetEvent.argtypes = [wintypes.HANDLE]
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
 
 
 _declare()
@@ -419,6 +433,29 @@ def single_instance(name: str) -> InstanceLock | None:
         kernel32.CloseHandle(handle)
         return None
     return InstanceLock(handle)
+
+
+class Signal:
+    """A named signal other processes of this user can raise and wait for (a Windows "event"). It
+    stays raised until lowered, and is gone when no process has it open."""
+
+    def __init__(self, name: str) -> None:
+        self._handle = kernel32.CreateEventW(None, True, False, f"Local\\{name}")
+        if not self._handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def set(self) -> None:
+        kernel32.SetEvent(self._handle)
+
+    def reset(self) -> None:
+        kernel32.ResetEvent(self._handle)
+
+    def wait(self) -> bool:
+        """Until it is raised, however long that takes; ``False`` if waiting failed."""
+        return kernel32.WaitForSingleObject(self._handle, INFINITE) == 0
+
+    def close(self) -> None:
+        kernel32.CloseHandle(self._handle)
 
 
 def open_running(message_name: str) -> bool:

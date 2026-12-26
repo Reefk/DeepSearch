@@ -20,6 +20,8 @@ from deepsearch.api.client import (
     ServiceUnavailableError,
     running_service,
 )
+from deepsearch.core import paths
+from deepsearch.desktop import instance
 from deepsearch.mcp.protocol import Server, Tool, ToolError
 
 NOT_RUNNING = "DeepSearch isn't running. Ask the user to open DeepSearch, then try again."
@@ -127,6 +129,7 @@ def tools(find: Callable[[], ServiceClient | None] = running_service) -> list[To
 def main() -> None:
     """Answer the assistant until it closes the connection."""
     requests, answers = sys.stdin.buffer, sys.stdout.buffer
+    instance.end_when_asked(paths.app_dir())
     sys.stdout = sys.stderr  # standard output is the protocol's: a stray print would break it
     Server("deepsearch", __version__, INSTRUCTIONS, tools()).serve(requests, answers)
 

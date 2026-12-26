@@ -220,3 +220,10 @@ desktop:
   # A DeepSearch button on the taskbar while the app runs; a click elsewhere then minimizes the window.
   # false: tray icon only. The app's Settings panel switches it too.
   taskbar: true
+
+assistants:
+  # Search from AI assistants such as Claude (`deepsearch mcp`, ADR-031). What they find is sent to the
+  # assistant, which usually runs in the cloud, so it is off until you turn it on in Settings.
+  enabled: false
+  # The only folders they may see: searched folders, or folders inside them.
+  folders: []

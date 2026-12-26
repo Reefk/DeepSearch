@@ -4,7 +4,10 @@ closing it for an update or an uninstall. Light: it is used before the app's lib
 import hashlib
 import os
 import sys
+import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,12 +26,15 @@ class Names:
     quit: str
     """The message an update sends: "close". Also a lock the app holds, which says that it knows
     this message: versions before v0.14.0 don't."""
+    assistants: str
+    """The signal that ends every ``deepsearch mcp``: AI assistants keep it running for as long as
+    they are open, and Windows won't replace a program that runs."""
 
 
 def names(app_folder: Path) -> Names:
     folder = os.path.normcase(str(app_folder.resolve()))
     tag = hashlib.sha256(folder.encode("utf-8")).hexdigest()[:16]
-    return Names(*(f"{APP_NAME}.{what}.{tag}" for what in ("App", "Open", "Quit")))
+    return Names(*(f"{APP_NAME}.{what}.{tag}" for what in ("App", "Open", "Quit", "Assistants")))
 
 
 def is_held(name: str) -> bool:
@@ -62,3 +68,35 @@ def close_running(app_folder: Path, timeout: float = 90.0) -> bool:
             return False
         time.sleep(0.1)
     return True
+
+
+def end_when_asked(app_folder: Path) -> None:
+    """For ``deepsearch mcp``: end this process when an update or an uninstall asks for it."""
+    if sys.platform != "win32":
+        return
+    from deepsearch.desktop import winapi
+
+    signal = winapi.Signal(names(app_folder).assistants)
+
+    def wait() -> None:
+        if signal.wait():
+            os._exit(0)  # the main thread is blocked, reading what the assistant sends next
+
+    threading.Thread(target=wait, name="end-when-asked", daemon=True).start()
+
+
+@contextmanager
+def assistants_ended(app_folder: Path) -> Iterator[None]:
+    """End every ``deepsearch mcp``, and any that an assistant starts again meanwhile."""
+    if sys.platform != "win32":
+        yield
+        return
+    from deepsearch.desktop import winapi
+
+    signal = winapi.Signal(names(app_folder).assistants)
+    signal.set()
+    try:
+        yield
+    finally:
+        signal.reset()
+        signal.close()

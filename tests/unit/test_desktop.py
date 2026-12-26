@@ -5,7 +5,9 @@ tests/integration/test_desktop.py (Windows only)."""
 
 import hashlib
 import logging
+import os
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -1122,3 +1124,44 @@ def test_quit_during_a_run_and_cancel_keeps_the_app() -> None:
 
 def test_quit_without_the_settings_panel_asks_nothing() -> None:
     assert desktop.may_quit(None, lambda title, text: None)
+
+
+# --- ending `deepsearch mcp` for an update (ADR-031) ----------------------------------------------
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a Windows signal")
+def test_an_update_ends_the_programs_ai_assistants_keep_running(tmp_path: Path) -> None:
+    """Also one that an assistant starts again during the update, and none after it."""
+
+    def start(home: Path) -> subprocess.Popen[bytes]:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "deepsearch", "mcp"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            env={**os.environ, "DEEPSEARCH_HOME": str(home)},
+        )
+        started.append(process)
+        return process
+
+    def answers(process: subprocess.Popen[bytes]) -> bool:
+        assert process.stdin is not None
+        assert process.stdout is not None
+        process.stdin.write(b'{"id": 1, "method": "ping"}\n')
+        process.stdin.flush()
+        return b"result" in process.stdout.readline()
+
+    started: list[subprocess.Popen[bytes]] = []
+    home, other = tmp_path / "home", tmp_path / "other"
+    try:
+        running, elsewhere = start(home), start(other)
+        assert answers(running)
+        assert answers(elsewhere)
+        with instance.assistants_ended(home):
+            assert running.wait(10) == 0
+            assert start(home).wait(20) == 0
+        assert answers(start(home))
+        assert answers(elsewhere)  # another copy's assistants aren't touched
+    finally:
+        for process in started:
+            process.kill()
+            process.communicate()

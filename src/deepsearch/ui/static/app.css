@@ -418,6 +418,13 @@ kbd { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); }
   background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
 }
 .add-folder input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.group h4 { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
+.group h4 + .hint { margin-top: -2px; }
+.copy-box { display: flex; align-items: flex-start; gap: 8px; }
+.copy-box pre {
+  flex: 1; min-width: 0; margin: 0; padding: 9px 12px; font-size: 12px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere; background: var(--well); border-radius: 10px;
+}
 .sizes { width: 100%; margin: 0 0 12px; border-collapse: collapse; font-size: 13px; }
 .sizes caption { padding: 0 0 4px; text-align: start; font-weight: 600; }
 .sizes th { padding: 4px 0; text-align: start; font-weight: 400; overflow-wrap: anywhere; }

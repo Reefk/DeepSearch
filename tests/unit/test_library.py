@@ -512,3 +512,70 @@ def test_after_the_index_is_deleted_only_the_user_starts_a_run(setup: Setup, ask
         setup.library.add_folder(str(setup.folder("b")))
     setup.library.changed([Change(root / "notes.txt")])
     assert setup.indexer.starts == 2
+
+
+# --- what AI assistants may see (ADR-031) ---------------------------------------------------------
+
+
+def shared(setup: Setup) -> list[Path]:
+    """The shared folders in use now, after checking that the file says the same."""
+    now = setup.library.assistants
+    saved = yaml.safe_load(setup.config.read_text(encoding="utf-8"))["assistants"]
+    assert saved == {"enabled": now.enabled, "folders": [str(folder) for folder in now.folders]}
+    return now.folders
+
+
+def test_assistants_are_switched_on_and_off(setup: Setup) -> None:
+    assert "choose the folders" in setup.library.set_assistants(True)
+    assert shared(setup) == []
+    assert setup.library.assistants.enabled
+    setup.library.set_assistants(False)
+    assert shared(setup) == []
+    assert not setup.library.assistants.enabled
+
+
+def test_a_searched_folder_or_one_inside_it_can_be_shared(setup: Setup) -> None:
+    with_roots(setup, setup.folder("a"))
+    inner = setup.folder("a", "inner")
+    setup.library.share_folder(f'"{inner}"')
+    assert shared(setup) == [inner]
+    setup.library.share_folder(str(setup.folder("a")))
+    assert shared(setup) == [setup.folder("a")]  # it holds the other
+    setup.library.unshare_folder(str(setup.folder("a")))
+    assert shared(setup) == []
+
+
+def test_nothing_else_can_be_shared(setup: Setup) -> None:
+    a = setup.folder("a")
+    with_roots(setup, a)
+    setup.library.exclude_folder(str(setup.folder("a", "skipped")))
+    setup.library.share_folder(str(setup.folder("a", "inner")))
+    for folder, says in (
+        (setup.folder("b"), "isn't inside a searched folder"),
+        (a.parent, "isn't inside a searched folder"),
+        (a / ".." / "b", "isn't inside a searched folder"),
+        (setup.folder("a", "skipped", "deep"), "is skipped"),
+        (setup.folder("a", "inner", "deep"), "already shared"),
+        (a / "missing", "doesn't exist"),
+    ):
+        with pytest.raises(FolderError, match=says):
+            setup.library.share_folder(str(folder))
+    with pytest.raises(FolderError, match="isn't shared"):
+        setup.library.unshare_folder(str(a))
+    assert shared(setup) == [setup.folder("a", "inner")]
+
+
+@pytest.mark.parametrize("leaves", ["removed", "skipped"])
+def test_a_folder_that_leaves_the_search_stops_being_shared_for_good(
+    setup: Setup, leaves: str
+) -> None:
+    a, inner = setup.folder("a"), setup.folder("a", "inner")
+    with_roots(setup, a)
+    setup.library.share_folder(str(inner))
+    if leaves == "removed":
+        setup.library.remove_folder(str(a))
+        setup.library.add_folder(str(a))
+    else:
+        setup.library.exclude_folder(str(inner))
+        setup.library.include_folder(str(inner))
+    assert shared(setup) == []

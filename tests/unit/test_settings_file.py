@@ -7,8 +7,13 @@ from typing import Any
 import pytest
 import yaml
 
-from deepsearch.core.config import ConfigError, Settings, load_settings
-from deepsearch.core.settings_file import save_folders, save_pause_on_battery, save_taskbar
+from deepsearch.core.config import AssistantSettings, ConfigError, Settings, load_settings
+from deepsearch.core.settings_file import (
+    save_assistants,
+    save_folders,
+    save_pause_on_battery,
+    save_taskbar,
+)
 
 
 def read(path: Path) -> dict[str, Any]:
@@ -165,3 +170,15 @@ def test_the_battery_switch_is_written_under_index_and_the_rest_is_kept(tmp_path
         "search": {"mode": "hybrid"},
     }
     assert load_settings(config, environ={}).index.pause_on_battery is False
+
+
+def test_what_assistants_may_see_is_saved_and_read_back(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("search:\n  mode: lexical\n", encoding="utf-8")
+    chosen = AssistantSettings(enabled=True, folders=[tmp_path / "מסמכים"])
+
+    save_assistants(config, chosen)
+
+    settings = load_settings(config, {})
+    assert settings.assistants == chosen
+    assert settings.search.mode == "lexical"

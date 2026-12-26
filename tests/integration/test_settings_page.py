@@ -579,6 +579,9 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/models/remove-old"),
         ("get", "/ui/progress"),
         ("get", "/ui/share"),
+        ("post", "/ui/settings/assistants"),
+        ("post", "/ui/settings/assistants/folders"),
+        ("post", "/ui/settings/assistants/folders/remove"),
     ],
 )
 def test_every_settings_endpoint_needs_the_token(world: World, method: str, url: str) -> None:
@@ -721,4 +724,48 @@ def test_on_battery_the_page_says_indexing_is_paused(tmp_path: Path, docs: Path)
         assert 'hx-trigger="every 1s"' in section  # asks again: it goes on when plugged in
         assert "Indexing paused: on battery" in footer
         assert world.client.get("/api/status").json()["indexing"]["paused"] is True
+        shut_down(world)
+
+
+# --- AI assistants (ADR-031) ----------------------------------------------------------------------
+
+
+def test_assistants_are_off_until_the_user_turns_them_on_and_picks_a_folder(world: World) -> None:
+    client = world.client
+    client.post("/ui/settings/folders", data={"path": str(world.docs)})
+    wait_until_done(world)
+    page = html.unescape(client.get("/ui/settings").text)
+    assert "sent to the assistant" in page
+    assert "claude mcp add" not in page
+    assert client.get("/api/assistant/status").status_code == 409
+
+    page = html.unescape(client.post("/ui/settings/assistants", data={"on": "true"}).text)
+    assert "None yet, so they can't see anything." in page
+    assert "claude mcp add --scope user deepsearch" in page
+    assert '"mcpServers"' in page
+    assert client.get("/api/assistant/status").status_code == 409
+
+    kitchen = str(world.docs / "kitchen")
+    client.post("/ui/settings/assistants/folders", data={"path": kitchen})
+    status = client.get("/api/assistant/status").json()
+    assert (status["folders"], status["files"]) == ([kitchen], 1)
+
+    client.post("/ui/settings/assistants/folders/remove", data={"path": kitchen})
+    assert client.get("/api/assistant/status").status_code == 409
+
+
+def test_sharing_a_folder_that_is_not_searched_is_explained(world: World) -> None:
+    page = world.client.post("/ui/settings/assistants/folders", data={"path": str(world.docs)})
+    assert "isn't inside a searched folder" in html.unescape(page.text)
+
+
+def test_browse_shares_the_folder_picked_in_the_dialog(tmp_path: Path, docs: Path) -> None:
+    window = FakeWindow()
+    world = make_world(tmp_path, docs, window)
+    with world.client:
+        world.library.add_folder(str(docs))
+        window.chosen = str(docs / "kitchen")
+        world.client.post("/ui/settings/pick?kind=share")
+        assert world.library.assistants.folders == [docs / "kitchen"]
+        assert world.library.roots == [docs]
         shut_down(world)

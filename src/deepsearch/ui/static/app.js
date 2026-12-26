@@ -256,6 +256,18 @@
     if (hideOnBlur && !settingsOpen() && !searching()) hideWindow();
   });
 
+  // Copies the text beside the button; if the browser refuses, selects it for Ctrl+C.
+  async function copyText(button) {
+    const text = button.parentElement.querySelector("pre");
+    try {
+      await navigator.clipboard.writeText(text.textContent);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy"; }, 2000);
+    } catch {
+      getSelection().selectAllChildren(text);
+    }
+  }
+
   if (gear) {
     // The gear loads the panel (hx-get); a second press closes it instead.
     gear.addEventListener("htmx:confirm", (event) => {
@@ -266,6 +278,8 @@
     });
     document.addEventListener("click", (event) => {
       if (event.target.closest("[data-close-settings]")) closeSettings();
+      const copy = event.target.closest("[data-copy]");
+      if (copy) copyText(copy);
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && settingsOpen()) {

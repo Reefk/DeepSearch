@@ -44,6 +44,7 @@ from deepsearch.core.settings_file import save_taskbar
 from deepsearch.ingest.extract.base import ExtractionError
 from deepsearch.ingest.page_picture import MEDIA_TYPE as PAGE_MEDIA_TYPE
 from deepsearch.ingest.page_picture import draw_page
+from deepsearch.mcp import connect
 from deepsearch.search.query_parser import FilterKind
 from deepsearch.search.semantic import SearchError
 from deepsearch.search.sorting import SortOrder
@@ -587,6 +588,9 @@ def _settings_routes(
             autostart=window.autostart if window is not None else None,
             pause_on_battery=library.pause_on_battery,
             confirm_delete=confirm_delete,
+            assistants=library.assistants,
+            connect_code=connect.claude_code(),
+            connect_desktop=connect.claude_desktop(),
             config_file=str(library.config_file),
             oob=True,
         )
@@ -635,6 +639,22 @@ def _settings_routes(
         on = await _form_value(request, "on") == "true"
         return act(lambda: library.set_pause_on_battery(on))
 
+    @router.post("/ui/settings/assistants")
+    async def assistants(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """Search from AI assistants, on or off (ADR-031)."""
+        on = await _form_value(request, "on") == "true"
+        return act(lambda: library.set_assistants(on))
+
+    @router.post("/ui/settings/assistants/folders")
+    async def share_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.share_folder(path))
+
+    @router.post("/ui/settings/assistants/folders/remove")
+    async def unshare_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        path = await _form_value(request, "path")
+        return act(lambda: library.unshare_folder(path))
+
     @router.post("/ui/settings/taskbar")
     async def taskbar(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         """The desktop app's taskbar button, on or off; saved in config.yaml."""
@@ -674,6 +694,8 @@ def _settings_routes(
             return panel()
         if kind == "exclude":
             return act(lambda: library.exclude_folder(chosen))
+        if kind == "share":
+            return act(lambda: library.share_folder(chosen))
         return act(lambda: library.add_folder(chosen))
 
     @router.post("/ui/index/update")

@@ -163,10 +163,11 @@ class Setup:
                     "DeepSearch is still open. Quit it from its icon near the clock (right-click, "
                     "Quit), then press Try again."
                 )
-            if self._plan.kind is Kind.UNINSTALL:
-                self._uninstall(delete_data=option)
-            else:
-                self._install(desktop=option if self._plan.kind is Kind.INSTALL else None)
+            with instance.assistants_ended(paths.app_dir()):
+                if self._plan.kind is Kind.UNINSTALL:
+                    self._uninstall(delete_data=option)
+                else:
+                    self._install(desktop=option if self._plan.kind is Kind.INSTALL else None)
         except Exception as exc:
             log.exception("Setup failed")
             known = isinstance(exc, ProgramFilesError)

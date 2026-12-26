@@ -110,6 +110,48 @@
     <p class="hint small">Folder lists are saved in <bdi>{{ config_file }}</bdi></p>
   </section>
 
+  <section class="group" id="assistants">
+    <h3>AI assistants</h3>
+    <label class="switch-row">
+      <input type="checkbox" {% if assistants.enabled %}checked{% endif %} hx-post="/ui/settings/assistants" hx-trigger="change"
+             hx-vals='{{ {"on": "false" if assistants.enabled else "true"} | tojson }}'>
+      <span>Let AI assistants such as Claude search my files</span>
+    </label>
+    <p class="hint">Only in the folders you choose. <strong>The text they find is sent to the assistant, which
+      usually runs in the cloud.</strong> They can search and read; they can't open, change or delete anything
+      through DeepSearch. DeepSearch must be running.</p>
+    {% if assistants.enabled %}
+    <h4>Folders they may search</h4>
+    {% if assistants.folders %}
+    <ul class="folder-list">
+      {% for folder in assistants.folders %}
+      <li>
+        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        {{ folder_html(folder | string) }}
+        <button type="button" class="link-button" hx-post="/ui/settings/assistants/folders/remove"
+                hx-vals='{{ {"path": folder | string} | tojson }}' title="Stop sharing this folder">Remove</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-list">None yet, so they can't see anything.</p>
+    {% endif %}
+    <form class="add-folder" hx-post="/ui/settings/assistants/folders">
+      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
+             placeholder="Paste the path of a searched folder, or one inside it" aria-label="Folder to share with AI assistants">
+      <button type="submit" class="button">Share</button>
+      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=share">Browse…</button>{% endif %}
+    </form>
+    <h4>Connect Claude Code</h4>
+    <p class="hint">Run this once in a terminal:</p>
+    <div class="copy-box"><pre dir="ltr">{{ connect_code }}</pre><button type="button" class="button" data-copy aria-label="Copy the command for Claude Code">Copy</button></div>
+    <h4>Connect Claude Desktop</h4>
+    <p class="hint">In Claude: Settings, Developer, Edit Config. Put this in the file it shows, save it, and
+      start Claude again. If the file already has other settings, add only the <code>mcpServers</code> part to them.</p>
+    <div class="copy-box"><pre dir="ltr">{{ connect_desktop }}</pre><button type="button" class="button" data-copy aria-label="Copy the settings for Claude Desktop">Copy</button></div>
+    {% endif %}
+  </section>
+
   <section class="group">
     <h3>Disk use</h3>
     <div id="disk" hx-get="/ui/settings/disk" hx-trigger="load" hx-target="this" hx-swap="innerHTML">

@@ -1,6 +1,6 @@
 """Saving what the app's Settings panel changes (``index.roots``, ``index.exclude_folders``,
-``index.pause_on_battery`` and ``desktop.taskbar``) into ``config.yaml`` (owner, 2026-12-13:
-one file the app, the CLI and the user share).
+``index.pause_on_battery``, ``desktop.taskbar`` and ``assistants``) into ``config.yaml``
+(owner, 2026-12-13: one file the app, the CLI and the user share).
 
 Only those keys change; every other setting in the file is kept. The file is read and
 written as YAML data, so comments in it are lost: the previous version is kept next to it as
@@ -14,14 +14,14 @@ from typing import Any
 
 import yaml
 
-from deepsearch.core.config import ConfigError
+from deepsearch.core.config import AssistantSettings, ConfigError
 
 BACKUP_SUFFIX = ".bak"
 HEADER = (
     "# DeepSearch settings. The app's Settings page rewrites index.roots,\n"
-    "# index.exclude_folders, index.pause_on_battery and desktop.taskbar here (comments are\n"
-    "# not kept); the previous version is in config.yaml.bak. See config.yaml.example for\n"
-    "# every setting.\n"
+    "# index.exclude_folders, index.pause_on_battery, desktop.taskbar and assistants here\n"
+    "# (comments are not kept); the previous version is in config.yaml.bak. See\n"
+    "# config.yaml.example for every setting.\n"
 )
 
 
@@ -48,6 +48,16 @@ def save_taskbar(config_file: Path, on: bool) -> None:
     """Write ``desktop.taskbar`` into ``config_file`` (created if missing)."""
     data = _read(config_file)
     _section(data, "desktop", config_file)["taskbar"] = on
+    _write(config_file, data)
+
+
+def save_assistants(config_file: Path, chosen: AssistantSettings) -> None:
+    """Write what AI assistants may see (``assistants``) into ``config_file`` (created if
+    missing)."""
+    data = _read(config_file)
+    section = _section(data, "assistants", config_file)
+    section["enabled"] = chosen.enabled
+    section["folders"] = [str(folder) for folder in chosen.folders]
     _write(config_file, data)
 
 

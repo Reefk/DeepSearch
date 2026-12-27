@@ -7,7 +7,7 @@ import pytest
 from deepsearch.api import schemas
 from deepsearch.api.client import ServiceClient, ServiceRefusedError, ServiceUnavailableError
 from deepsearch.mcp.protocol import ToolError
-from deepsearch.mcp.tools import CONTENT_NOTE, NO_ANSWER, NOT_RUNNING, tools
+from deepsearch.mcp.tools import CONTENT_NOTE, INSTRUCTIONS, NO_ANSWER, NOT_RUNNING, tools
 
 NOON = 1_790_000_000 * 10**9  # in September 2026
 LEASE = schemas.AssistantResult(
@@ -53,6 +53,13 @@ def test_only_reading_tools_are_offered() -> None:
     offered = tools(lambda: None)
     assert [tool.name for tool in offered] == ["search_files", "read_passage", "index_status"]
     assert all(tool.schema["additionalProperties"] is False for tool in offered)
+
+
+def test_the_assistant_is_told_what_it_can_find_and_what_it_cannot_see() -> None:
+    """Claude answers "what can you do?" from these texts alone."""
+    for text in (INSTRUCTIONS, tools(lambda: None)[0].description):
+        for word in ("meaning", "Hebrew", "by what they show", "name", "last month"):
+            assert word in text
 
 
 def test_a_search_lists_the_files_with_the_text_and_where_to_read_on() -> None:

@@ -12,6 +12,7 @@ It is **off until you turn it on**.
 - **Only the folders you choose.** Every other file stays hidden, also its name, and also when a copy
   of it is in a folder you shared.
 - **Up to 10 files a search**, each with a short text, and about 4,000 characters each time it reads on.
+- **Code by name only**: DeepSearch finds code files by name and folder and doesn't read what is in them.
 - **Photos by name only**: Claude can find a photo by what it shows or by text in it, but gets only its name,
   not the picture and not the text.
 - **It can only search and read.** Through DeepSearch it can't open, change, move or delete a file, or

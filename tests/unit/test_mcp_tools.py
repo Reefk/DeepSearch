@@ -60,6 +60,8 @@ def test_the_assistant_is_told_what_it_can_find_and_what_it_cannot_see() -> None
     for text in (INSTRUCTIONS, tools(lambda: None)[0].description):
         for word in ("meaning", "Hebrew", "by what they show", "name", "last month"):
             assert word in text
+    assert "Code and other files, by their name and folder only" in INSTRUCTIONS
+    assert "code by name only" in tools(lambda: None)[0].description
 
 
 def test_a_search_lists_the_files_with_the_text_and_where_to_read_on() -> None:

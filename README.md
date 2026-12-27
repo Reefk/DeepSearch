@@ -30,6 +30,51 @@ It all runs locally: no cloud, no account, and your files never leave the comput
 
 *All pictures here are from a demo index of made-up files and public photos.*
 
+## Architecture
+Everything here runs on your computer, except Claude itself, which is optional. Purple boxes use an AI model.
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 26, "nodeSpacing": 28, "wrappingWidth": 420, "padding": 9}}}%%
+flowchart TB
+    files["📁 <b>Your files</b>: documents, tables, photos, code<br>watchdog notices every change"]
+
+    files --> read["<b>Read documents</b><br>pypdfium2 · python-docx<br>openpyxl · python-pptx"]
+    files --> ocr["<b>Read scans and text in photos</b><br>PaddleOCR models (ONNX)<br>Hebrew + English"]
+    read --> chunk["<b>Cut and clean the text</b><br>400-token chunks that overlap by 50<br>Hebrew prefixes and niqqud handled"]
+    ocr --> chunk
+
+    files -- "names and folders" --> fts
+    chunk --> fts[("<b>Words and names</b><br>SQLite FTS5 · BM25<br>typo matching")]
+    chunk --> vec[("<b>Meaning</b><br>Snowflake Arctic Embed L v2<br>ONNX int8 · 512-number vectors<br>exact vector search")]
+    files -- "photos" --> pvec[("<b>What photos show</b><br>SigLIP 2 Large (ONNX)<br>1024-number vectors<br>opus-mt for Hebrew searches")]
+
+    fts --> fuse["<b>Hybrid search: one ranked list</b><br>type and date filters · weighted score fusion<br>weights chosen per query · photos join by rank<br>“No results found” when nothing fits"]
+    vec --> fuse
+    pvec --> fuse
+
+    fuse --> api["<b>Local service</b> · FastAPI + uvicorn, only on 127.0.0.1"]
+    api --> win["<b>Desktop app</b><br>pywebview · HTMX · Jinja2"]
+    api --> cli["<b>Command line</b><br>Typer · Rich"]
+    api --> mcp["<b>Claude</b><br>MCP server · shared folders only"]
+
+    classDef model fill:#ede9fe,stroke:#7c3aed,color:#1f2937
+    classDef data fill:#dcfce7,stroke:#16a34a,color:#1f2937
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#1f2937
+    class ocr,vec,pvec model
+    class files,fts data
+    class read,chunk,fuse,api,win,cli,mcp step
+```
+
+| Model | What it does | How it runs |
+|---|---|---|
+| [Snowflake Arctic Embed L v2](docs/adr/ADR-005-embedding-model.md) | Turns text and searches into vectors, so they match by meaning, also between Hebrew and English | ONNX Runtime, int8, on the CPU |
+| [SigLIP 2 Large](docs/adr/ADR-008-image-model.md) | Puts photos and words in one space, so words find photos | ONNX Runtime, on the CPU |
+| [PaddleOCR models](docs/adr/ADR-012-ocr-engine.md) | Read the text in scanned pages, photos and screenshots | ONNX Runtime, on the CPU |
+| [opus-mt](docs/adr/ADR-008-image-model.md) | Translates a Hebrew photo search to English | ONNX Runtime, int8, on the CPU |
+
+Each choice was measured first ([results](#measured-results)). [How it works](#how-it-works) explains the steps, and
+[docs/architecture.md](docs/architecture.md) has the details.
+
 ### Where it is today
 DeepSearch is built in phases, and each one is measured before it becomes the default
 ([ROADMAP.md](ROADMAP.md)).
@@ -47,7 +92,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 > one **folder or date range**; and DeepSearch **installs, updates and uninstalls** like any other
 > program. See [what works today](#feature-status).
 
-**Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
+**Contents:** [Architecture](#architecture) · [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
 [How it works](#how-it-works) · [Quick start](#quick-start) · [With Claude](#use-it-with-claude-mcp) · [Measured](#measured-results) ·
 [Roadmap](#roadmap-and-final-goal) · [Privacy](#privacy-and-security) ·
 [Development](#development) · [Credits](#credits)
@@ -183,23 +228,8 @@ for each question, with Claude Sonnet 5.6: [how it was tested, and its limits](d
 finds there is sent to Claude, in the cloud. It can search and read, but not change anything.
 
 ## How it works
-The short version; [docs/architecture.md](docs/architecture.md) has the whole of it.
-
-```mermaid
-flowchart LR
-    files[("Your<br>files")] --> text["Text,<br>cut in pieces"]
-    files --> names["Names<br>and folders"]
-    files --> photos["Photos"]
-    text --> vec[("Text<br>vectors")] --> sem["Search<br>by meaning"]
-    text --> kw[("Word<br>index")] --> lex["Search<br>by words"]
-    names --> nidx[("Name<br>index")] --> byname["Search<br>by name"]
-    photos --> pvec[("Photo<br>vectors")] --> pics["Search by what<br>photos show"]
-    sem --> one["One<br>ranked list"]
-    lex --> one
-    byname --> one
-    pics --> one
-    one --> app["App and<br>command line"]
-```
+The steps of the [architecture graph](#architecture) in words; [docs/architecture.md](docs/architecture.md) has the
+whole of it.
 
 - **Meaning search.** Each chunk of text becomes a vector (a list of numbers) with a multilingual
   embedding model ([ADR-005](docs/adr/ADR-005-embedding-model.md): snowflake-arctic-embed-l-v2.0,
@@ -530,23 +560,6 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 ```
 
 ## Roadmap and final goal
-
-```mermaid
-flowchart TB
-    subgraph a["✅ Search and app"]
-        direction LR
-        P0["0 · Infra-<br>structure"] --> P1["1 · Meaning<br>search"] --> P2["2 · Evaluation"] --> P3["3 · Hybrid<br>search"] --> P4["4 · Desktop<br>app"] --> P5["5 · Hebrew +<br>cross-lingual"]
-    end
-    subgraph b["✅ Speed, trust and photos"]
-        direction LR
-        P6["6 · Incremental<br>indexing"] --> P7["7 · Trust +<br>query routing"] --> P8["8 · Reranker<br>(measured, off)"] --> P9["9 · Portable<br>Windows zip"] --> P10["10 · Photo<br>search"] --> P11["11 · Query<br>understanding"]
-    end
-    subgraph c["✅ Scans, disk use and v1.0"]
-        direction LR
-        P12["12 · OCR: scans<br>+ photos"] --> P13["13 · Disk use"] --> P14["14 · Polish,<br>installer, v1.0"]
-    end
-    a --> b --> c
-```
 
 | # | Phase | What it adds | Status |
 |---|---|---|---|

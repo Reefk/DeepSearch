@@ -1983,6 +1983,7 @@ the index ("find my lease contract") through MCP, the open protocol for giving a
   refused by search and by reading), e2e (a real MCP client session over the test files).
 - [x] Tried with Claude Code and the real models, on made-up files (2026-12-26): right answers in English
   and Hebrew; asked to hunt for a file in a folder that wasn't shared, it found nothing.
+- [x] One click for Claude Desktop: a button in Settings hands Claude an extension (`.mcpb`), the user confirms.
 - [ ] Tried by the owner in Claude Desktop, then released as v1.1.0.
 
 ### Vague searches: test query expansion and HyDE

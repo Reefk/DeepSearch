@@ -44,7 +44,7 @@ from deepsearch.core.settings_file import save_taskbar
 from deepsearch.ingest.extract.base import ExtractionError
 from deepsearch.ingest.page_picture import MEDIA_TYPE as PAGE_MEDIA_TYPE
 from deepsearch.ingest.page_picture import draw_page
-from deepsearch.mcp import connect
+from deepsearch.mcp import connect, extension
 from deepsearch.search.query_parser import FilterKind
 from deepsearch.search.semantic import SearchError
 from deepsearch.search.sorting import SortOrder
@@ -654,6 +654,23 @@ def _settings_routes(
     async def unshare_folder(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         path = await _form_value(request, "path")
         return act(lambda: library.unshare_folder(path))
+
+    @router.post("/ui/settings/assistants/claude-desktop")
+    async def add_to_claude() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """Hand Claude Desktop the extension that connects it; the user confirms it there."""
+        if window is None:
+            return panel("Open DeepSearch's own window to add it to Claude Desktop.", "error")
+        try:
+            file = await run_in_threadpool(extension.save, library.config_file.parent)
+        except OSError as exc:
+            return panel(f"Couldn't write the file for Claude Desktop: {exc}", "error")
+        if await run_in_threadpool(extension.open_in_claude, file):
+            return panel("Claude Desktop is opening. Choose Install there to finish.")
+        return panel(
+            "Couldn't start Claude Desktop. If you have it, open Settings, Extensions in it and "
+            f"install this file: {file}",
+            "error",
+        )
 
     @router.post("/ui/settings/taskbar")
     async def taskbar(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

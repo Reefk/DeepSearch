@@ -25,6 +25,7 @@ from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
 from deepsearch.api.service import SearchService
 from deepsearch.core.config import SearchSettings, Settings, StorageSettings
 from deepsearch.ingest.worker import WorkerThread
+from deepsearch.mcp import extension
 from deepsearch.models import installed
 from deepsearch.models.fake import FakeEmbedder
 from deepsearch.models.registry import get_model
@@ -582,6 +583,7 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/settings/assistants"),
         ("post", "/ui/settings/assistants/folders"),
         ("post", "/ui/settings/assistants/folders/remove"),
+        ("post", "/ui/settings/assistants/claude-desktop"),
     ],
 )
 def test_every_settings_endpoint_needs_the_token(world: World, method: str, url: str) -> None:
@@ -757,6 +759,40 @@ def test_assistants_are_off_until_the_user_turns_them_on_and_picks_a_folder(worl
 def test_sharing_a_folder_that_is_not_searched_is_explained(world: World) -> None:
     page = world.client.post("/ui/settings/assistants/folders", data={"path": str(world.docs)})
     assert "isn't inside a searched folder" in html.unescape(page.text)
+
+
+@pytest.mark.parametrize(
+    ("starts", "says"),
+    [(True, "Choose Install there"), (False, "Couldn't start Claude Desktop")],
+)
+def test_one_button_hands_claude_desktop_the_extension(
+    tmp_path: Path, docs: Path, monkeypatch: pytest.MonkeyPatch, starts: bool, says: str
+) -> None:
+    given: list[Path] = []
+
+    def open_in_claude(file: Path) -> bool:
+        given.append(file)
+        return starts
+
+    monkeypatch.setattr(extension, "open_in_claude", open_in_claude)
+    world = make_world(tmp_path, docs, FakeWindow())
+    with world.client:
+        page = world.client.post("/ui/settings/assistants", data={"on": "true"}).text
+        assert "Add to Claude Desktop" in page
+        page = html.unescape(world.client.post("/ui/settings/assistants/claude-desktop").text)
+        assert says in page
+        assert given == [world.config_file.parent / "DeepSearch.mcpb"]
+        assert given[0].is_file()
+        assert starts or str(given[0]) in page  # else the user must know which file to install
+        shut_down(world)
+
+
+def test_a_browser_page_cannot_start_claude_desktop(world: World) -> None:
+    page = world.client.post("/ui/settings/assistants", data={"on": "true"}).text
+    assert "Add to Claude Desktop" not in page
+    page = world.client.post("/ui/settings/assistants/claude-desktop").text
+    assert "own window" in page
+    assert not (world.config_file.parent / "DeepSearch.mcpb").exists()
 
 
 def test_browse_shares_the_folder_picked_in_the_dialog(tmp_path: Path, docs: Path) -> None:

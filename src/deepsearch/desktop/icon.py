@@ -7,6 +7,7 @@ smooths the edges (anti-aliasing)."""
 
 import math
 import struct
+import zlib
 
 BACKGROUND = (37, 99, 235)  # blue, the page's accent colour (--accent in app.css)
 FOREGROUND = (255, 255, 255)
@@ -70,6 +71,24 @@ def icon_resource(size: int) -> bytes:
             colour += bytes((b, g, r, a))
     mask = bytes(mask_row * size)  # all zero: the alpha channel decides transparency
     return header + bytes(colour) + mask
+
+
+def png(size: int) -> bytes:
+    """The icon as a PNG file."""
+    rows = b"".join(b"\0" + bytes(v for pixel in line for v in pixel) for line in render(size))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)  # 8 bits a channel, with alpha
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
 
 
 def _mix(background: int, foreground: int, share: float) -> int:

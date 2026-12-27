@@ -32,6 +32,11 @@ Until now nothing left the computer. The text an assistant gets usually goes to 
 - **Limits:** 10 files a search, about 4,000 characters a reading. Photos are given by name only, also
   when text was read in them.
 - Queries and text aren't logged.
+- **Claude Desktop is connected with an extension** (`.mcpb`, a zip with a manifest), added on 2026-12-27 after the
+  owner's first try: editing Claude's settings file by hand is easy to get wrong, and one mistake stops Claude
+  from reading any of its settings. The button in Settings writes the extension and starts Claude with it; Claude
+  asks the user to confirm. It holds no program, only how to start the installed one, so updates keep it.
+  DeepSearch doesn't edit Claude's file itself: its place differs between PCs, and Claude writes to it too.
 
 ## Consequences
 - The limit covers what DeepSearch gives. An assistant that can read files or run commands by itself
@@ -45,3 +50,6 @@ Until now nothing left the computer. The text an assistant gets usually goes to 
 2026-12-26, on Windows 11 with Smart App Control on: importing `rpds` (and `jsonschema`, which needs it)
 fails with "An Application Control policy has blocked this file". A trial server of 25 lines passed a
 session with the official client: connect, list the tools, call one with a Hebrew query.
+
+2026-12-27: Claude Desktop 20.3155.1 (the Store-style app) doesn't link `.mcpb` files to itself in Windows, so
+opening one does nothing useful; started with the file's path as its argument, it took the extension.

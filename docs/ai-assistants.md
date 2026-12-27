@@ -12,7 +12,8 @@ It is **off until you turn it on**.
 - **Only the folders you choose.** Every other file stays hidden, also its name, and also when a copy
   of it is in a folder you shared.
 - **Up to 10 files a search**, each with a short text, and about 4,000 characters each time it reads on.
-- **Photos by name only**: not the picture, and not the text in it.
+- **Photos by name only**: Claude can find a photo by what it shows or by text in it, but gets only its name,
+  not the picture and not the text.
 - **It can only search and read.** Through DeepSearch it can't open, change, move or delete a file, or
   change a setting.
 
@@ -25,11 +26,15 @@ Two things to know:
 ## Turn it on
 1. In DeepSearch, open **Settings → AI assistants** and turn on the switch.
 2. Choose the folders. Each must be a folder DeepSearch searches, or a folder inside one.
-3. Connect your assistant. Settings has the text to copy for each:
+3. Connect your assistant. Settings has what each one needs:
    - **Claude Code:** run the command once in a terminal. It then works in all your projects.
-   - **Claude Desktop:** in Claude, open **Settings → Developer → Edit Config**. Put the text in the file
-     it shows (`claude_desktop_config.json`), save, quit Claude completely and start it again. If the
-     file already has settings, add only the `mcpServers` part.
+   - **Claude Desktop:** press **Add to Claude Desktop**. Claude opens and shows DeepSearch; choose **Install**
+     there. That is all, and updates of DeepSearch keep it.
+
+If the button doesn't work, press **Connect it by hand instead**: quit Claude completely, put the text in
+`claude_desktop_config.json` (in Claude: **Settings → Developer → Edit Config**), save, and start Claude again.
+If the file already has settings, add only the `mcpServers` part. Use one way, not both: with both, Claude
+has DeepSearch twice.
 
 Changes to the switch and the folders count at once; Claude doesn't need a restart for them.
 
@@ -44,7 +49,8 @@ Changes to the switch and the folders count at once; Claude doesn't need a resta
 
 ## To stop
 Turn off the switch: from then on every request is refused. To remove it from Claude too, run
-`claude mcp remove deepsearch`, or delete the `deepsearch` part from Claude Desktop's file.
+`claude mcp remove deepsearch`, or remove DeepSearch in Claude Desktop under **Settings → Extensions** (added
+by hand: delete the `deepsearch` part from its file).
 
 ## Other assistants
 Any program that starts MCP servers on your computer can use `deepsearch mcp`; only the two above were

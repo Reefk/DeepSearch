@@ -146,9 +146,16 @@
     <p class="hint">Run this once in a terminal:</p>
     <div class="copy-box"><pre dir="ltr">{{ connect_code }}</pre><button type="button" class="button" data-copy aria-label="Copy the command for Claude Code">Copy</button></div>
     <h4>Connect Claude Desktop</h4>
+    {% if can_pick %}
+    <p class="hint">Claude opens and asks you to confirm. You do this once; updates of DeepSearch keep it.</p>
+    <button type="button" class="button" hx-post="/ui/settings/assistants/claude-desktop">Add to Claude Desktop</button>
+    {% endif %}
+    <details class="closest"{% if not can_pick %} open{% endif %}>
+    <summary>Connect it by hand instead</summary>
     <p class="hint">In Claude: Settings, Developer, Edit Config. Put this in the file it shows, save it, and
       start Claude again. If the file already has other settings, add only the <code>mcpServers</code> part to them.</p>
     <div class="copy-box"><pre dir="ltr">{{ connect_desktop }}</pre><button type="button" class="button" data-copy aria-label="Copy the settings for Claude Desktop">Copy</button></div>
+    </details>
     {% endif %}
   </section>
 

@@ -49,6 +49,13 @@ def found(*results: schemas.AssistantResult, **extra: Any) -> App:
     return App(schemas.AssistantFound(results=list(results), **values))
 
 
+def test_matches_outside_the_type_are_shown_apart() -> None:
+    """ "photo of ..." may be about words in a document (missed in the test of 2026-12-27)."""
+    text = run(found(filters=["Image"], outside=[LEASE]), "search_files", query="photo of a lease")
+    assert "No file of that type or time fits." in text
+    assert text.index("have the words exactly") < text.index(LEASE.path)
+
+
 def test_only_reading_tools_are_offered() -> None:
     offered = tools(lambda: None)
     assert [tool.name for tool in offered] == ["search_files", "read_passage", "index_status"]
@@ -76,7 +83,7 @@ def test_a_search_lists_the_files_with_the_text_and_where_to_read_on() -> None:
 
 def test_a_search_says_what_limited_it() -> None:
     text = run(found(LEASE, filters=["PDF"], meaning_pending=True), "search_files", query="pdf")
-    assert "Only files that match: PDF." in text
+    assert "Only files that match: PDF. If none fits, search again without" in text
     assert "by words only" in text
 
 

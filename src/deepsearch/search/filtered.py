@@ -35,6 +35,9 @@ from deepsearch.store.filters import Scope, id_list, scope_of
 EXTRA_SHOWN = 3
 """How many related and how many outside matches are shown at least and at most (see above)."""
 
+PHRASE_WORDS = 3
+"""How many words a query needs before finding all of it, word for word, counts as a phrase."""
+
 
 @dataclass(frozen=True)
 class Filtered:
@@ -166,6 +169,20 @@ def _good(found: Ranked, sure: float | None) -> list[FileHit]:
     good |= {hit.path for hit in found.lists.get(NAME, ()) if hit.score >= ALL_WORDS}
     good |= {hit.path for hit in found.lists.get(PHOTO_TEXT, ())}
     return [hit for hit in found.hits if hit.path in good]
+
+
+def is_phrase(query: str) -> bool:
+    """Whether ``query`` is long enough to be looked for word for word."""
+    return len(_plain(query).split()) >= PHRASE_WORDS
+
+
+def holds_phrase(text: str, query: str) -> bool:
+    """Whether ``text`` has the whole query word for word (case, quotes and spacing aside)."""
+    return is_phrase(query) and _plain(query) in _plain(text)
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.casefold().replace('"', " ").split())
 
 
 def type_label(ext: Sequence[str]) -> str:

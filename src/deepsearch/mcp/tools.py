@@ -85,8 +85,9 @@ def tools(find: Callable[[], ServiceClient | None] = running_service) -> list[To
             "English or Hebrew; file types and dates in it work as filters ('PDFs from last month "
             "about taxes'). Returns the best files, each with a short text and a passage number. "
             "The closest files come back even if none fits, so judge by the text. Of a photo you "
-            "get the name only, not the picture or the text in it. To look only for photos, start "
-            "the query with 'photo': 'photo of a dog on the beach'.",
+            "get the name only, not the picture or the text in it. When the user asks "
+            "for a photo, start the query with 'photo' ('photo of a dog on the beach'): then only "
+            "photos are searched. Otherwise leave it out, and give quoted words as they are.",
             {
                 "type": "object",
                 "properties": {
@@ -163,22 +164,36 @@ def _checked[M: (schemas.AssistantSearch, schemas.AssistantRead)](
 def _found(answer: schemas.AssistantFound) -> str:
     notes: list[str] = []
     if answer.filters:
-        notes.append(f"Only files that match: {', '.join(answer.filters)}.")
+        notes.append(
+            f"Only files that match: {', '.join(answer.filters)}. If none fits, search again "
+            "without the type or date."
+        )
     if answer.meaning_pending:
         notes.append(
             "DeepSearch is still downloading its model, so this is a search by words only."
         )
-    if not answer.results:
+    if not answer.results and not answer.outside:
         return " ".join(["No files found in the folders the user shared.", *notes])
     lines = [" ".join([*notes, CONTENT_NOTE])]
-    for number, result in enumerate(answer.results, 1):
+    if not answer.results:
+        lines.append("\nNo file of that type or time fits.")
+    lines += _listed(answer.results, 1)
+    if answer.outside:
+        lines.append("\nNot that type or time, but these files have the words exactly:")
+        lines += _listed(answer.outside, len(answer.results) + 1)
+    return "\n".join(lines)
+
+
+def _listed(results: list[schemas.AssistantResult], first: int) -> list[str]:
+    lines: list[str] = []
+    for number, result in enumerate(results, first):
         where = [result.place, f"changed {_day(result.modified)}"]
         if result.passage is not None:
             where.append(f"passage {result.passage}")
         lines.append(f"\n{number}. {result.path} ({', '.join(where)})")
         if result.text:
             lines.append(result.text)
-    return "\n".join(lines)
+    return lines
 
 
 def _text(answer: schemas.AssistantText) -> str:

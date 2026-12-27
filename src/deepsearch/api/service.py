@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -37,8 +37,17 @@ from deepsearch.models.idle import FreedWhenIdle
 from deepsearch.models.image_model import ImageEmbedder
 from deepsearch.search import factory, trust
 from deepsearch.search.by_name import NameSearch
-from deepsearch.search.filtered import date_label, listed_files, search_filtered, type_label
+from deepsearch.search.filtered import (
+    EXTRA_SHOWN,
+    date_label,
+    holds_phrase,
+    is_phrase,
+    listed_files,
+    search_filtered,
+    type_label,
+)
 from deepsearch.search.hybrid import MEANING, NAME, PHOTO, Ranked, Searcher
+from deepsearch.search.lexical import LexicalSearch
 from deepsearch.search.photos import Translate
 from deepsearch.search.query_parser import FilterKind, ParsedQuery, parse
 from deepsearch.search.results import FileHit, place
@@ -55,6 +64,9 @@ log = logging.getLogger(__name__)
 
 TYPE_FILTER_DEPTH = 5
 """With a type filter, search ``top * 5`` files (at least 50) and keep the matching ones."""
+
+PHRASE_CANDIDATES = 50
+"""How many files with every word of a phrase are checked for the phrase itself."""
 
 FOLDERS_LISTED = 60
 """How many folders of each indexed folder the folder menu lists."""
@@ -85,6 +97,9 @@ class FoundWithin:
     asked: ParsedQuery
     """The query with the filters read in it."""
     meaning_pending: bool
+    outside: list[FileHit] = field(default_factory=list[FileHit])
+    """Files with the query word for word that those filters leave out, inside the same folders: a
+    filter may be a misreading ("photo of ..." for words that are in a document)."""
 
     @property
     def words(self) -> str:
@@ -304,7 +319,21 @@ class SearchService:
             hits = factory.ranked(
                 searcher, asked.text, top, photos_wanted=photos, scope=scope
             ).hits[:top]
-        return FoundWithin(hits, asked, pending)
+        return FoundWithin(hits, asked, pending, self._left_out(asked, scope, folders))
+
+    def _left_out(self, asked: ParsedQuery, scope: Scope, folders: Sequence[str]) -> list[FileHit]:
+        """The files inside ``folders`` but outside ``scope`` that hold the query word for word."""
+        if asked.file_filter() == FileFilter() or not is_phrase(asked.text):
+            return []
+        every = scope_of(self._db(), FileFilter(within=tuple(folders)))
+        assert every is not None
+        rest = Scope(every.files - scope.files, every.contents - scope.contents)
+        if not rest.files:
+            return []
+        with_every_word = LexicalSearch(self._db()).search(
+            asked.text, PHRASE_CANDIDATES, scope=rest, every_word=True
+        )
+        return [hit for hit in with_every_word if holds_phrase(hit.text, asked.text)][:EXTRA_SHOWN]
 
     def count_within(self, folders: Sequence[str]) -> tuple[int, str | None]:
         """How many files are indexed inside ``folders``, and when the last of them was."""

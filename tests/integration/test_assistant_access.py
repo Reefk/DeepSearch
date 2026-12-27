@@ -207,6 +207,35 @@ def test_a_query_with_only_filters_lists_only_shared_files(
     assert all(Path(r["path"]).is_relative_to(root / "shared") for r in results)
 
 
+def test_a_phrase_outside_the_type_asked_for_is_shown_apart(
+    assistant: Assistant, root: Path
+) -> None:
+    answer = assistant.search("photo of rent is due monthly")
+    assert answer["filters"] == ["Image"]
+    assert str(root / "shared" / "lease.md") in [r["path"] for r in answer["outside"]]
+
+
+@pytest.mark.parametrize(
+    "query", ["photo of the passphrase is heliotrope", "photo of the orchard lease"]
+)
+def test_matches_outside_the_type_are_only_from_shared_folders(
+    assistant: Assistant, root: Path, query: str
+) -> None:
+    answer = assistant.search(query)
+    assert answer["filters"]
+    for result in answer["outside"]:
+        assert Path(result["path"]).is_relative_to(root / "shared")
+        assert "heliotrope" not in result["text"]
+
+
+def test_the_same_words_in_another_order_are_not_shown(assistant: Assistant) -> None:
+    assert assistant.search("photo of monthly due is rent")["outside"] == []
+
+
+def test_a_query_without_a_type_has_nothing_outside(assistant: Assistant) -> None:
+    assert assistant.search("orchard lease")["outside"] == []
+
+
 def test_sharing_a_folder_takes_effect_at_once(assistant: Assistant, root: Path) -> None:
     assistant.share(root / "private")
     paths = {Path(r["path"]) for r in assistant.search("orchard lease")["results"]}
@@ -220,6 +249,8 @@ def test_a_skipped_folder_is_not_shared(assistant: Assistant, root: Path) -> Non
     assistant.service.update_index_settings(index)
     answer = assistant.search("old orchard lease skipped")
     assert not any("skipped" in result["path"] for result in answer["results"])
+    outside = assistant.search("photo of an old orchard lease, skipped")["outside"]
+    assert not any("skipped" in result["path"] for result in outside)
 
 
 @pytest.mark.parametrize("body", [{"query": ""}, {"query": "a", "top": 11}, {"query": "a" * 501}])

@@ -84,7 +84,10 @@ class AssistantAccess:
         found = self._service.search_within(
             request.query, request.top, [str(folder) for folder in folders]
         )
-        results = [self._result(hit, found.words, folders) for hit in found.hits]
+        results, outside = (
+            [self._result(hit, found.words, folders) for hit in hits]
+            for hits in (found.hits, found.outside)
+        )
         filters = [
             type_label(found.asked.ext),
             date_label(found.asked.date_from, found.asked.date_to),
@@ -93,6 +96,7 @@ class AssistantAccess:
             results=[result for result in results if result is not None],
             filters=[label for label in filters if label],
             meaning_pending=found.meaning_pending,
+            outside=[result for result in outside if result is not None],
         )
 
     def read(self, request: schemas.AssistantRead) -> schemas.AssistantText:

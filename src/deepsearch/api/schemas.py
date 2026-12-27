@@ -132,6 +132,8 @@ class AssistantFound(_Model):
     filters: list[str]
     """What the query was understood to ask for besides words: "PDF", "November 2026"."""
     meaning_pending: bool
+    outside: list[AssistantResult] = Field(default_factory=list[AssistantResult])
+    """Files with the query word for word that ``filters`` leave out, in the shared folders too."""
 
 
 class AssistantRead(_Model):

@@ -1967,7 +1967,7 @@ Windows' device encryption instead.
 ## Future additions
 Not scheduled; picked up after v1.0 if there is time ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)).
 
-### 🚧 Search from AI assistants (MCP) — v1.1.0
+### ✅ Search from AI assistants (MCP) — v1.1.0
 Owner, 2026-12-24, from the second Kensaku review. An AI assistant such as Claude or Cursor can search
 the index ("find my lease contract") through MCP, the open protocol for giving assistants tools.
 - [x] Short plan and ADR first ([ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)): the official
@@ -1984,7 +1984,7 @@ the index ("find my lease contract") through MCP, the open protocol for giving a
 - [x] Tried with Claude Code and the real models, on made-up files (2026-12-26): right answers in English
   and Hebrew; asked to hunt for a file in a folder that wasn't shared, it found nothing.
 - [x] One click for Claude Desktop: a button in Settings hands Claude an extension (`.mcpb`), the user confirms.
-- [ ] Tried by the owner in Claude Desktop, then released as v1.1.0.
+- [x] Tried by the owner in Claude Desktop, then released as v1.1.0 (2026-12-27).
 
 ### Vague searches: test query expansion and HyDE
 Owner, 2026-12-24. A common recipe has a small language model rewrite the query in several ways (query

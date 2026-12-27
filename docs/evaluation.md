@@ -78,8 +78,8 @@ baseline. **If nDCG@10 or Recall@10 falls by more than 2 points (0.02), the chec
 ## Results
 
 The largest steps, each measured on the questions that existed at the time. **Rows can't be compared with
-each other**: the question sets grew between versions. The [README](../README.md#measured-results) has the
-full tables.
+each other**: the question sets grew between versions. [Results by version](results-by-version.md) has
+the full tables.
 
 | Version | What changed | Questions | Before | After |
 |---|---|---|---|---|

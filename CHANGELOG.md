@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+Claude can search the folders you share with it. In the app, search works as in v1.0.0, and nothing is indexed again.
+
 ### Added
 - **Claude Code and Claude Desktop can search your files** (`deepsearch mcp`, ADR-031,
   [guide](docs/ai-assistants.md)): ask a question, and Claude searches, reads around the match and says which file
@@ -938,7 +942,8 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0
 [0.15.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.1
 [0.15.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.0

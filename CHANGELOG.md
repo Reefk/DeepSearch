@@ -13,6 +13,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
   The text it finds is sent to Claude. It can only search and read.
 - **Add to Claude Desktop** in one click: the button in Settings opens Claude, and you confirm there. No settings
   file to edit.
+- **Tested: Claude alone against Claude with DeepSearch** ([results](docs/ai-assistants-test.md)). In a real folder of
+  26,702 files, 25 searches took 63% less time and 52% fewer tokens, and found 21 files instead of 15.
+- When a search asks for a type ("photo of …") and the words are in another file exactly as written, Claude is told
+  of that file too.
 - An update ends the program that Claude keeps running, so it doesn't stand in the way. Start Claude again after it.
 
 ## [1.0.0] - 2026-12-26

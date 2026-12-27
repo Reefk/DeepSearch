@@ -6,6 +6,9 @@ English and Hebrew.
 
 It is **off until you turn it on**.
 
+In a test with 25 searches in a real folder, Claude with DeepSearch needed 63% less time and 52% fewer tokens than
+Claude alone, and found more ([the test](ai-assistants-test.md)).
+
 ## What is sent, and what isn't
 - **The text Claude finds is sent to Claude, in the cloud.** Without this feature, nothing from your files
   leaves the computer.

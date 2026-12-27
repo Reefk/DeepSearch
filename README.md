@@ -48,7 +48,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 > program. See [what works today](#feature-status).
 
 **Contents:** [Why](#why-deepsearch) · [What it does](#what-it-does-today) ·
-[How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
+[How it works](#how-it-works) · [Quick start](#quick-start) · [With Claude](#use-it-with-claude-mcp) · [Measured](#measured-results) ·
 [Roadmap](#roadmap-and-final-goal) · [Privacy](#privacy-and-security) ·
 [Development](#development) · [Credits](#credits)
 
@@ -160,6 +160,27 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Text inside photos and screenshots, Hebrew and English | ✅ done (v0.12.3, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 | Disk use in Settings: sizes, clean up the index, remove old models | ✅ done (v0.13.0) |
 | Claude Code and Claude Desktop can search the folders you share, off by default ([guide](docs/ai-assistants.md)) | 🚧 next (v1.1.0, [ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)) |
+
+## Use it with Claude (MCP)
+Claude can search your files with DeepSearch and answer from them: *"when does my lease end?"* DeepSearch is an
+**MCP server**, the open way to give an AI assistant tools. It works with **Claude Desktop** (one button in Settings)
+and **Claude Code** (one command). The [guide](docs/ai-assistants.md) shows how. New in v1.1.0, the next release.
+
+**Is it better than Claude alone?** The same Claude looked for the same 25 files in a real folder of 26,702 files,
+once with only its own tools and once with DeepSearch too:
+
+| 25 searches, 60 seconds at most for each | Claude alone | Claude with DeepSearch | |
+|---|---|---|---|
+| ⏱️ Time | 830 s | **310 s** | **63% less** |
+| 🪙 Tokens | 2.70 million | **1.30 million** | **52% less** |
+| 🎯 Files found | 15 of 25 | **21 of 25** | +6 |
+
+In a small folder (1,859 files) both found all 25, and DeepSearch saved 37% of the time and 28% of the tokens. It
+doesn't help with what is inside code files, and indexing comes first (30 minutes for the small folder, once). One run
+for each question, with Claude Sonnet 5.6: [how it was tested, and its limits](docs/ai-assistants-test.md).
+
+**You choose what Claude sees.** It is off until you turn it on, and Claude gets only the folders you share. The text it
+finds there is sent to Claude, in the cloud. It can search and read, but not change anything.
 
 ## How it works
 The short version; [docs/architecture.md](docs/architecture.md) has the whole of it.

@@ -72,3 +72,14 @@ def test_the_menus_fit_the_window(page: Page) -> None:
         page.set_viewport_size({"width": width, "height": height})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         expect(page.get_by_label("Sort by")).to_be_in_viewport(ratio=1)
+
+
+def test_settings_show_who_made_the_models_and_libraries(page: Page) -> None:
+    page.click("#gear")
+    about = page.locator("#about")
+    expect(about.get_by_text("Helsinki-NLP (OPUS-MT")).to_be_visible()
+    expect(about.get_by_text("fastapi")).to_be_hidden()
+
+    about.locator("summary").click()
+
+    expect(about.get_by_text("fastapi")).to_be_visible()

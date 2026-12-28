@@ -166,6 +166,9 @@ def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Pat
     assert not (folder / "runtime" / "sqlite3.def").exists()
     assert "LESSER GENERAL PUBLIC" in (folder / "licenses" / "LGPL-3.0.txt").read_text("utf-8")
     assert "libheif" in (folder / "licenses" / "README.txt").read_text("utf-8")  # ADR-028
+    assert "MIT License" in (folder / "licenses" / "DeepSearch.txt").read_text("utf-8")
+    third_party = (folder / "licenses" / "Third-party list.txt").read_text("utf-8")
+    assert "Helsinki-NLP" in third_party  # CC BY 4.0 asks for the credit
 
     assert (folder / "DeepSearch.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
     assert (folder / "python314._pth").read_text(encoding="utf-8") == build.pth_text()

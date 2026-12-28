@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+### Added
+- **About and licenses**, at the end of Settings: the version, who made the models DeepSearch runs on, and every
+  library in the app with its license. The Windows zip's `licenses` folder has the full list too.
+
 ## [1.1.0] - 2026-12-27
 
 Claude can search the folders you share with it. In the app, search works as in v1.0.0, and nothing is indexed again.

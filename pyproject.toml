@@ -15,6 +15,7 @@ dependencies = [
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "openpyxl>=3.1.5",
+    "packaging>=26.4",
     "pi-heif>=1.4.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",

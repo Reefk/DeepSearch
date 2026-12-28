@@ -1,0 +1,20 @@
+{# Who made the models and libraries DeepSearch runs on (Settings asks for this once it is open). #}
+<h4>Models</h4>
+<ul class="credits">
+  {% for model in models %}
+  <li><strong>{{ model.purpose }}:</strong>
+    <a href="{{ model.link }}" target="_blank" rel="noopener noreferrer">{{ model.title }}</a> by {{ model.author }},
+    {% if model.license_link %}<a href="{{ model.license_link }}" target="_blank" rel="noopener noreferrer">{{ model.license }}</a>{% else %}{{ model.license }}{% endif %}.
+    {%- if model.changes %} {{ model.changes }}.{% endif %}</li>
+  {% endfor %}
+</ul>
+<details class="closest">
+  <summary>Libraries ({{ components | length }})</summary>
+  <table class="sizes licenses">
+    <tbody>
+      {% for part in components %}
+      <tr><th scope="row">{{ part.name }}{% if part.version %} {{ part.version }}{% endif %}</th><td>{{ part.license }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>

@@ -165,5 +165,11 @@
       <p class="hint">Adding it up…</p>
     </div>
   </section>
+
+  <section class="group">
+    <h3>About and licenses</h3>
+    <p class="hint">DeepSearch {{ version }}. It runs on these models and libraries, made by others.</p>
+    <div id="about" hx-get="/ui/settings/about" hx-trigger="load" hx-target="this" hx-swap="innerHTML"></div>
+  </section>
 </div>
 {% include "_progress.html" %}

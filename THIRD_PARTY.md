@@ -43,7 +43,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | safetensors | 0.8.0 | Apache-2.0 | (via transformers; `torch` extra only) safe model-weight files |
 | huggingface-hub | 2.6.0 | Apache-2.0 | Model download at a pinned revision, local cache. A direct dependency since Phase 9. |
 | filelock | 4.3.3 | MIT | (via huggingface-hub, torch) locks the model cache while it is written |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | (via huggingface-hub) version checks |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | Reads which libraries each package needs, for the license list in Settings (`ui/credits.py`). A direct dependency since 2026-12-28; before that via huggingface-hub. |
 | hf-xet | 1.8.0 | Apache-2.0 | (via huggingface-hub) faster downloads |
 | kernels | 0.19.1 | Apache-2.0 | (via transformers; `torch` extra only) faster layers downloaded from the Hugging Face Hub, mostly for GPUs. **Not used:** we load models with `use_kernels=False` (transformers 5.x turns it on by default). Its compiled part (`_rust.pyd`) loaded under Smart App Control until 2026-12-07, then was blocked; transformers accepts only 0.19.x, which always has it. So if it can't be imported, `models/sentence_transformer.py` hides it and models load without it. |
 | scipy | 1.18.1 | BSD-3-Clause; bundles the GCC runtime (GPL-3.0-or-later WITH GCC-exception-3.1) and, on Linux, libquadmath (LGPL-2.1-or-later) | (via scikit-learn, sentence-transformers; `torch` extra only). Both bundled licenses are approved, narrowly checked exceptions: **ADR-013**. |
@@ -75,6 +75,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | protobuf | 7.37.0 | BSD-3-Clause | (via onnxruntime) reads the `.onnx` file format |
 | fastapi | 0.168.0 | MIT | The local service (`deepsearch serve`, Phase 4): typed endpoints from Pydantic models, automatic OpenAPI. Pure Python; import-tested under Smart App Control (2026-12-12). |
 | starlette | 1.10.0 | BSD-3-Clause | (via fastapi) the web framework underneath |
+| opentelemetry-api | 1.46.1 | Apache-2.0 | (via fastapi) hooks for tracing; without its SDK, which is not installed, it records and sends nothing |
 | annotated-doc | 0.0.7 | MIT | (via fastapi) |
 | uvicorn | 0.56.0 | BSD-3-Clause | Runs the local service. Plain `uvicorn`, without the `[standard]` extras (httptools, uvloop, watchfiles are compiled, a Smart App Control risk, and not needed for one local user). |
 | Jinja2 | 3.1.6 | BSD-3-Clause | HTML templates for the search page (Phase 4) |

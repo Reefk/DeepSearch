@@ -35,6 +35,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 
+from deepsearch import __version__
 from deepsearch.api import schemas
 from deepsearch.api.indexer import Progress
 from deepsearch.api.library import FolderError, Library
@@ -51,6 +52,7 @@ from deepsearch.search.sorting import SortOrder
 from deepsearch.store import thumbnails
 from deepsearch.store.db import StoreError
 from deepsearch.text.lang import direction
+from deepsearch.ui import credits
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -592,6 +594,7 @@ def _settings_routes(
             connect_code=connect.claude_code(),
             connect_desktop=connect.claude_desktop(),
             config_file=str(library.config_file),
+            version=__version__,
             oob=True,
         )
 
@@ -738,6 +741,13 @@ def _settings_routes(
         size = await run_in_threadpool(library.index_size)
         models = await run_in_threadpool(library.models)
         return render("_disk.html", size=size, models=models, confirm=confirm)
+
+    @router.get("/ui/settings/about")
+    async def about() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """The models and libraries, with their licenses. Asked for once the panel is open, like
+        the disk use: reading the packages' records takes a moment."""
+        parts = await run_in_threadpool(credits.components)
+        return render("_about.html", models=credits.models(service.settings), components=parts)
 
     @router.post("/ui/index/clean")
     async def clean_up() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

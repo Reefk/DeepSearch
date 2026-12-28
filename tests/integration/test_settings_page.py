@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from huggingface_hub import constants
 from model_cache import add_model
 
+from deepsearch import __version__
 from deepsearch.api.app import create_app
 from deepsearch.api.indexer import Indexer, Progress
 from deepsearch.api.library import Library
@@ -183,6 +184,21 @@ def test_a_first_run_opens_settings_and_says_how_to_start(world: World) -> None:
     panel = world.client.get("/ui/settings").text
     assert "No folders yet" in panel
     assert "Browse" not in panel  # a browser has no folder dialog
+
+
+def test_settings_credits_the_models_and_libraries(world: World) -> None:
+    panel = world.client.get("/ui/settings").text
+    assert 'hx-get="/ui/settings/about"' in panel
+    assert f"DeepSearch {__version__}" in panel
+
+    page = world.client.get("/ui/settings/about").text
+
+    # CC BY 4.0: who made it, the original, the license, and that it was changed.
+    assert "Helsinki-NLP (OPUS-MT" in page
+    assert "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-he-en" in page
+    assert "https://creativecommons.org/licenses/by/4.0/" in page
+    assert "converted, smaller version" in page
+    assert "libheif" in page
 
 
 def test_a_folder_added_on_the_page_is_saved_indexed_and_searchable(world: World) -> None:
@@ -576,6 +592,7 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/settings/folders"),
         ("post", "/ui/index/delete"),
         ("get", "/ui/settings/disk"),
+        ("get", "/ui/settings/about"),
         ("post", "/ui/index/clean"),
         ("post", "/ui/models/remove-old"),
         ("get", "/ui/progress"),

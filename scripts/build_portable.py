@@ -98,6 +98,8 @@ READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 """What to do first, for someone who opens the folder before reading anything else."""
 LICENSES = ROOT / "scripts" / "portable" / "licenses"
 """The LGPL (and the GPL it builds on) and a note on the two libraries under it (ADR-028)."""
+LISTS = ((ROOT / "LICENSE", "DeepSearch.txt"), (ROOT / "THIRD_PARTY.md", "Third-party list.txt"))
+"""DeepSearch's own license, and every library and model with its license and credit."""
 PLATFORM = "x86_64-pc-windows-msvc"
 DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"})
 """For type checkers and compilers, never read by a running program."""
@@ -300,6 +302,8 @@ def assemble(folder: Path, embeddable: Path, sqlite: Path) -> None:
         (folder / f"{program}.config").write_text(dotnet_config(), encoding="utf-8")
     shutil.copy2(SITECUSTOMIZE, runtime / SITECUSTOMIZE.name)
     shutil.copytree(LICENSES, folder / LICENSES.name)
+    for source, name in LISTS:  # .txt: opens with a double click
+        shutil.copy2(source, folder / LICENSES.name / name)
     if (runtime / "LICENSE.txt").exists():
         (runtime / "LICENSE.txt").replace(folder / LICENSES.name / "Python.txt")
 

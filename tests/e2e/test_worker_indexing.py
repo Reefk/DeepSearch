@@ -34,7 +34,8 @@ def test_a_worker_process_indexes_a_folder_and_reports_through_the_pipe(tmp_path
     (folder / "שלום.txt").write_text("שלום עולם, זה מסמך קטן.", encoding="utf-8")
     config = tmp_path / "config.yaml"
     config.write_text(
-        f"index:\n  roots: ['{folder.as_posix()}']\nstorage:\n  db_path: data/index.db\n"
+        f"index:\n  roots: ['{folder.as_posix()}']\n  pause_on_battery: false\n"
+        "storage:\n  db_path: data/index.db\n"
         "  vectors_path: data/vectors.usearch\n",
         encoding="utf-8",
     )
@@ -93,7 +94,8 @@ def test_a_worker_killed_while_embedding_is_finished_by_the_next(tmp_path: Path)
         (folder / f"note-{i:02}.txt").write_text(f"Note {i}. {words}", encoding="utf-8")
     config = tmp_path / "config.yaml"
     config.write_text(
-        f"index:\n  roots: ['{folder.as_posix()}']\nstorage:\n  db_path: data/index.db\n"
+        f"index:\n  roots: ['{folder.as_posix()}']\n  pause_on_battery: false\n"
+        "storage:\n  db_path: data/index.db\n"
         "  vectors_path: data/vectors.usearch\nvector_index:\n  save_every_minutes: 0.01\n",
         encoding="utf-8",
     )

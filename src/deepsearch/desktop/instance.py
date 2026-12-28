@@ -31,10 +31,11 @@ class Names:
     they are open, and Windows won't replace a program that runs."""
 
 
-def names(app_folder: Path) -> Names:
+def names(app_folder: Path, app_name: str = APP_NAME) -> Names:
+    """``app_name``: what the app was called, to reach one from before v1.2.0."""
     folder = os.path.normcase(str(app_folder.resolve()))
     tag = hashlib.sha256(folder.encode("utf-8")).hexdigest()[:16]
-    return Names(*(f"{APP_NAME}.{what}.{tag}" for what in ("App", "Open", "Quit", "Assistants")))
+    return Names(*(f"{app_name}.{what}.{tag}" for what in ("App", "Open", "Quit", "Assistants")))
 
 
 def is_held(name: str) -> bool:
@@ -49,14 +50,14 @@ def is_held(name: str) -> bool:
     return False
 
 
-def close_running(app_folder: Path, timeout: float = 90.0) -> bool:
+def close_running(app_folder: Path, timeout: float = 90.0, app_name: str = APP_NAME) -> bool:
     """Ask the running app to close, and wait: a run in progress saves its work first. ``True`` if
     none runs any more; ``False`` if it is too old to be asked, or didn't close in time."""
     if sys.platform != "win32":
         return True
     from deepsearch.desktop import winapi
 
-    known = names(app_folder)
+    known = names(app_folder, app_name)
     if not is_held(known.lock):
         return True
     if not is_held(known.quit):
@@ -86,14 +87,14 @@ def end_when_asked(app_folder: Path) -> None:
 
 
 @contextmanager
-def assistants_ended(app_folder: Path) -> Iterator[None]:
+def assistants_ended(app_folder: Path, app_name: str = APP_NAME) -> Iterator[None]:
     """End every ``deepsearch mcp``, and any that an assistant starts again meanwhile."""
     if sys.platform != "win32":
         yield
         return
     from deepsearch.desktop import winapi
 
-    signal = winapi.Signal(names(app_folder).assistants)
+    signal = winapi.Signal(names(app_folder, app_name).assistants)
     signal.set()
     try:
         yield

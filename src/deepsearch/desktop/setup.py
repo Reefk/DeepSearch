@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from deepsearch.core import paths
-from deepsearch.desktop import installed, instance, program_files, shortcut
+from deepsearch.desktop import installed, instance, program_files, shortcut, takeover
 from deepsearch.desktop.program_files import ProgramFilesError
 
 log = logging.getLogger(__name__)
@@ -34,6 +34,8 @@ class Kind(StrEnum):
     UPDATE = "update"
     PRESENT = "present"
     """This version, or a newer one, is installed already: nothing to do but say so."""
+    MOVE = "move"
+    """DeepSearch, as Unbury was called before v1.2.0, is on this computer: take over from it."""
     UNINSTALL = "uninstall"
 
 
@@ -61,12 +63,17 @@ class Plan:
     target: Path
     version: str
     old_version: str = ""
+    old: takeover.OldVersion | None = None
+    """For a move: the DeepSearch to take over from."""
 
 
 def plan_for(source: Path, target: Path) -> Plan:
     """What opening the installer in ``source`` should offer."""
     version = program_files.version(source) or "0"
     installed_version = program_files.version(target) if program_files.is_ours(target) else None
+    old = takeover.find()
+    if old is not None and not program_files.is_newer(installed_version or "0", version):
+        return Plan(Kind.MOVE, source, target, version, old.version, old)
     if installed_version is None:
         return Plan(Kind.INSTALL, source, target, version)
     newer = program_files.is_newer(version, installed_version)
@@ -101,6 +108,8 @@ def handled(arguments: Sequence[str]) -> bool:
     program_files.recover(target)
     setup = Setup(plan_for(source, target))
     show(setup)
+    for moved in setup.moved:
+        _delete_later(moved)
     return not setup.run_from_here
 
 
@@ -139,7 +148,8 @@ class Setup:
         threading.Thread(target=self._work, args=(option,), name="deepsearch-setup").start()
 
     def skip(self) -> None:
-        """The other button: run without installing, open the installed version, cancel or close."""
+        """The other button: run without installing, open the installed version, cancel or close.
+        With DeepSearch here, "Not now" leaves everything as it is."""
         if self._plan.kind is Kind.INSTALL:
             self.run_from_here = True
         elif self._plan.kind is Kind.UPDATE:
@@ -164,7 +174,9 @@ class Setup:
                     "Quit), then press Try again."
                 )
             with instance.assistants_ended(paths.app_dir()):
-                if self._plan.kind is Kind.UNINSTALL:
+                if self._plan.old is not None:
+                    self._move(self._plan.old)
+                elif self._plan.kind is Kind.UNINSTALL:
                     self._uninstall(delete_data=option)
                 else:
                     self._install(desktop=option if self._plan.kind is Kind.INSTALL else None)
@@ -176,13 +188,38 @@ class Setup:
             self._show("done", share=1.0)
 
     def _install(self, *, desktop: bool | None) -> None:
+        self._copy_program()
+        self._show("working", step="Adding the shortcuts", share=0.97)
+        self._add_to_windows(desktop=desktop)
+
+    def _copy_program(self) -> None:
         def on_share(share: float) -> None:
             self._show("working", step="Copying the program", share=share * 0.95)
 
         program_files.install(self._plan.source, self._plan.target, on_share)
-        self._show("working", step="Adding the shortcuts", share=0.97)
+
+    def _add_to_windows(self, *, desktop: bool | None) -> None:
         installed.make_links(self._plan.target, desktop=desktop)
         installed.register(self._plan.target, self._plan.version, self._size)
+
+    def _move(self, old: takeover.OldVersion) -> None:
+        if not instance.close_running(old.data, app_name=takeover.OLD_NAME):
+            raise ProgramFilesError(
+                "DeepSearch is still open. Quit it from its icon near the clock (right-click, "
+                "Quit), then press Try again."
+            )
+        with instance.assistants_ended(old.data, app_name=takeover.OLD_NAME):
+            self._copy_program()
+            self._show("working", step="Moving the index and settings", share=0.96)
+            takeover.move_data(old)
+            self._show("working", step="Adding the shortcuts", share=0.97)
+            link = shortcut.special_folder("Desktop") / shortcut.LINK_NAME
+            self._add_to_windows(desktop=takeover.had_link("Desktop") or link.is_file())
+            if takeover.had_link(shortcut.STARTUP):
+                python = self._plan.target / "pythonw.exe"
+                shortcut.set_start_with_windows(paths.app_dir(), True, python)
+            self._show("working", step="Removing the old program", share=0.98)
+            self.moved += takeover.remove_program(old)
 
     def _uninstall(self, *, delete_data: bool) -> None:
         if delete_data:

@@ -183,7 +183,8 @@ it takes too long for what it adds ([ADR-009](adr/ADR-009-reranker.md)).
   the shortcut opens it quickly.
 - **Installer** (`desktop/setup.py`). The download is a zip with a signed Python and the program. It copies
   itself into place, updates an older version and uninstalls itself
-  ([ADR-025](adr/ADR-025-portable-build.md), [ADR-030](adr/ADR-030-install-from-the-zip.md)).
+  ([ADR-025](adr/ADR-025-portable-build.md), [ADR-030](adr/ADR-030-install-from-the-zip.md),
+  [ADR-032](adr/ADR-032-unbury-takes-over-from-deepsearch.md)).
 
 ## Security and privacy
 

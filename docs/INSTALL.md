@@ -83,6 +83,12 @@ Versions up to 0.13.2 can't be closed by the update: quit Unbury first (tray ico
 used one of those from an extracted folder, choose **Install** in the new version, then delete the
 old folder.
 
+**From DeepSearch.** Up to v1.1.0 the app was called DeepSearch. The Unbury installer finds it and takes its place:
+your index, folders and settings move with it and nothing is indexed again, then the old program and its icons are
+removed. Two things to know:
+- If you connected Claude, connect it again in **Settings → AI assistants**.
+- Use the installer, not **Unbury.exe** in the `app` folder: opened directly, Unbury starts with an empty index.
+
 ### Uninstalling
 Windows' **Settings → Apps → Installed apps → Unbury → Uninstall**. This removes the program and
 its shortcuts. Tick the box to delete the index, the settings and the search models too.

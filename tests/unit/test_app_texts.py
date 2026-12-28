@@ -14,6 +14,8 @@ COMMAND = re.compile(
 )  # the repo keeps its address
 NOT_SHOWN = {"-m deepsearch app"}
 """What the shortcut starts."""
+OLD_NAME_ALLOWED = {"setup.py", "setup.html", "takeover.py", "program_files.py"}
+"""The installer takes over from the app's old name, so it has to say it."""
 
 
 def shown_texts(source: str) -> list[str]:
@@ -36,6 +38,7 @@ def test_the_app_shows_no_terminal_command_and_no_old_name() -> None:
         f"{path.relative_to(PACKAGE)}: {text}"
         for path in sorted(PACKAGE.rglob("*.py"))
         if path.relative_to(PACKAGE).parts[0] not in TERMINAL_ONLY
+        and path.name not in OLD_NAME_ALLOWED
         for text in shown_texts(path.read_text(encoding="utf-8"))
         if COMMAND.search(text) and text not in NOT_SHOWN
     ]
@@ -43,7 +46,7 @@ def test_the_app_shows_no_terminal_command_and_no_old_name() -> None:
         path.name
         for kind in ("*.html", "*.js", "*.css")
         for path in PACKAGE.rglob(kind)
-        if COMMAND.search(path.read_text(encoding="utf-8"))
+        if path.name not in OLD_NAME_ALLOWED and COMMAND.search(path.read_text(encoding="utf-8"))
     ]
 
     assert found == []

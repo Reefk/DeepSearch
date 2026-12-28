@@ -13,6 +13,9 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 ### Changed
 - **DeepSearch is now called Unbury**, with a new icon: a page coming out of the ground. The Python package and the
   terminal command are still `deepsearch`.
+- **The Unbury installer takes the place of an installed DeepSearch** (ADR-032): it keeps your index, folders and
+  settings, so nothing is indexed again, and removes the old program and its icons at the end. If you connected
+  Claude, connect it again.
 - The app's messages no longer tell you to run terminal commands: they point to Settings.
 - The local service uses port 47625 (it was 47615), so Unbury and an older DeepSearch can run at the same time.
 

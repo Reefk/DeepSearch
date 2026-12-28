@@ -68,14 +68,14 @@ def test_the_old_version_comes_back_if_the_new_one_cant_take_its_place(
 ) -> None:
     target = make_program(tmp_path / "Unbury", "0.13.2")
     source = make_program(tmp_path / "new")
-    real = program_files._rename  # pyright: ignore[reportPrivateUsage]
+    real = program_files.rename
 
     def refuse_the_new_one(folder: Path, to: Path) -> None:
         if folder.name.endswith(program_files.NEW):
             raise PermissionError("in use")
         real(folder, to)
 
-    monkeypatch.setattr(program_files, "_rename", refuse_the_new_one)
+    monkeypatch.setattr(program_files, "rename", refuse_the_new_one)
 
     with pytest.raises(ProgramFilesError, match="Another program"):
         program_files.install(source, target, ignore)

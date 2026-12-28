@@ -17,6 +17,8 @@ from pathlib import Path, PureWindowsPath
 LIST_NAME = "files.txt"
 """One line per file: its size in bytes, a tab, and its path in the folder."""
 PROGRAM = "Unbury.exe"
+OLD_PROGRAM = "DeepSearch.exe"
+"""Before v1.2.0, when Unbury was called DeepSearch."""
 NEW, OLD = ".new", ".old"
 """Added to the program folder's name while a new version is copied, and to the version it
 replaces until the new one is in place."""
@@ -43,7 +45,7 @@ def read_list(folder: Path) -> dict[str, int]:
             files[path.as_posix()] = int(size)
     except (OSError, ValueError) as exc:
         raise ProgramFilesError(f"{folder} isn't a complete Unbury folder.") from exc
-    if PROGRAM not in files:
+    if PROGRAM not in files and OLD_PROGRAM not in files:
         raise ProgramFilesError(f"{folder} isn't a complete Unbury folder.")
     return files
 
@@ -98,12 +100,12 @@ def install(source: Path, target: Path, on_share: Callable[[float], None]) -> No
     replaced = target.exists()
     try:
         if replaced:
-            _rename(target, old)
+            rename(target, old)
         try:
-            _rename(new, target)
+            rename(new, target)
         except OSError:
             if replaced:
-                _rename(old, target)
+                rename(old, target)
             raise
     except OSError as exc:
         delete(new)
@@ -141,7 +143,7 @@ def delete(folder: Path) -> list[Path]:
         except PermissionError:
             if moved is None:
                 moved = Path(tempfile.mkdtemp(prefix="deepsearch-removed-"))
-            _rename(path, moved / name.replace("/", "-"))
+            rename(path, moved / name.replace("/", "-"))
     _delete_empty(folder)
     return [] if moved is None else [moved]
 
@@ -184,7 +186,7 @@ def _copy(
         on_share(done / total)
 
 
-def _rename(path: Path, to: Path, timeout: float = 20.0) -> None:
+def rename(path: Path, to: Path, timeout: float = 20.0) -> None:
     """Windows refuses while a program in the folder still runs, or has the file open: one that is
     closing gets time."""
     deadline = time.monotonic() + timeout

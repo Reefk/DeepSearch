@@ -113,6 +113,7 @@ def delete_data() -> None:
     from deepsearch.cli import purge
     from deepsearch.core.config import load_settings
     from deepsearch.core.settings_file import BACKUP_SUFFIX
+    from deepsearch.mcp import extension
 
     folder = paths.app_dir()
     config = folder / paths.CONFIG_NAME
@@ -122,6 +123,7 @@ def delete_data() -> None:
         config.with_name(config.name + BACKUP_SUFFIX),
         folder / shortcut.ICON_NAME,
         folder / shortcut.MADE_FOR,
+        folder / extension.FILE_NAME,
     )
     for path in records:
         path.unlink(missing_ok=True)

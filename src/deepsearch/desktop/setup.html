@@ -93,6 +93,12 @@ const TEXT = {
     main: "Update", other: "Not now", working: "Updating Unbury",
     done: ["Unbury is up to date", "The zip and the extracted folder can now be deleted."],
   },
+  move: {
+    ask: ["DeepSearch is now Unbury", "Same app, new name. Unbury takes the place of DeepSearch and keeps your index, folders and settings: nothing is indexed again."],
+    facts: (s) => [...(s.old_version ? [["DeepSearch", s.old_version]] : []), ["Unbury", s.version], ["Folder", s.folder]],
+    main: "Update", other: "Not now", working: "Updating to Unbury",
+    done: ["DeepSearch is now Unbury", "Your index and settings are in place. If you connected Claude, connect it again in Settings, AI assistants. The zip and the extracted folder can now be deleted."],
+  },
   present: {
     ask: ["Unbury is already installed", "You already have this version, so there is nothing to update."],
     newer: ["You already have a newer version", "This installer is older than the Unbury on this computer, so it changes nothing."],

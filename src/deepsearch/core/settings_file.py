@@ -61,6 +61,24 @@ def save_assistants(config_file: Path, chosen: AssistantSettings) -> None:
     _write(config_file, data)
 
 
+def make_storage_relative(config_file: Path) -> None:
+    """Before the folder of ``config_file`` moves: name the index's files in that folder by their
+    place in it, so they are found after the move too. An index somewhere else keeps its place, and
+    a file with nothing to change isn't rewritten."""
+    data = _read(config_file)
+    storage = data.get("storage")
+    if not isinstance(storage, dict):
+        return
+    places: dict[str, Any] = storage  # pyright: ignore[reportUnknownVariableType]
+    changed = False
+    for name, value in places.items():
+        if isinstance(value, str) and Path(value).is_relative_to(config_file.parent):
+            places[name] = str(Path(value).relative_to(config_file.parent))
+            changed = True
+    if changed:
+        _write(config_file, data)
+
+
 def _section(data: dict[str, Any], name: str, config_file: Path) -> dict[str, Any]:
     section = data.setdefault(name, {})
     if not isinstance(section, dict):

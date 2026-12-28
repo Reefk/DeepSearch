@@ -6,9 +6,11 @@ from deepsearch.desktop import program_files
 from deepsearch.desktop.program_files import LIST_NAME
 
 
-def make_program(folder: Path, version: str = "0.14.0", **extra: str) -> Path:
+def make_program(
+    folder: Path, version: str = "0.14.0", program: str = "Unbury.exe", **extra: str
+) -> Path:
     files = {
-        "Unbury.exe": f"program {version}",
+        program: f"program {version}",
         "pythonw.exe": "python",
         "lib/deepsearch/__init__.py": f"version = {version!r}",
         f"lib/deepsearch-{version}.dist-info/METADATA": "",

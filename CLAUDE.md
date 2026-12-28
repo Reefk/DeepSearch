@@ -14,7 +14,7 @@ building this as a portfolio project. He works in VS Code with you in the termin
 PROJECT_NAME: DeepSearch
 PACKAGE: deepsearch
 GITHUB_USER: Reefk
-REPO: Reefk/DeepSearch
+REPO: Reefk/Unbury
 VAULT_PATH: see ~/.claude/CLAUDE.md       # machine-specific, kept out of this public repo
 VAULT_PROJECT_DIR: Projects/DeepSearch # relative to VAULT_PATH
 DEFAULT_BRANCH: main

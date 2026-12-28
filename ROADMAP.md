@@ -62,21 +62,21 @@ Guardrails kept from day one, so Hebrew is an addition and not a rewrite:
 
 | # | Phase | Main deliverable | Estimate (part-time) | Status |
 |---|---|---|---|---|
-| 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
-| 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
-| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
-| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
-| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
-| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
-| 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
-| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
-| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
-| 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
-| 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ✅ [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
+| 0 | Infrastructure | repo, CI, structure, Vault, English test corpus | 3–5 days | ✅ [v0.0.1](https://github.com/Reefk/Unbury/releases/tag/v0.0.1) |
+| 1 | Semantic core | `deepsearch index` + `deepsearch search` (English) | 1–2 weeks | ✅ [v0.1.0](https://github.com/Reefk/Unbury/releases/tag/v0.1.0) |
+| 2 | Evaluation harness | `deepsearch eval` + quality gate in CI | 1 week | ✅ [v0.2.0](https://github.com/Reefk/Unbury/releases/tag/v0.2.0) |
+| 3 | Hybrid search | BM25 + English normalization + fusion | 1–1.5 weeks | ✅ [v0.3.0](https://github.com/Reefk/Unbury/releases/tag/v0.3.0) |
+| 4 | Desktop app | minimal search window (global shortcut) + local service + Playwright | 1.5–2 weeks | ✅ [v0.4.0](https://github.com/Reefk/Unbury/releases/tag/v0.4.0) |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | 1.5–2 weeks | ✅ [v0.5.0](https://github.com/Reefk/Unbury/releases/tag/v0.5.0) |
+| 6 | Incremental indexing + reliability | watcher, reconciliation, deletions, crash safety | 1–1.5 weeks | ✅ [v0.6.0](https://github.com/Reefk/Unbury/releases/tag/v0.6.0) |
+| 7 | Trust & query routing | a "no results" threshold, rule-based routing per query type | 1 week | ✅ [v0.7.0](https://github.com/Reefk/Unbury/releases/tag/v0.7.0) |
+| 8 | Reranker (measure first) | a go/no-go measurement, then reranking | 1 week | ✅ [v0.8.0](https://github.com/Reefk/Unbury/releases/tag/v0.8.0) |
+| 9 | Distribution, speed profile + usability | portable Windows build, fast-indexing choice (measured, not offered), usability test (pilot) | 1–1.5 weeks | ✅ [v0.9.0](https://github.com/Reefk/Unbury/releases/tag/v0.9.0) |
+| 10 | Image search + unified results | text query → photos (English and Hebrew), in the same result list | 1–1.5 weeks | ✅ [v0.10.0](https://github.com/Reefk/Unbury/releases/tag/v0.10.0) |
+| 11 | Query understanding | en/he rules to filters + text (no LLM, ADR-010) | 1–2 weeks | ✅ [v0.11.0](https://github.com/Reefk/Unbury/releases/tag/v0.11.0) |
+| 12 | OCR (optional) | text from scanned PDFs and images | 1 week | ✅ [v0.12.3](https://github.com/Reefk/Unbury/releases/tag/v0.12.3) |
 | 13 | Disk use | see what takes up space, a clean-up button, remove old models | 2–3 days | ✅ |
-| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ✅ [v1.0.0](https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0) |
+| 14 | Polish & release | README, demo, performance, v1.0 | 1 week | ✅ [v1.0.0](https://github.com/Reefk/Unbury/releases/tag/v1.0.0) |
 
 Statuses: ⬜ not started · 🚧 in progress · ✅ done
 
@@ -1410,7 +1410,7 @@ the top result and the next 10, and whether meaning and keyword search agree on 
 **Definition of Done:** the acceptance criteria above met and recorded in `Metrics.md`, all tests
 green, `v0.7.0`.
 
-**Done 2026-12-17 ([v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0)).** Release
+**Done 2026-12-17 ([v0.7.0](https://github.com/Reefk/Unbury/releases/tag/v0.7.0)).** Release
 check on 4 sets (same indexes, Phase 7 rules off vs on): all 268 answerable questions 0.850 ->
 0.873 nDCG@10 (+0.023 [+0.002, +0.044]); codes 0.828 -> 0.931; paraphrase and keywords unchanged;
 cross-language 0.721 -> 0.692 (−0.029 [−0.075, +0.000]: the no-answer rule hides 3 of them).
@@ -1528,7 +1528,7 @@ unsigned `.exe` is simply blocked.
   `models.backend: torch`, the reranker and the `model` Hebrew lemma mode.
 - **The model is downloaded on first run** in the app, with progress and a fallback when the
   download stalls; not in the zip (an offline zip only if a tester needs one).
-- **No PyPI for now:** developers use `uv tool install git+https://github.com/Reefk/DeepSearch`.
+- **No PyPI for now:** developers use `uv tool install git+https://github.com/Reefk/Unbury`.
 - **Moved from Phase 6:** the overlapped pipeline is not built (Phase 3 measured at most ~2%; it
   is re-measured only if a fast model is chosen, since a faster model makes the other stages a
   bigger share); the chunk cache's hit rate is measured first; rename detection by file ID moves
@@ -1548,7 +1548,7 @@ unsigned `.exe` is simply blocked.
   and model download on first run with progress. Optional: bundle the model files for machines
   without internet.
   **Done 2026-12-18:** the app downloads the model on its first start (progress, a plain-HTTP
-  retry after a stall, "Try again"); `uv tool install git+https://github.com/Reefk/DeepSearch`
+  retry after a stall, "Try again"); `uv tool install git+https://github.com/Reefk/Unbury`
   checked (12 s, no PyTorch; with Smart App Control on, its unsigned launcher is blocked, so the
   guide runs the tool's own `python -m deepsearch`). No model in the zip (owner, D3): an offline
   zip only if a tester needs one.
@@ -1966,6 +1966,13 @@ Windows' device encryption instead.
 
 ## Future additions
 Not scheduled; picked up after v1.0 if there is time ([ADR-002](docs/adr/ADR-002-images-core-audio-future.md)).
+
+### ✅ A new name: Unbury — v1.2.0
+Owner, 2026-12-28. The Python package and the command stay `deepsearch`.
+- [x] The new name and icon in the app, the installer and the guides.
+- [x] The installer takes over from an installed DeepSearch: index and settings move, nothing is indexed again
+  ([ADR-032](docs/adr/ADR-032-unbury-takes-over-from-deepsearch.md)).
+- [x] The repo is `Reefk/Unbury`; new README pictures and demo.
 
 ### ✅ Search from AI assistants (MCP) — v1.1.0
 Owner, 2026-12-24, from the second Kensaku review. An AI assistant such as Claude or Cursor can search

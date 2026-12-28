@@ -24,4 +24,4 @@ You can also choose "Just try it without installing". Then keep this folder
 where it is: the icons point to it.
 
 The full guide (updating, uninstalling, Smart App Control):
-https://github.com/Reefk/DeepSearch/blob/main/docs/INSTALL.md
+https://github.com/Reefk/Unbury/blob/main/docs/INSTALL.md

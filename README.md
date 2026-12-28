@@ -2,7 +2,7 @@
 
 *Formerly DeepSearch: the same app with a new name and icon.*
 
-[![CI](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml)
+[![CI](https://github.com/Reefk/Unbury/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/Unbury/actions/workflows/ci.yml)
 
 ## One search box for all your files: documents, pictures and code
 
@@ -89,12 +89,13 @@ Unbury is built in phases, and each one is measured before it becomes the defaul
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
-> ✅ **[v1.1.0](CHANGELOG.md) is out.** New: **[Claude can search your files](#use-it-with-claude-mcp)**, only in the
-> folders you share. New lately: a **cleaner search page** with a grid of large cards, a full grid of photos and the
+> ✅ **[v1.2.0](CHANGELOG.md) is out: DeepSearch is now Unbury.** Its installer takes the place of an installed
+> DeepSearch and keeps the index. New lately: **[Claude can search your files](#use-it-with-claude-mcp)**, only in the
+> folders you share; a **cleaner search page** with a grid of large cards, a full grid of photos and the
 > real page of a PDF in the preview; **sorting**, and search in one **folder or date range**; and Unbury
 > **installs, updates and uninstalls** like any other program. See [what works today](#feature-status).
 
-**Contents:** [Architecture](#architecture) · [With Claude](#use-it-with-claude-mcp) · [Why](#why-deepsearch) ·
+**Contents:** [Architecture](#architecture) · [With Claude](#use-it-with-claude-mcp) · [Why](#why-unbury) ·
 [What it does](#what-it-does-today) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
 [Roadmap](#roadmap-and-final-goal) · [Privacy](#privacy-and-security) ·
 [Development](#development) · [Credits](#credits)
@@ -264,11 +265,11 @@ whole of it.
 
 ## Install
 - **Windows, no tools needed**: download the zip from the
-  [latest release](https://github.com/Reefk/DeepSearch/releases/latest), extract it,
+  [latest release](https://github.com/Reefk/Unbury/releases/latest), extract it,
   double-click `Unbury Installer.exe` and choose Install. The search model downloads on the first start, with progress.
   It runs with Smart App Control on: every program in it is signed by the Python Software
   Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
-- **Developers:** `uv tool install git+https://github.com/Reefk/DeepSearch`, then `deepsearch app`.
+- **Developers:** `uv tool install git+https://github.com/Reefk/Unbury`, then `deepsearch app`.
 
 The [install guide](docs/INSTALL.md) has the details: the first start, where things are kept,
 updating and uninstalling.
@@ -387,21 +388,21 @@ uv run python -m deepsearch eval compare old.json new.json      # the change in 
 
 | # | Phase | What it adds | Status |
 |---|---|---|---|
-| 0 | Infrastructure | repo, CI on Ubuntu + Windows, English test corpus | ✅ [v0.0.1](https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1) |
-| 1 | Semantic core | `index` + `search` by meaning | ✅ [v0.1.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0) |
-| 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0) |
-| 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0) |
-| 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0) |
-| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0) |
-| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0) |
-| 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0) |
-| 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0) |
-| 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0) |
-| 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0) |
-| 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0) |
-| 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | ✅ [v0.12.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3) |
-| 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0) |
-| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ✅ [v1.0.0](https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0) |
+| 0 | Infrastructure | repo, CI on Ubuntu + Windows, English test corpus | ✅ [v0.0.1](https://github.com/Reefk/Unbury/releases/tag/v0.0.1) |
+| 1 | Semantic core | `index` + `search` by meaning | ✅ [v0.1.0](https://github.com/Reefk/Unbury/releases/tag/v0.1.0) |
+| 2 | Evaluation harness | `eval` + quality gate in CI | ✅ [v0.2.0](https://github.com/Reefk/Unbury/releases/tag/v0.2.0) |
+| 3 | Hybrid search | BM25 + file names + fusion | ✅ [v0.3.0](https://github.com/Reefk/Unbury/releases/tag/v0.3.0) |
+| 4 | Desktop app | local service, search page, Ctrl+Shift+Space window, Playwright | ✅ [v0.4.0](https://github.com/Reefk/Unbury/releases/tag/v0.4.0) |
+| 5 | Hebrew + cross-lingual | Hebrew normalization, Hebrew/mixed corpus, RTL, cross-lingual eval | ✅ [v0.5.0](https://github.com/Reefk/Unbury/releases/tag/v0.5.0) |
+| 6 | Incremental indexing + reliability | a watcher keeps the index up to date by itself; crash-safe | ✅ [v0.6.0](https://github.com/Reefk/Unbury/releases/tag/v0.6.0) |
+| 7 | Trust & query routing | "No results found" when nothing matches; codes lean on keyword search | ✅ [v0.7.0](https://github.com/Reefk/Unbury/releases/tag/v0.7.0) |
+| 8 | Reranker (measure first) | measured and left off (too slow for its gain); cross-language searches weigh keywords less | ✅ [v0.8.0](https://github.com/Reefk/Unbury/releases/tag/v0.8.0) |
+| 9 | Distribution, speed profile + usability | a portable Windows zip; a faster model measured, not offered; a usability pilot against Windows Search | ✅ [v0.9.0](https://github.com/Reefk/Unbury/releases/tag/v0.9.0) |
+| 10 | Image search + unified results | photos found by what they show, in English and Hebrew, in the same result list | ✅ [v0.10.0](https://github.com/Reefk/Unbury/releases/tag/v0.10.0) |
+| 11 | Query understanding | types and dates in a search become filters, in English and Hebrew; nothing is hidden silently | ✅ [v0.11.0](https://github.com/Reefk/Unbury/releases/tag/v0.11.0) |
+| 12 | OCR (optional) | text from scanned PDFs and from photos and screenshots | ✅ [v0.12.0](https://github.com/Reefk/Unbury/releases/tag/v0.12.0), [v0.12.2](https://github.com/Reefk/Unbury/releases/tag/v0.12.2), [v0.12.3](https://github.com/Reefk/Unbury/releases/tag/v0.12.3) |
+| 13 | Disk use | see what takes up space, clean up, remove old models | ✅ [v0.13.0](https://github.com/Reefk/Unbury/releases/tag/v0.13.0) |
+| 14 | Polish & release | install, uninstall and update from the zip; demo, performance, v1.0 | ✅ [v1.0.0](https://github.com/Reefk/Unbury/releases/tag/v1.0.0) |
 
 **Where it is going.** The final product is [one search box for all your files](#one-search-box-for-all-your-files-documents-pictures-and-code):
 a question in Hebrew or English finds documents in either language, photos by what they show, and

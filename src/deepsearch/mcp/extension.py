@@ -45,8 +45,8 @@ def manifest(running: Path | None = None) -> dict[str, object]:
             "The text it finds is sent to Claude; of a photo, only the name. It can't open, change "
             "or delete anything. Unbury must be installed and running."
         ),
-        "author": {"name": "Unbury", "url": "https://github.com/Reefk/DeepSearch"},
-        "homepage": "https://github.com/Reefk/DeepSearch",
+        "author": {"name": "Unbury", "url": "https://github.com/Reefk/Unbury"},
+        "homepage": "https://github.com/Reefk/Unbury",
         "license": "MIT",
         "icon": "icon.png",
         "server": {"type": "binary", "entry_point": ABOUT, "mcp_config": server},

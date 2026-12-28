@@ -9,9 +9,7 @@ import deepsearch
 PACKAGE = Path(deepsearch.__file__).parent
 TERMINAL_ONLY = {"cli", "eval"}
 """These parts only run in a terminal."""
-COMMAND = re.compile(
-    r"\bdeepsearch(</?\w+>)? [a-z]|(?<!Reefk/)DeepSearch"
-)  # the repo keeps its address
+COMMAND = re.compile(r"\bdeepsearch(</?\w+>)? [a-z]|DeepSearch")
 NOT_SHOWN = {"-m deepsearch app"}
 """What the shortcut starts."""
 OLD_NAME_ALLOWED = {"setup.py", "setup.html", "takeover.py", "program_files.py"}

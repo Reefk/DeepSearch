@@ -21,7 +21,7 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 KEY_NAME = "Unbury"
 INSTALL_ARGUMENT = "install"
 REMOVE_ARGUMENT = "uninstall"
-WEBSITE = "https://github.com/Reefk/DeepSearch"
+WEBSITE = "https://github.com/Reefk/Unbury"
 ALL_LINKS = ("Desktop", "Programs", shortcut.STARTUP)
 
 

@@ -20,7 +20,7 @@ WebView2 Runtime, which is part of Windows 11 and of Windows 10 with current upd
 ([measured](performance.md)).
 
 1. Download `Unbury-<version>-windows-x64.zip` from the
-   [latest release](https://github.com/Reefk/DeepSearch/releases/latest) (the first one with the
+   [latest release](https://github.com/Reefk/Unbury/releases/latest) (the first one with the
    zip is v0.9.0).
 2. Right-click the zip → **Extract All…** → choose a folder you own, such as `Documents` or
    `Downloads` (not `Program Files`). You get one folder, `Unbury`.
@@ -54,7 +54,7 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
 Windows 11's Smart App Control blocks programs it doesn't trust. It should not block Unbury:
 every program in the zip is signed (by the Python Software Foundation or Microsoft), and the zip
 was tested with Smart App Control on. If Windows still blocks a file, please
-[open an issue](https://github.com/Reefk/DeepSearch/issues) with the file's name. As a last
+[open an issue](https://github.com/Reefk/Unbury/issues) with the file's name. As a last
 resort, Smart App Control can be turned off in **Settings → Privacy & security → Windows
 Security → App & browser control → Smart App Control settings**.
 
@@ -104,14 +104,14 @@ Your own files are never changed, so nothing else needs cleaning up.
 With [uv](https://docs.astral.sh/uv/) (it brings Python 3.14 itself):
 
 ```bash
-uv tool install git+https://github.com/Reefk/DeepSearch
+uv tool install git+https://github.com/Reefk/Unbury
 deepsearch app                       # the desktop app (Windows); or: deepsearch index / search / serve
 uv tool upgrade deepsearch           # later: the newest version
 uv tool uninstall deepsearch
 ```
 
 This installs the default ONNX engine only. The optional PyTorch engine (close to 1 GB more) is the
-`torch` extra: `uv tool install "deepsearch[torch] @ git+https://github.com/Reefk/DeepSearch"`.
+`torch` extra: `uv tool install "deepsearch[torch] @ git+https://github.com/Reefk/Unbury"`.
 
 **On Windows with Smart App Control on**, the `deepsearch.exe` launcher that uv makes is blocked
 (it isn't signed). Run Unbury with the tool's own Python instead (PowerShell):

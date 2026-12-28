@@ -6,8 +6,13 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+DeepSearch is now Unbury. Open **Unbury Installer.exe** from the zip: it takes the place of DeepSearch and keeps your
+index, so nothing is indexed again. Search works as in v1.1.0.
+
 ### Added
-- **About and licenses**, at the end of Settings: the version, who made the models DeepSearch runs on, and every
+- **About and licenses**, at the end of Settings: the version, who made the models Unbury runs on, and every
   library in the app with its license. The Windows zip's `licenses` folder has the full list too.
 
 ### Changed
@@ -955,31 +960,32 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
 - Phase 5 adds the public Kol-Zchut Hebrew retrieval benchmark (evaluation only; the data is never
   committed).
 
-[Unreleased]: https://github.com/Reefk/DeepSearch/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v1.1.0
-[1.0.0]: https://github.com/Reefk/DeepSearch/releases/tag/v1.0.0
-[0.15.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.1
-[0.15.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.15.0
-[0.14.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.14.0
-[0.13.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.2
-[0.13.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.1
-[0.13.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.13.0
-[0.12.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.3
-[0.12.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.2
-[0.12.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.1
-[0.12.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.12.0
-[0.11.3]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.3
-[0.11.2]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.2
-[0.11.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.1
-[0.11.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.11.0
-[0.10.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.10.0
-[0.9.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.9.0
-[0.8.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.8.0
-[0.7.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.7.0
-[0.6.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.6.0
-[0.5.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.5.0
-[0.4.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.4.0
-[0.3.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.3.0
-[0.2.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.2.0
-[0.1.0]: https://github.com/Reefk/DeepSearch/releases/tag/v0.1.0
-[0.0.1]: https://github.com/Reefk/DeepSearch/releases/tag/v0.0.1
+[Unreleased]: https://github.com/Reefk/Unbury/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Reefk/Unbury/releases/tag/v1.2.0
+[1.1.0]: https://github.com/Reefk/Unbury/releases/tag/v1.1.0
+[1.0.0]: https://github.com/Reefk/Unbury/releases/tag/v1.0.0
+[0.15.1]: https://github.com/Reefk/Unbury/releases/tag/v0.15.1
+[0.15.0]: https://github.com/Reefk/Unbury/releases/tag/v0.15.0
+[0.14.0]: https://github.com/Reefk/Unbury/releases/tag/v0.14.0
+[0.13.2]: https://github.com/Reefk/Unbury/releases/tag/v0.13.2
+[0.13.1]: https://github.com/Reefk/Unbury/releases/tag/v0.13.1
+[0.13.0]: https://github.com/Reefk/Unbury/releases/tag/v0.13.0
+[0.12.3]: https://github.com/Reefk/Unbury/releases/tag/v0.12.3
+[0.12.2]: https://github.com/Reefk/Unbury/releases/tag/v0.12.2
+[0.12.1]: https://github.com/Reefk/Unbury/releases/tag/v0.12.1
+[0.12.0]: https://github.com/Reefk/Unbury/releases/tag/v0.12.0
+[0.11.3]: https://github.com/Reefk/Unbury/releases/tag/v0.11.3
+[0.11.2]: https://github.com/Reefk/Unbury/releases/tag/v0.11.2
+[0.11.1]: https://github.com/Reefk/Unbury/releases/tag/v0.11.1
+[0.11.0]: https://github.com/Reefk/Unbury/releases/tag/v0.11.0
+[0.10.0]: https://github.com/Reefk/Unbury/releases/tag/v0.10.0
+[0.9.0]: https://github.com/Reefk/Unbury/releases/tag/v0.9.0
+[0.8.0]: https://github.com/Reefk/Unbury/releases/tag/v0.8.0
+[0.7.0]: https://github.com/Reefk/Unbury/releases/tag/v0.7.0
+[0.6.0]: https://github.com/Reefk/Unbury/releases/tag/v0.6.0
+[0.5.0]: https://github.com/Reefk/Unbury/releases/tag/v0.5.0
+[0.4.0]: https://github.com/Reefk/Unbury/releases/tag/v0.4.0
+[0.3.0]: https://github.com/Reefk/Unbury/releases/tag/v0.3.0
+[0.2.0]: https://github.com/Reefk/Unbury/releases/tag/v0.2.0
+[0.1.0]: https://github.com/Reefk/Unbury/releases/tag/v0.1.0
+[0.0.1]: https://github.com/Reefk/Unbury/releases/tag/v0.0.1

@@ -1,4 +1,4 @@
-"""A whole session of an AI assistant with DeepSearch (ADR-031): ``deepsearch mcp`` as a real
+"""A whole session of an AI assistant with Unbury (ADR-031): ``deepsearch mcp`` as a real
 process, talking to a running service over a real socket, and nothing from a private folder in
 anything it says. The messages are those the official MCP client sends."""
 
@@ -145,4 +145,4 @@ def test_an_assistant_searches_reads_and_never_sees_the_private_folder(
 def test_with_the_app_closed_the_assistant_is_told_to_ask_for_it(assistant: Assistant) -> None:
     text, failed = assistant.call("search_files", query="lease")
     assert failed
-    assert text == "DeepSearch isn't running. Ask the user to open DeepSearch, then try again."
+    assert text == "Unbury isn't running. Ask the user to open Unbury, then try again."

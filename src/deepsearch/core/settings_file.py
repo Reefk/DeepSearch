@@ -18,7 +18,7 @@ from deepsearch.core.config import AssistantSettings, ConfigError
 
 BACKUP_SUFFIX = ".bak"
 HEADER = (
-    "# DeepSearch settings. The app's Settings page rewrites index.roots,\n"
+    "# Unbury settings. The app's Settings page rewrites index.roots,\n"
     "# index.exclude_folders, index.pause_on_battery, desktop.taskbar and assistants here\n"
     "# (comments are not kept); the previous version is in config.yaml.bak. See\n"
     "# config.yaml.example for every setting.\n"

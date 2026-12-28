@@ -1,4 +1,4 @@
-"""The extension that adds DeepSearch to Claude Desktop (deepsearch/mcp/extension.py)."""
+"""The extension that adds Unbury to Claude Desktop (deepsearch/mcp/extension.py)."""
 
 import io
 import json
@@ -11,6 +11,7 @@ import pytest
 from PIL import Image
 
 from deepsearch import __version__
+from deepsearch.desktop import icon
 from deepsearch.mcp import extension
 from deepsearch.mcp.tools import tools
 
@@ -69,7 +70,7 @@ def test_the_icon_is_a_picture(running: Path) -> None:
     picture = Image.open(io.BytesIO(bundle.read("icon.png")))
     picture.load()
     assert (picture.format, picture.size, picture.mode) == ("PNG", (128, 128), "RGBA")
-    assert picture.getpixel((64, 8)) == (37, 99, 235, 255)
+    assert picture.getpixel((64, 8)) == (*icon.SKY, 255)
     assert picture.getchannel("A").getpixel((0, 0)) == 0  # rounded corner
 
 
@@ -83,7 +84,7 @@ def test_saving_again_replaces_the_file(tmp_path: Path) -> None:
     folder = tmp_path / "data"
     first = extension.save(folder)
     first.write_bytes(b"old")
-    assert extension.save(folder) == first == folder / "DeepSearch.mcpb"
+    assert extension.save(folder) == first == folder / "Unbury.mcpb"
     assert zipfile.is_zipfile(first)
 
 
@@ -96,13 +97,13 @@ def test_claude_is_started_with_the_file(
     claude = program(local, place)
     started: list[list[str]] = []
     monkeypatch.setattr(subprocess, "Popen", lambda command, **_: started.append(command))
-    file = local / "with space" / "DeepSearch.mcpb"
+    file = local / "with space" / "Unbury.mcpb"
     assert extension.open_in_claude(file)
     assert started == [[str(claude), str(file)]]
 
 
 def test_no_claude_on_this_computer(local: Path) -> None:
-    assert not extension.open_in_claude(local / "DeepSearch.mcpb")
+    assert not extension.open_in_claude(local / "Unbury.mcpb")
 
 
 def test_claude_that_does_not_start(local: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,4 +113,4 @@ def test_claude_that_does_not_start(local: Path, monkeypatch: pytest.MonkeyPatch
         raise OSError("blocked")
 
     monkeypatch.setattr(subprocess, "Popen", refuse)
-    assert not extension.open_in_claude(local / "DeepSearch.mcpb")
+    assert not extension.open_in_claude(local / "Unbury.mcpb")

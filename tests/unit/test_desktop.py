@@ -93,13 +93,17 @@ def test_the_icon_is_drawn_at_the_size_asked() -> None:
     assert all(len(row) == 24 for row in pixels)
 
 
-def test_the_icon_has_round_corners_a_blue_square_and_a_white_glass() -> None:
-    pixels = icon.render(32)
+@pytest.mark.parametrize("size", [16, 48])  # the simpler drawing, and the one with text
+def test_the_icon_has_round_corners_and_a_page_in_the_ground(size: int) -> None:
+    pixels = icon.render(size)
+    sky = icon.SMALL_SKY if size <= icon.SMALL else icon.SKY
 
     assert pixels[0][0][3] == 0  # the corner is transparent
-    assert pixels[16][2] == (*icon.BACKGROUND, 255)  # the square's left edge, middle
-    ring_top = pixels[round(0.44 * 32 - 0.2 * 32)][round(0.44 * 32)]
-    assert ring_top[:3] == icon.FOREGROUND  # on the magnifier's ring
+    assert pixels[size // 2][1] == (*sky, 255)  # the left edge, middle
+    assert pixels[size // 4][size // 2 - 2][:3] == icon.PAGE
+    assert pixels[-2][size // 2][:3] == icon.DEEP_SOIL  # the ground covers the page's end
+    has_text = any(pixel[:3] == icon.TEXT for row in pixels for pixel in row)
+    assert has_text == (size > icon.SMALL)
 
 
 def test_the_icon_resource_is_a_32_bit_bitmap_with_a_mask() -> None:
@@ -358,7 +362,7 @@ def test_the_folder_dialog_keeps_the_window_from_closing(
 def test_a_press_on_the_taskbar_leaves_the_minimizing_to_windows(
     on_taskbar: desktop.WindowController, window: FakeWindow
 ) -> None:
-    """Pressing DeepSearch's own button takes the focus first; Windows minimizes the window when
+    """Pressing Unbury's own button takes the focus first; Windows minimizes the window when
     the click ends. Minimizing it first would make that click restore it."""
     on_taskbar.show()
     on_taskbar.taskbar_has_focus = lambda: True
@@ -394,7 +398,7 @@ def test_a_press_on_the_taskbar_that_comes_back_to_the_window_leaves_it(
 ) -> None:
     on_taskbar.show()
     on_taskbar.taskbar_has_focus = lambda: True
-    on_taskbar.has_focus = lambda: True  # the press ended back on DeepSearch
+    on_taskbar.has_focus = lambda: True  # the press ended back on Unbury
 
     on_taskbar.hide()
     time.sleep(0.05)
@@ -608,7 +612,7 @@ def test_app_says_when_the_shortcut_is_taken(
 
 def test_app_reports_why_it_cant_start(indexed: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_run(settings: Settings, embedder: object, **kwargs: object) -> None:
-        raise desktop.AppError("DeepSearch is already running.")
+        raise desktop.AppError("Unbury is already running.")
 
     monkeypatch.setattr(desktop, "run", fake_run)
 
@@ -745,8 +749,8 @@ def test_desktop_icon_puts_the_icon_on_the_desktop_and_in_the_start_menu(
 
     assert result.exit_code == 0, result.output
     assert [link for link, _, _ in made] == [
-        tmp_path / "Desktop" / "DeepSearch.lnk",
-        tmp_path / "Programs" / "DeepSearch.lnk",
+        tmp_path / "Desktop" / "Unbury.lnk",
+        tmp_path / "Programs" / "Unbury.lnk",
     ]
     icon_file = tmp_path / "home" / shortcut.ICON_NAME
     assert icon_file.read_bytes() == b"icon"
@@ -757,11 +761,11 @@ def test_desktop_icon_puts_the_icon_on_the_desktop_and_in_the_start_menu(
 
 @pytest.fixture
 def portable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, Path]]:
-    """A portable build's folder (``DeepSearch.exe`` beside ``pythonw.exe``) and fake shortcuts:
+    """A portable build's folder (``Unbury.exe`` beside ``pythonw.exe``) and fake shortcuts:
     returns (link, program) for each one made."""
-    folder = tmp_path / "הורדות" / "DeepSearch"
+    folder = tmp_path / "הורדות" / "Unbury"
     folder.mkdir(parents=True)
-    for name in ("pythonw.exe", "python.exe", "DeepSearch.exe", "python314._pth"):
+    for name in ("pythonw.exe", "python.exe", "Unbury.exe", "python314._pth"):
         (folder / name).write_bytes(b"")
     made: list[tuple[Path, Path]] = []
     monkeypatch.setattr(shortcut, "special_folder", lambda name: tmp_path / name)
@@ -779,13 +783,13 @@ def portable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path
 def test_the_portable_build_makes_its_shortcuts_on_the_first_start(
     tmp_path: Path, portable: list[tuple[Path, Path]]
 ) -> None:
-    folder = tmp_path / "הורדות" / "DeepSearch"
+    folder = tmp_path / "הורדות" / "Unbury"
 
     made = shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
 
     assert made == [
-        tmp_path / "Desktop" / "DeepSearch.lnk",
-        tmp_path / "Programs" / "DeepSearch.lnk",
+        tmp_path / "Desktop" / "Unbury.lnk",
+        tmp_path / "Programs" / "Unbury.lnk",
     ]
     assert {program for _, program in portable} == {folder / "pythonw.exe"}
 
@@ -793,7 +797,7 @@ def test_the_portable_build_makes_its_shortcuts_on_the_first_start(
 def test_its_shortcuts_are_made_once_per_folder(
     tmp_path: Path, portable: list[tuple[Path, Path]]
 ) -> None:
-    folder = tmp_path / "הורדות" / "DeepSearch"
+    folder = tmp_path / "הורדות" / "Unbury"
     shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
 
     again = shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")  # deleted: stays so
@@ -811,18 +815,18 @@ def test_a_new_icon_reaches_the_shortcuts_that_are_there(
 ) -> None:
     """A new version unpacked over the old one: the taskbar shows the new icon only once the
     shortcut names another file."""
-    python = tmp_path / "הורדות" / "DeepSearch" / "pythonw.exe"
+    python = tmp_path / "הורדות" / "Unbury" / "pythonw.exe"
     home = tmp_path / "home"
     shortcut.first_start(home, python)
-    (home / shortcut.ICON_NAME).rename(home / "DeepSearch.ico")  # as an older version left it
+    (home / shortcut.ICON_NAME).rename(home / "Unbury.ico")  # as an older version left it
     (tmp_path / "Programs").mkdir()
-    (tmp_path / "Programs" / "DeepSearch.lnk").write_bytes(b"link")  # the Desktop's was deleted
+    (tmp_path / "Programs" / "Unbury.lnk").write_bytes(b"link")  # the Desktop's was deleted
 
     made = shortcut.first_start(home, python)
 
-    assert made == [tmp_path / "Programs" / "DeepSearch.lnk"]
+    assert made == [tmp_path / "Programs" / "Unbury.lnk"]
     assert (home / shortcut.ICON_NAME).is_file()
-    assert not (home / "DeepSearch.ico").exists()
+    assert not (home / "Unbury.ico").exists()
     assert shortcut.first_start(home, python) == []
 
 
@@ -831,14 +835,14 @@ def test_a_new_drawing_has_a_new_file_name() -> None:
     to ``OLD_ICON_NAMES``, and put the new digest here. Else updated PCs keep the old picture."""
     digest = hashlib.sha256(icon.icon_resource(32)).hexdigest()[:16]
 
-    assert (shortcut.ICON_NAME, digest) == ("DeepSearch-blue.ico", "a21e79f0536125ec")
+    assert (shortcut.ICON_NAME, digest) == ("Unbury-page.ico", "a4bff3dd9331ffed")
     assert shortcut.ICON_NAME not in shortcut.OLD_ICON_NAMES
 
 
 def test_start_with_windows_is_a_shortcut_in_the_startup_folder(
     tmp_path: Path, portable: list[tuple[Path, Path]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    python = tmp_path / "הורדות" / "DeepSearch" / "pythonw.exe"
+    python = tmp_path / "הורדות" / "Unbury" / "pythonw.exe"
     arguments: list[str] = []
 
     def save(link: Path, target: shortcut.Launch, icon_file: Path) -> Path:
@@ -862,8 +866,8 @@ def test_start_with_windows_is_a_shortcut_in_the_startup_folder(
 def test_a_new_version_in_another_folder_takes_over_starting_with_windows(
     tmp_path: Path, portable: list[tuple[Path, Path]]
 ) -> None:
-    folder = tmp_path / "הורדות" / "DeepSearch"
-    startup = tmp_path / "Startup" / "DeepSearch.lnk"
+    folder = tmp_path / "הורדות" / "Unbury"
+    startup = tmp_path / "Startup" / "Unbury.lnk"
     shortcut.first_start(tmp_path / "home", folder / "pythonw.exe")
     assert startup not in [link for link, _ in portable]  # never switched on by itself
 
@@ -906,7 +910,7 @@ def test_a_developer_install_makes_no_shortcuts_by_itself(
 ) -> None:
     (tmp_path / "Scripts").mkdir()
     (tmp_path / "Scripts" / "pythonw.exe").write_bytes(b"")
-    # The launcher uv installs: on Windows, the same name as DeepSearch.exe (case is ignored).
+    # The launcher uv installs: on Windows, the same name as Unbury.exe (case is ignored).
     (tmp_path / "Scripts" / "deepsearch.exe").write_bytes(b"")
 
     assert shortcut.first_start(tmp_path / "home", tmp_path / "Scripts" / "pythonw.exe") == []
@@ -920,7 +924,7 @@ def test_a_shortcut_that_cannot_be_made_never_stops_the_start(
         raise shortcut.ShortcutError("no Desktop folder")
 
     monkeypatch.setattr(shortcut, "special_folder", refuse)
-    folder = tmp_path / "הורדות" / "DeepSearch"
+    folder = tmp_path / "הורדות" / "Unbury"
 
     assert shortcut.first_start(tmp_path / "home", folder / "pythonw.exe") == []
     assert not (tmp_path / "home" / shortcut.MADE_FOR).exists()  # tried again next start
@@ -940,7 +944,7 @@ def test_desktop_icon_says_it_is_windows_only_elsewhere() -> None:
 def test_the_start_banner_says_it_runs_and_how_to_open_it() -> None:
     title, text = desktop.start_banner(parse_hotkey("ctrl+shift+space"), hotkey_registered=True)
 
-    assert title == "DeepSearch is running"
+    assert title == "Unbury is running"
     assert "Press Ctrl+Shift+Space to search" in text
     assert "tray" in text
 
@@ -984,8 +988,8 @@ def test_one_folder_has_one_lock_and_message_however_it_is_written(tmp_path: Pat
     same = instance.names(tmp_path / "sub" / ".." / "home")
 
     assert instance.names(folder) == same
-    tag = same.lock.removeprefix("DeepSearch.App.")
-    assert (same.open, same.quit) == (f"DeepSearch.Open.{tag}", f"DeepSearch.Quit.{tag}")
+    tag = same.lock.removeprefix("Unbury.App.")
+    assert (same.open, same.quit) == (f"Unbury.Open.{tag}", f"Unbury.Quit.{tag}")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows locks and messages")

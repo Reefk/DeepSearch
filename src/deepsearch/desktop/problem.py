@@ -2,26 +2,26 @@
 
 Opened from its icon, the app has no console: without this, an error would look like a
 double-click that did nothing. Standard library only, so it works even when the rest of
-DeepSearch can't be loaded (a file is missing, or Windows blocked one).
+Unbury can't be loaded (a file is missing, or Windows blocked one).
 """
 
 import ctypes
 import sys
 from pathlib import Path
 
-TITLE = "DeepSearch"
+TITLE = "Unbury"
 CANT_LOAD = (
-    "DeepSearch couldn't start: Windows couldn't load one of its files.\n\n"
-    "A file may be missing, or Windows may have blocked it. Extract the DeepSearch zip again into "
+    "Unbury couldn't start: Windows couldn't load one of its files.\n\n"
+    "A file may be missing, or Windows may have blocked it. Extract the Unbury zip again into "
     "a new folder and open it from there. Your index and settings are kept."
 )
 CANT_START = (
-    "DeepSearch couldn't start because of an unexpected error.\n\n"
+    "Unbury couldn't start because of an unexpected error.\n\n"
     "Try again, or restart the computer. The details, without any of your files' names or text, "
     "are in:\n{log}"
 )
 STOPPED = (
-    "DeepSearch closed because of an unexpected error. Your index is kept: open it again.\n\n"
+    "Unbury closed because of an unexpected error. Your index is kept: open it again.\n\n"
     "The details, without any of your files' names or text, are in:\n{log}"
 )
 MB_ICONERROR, MB_SETFOREGROUND, MB_TOPMOST = 0x10, 0x10000, 0x40000

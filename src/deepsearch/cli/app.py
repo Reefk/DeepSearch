@@ -113,7 +113,7 @@ def main(
         ),
     ] = False,
 ) -> None:
-    """DeepSearch command-line interface."""
+    """Unbury command-line interface."""
     _utf8_output()
 
 
@@ -346,7 +346,7 @@ def serve(
     _print(
         out,
         [
-            Text(f"DeepSearch is running at http://127.0.0.1:{chosen} (Ctrl+C to stop)."),
+            Text(f"Unbury is running at http://127.0.0.1:{chosen} (Ctrl+C to stop)."),
             Text(f"Search page: http://127.0.0.1:{chosen}/?token={token}"),
             Text("(The link works until the service stops; don't share it.)", style="dim"),
         ],
@@ -367,7 +367,7 @@ def desktop_app(
         typer.Option("--hidden", help="Start in the tray only; the shortcut opens the window."),
     ] = False,
 ) -> None:
-    """Run DeepSearch as a desktop app (Windows): a search window that a global shortcut
+    """Run Unbury as a desktop app (Windows): a search window that a global shortcut
     (Ctrl+Shift+Space; desktop.hotkey in config.yaml) or the tray icon opens. It keeps running in
     the tray; quit it from the tray icon's menu. `deepsearch search` uses it like `serve`."""
     from deepsearch.desktop import problem
@@ -382,7 +382,7 @@ def desktop_app(
     try:
         _run_desktop_app(hidden, on_running)
     except _Failure as exc:
-        problem.show(f"DeepSearch couldn't start.\n\n{exc.message}")
+        problem.show(f"Unbury couldn't start.\n\n{exc.message}")
         raise
     except Exception:
         text = problem.STOPPED if running else problem.CANT_START
@@ -402,7 +402,7 @@ def _run_desktop_app(hidden: bool, on_running: Callable[[], None]) -> None:
     except HotkeyError as exc:
         _fail(err, f"desktop.hotkey in config.yaml: {exc}")
     if desktop.open_running():  # before the model loads: a second click opens the window at once
-        _print(out, [Text("DeepSearch is already running: its window is opening.")])
+        _print(out, [Text("Unbury is already running: its window is opening.")])
         return
     from deepsearch.desktop import shortcut
 
@@ -417,11 +417,11 @@ def _run_desktop_app(hidden: bool, on_running: Callable[[], None]) -> None:
 
     def started(state: desktop.Started) -> None:
         on_running()
-        lines = [Text(f"DeepSearch is running. Press {hotkey.label} to search.")]
+        lines = [Text(f"Unbury is running. Press {hotkey.label} to search.")]
         if not state.hotkey_registered:
             lines = [
                 Text(
-                    f"DeepSearch is running, but {hotkey.label} is taken by another app: open "
+                    f"Unbury is running, but {hotkey.label} is taken by another app: open "
                     "the window from the tray icon, or set desktop.hotkey in config.yaml.",
                     style="yellow",
                 )
@@ -459,7 +459,7 @@ def desktop_icon(
         typer.Option("--start-menu/--no-start-menu", help="Also add it to the Start menu."),
     ] = True,
 ) -> None:
-    """Put a DeepSearch icon on the Desktop (and in the Start menu) that starts the desktop app
+    """Put a Unbury icon on the Desktop (and in the Start menu) that starts the desktop app
     with a double-click (Windows). Run it again after moving the project or its environment."""
     from deepsearch.desktop import shortcut
 
@@ -473,13 +473,13 @@ def desktop_icon(
     except (shortcut.ShortcutError, OSError) as exc:
         _fail(err, str(exc))
     lines = [Text(f"Made {link}") for link in made]
-    lines.append(Text("Double-click it to start DeepSearch; click again to open its window."))
+    lines.append(Text("Double-click it to start Unbury; click again to open its window."))
     _print(out, lines)
 
 
 @app.command(name="move-index")
 def move_index() -> None:
-    """Move an index from before v0.4.0 (data/ under this folder) to where DeepSearch now keeps
+    """Move an index from before v0.4.0 (data/ under this folder) to where Unbury now keeps
     it: the per-user folder, or `storage:` in config.yaml. Refuses if an index is already there."""
     out, err = _consoles()
     settings = _settings(err, old_index_hint=False)
@@ -518,7 +518,7 @@ def compact() -> None:
 
 @app.command()
 def doctor() -> None:
-    """Check that DeepSearch can work here: the settings, the model, SQLite, the index (its
+    """Check that Unbury can work here: the settings, the model, SQLite, the index (its
     health, and that its parts agree), free disk space and the crash log. Changes nothing.
     Fails if a check finds a problem."""
     from deepsearch.cli.doctor import Status, run_checks
@@ -557,11 +557,11 @@ def doctor() -> None:
 @app.command()
 def purge(
     models: Annotated[
-        bool, typer.Option("--models", help="Also delete DeepSearch's downloaded models.")
+        bool, typer.Option("--models", help="Also delete Unbury's downloaded models.")
     ] = False,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; delete.")] = False,
 ) -> None:
-    """Delete what DeepSearch made: the index and the crash log (and with --models, its models),
+    """Delete what Unbury made: the index and the crash log (and with --models, its models),
     to start again from zero. Never your own files; config.yaml and the desktop icon stay. Lists
     what it will delete and asks first."""
     from deepsearch.cli import purge as purging
@@ -570,9 +570,7 @@ def purge(
     out, err = _consoles()
     settings = _settings(err, old_index_hint=False)
     db_path = settings.storage.db_path
-    running = (
-        "DeepSearch is running: quit it from its tray icon (or stop `deepsearch serve`) first."
-    )
+    running = "Unbury is running: quit it from its tray icon (or stop `deepsearch serve`) first."
     if find_service(db_path) is not None:
         _fail(err, running)
     if db_path.is_file():
@@ -585,7 +583,7 @@ def purge(
     if models:
         items += purging.model_items()
     if not items:
-        _print(out, [Text("Nothing to delete: DeepSearch has no index or models here.")])
+        _print(out, [Text("Nothing to delete: Unbury has no index or models here.")])
         return
     lines = [Text("This deletes:")]
     for item in items:
@@ -601,7 +599,7 @@ def purge(
     try:
         freed = purging.delete(items)
     except OSError as exc:
-        _fail(err, f"Couldn't delete everything ({exc}). Is DeepSearch still running?")
+        _fail(err, f"Couldn't delete everything ({exc}). Is Unbury still running?")
     _print(out, [Text(f"Deleted. {_megabytes(freed)} freed.", style="green")])
 
 

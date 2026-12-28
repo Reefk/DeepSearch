@@ -1,8 +1,8 @@
-"""The extension that adds DeepSearch to Claude Desktop in one click (ADR-031).
+"""The extension that adds Unbury to Claude Desktop in one click (ADR-031).
 
 Claude Desktop installs extensions from an ``.mcpb`` file: a zip with a ``manifest.json``. Ours
-holds no program, only how to start the installed one, so an update of DeepSearch needs no new
-extension. Claude shows it and the user confirms there: DeepSearch never writes into Claude's
+holds no program, only how to start the installed one, so an update of Unbury needs no new
+extension. Claude shows it and the user confirms there: Unbury never writes into Claude's
 settings.
 """
 
@@ -19,7 +19,7 @@ from deepsearch.desktop import icon
 from deepsearch.mcp import connect
 from deepsearch.mcp.tools import tools
 
-FILE_NAME = "DeepSearch.mcpb"
+FILE_NAME = "Unbury.mcpb"
 ICON_SIZE = 128
 ABOUT = "server/about.txt"
 """The manifest must name a file inside the extension; ours says where the real program is."""
@@ -36,16 +36,16 @@ def manifest(running: Path | None = None) -> dict[str, object]:
     return {
         "manifest_version": "0.3",
         "name": connect.NAME,
-        "display_name": "DeepSearch",
+        "display_name": "Unbury",
         "version": __version__,
         "description": "Search your documents and photos by their content, in English and Hebrew.",
         "long_description": (
-            "Claude searches the folders you shared in DeepSearch (Settings, AI assistants) and "
+            "Claude searches the folders you shared in Unbury (Settings, AI assistants) and "
             "answers from them. It finds documents by their content and photos by what they show. "
             "The text it finds is sent to Claude; of a photo, only the name. It can't open, change "
-            "or delete anything. DeepSearch must be installed and running."
+            "or delete anything. Unbury must be installed and running."
         ),
-        "author": {"name": "DeepSearch", "url": "https://github.com/Reefk/DeepSearch"},
+        "author": {"name": "Unbury", "url": "https://github.com/Reefk/DeepSearch"},
         "homepage": "https://github.com/Reefk/DeepSearch",
         "license": "MIT",
         "icon": "icon.png",
@@ -56,8 +56,8 @@ def manifest(running: Path | None = None) -> dict[str, object]:
 
 
 def build(running: Path | None = None) -> bytes:
-    """The extension file, for the DeepSearch that is running."""
-    about = f"This extension starts the DeepSearch installed here:\n{connect.program(running)}\n"
+    """The extension file, for the Unbury that is running."""
+    about = f"This extension starts the Unbury installed here:\n{connect.program(running)}\n"
     file = io.BytesIO()
     with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr(

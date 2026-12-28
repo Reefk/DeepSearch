@@ -1,4 +1,4 @@
-// DeepSearch search page: keyboard and selection. HTMX does the requests and swaps; this file
+// Unbury search page: keyboard and selection. HTMX does the requests and swaps; this file
 // only moves the selection, loads the preview of the selected result and opens files.
 // Keys: Up/Down select, Enter opens, Ctrl+Enter shows in folder, Esc clears the search
 // (in the desktop app it closes the window). Focus stays in the search box.

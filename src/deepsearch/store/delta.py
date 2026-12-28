@@ -222,7 +222,7 @@ def _check_header(data: bytes, path: Path, index: VectorIndex) -> float:
     """The file's start time, after checking that its vectors fit ``index``."""
     magic, version, dims, precision, _, created = _HEADER.unpack_from(data)
     if magic != MAGIC or version != FORMAT_VERSION:
-        raise VectorIndexError(f"{path} is not a vector changes file DeepSearch can read")
+        raise VectorIndexError(f"{path} is not a vector changes file Unbury can read")
     if dims != index.dims or precision != _PRECISION_CODES[index.precision]:
         raise VectorIndexError(
             f"{path} holds vectors of another size or precision than the index beside it"

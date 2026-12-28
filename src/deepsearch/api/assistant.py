@@ -36,16 +36,16 @@ MIN_OVERLAP = 12
 """Passages repeat the end of the one before. Fewer equal characters than this are a coincidence."""
 
 OFF = (
-    "Searching from AI assistants is turned off. The user can turn it on in DeepSearch: Settings, "
+    "Searching from AI assistants is turned off. The user can turn it on in Unbury: Settings, "
     "AI assistants."
 )
 NO_FOLDERS = (
-    "No folder is shared with AI assistants yet. The user can choose folders in DeepSearch: "
+    "No folder is shared with AI assistants yet. The user can choose folders in Unbury: "
     "Settings, AI assistants."
 )
 NOT_IN_USE = (
     "The folders shared with AI assistants can't be searched right now: their drive isn't "
-    "connected, or DeepSearch no longer searches them."
+    "connected, or Unbury no longer searches them."
 )
 NOT_SHARED = "There is no such passage in the folders shared with AI assistants."
 

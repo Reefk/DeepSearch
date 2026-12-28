@@ -1,4 +1,4 @@
-"""Copying, replacing and deleting DeepSearch's own program folder.
+"""Copying, replacing and deleting Unbury's own program folder.
 
 The portable zip holds a list of its files (:data:`LIST_NAME`, written by
 ``scripts/build_portable.py``). Only files on that list are ever copied or deleted: someone may have
@@ -16,7 +16,7 @@ from pathlib import Path, PureWindowsPath
 
 LIST_NAME = "files.txt"
 """One line per file: its size in bytes, a tab, and its path in the folder."""
-PROGRAM = "DeepSearch.exe"
+PROGRAM = "Unbury.exe"
 NEW, OLD = ".new", ".old"
 """Added to the program folder's name while a new version is copied, and to the version it
 replaces until the new one is in place."""
@@ -31,7 +31,7 @@ def list_text(files: Iterable[tuple[str, int]]) -> str:
 
 
 def read_list(folder: Path) -> dict[str, int]:
-    """The folder's own files and their sizes. ``ProgramFilesError`` if this isn't DeepSearch's
+    """The folder's own files and their sizes. ``ProgramFilesError`` if this isn't Unbury's
     folder, or the list names anything outside it."""
     files: dict[str, int] = {}
     try:
@@ -42,9 +42,9 @@ def read_list(folder: Path) -> dict[str, int]:
                 raise ValueError(name)
             files[path.as_posix()] = int(size)
     except (OSError, ValueError) as exc:
-        raise ProgramFilesError(f"{folder} isn't a complete DeepSearch folder.") from exc
+        raise ProgramFilesError(f"{folder} isn't a complete Unbury folder.") from exc
     if PROGRAM not in files:
-        raise ProgramFilesError(f"{folder} isn't a complete DeepSearch folder.")
+        raise ProgramFilesError(f"{folder} isn't a complete Unbury folder.")
     return files
 
 
@@ -62,7 +62,7 @@ def is_link(folder: Path) -> bool:
 
 
 def version(folder: Path) -> str | None:
-    """The version of DeepSearch in a program folder, from its package's own record."""
+    """The version of Unbury in a program folder, from its package's own record."""
     found = sorted((folder / "lib").glob("deepsearch-*.dist-info"))
     return found[-1].name.removeprefix("deepsearch-").removesuffix(".dist-info") if found else None
 
@@ -85,7 +85,7 @@ def install(source: Path, target: Path, on_share: Callable[[float], None]) -> No
     missing file changes nothing; then the folders change places, and back if that fails."""
     files = read_list(source)
     if target.exists() and not is_ours(target) and any(target.iterdir()):
-        raise ProgramFilesError(f"{target} holds other files, so DeepSearch wasn't put there.")
+        raise ProgramFilesError(f"{target} holds other files, so Unbury wasn't put there.")
     new, old = _beside(target, NEW), _beside(target, OLD)
     for leftover in (new, old):  # of an attempt that was cut off
         if leftover.exists():
@@ -108,7 +108,7 @@ def install(source: Path, target: Path, on_share: Callable[[float], None]) -> No
     except OSError as exc:
         delete(new)
         raise ProgramFilesError(
-            "Another program is using DeepSearch's files. DeepSearch may still be indexing in the "
+            "Another program is using Unbury's files. Unbury may still be indexing in the "
             "background: try again when it has finished."
         ) from exc
     if replaced:

@@ -116,7 +116,7 @@ class WindowController:
         """Shows the system's folder dialog (set once the window exists)."""
         self.read_autostart: Callable[[], bool] | None = None
         self.write_autostart: Callable[[bool], None] = lambda on: None
-        """Whether DeepSearch starts with Windows, and the switch (set by :func:`run`)."""
+        """Whether Unbury starts with Windows, and the switch (set by :func:`run`)."""
         self._dialog_open = False
         self.shown_at: float | None = None
         """``time.perf_counter()`` when the window was last shown (for the speed check)."""
@@ -178,7 +178,7 @@ class WindowController:
                 self._visible = False
                 return
             if self.taskbar_has_focus():
-                # A press on the taskbar took the focus. If it was DeepSearch's own button,
+                # A press on the taskbar took the focus. If it was Unbury's own button,
                 # Windows minimizes the window when the click ends; minimizing it first would
                 # make that click restore it. So wait, and minimize only if nobody did.
                 timer = threading.Timer(self.wait, self._minimize_if_left)
@@ -244,7 +244,7 @@ class WindowController:
 
     @property
     def autostart(self) -> bool | None:
-        """Whether DeepSearch starts with Windows; ``None`` if that can't be told."""
+        """Whether Unbury starts with Windows; ``None`` if that can't be told."""
         try:
             return self.read_autostart() if self.read_autostart is not None else None
         except Exception as exc:  # the rest of Settings still opens
@@ -320,8 +320,8 @@ class BackgroundServer:
     def start(self, timeout: float = SERVER_START_TIMEOUT) -> None:
         if not port_free(self.port):
             raise AppError(
-                f"Port {self.port} is in use, perhaps by `deepsearch serve`. Stop it, or set "
-                "service.port in config.yaml."
+                f"Port {self.port} is in use by another program. Close that program, or restart "
+                "the computer, and open Unbury again."
             )
         self._thread.start()
         deadline = time.monotonic() + timeout
@@ -416,16 +416,13 @@ def run(
     ``make_library``: folder settings and background indexing for the Settings panel.
     ``model_coming``: started without the model, which the library downloads (ADR-025)."""
     if sys.platform != "win32":
-        raise AppError(
-            "The desktop app runs on Windows for now. On this system, use `deepsearch serve` "
-            "and open the link it prints in a browser."
-        )
+        raise AppError("Unbury runs on Windows only.")
     splash.reached(splash.MODEL)
     import webview  # here, not at the top: it loads .NET, which only this command needs
 
     from deepsearch.desktop import shortcut, winapi
 
-    try:  # before any window: the taskbar then shows DeepSearch's icon, not Python's
+    try:  # before any window: the taskbar then shows Unbury's icon, not Python's
         winapi.set_app_id(shortcut.APP_ID)
     except OSError:
         log.warning("Windows refused the app's ID; the taskbar may show Python's icon")
@@ -433,9 +430,7 @@ def run(
     lock = winapi.single_instance(names.lock)
     if lock is None:  # started in the moment since `open_running` looked
         winapi.open_running(names.open)
-        raise AppError(
-            f"DeepSearch is already running. Press {hotkey.label} or click its tray icon."
-        )
+        raise AppError(f"Unbury is already running. Press {hotkey.label} or click its tray icon.")
     full_speed()  # also with its window closed or behind others
     knows_quit = winapi.single_instance(names.quit)  # tells an update that it can ask
     port = settings.service.port
@@ -594,7 +589,7 @@ def _window_state(winapi: Any, hwnd: int) -> WindowState:
 
 
 def _icon_file() -> Path:
-    """DeepSearch's .ico in the per-user folder (``deepsearch desktop-icon`` writes the same)."""
+    """Unbury's .ico in the per-user folder (``deepsearch desktop-icon`` writes the same)."""
     from deepsearch.desktop import shortcut
 
     path = paths.app_dir() / shortcut.ICON_NAME
@@ -608,7 +603,7 @@ def start_banner(hotkey: Hotkey, hotkey_registered: bool) -> tuple[str, str]:
     if hotkey_registered:
         how = f"Press {hotkey.label} to search from anywhere."
     else:
-        how = f"{hotkey.label} is taken by another app: open DeepSearch from its tray icon."
+        how = f"{hotkey.label} is taken by another app: open Unbury from its tray icon."
     return f"{APP_NAME} is running", f"{how} It keeps running in the tray; quit it from there."
 
 

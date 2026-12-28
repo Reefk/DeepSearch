@@ -10,7 +10,7 @@ included, on a temporary index of made-up files (the test corpus and photos). Ea
 3. **Searches:** each test question once, over all files and over photos only.
 4. **A new file:** from saving it until a search finds it (3 s of that is ``index.settle_seconds``).
 
-Run it on a plugged-in PC that nobody uses meanwhile, with DeepSearch closed:
+Run it on a plugged-in PC that nobody uses meanwhile, with Unbury closed:
 
     uv run python scripts/bench_app.py --program <the unpacked zip>/app --name release
 
@@ -172,7 +172,7 @@ class App:
 
 
 def window_shown(pid: int) -> bool:
-    """Whether the search window itself (titled "DeepSearch", at least its smallest size, and not
+    """Whether the search window itself (titled "Unbury", at least its smallest size, and not
     the start screen, which is smaller) is visible."""
     if sys.platform != "win32":
         return False

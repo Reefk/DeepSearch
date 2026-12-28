@@ -94,7 +94,7 @@ class SemanticSearch:
             if strict:
                 raise SearchError(
                     f"The index was made with {_describe(stored)}, but the configured model is "
-                    f"{_describe(current)}. Run `deepsearch index` to embed the files again."
+                    f"{_describe(current)}. Update the index in Settings to read the files again."
                 )
             log.info("Meaning search waits for vectors of the configured model")
         files = _Files(conn, current, settings.storage.vectors_path, settings)
@@ -103,7 +103,9 @@ class SemanticSearch:
         except VectorIndexError as exc:
             if catalog.status_counts(conn)[FileStatus.INDEXED]:
                 if strict:
-                    raise SearchError(f"{exc}. Run `deepsearch index` to build it again.") from exc
+                    raise SearchError(
+                        f"{exc}. Update the index in Settings to build it again."
+                    ) from exc
                 log.warning("Searching without vectors until the indexer saves them: %s", exc)
             index = new_index(embedder.dims, settings.vector_index)  # nothing saved yet
         return cls(conn, index, embedder, follow=files)

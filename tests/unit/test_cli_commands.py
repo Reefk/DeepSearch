@@ -267,7 +267,7 @@ def test_search_with_another_model_says_to_index_again(docs: Path, loader: FakeL
 
     assert result.exit_code == 1
     assert "vectors of size 256" in result.stderr
-    assert "Run `deepsearch index` to embed the files again." in result.stderr
+    assert "Update the index in Settings" in result.stderr
 
 
 def test_a_blank_query_finds_nothing(docs: Path, loader: FakeLoader) -> None:

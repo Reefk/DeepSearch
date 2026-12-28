@@ -19,7 +19,7 @@ import secrets
 from collections.abc import Iterable
 from pathlib import Path
 
-TOKEN_HEADER = "X-DeepSearch-Token"
+TOKEN_HEADER = "X-Unbury-Token"
 TOKEN_COOKIE = "deepsearch_token"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 

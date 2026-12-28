@@ -18,7 +18,7 @@ from deepsearch.store.run_lock import run_lock
 
 runner = CliRunner()
 OURS = "models--intfloat--multilingual-e5-small"
-"""A model DeepSearch knows (models/registry.py)."""
+"""A model Unbury knows (models/registry.py)."""
 THEIRS = "models--someone--another-model"
 """Another program's model in the same shared cache."""
 
@@ -48,7 +48,7 @@ def home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, docs: Path, cache: Pat
     home = paths.app_dir()
     home.mkdir(parents=True, exist_ok=True)
     (home / "config.yaml").write_text("search:\n  mode: hybrid\n", encoding="utf-8")
-    (home / "DeepSearch.ico").write_bytes(b"icon")
+    (home / "Unbury.ico").write_bytes(b"icon")
     (home / crash_log.CRASH_LOG_NAME).write_text("an entry\n", encoding="utf-8")
     settings = load_settings()
     conn = connect(settings.storage.db_path)
@@ -70,7 +70,7 @@ def test_purge_deletes_the_index_and_crash_log_and_keeps_the_rest(
     assert "Deleted." in result.output
     assert not storage.db_path.exists() and not storage.vectors_path.exists()
     assert not (home / crash_log.CRASH_LOG_NAME).exists()
-    assert (home / "config.yaml").exists() and (home / "DeepSearch.ico").exists()
+    assert (home / "config.yaml").exists() and (home / "Unbury.ico").exists()
     assert (docs / "soup.md").read_text(encoding="utf-8").startswith("# Tomato soup")
     assert (cache / OURS).exists()  # models only with --models
 
@@ -121,7 +121,7 @@ def test_purge_refuses_while_the_app_runs(home: Path, monkeypatch: pytest.Monkey
     result = runner.invoke(app, ["purge", "--yes"])
 
     assert result.exit_code == 1
-    assert "DeepSearch is running" in " ".join(result.output.split())
+    assert "Unbury is running" in " ".join(result.output.split())
     assert load_settings().storage.db_path.exists()
 
 

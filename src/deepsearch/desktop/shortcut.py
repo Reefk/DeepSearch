@@ -1,9 +1,9 @@
-"""``deepsearch desktop-icon``: a DeepSearch icon on the Desktop and in the Start menu, which starts
+"""``deepsearch desktop-icon``: a Unbury icon on the Desktop and in the Start menu, which starts
 the desktop app with a double-click (and, when it already runs, opens its window).
 
 - The icon picture is the tray icon (``icon.py``) saved as a ``.ico`` file in the per-user folder.
 - The shortcut runs ``pythonw.exe -m deepsearch app``: ``pythonw`` is the Python that opens no
-  console window, from the same environment as this command, so it finds the same DeepSearch.
+  console window, from the same environment as this command, so it finds the same Unbury.
 - Windows makes the ``.lnk`` files itself, through its Unicode API (``shelllink.py``), so any
   folder name works.
 - The portable build (ADR-025) makes them itself on its first start (:func:`first_start`): its
@@ -21,16 +21,16 @@ from deepsearch.desktop import icon
 
 log = logging.getLogger(__name__)
 
-ICON_NAME = "DeepSearch-blue.ico"
+ICON_NAME = "Unbury-page.ico"
 """A new drawing needs a new file name. The taskbar keeps the picture it has for an app until its
 shortcut names another file, so with the same name it went on showing the old one."""
-OLD_ICON_NAMES = ("DeepSearch.ico",)
-LINK_NAME = "DeepSearch.lnk"
+OLD_ICON_NAMES = ("Unbury.ico", "Unbury-blue.ico")
+LINK_NAME = "Unbury.lnk"
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 """Windows picks the size it needs for the screen's scaling and the view (small to extra large)."""
 APP_ARGUMENTS = "-m deepsearch app"
-DESCRIPTION = "Search your files with DeepSearch"
-PORTABLE_EXE = "DeepSearch.exe"
+DESCRIPTION = "Search your files with Unbury"
+PORTABLE_EXE = "Unbury.exe"
 PORTABLE_PATH_FILE = "python3*._pth"
 """Both beside the running Python only in the portable build (``scripts/build_portable.py``).
 The ``._pth`` file is needed too: Windows names ignore case, and a developer's environment has
@@ -40,9 +40,9 @@ MADE_FOR = "shortcuts-made-for.txt"
 FOLDERS = ("Desktop", "Programs")
 STARTUP = "Startup"
 """Windows opens the shortcuts in this folder when the user signs in."""
-APP_ID = "DeepSearch.App"
+APP_ID = "Unbury.App"
 """The app's ID for Windows (AppUserModelID): the running app and its shortcuts share it, so the
-taskbar shows DeepSearch's name and icon instead of Python's."""
+taskbar shows Unbury's name and icon instead of Python's."""
 
 
 class ShortcutError(Exception):
@@ -119,20 +119,20 @@ def first_start(app_folder: Path, executable: Path | None = None) -> list[Path]:
         delete_old_icons(app_folder)
         record.write_text(folder + "\n", encoding="utf-8")
     except (ShortcutError, OSError) as exc:
-        log.warning("Couldn't make the DeepSearch shortcuts: %s", exc)
+        log.warning("Couldn't make the Unbury shortcuts: %s", exc)
         return []
-    log.info("Made the DeepSearch shortcuts on the Desktop and in the Start menu")
+    log.info("Made the Unbury shortcuts on the Desktop and in the Start menu")
     return made
 
 
 def starts_with_windows() -> bool:
-    """Whether Windows opens DeepSearch at sign-in: its shortcut is in the Startup folder. The
+    """Whether Windows opens Unbury at sign-in: its shortcut is in the Startup folder. The
     folder is the only record, so removing the shortcut by hand counts too."""
     return (special_folder(STARTUP) / LINK_NAME).is_file()
 
 
 def set_start_with_windows(app_folder: Path, on: bool, python: Path | None = None) -> None:
-    """Put DeepSearch's shortcut in the Startup folder, or take it out. It starts without opening
+    """Put Unbury's shortcut in the Startup folder, or take it out. It starts without opening
     its window. ``ShortcutError`` or ``OSError`` if Windows refuses."""
     link = special_folder(STARTUP) / LINK_NAME
     if not on:
@@ -143,7 +143,7 @@ def set_start_with_windows(app_folder: Path, on: bool, python: Path | None = Non
 
 
 def write_icon(app_folder: Path) -> Path:
-    """Save the icon in the per-user folder, where it stays as long as DeepSearch's data does."""
+    """Save the icon in the per-user folder, where it stays as long as Unbury's data does."""
     app_folder.mkdir(parents=True, exist_ok=True)
     path = app_folder / ICON_NAME
     path.write_bytes(ico_file())

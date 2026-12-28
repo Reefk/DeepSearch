@@ -1,6 +1,6 @@
-"""Installing, updating and uninstalling DeepSearch (Phase 14, ADR-030).
+"""Installing, updating and uninstalling Unbury (Phase 14, ADR-030).
 
-:func:`handled` runs first in every start. ``DeepSearch Installer.exe`` in the extracted zip starts
+:func:`handled` runs first in every start. ``Unbury Installer.exe`` in the extracted zip starts
 ``deepsearch install``: install that version, update the installed one, or say that there is nothing
 to update. ``deepsearch
 uninstall`` is what Windows' Settings → Apps runs. Both show one window (``setup.html``), which
@@ -76,7 +76,7 @@ def plan_for(source: Path, target: Path) -> Plan:
 
 def handled(arguments: Sequence[str]) -> bool:
     """Whether setup took care of this start. If not after ``install``, the user chose to run
-    DeepSearch from the extracted folder. Only in the portable build."""
+    Unbury from the extracted folder. Only in the portable build."""
     if not shortcut.is_portable():
         return False
     if list(arguments) == [installed.REMOVE_ARGUMENT]:
@@ -160,7 +160,7 @@ class Setup:
         try:
             if not instance.close_running(paths.app_dir()):
                 raise ProgramFilesError(
-                    "DeepSearch is still open. Quit it from its icon near the clock (right-click, "
+                    "Unbury is still open. Quit it from its icon near the clock (right-click, "
                     "Quit), then press Try again."
                 )
             with instance.assistants_ended(paths.app_dir()):
@@ -191,7 +191,7 @@ class Setup:
                 installed.delete_data()
             except PermissionError as exc:
                 raise ProgramFilesError(
-                    "The index is in use. DeepSearch may still be indexing in the background: try "
+                    "The index is in use. Unbury may still be indexing in the background: try "
                     "again when it has finished."
                 ) from exc
         self._show("working", step="Removing the program", share=0.5)
@@ -217,7 +217,7 @@ def show(setup: Setup) -> None:
     import webview
 
     window = webview.create_window(
-        "DeepSearch Installer",
+        "Unbury Installer",
         html=PAGE.read_text(encoding="utf-8"),
         js_api=setup,
         width=SIZE[0],

@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-# A windowless start (``pythonw``: the desktop icon, the portable build's DeepSearch.exe) has no
+# A windowless start (``pythonw``: the desktop icon, the portable build's Unbury.exe) has no
 # standard streams, and anything that writes to them (the web server's logging, a library's
 # warning) would fail. They go nowhere instead (ADR-025); the app logs to its own file.
 if sys.stdout is None:

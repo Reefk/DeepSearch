@@ -1,7 +1,7 @@
-"""DeepSearch as an installed program: its folder, its entry in Windows' Settings → Apps, and its
+"""Unbury as an installed program: its folder, its entry in Windows' Settings → Apps, and its
 shortcuts. For this user only, so nothing needs an administrator.
 
-- The program goes to ``%LOCALAPPDATA%\\Programs\\DeepSearch``, Windows' folder for programs a user
+- The program goes to ``%LOCALAPPDATA%\\Programs\\Unbury``, Windows' folder for programs a user
   installs for themselves. The index and settings stay where they are (``core/paths.py``).
 - The entry in Settings → Apps is a key in the user's own part of the registry.
 """
@@ -18,7 +18,7 @@ from deepsearch.desktop import shortcut
 log = logging.getLogger(__name__)
 
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
-KEY_NAME = "DeepSearch"
+KEY_NAME = "Unbury"
 INSTALL_ARGUMENT = "install"
 REMOVE_ARGUMENT = "uninstall"
 WEBSITE = "https://github.com/Reefk/DeepSearch"
@@ -28,7 +28,7 @@ ALL_LINKS = ("Desktop", "Programs", shortcut.STARTUP)
 def program_folder() -> Path:
     local = os.environ.get("LOCALAPPDATA")
     base = Path(local) if local else Path.home() / "AppData" / "Local"
-    return base / "Programs" / "DeepSearch"
+    return base / "Programs" / "Unbury"
 
 
 def running_from(folder: Path) -> bool:
@@ -36,16 +36,16 @@ def running_from(folder: Path) -> bool:
 
 
 def register(folder: Path, version: str, size: int, *, key_name: str = KEY_NAME) -> None:
-    """Add DeepSearch to Settings → Apps, or bring its entry up to date."""
+    """Add Unbury to Settings → Apps, or bring its entry up to date."""
     if sys.platform != "win32":
         return
     import winreg
 
     program = folder / "pythonw.exe"
     values: dict[str, str | int] = {
-        "DisplayName": "DeepSearch",
+        "DisplayName": "Unbury",
         "DisplayVersion": version,
-        "Publisher": "DeepSearch",
+        "Publisher": "Unbury",
         "DisplayIcon": str(shortcut.write_icon(paths.app_dir())),
         "InstallLocation": str(folder),
         "URLInfoAbout": WEBSITE,
@@ -107,7 +107,7 @@ def start(folder: Path) -> None:
 
 
 def delete_data() -> None:
-    """The index, the settings and the search models: everything DeepSearch made. Files it doesn't
+    """The index, the settings and the search models: everything Unbury made. Files it doesn't
     know stay. ``PermissionError`` if a file is in use; the database goes first, so the index is
     then still whole."""
     from deepsearch.cli import purge
@@ -129,4 +129,4 @@ def delete_data() -> None:
     try:
         folder.rmdir()
     except OSError:
-        log.info("Files of someone else are in DeepSearch's data folder; it stays")
+        log.info("Files of someone else are in Unbury's data folder; it stays")

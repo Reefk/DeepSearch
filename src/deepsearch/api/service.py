@@ -106,9 +106,7 @@ class FoundWithin:
         return self.asked.text
 
 
-NOTHING_INDEXED = (
-    "Nothing is indexed yet: add a folder in Settings, or run `deepsearch index <folder>`."
-)
+NOTHING_INDEXED = "Nothing is indexed yet: add a folder in Settings."
 
 
 class ServiceError(Exception):
@@ -254,8 +252,8 @@ class SearchService:
             maintenance.delete_index_files(storage.db_path, storage.vectors_path)
         except OSError as exc:
             raise ServiceError(
-                f"Couldn't delete the index: {exc.strerror or exc}. Is `deepsearch index` "
-                "running in a terminal?"
+                f"Couldn't delete the index: {exc.strerror or exc}. If files are still "
+                "being indexed, wait for it to finish and try again."
             ) from exc
 
     def close(self) -> None:

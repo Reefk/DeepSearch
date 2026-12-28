@@ -6,7 +6,7 @@
   messages, so a thread of its own makes a hidden one and runs its message loop.
 - :func:`single_instance`: a named mutex, so a second ``deepsearch app`` doesn't start, and
   :func:`open_running`, with which it asks the running app to open its window instead.
-- :func:`set_app_id`: the process's own app ID, so the taskbar shows DeepSearch, not Python;
+- :func:`set_app_id`: the process's own app ID, so the taskbar shows Unbury, not Python;
 - :func:`style_window`: a taskbar button or none, rounded corners (Windows 11), and
   :func:`bring_to_front`; :func:`taskbar_has_focus`;
 - :func:`ask`: a Yes / No / Cancel question (Quit during indexing).
@@ -243,7 +243,7 @@ class Tray:
         self._hwnd: int | None = None
         self._icon: int | None = None
         self._banner_icon: int | None = None
-        self._class_name = f"DeepSearchTray-{id(self)}"
+        self._class_name = f"UnburyTray-{id(self)}"
         self._wndproc = WNDPROC(self._window_proc)  # kept: Windows calls it until the end
         self._taskbar_created = user32.RegisterWindowMessageW("TaskbarCreated")
         self.hotkey_registered = False
@@ -277,7 +277,7 @@ class Tray:
             # A normal top-level window that is never shown (not a message-only window, which
             # wouldn't hear "TaskbarCreated" when Explorer restarts).
             hwnd = user32.CreateWindowExW(
-                0, self._class_name, "DeepSearch", 0, 0, 0, 0, 0, None, None, instance, None
+                0, self._class_name, "Unbury", 0, 0, 0, 0, 0, None, None, instance, None
             )
             if not hwnd:
                 raise ctypes.WinError(ctypes.get_last_error())
@@ -343,7 +343,7 @@ class Tray:
     def _menu(self, hwnd: int) -> None:
         menu = user32.CreatePopupMenu()
         shortcut = f"\t{self._hotkey.label}" if self._hotkey and self.hotkey_registered else ""
-        user32.AppendMenuW(menu, MF_STRING, MENU_OPEN, f"Open DeepSearch{shortcut}")
+        user32.AppendMenuW(menu, MF_STRING, MENU_OPEN, f"Open Unbury{shortcut}")
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
         user32.AppendMenuW(menu, MF_STRING, MENU_QUIT, "Quit")
         point = wintypes.POINT()

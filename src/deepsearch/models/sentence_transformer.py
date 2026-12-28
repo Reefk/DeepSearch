@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 
 Device = Literal["auto", "cpu", "cuda"]
 
-DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
+DOWNLOAD_HINT = "Open Unbury while connected to the internet: it downloads what is missing."
 
 UNNEEDED_LIBRARY = "kernels"
 """``kernels`` swaps some model layers for faster versions downloaded from the Hugging Face Hub,

@@ -1,8 +1,8 @@
-"""The small "DeepSearch is starting" window, on screen while the app loads.
+"""The small "Unbury is starting" window, on screen while the app loads.
 
 Loading the libraries and the search models takes from 10 seconds to about a minute on a busy PC,
 and until then the app has nothing to show: a double-click looked like it did nothing.
-``__main__`` calls :func:`show_for` before it imports the rest of DeepSearch, and the app calls
+``__main__`` calls :func:`show_for` before it imports the rest of Unbury, and the app calls
 :func:`close` once its own window is up. A start that fails or ends early takes it along: its
 thread is a daemon.
 
@@ -24,16 +24,16 @@ from ctypes import wintypes
 
 log = logging.getLogger(__name__)
 
-TITLE = "DeepSearch is starting"
+TITLE = "Unbury is starting"
 """Not the app window's title, so the two can be told apart."""
-NAME_TEXT = "DeepSearch"
+NAME_TEXT = "Unbury"
 STATUS_TEXT = "Starting"
 HINT_TEXT = "This can take up to a minute"
 WIDTH, HEIGHT = 340, 128
 """At 100% screen scaling."""
 
 PROGRAM, MODEL, READY = 0.15, 0.70, 1.0
-"""How full the bar is when each step ends: DeepSearch's own code is loaded, the search model is
+"""How full the bar is when each step ends: Unbury's own code is loaded, the search model is
 loaded, the page is ready to show. Shares of a measured start (2 s, 7 s and 4 s)."""
 STEPS = ((PROGRAM, 2.0), (MODEL, 7.0), (READY, 4.0))
 """Each step's end and its usual seconds, for the creeping."""
@@ -212,7 +212,7 @@ class Splash:
         proc = winapi.WNDPROC(window_proc)  # kept until the loop below ends: Windows calls it
         window_class.lpfnWndProc = proc
         window_class.hInstance = instance
-        window_class.lpszClassName = f"DeepSearchSplash-{id(self)}"
+        window_class.lpszClassName = f"UnburySplash-{id(self)}"
         if not user32.RegisterClassW(ctypes.byref(window_class)):
             raise ctypes.WinError(ctypes.get_last_error())
         x = (user32.GetSystemMetrics(0) - width) // 2

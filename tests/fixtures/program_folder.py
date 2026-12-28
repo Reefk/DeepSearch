@@ -1,4 +1,4 @@
-"""A small stand-in for DeepSearch's program folder, for the installer's tests."""
+"""A small stand-in for Unbury's program folder, for the installer's tests."""
 
 from pathlib import Path
 
@@ -8,7 +8,7 @@ from deepsearch.desktop.program_files import LIST_NAME
 
 def make_program(folder: Path, version: str = "0.14.0", **extra: str) -> Path:
     files = {
-        "DeepSearch.exe": f"program {version}",
+        "Unbury.exe": f"program {version}",
         "pythonw.exe": "python",
         "lib/deepsearch/__init__.py": f"version = {version!r}",
         f"lib/deepsearch-{version}.dist-info/METADATA": "",

@@ -89,7 +89,7 @@ class HnswIndex:
         if index is None:  # pragma: no cover - only when there's no file, read above already
             raise VectorIndexError(f"The vector index at {path} is damaged: no index header")
         if index.metric_kind != MetricKind.IP or index.dtype != ScalarKind.F16:
-            raise VectorIndexError(f"The vector index at {path} was not made by DeepSearch")
+            raise VectorIndexError(f"The vector index at {path} was not made by Unbury")
         if index.ndim != dims:
             raise VectorIndexError(
                 f"The vector index at {path} holds vectors of size {index.ndim}, "

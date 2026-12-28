@@ -11,7 +11,7 @@ for its whole life, waits between runs included, so an app can tell that a worke
 is still at work. Such a run is asked to stop with a *stop file* (``deepsearch.db.stop``): every
 run looks for it after each file (ADR-023, amended 2026-12-15).
 
-A worker also writes its DeepSearch version next to its lock (``deepsearch.db.worker-version``), so
+A worker also writes its Unbury version next to its lock (``deepsearch.db.worker-version``), so
 an updated app can tell that the worker still at work is of an older version, and replace it.
 """
 

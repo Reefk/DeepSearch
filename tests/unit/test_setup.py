@@ -36,8 +36,8 @@ class Sandbox:
 @pytest.fixture
 def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Sandbox:
     box = Sandbox(
-        make_program(tmp_path / "הורדות" / "DeepSearch"),
-        tmp_path / "Programs" / "DeepSearch",
+        make_program(tmp_path / "הורדות" / "Unbury"),
+        tmp_path / "Programs" / "Unbury",
         tmp_path / "data",
         tmp_path / "Desktop",
         tmp_path / "Menu",
@@ -219,7 +219,7 @@ def test_the_entry_in_windows_settings(sandbox: Sandbox, monkeypatch: pytest.Mon
     assert sys.platform == "win32"
     monkeypatch.undo()
     monkeypatch.setenv(paths.ENV_HOME, str(sandbox.data))
-    name = f"DeepSearch-test-{time.time_ns()}"
+    name = f"Unbury-test-{time.time_ns()}"
     key_path = rf"{installed.UNINSTALL_KEY}\{name}"
     installed.register(sandbox.target, "0.14.0", 290_000_000, key_name=name)
     try:

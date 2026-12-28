@@ -369,10 +369,7 @@ def index_folders(
             )
             return run.run(roots, prune_outside_roots=prune_outside_roots, only_queued=only_queued)
     except RunLockedError as exc:
-        raise IndexingError(
-            f"{exc} Another `deepsearch index` or the DeepSearch app is indexing; "
-            "wait for it to finish."
-        ) from exc
+        raise IndexingError(f"{exc} Unbury is already indexing; wait for it to finish.") from exc
 
 
 class _Run:
@@ -623,7 +620,7 @@ class _Run:
                 continue
             photos.done.add(photo.content_id)
             if deaths >= MAX_DEATHS:
-                log.warning("Text in %s skipped: DeepSearch stopped on it", photo.path)
+                log.warning("Text in %s skipped: Unbury stopped on it", photo.path)
                 scans.finish(self._conn, photo.content_id, reader_key)
                 reading.finish(self._conn, photo.path)
                 continue
@@ -710,7 +707,7 @@ class _Run:
         content_id = file.content_id
         version = f"scan {_version(found)}"
         if reading.deaths(self._conn, file.path, version) >= MAX_DEATHS:
-            log.warning("Scanned pages of %s skipped: DeepSearch stopped on them", file.path)
+            log.warning("Scanned pages of %s skipped: Unbury stopped on them", file.path)
             scans.finish(self._conn, content_id, reader.key)
             reading.finish(self._conn, file.path)
             return
@@ -1179,7 +1176,7 @@ class _Run:
         file a second time, which the report doesn't count."""
         facts = _facts(found, content_hash)
         if reading.deaths(self._conn, facts.path, _version(found)) >= MAX_DEATHS:
-            self._fail(facts, f"Skipped: DeepSearch stopped {MAX_DEATHS} times while reading it")
+            self._fail(facts, f"Skipped: Unbury stopped {MAX_DEATHS} times while reading it")
             reading.finish(self._conn, facts.path)
             return
         reading.start(self._conn, facts.path, _version(found))

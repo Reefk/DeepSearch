@@ -61,7 +61,7 @@ def create_app(
     ``token``. ``window``: the desktop app's window, which the page may hide. ``library``: the
     folder settings and the background indexing; without it, the index is read-only."""
     app = FastAPI(
-        title="DeepSearch",
+        title="Unbury",
         version=__version__,
         docs_url=None,  # the docs page loads its scripts from the internet; the app is offline
         redoc_url=None,
@@ -244,9 +244,9 @@ def _log_in(given: str, token: str) -> Response:
 
 def _not_logged_in() -> HTMLResponse:
     return HTMLResponse(
-        "<!DOCTYPE html><html lang='en'><meta charset='utf-8'><title>DeepSearch</title>"
-        "<p>Open DeepSearch from its window, or with the link <code>deepsearch serve</code> "
-        "prints. The link changes every time the service starts.</p></html>",
+        "<!DOCTYPE html><html lang='en'><meta charset='utf-8'><title>Unbury</title>"
+        "<p>Open Unbury from its icon. A link to this page stops working when Unbury "
+        "closes.</p></html>",
         status_code=401,
     )
 

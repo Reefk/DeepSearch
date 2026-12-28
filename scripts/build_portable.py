@@ -1,14 +1,14 @@
 """Build the portable Windows zip (Phase 9, ADR-025).
 
-    uv run python scripts/build_portable.py     # -> dist/DeepSearch-<version>-windows-x64.zip
+    uv run python scripts/build_portable.py     # -> dist/Unbury-<version>-windows-x64.zip
 
-The zip holds one folder, ``DeepSearch`` (ADR-030):
+The zip holds one folder, ``Unbury`` (ADR-030):
 
-- ``DeepSearch Installer.exe``, a copy of Python's signed ``pythonw.exe``, and ``Read me.txt``. The
+- ``Unbury Installer.exe``, a copy of Python's signed ``pythonw.exe``, and ``Read me.txt``. The
   three files Windows wants beside the installer are there too, hidden.
 - ``app``: the whole program, and all that is installed. It holds the python.org embeddable Python
   (signed by the PSF, so Smart App Control lets it run) with its parts in ``runtime``, the
-  locked packages without PyTorch and DeepSearch itself in ``lib`` and ``lib.zip``, and the
+  locked packages without PyTorch and Unbury itself in ``lib`` and ``lib.zip``, and the
   ``licenses``.
 
 Nothing in it is a program of ours. The model is downloaded on the first run, in the app.
@@ -23,7 +23,7 @@ Steps:
    Python's older one, which has a bug that can damage the index (:data:`SQLITE_VERSION`).
 3. ``.config`` files beside each program let .NET load pywebview's ``Python.Runtime.dll``, which
    Explorer's "Extract All" marks as downloaded and .NET would refuse (measured).
-4. Install the locked packages (``uv export --no-dev``: no PyTorch) and DeepSearch's wheel into
+4. Install the locked packages (``uv export --no-dev``: no PyTorch) and Unbury's wheel into
    ``lib`` with ``--link-mode copy`` (uv's default hard links would share files with uv's cache).
 5. Drop what a user never runs (launcher ``.exe``s, caches, tests) and compile the ``.pyc`` files
    so the first start is quick.
@@ -66,13 +66,13 @@ import sqlite3
 sqlite3.connect(":memory:").execute("CREATE VIRTUAL TABLE probe USING fts5(text)")
 print(sqlite3.sqlite_version)
 """
-FOLDER = "DeepSearch"
+FOLDER = "Unbury"
 LIB = "lib"
 PACKED = "lib.zip"
 """Packages Python runs from inside one file (it reads code from a zip by itself)."""
 PTH_FILE = "python314._pth"
-APP_EXE = "DeepSearch.exe"
-INSTALLER_EXE = "DeepSearch Installer.exe"
+APP_EXE = "Unbury.exe"
+INSTALLER_EXE = "Unbury Installer.exe"
 PROGRAMS = ("python.exe", "pythonw.exe")
 APP = "app"
 RUNTIME = "runtime"
@@ -88,7 +88,7 @@ UNUSED = (
     "winsound.pyd",
     "_remote_debugging.pyd",
 )
-"""Of the embeddable Python, what DeepSearch never uses: records for Python's own installer, sounds,
+"""Of the embeddable Python, what Unbury never uses: records for Python's own installer, sounds,
 and the debugger's way into another process."""
 INSTALLER_NEEDS = ("python314.dll", "vcruntime140.dll")
 HIDDEN = 0x02
@@ -98,8 +98,8 @@ READ_ME = ROOT / "scripts" / "portable" / "Read me.txt"
 """What to do first, for someone who opens the folder before reading anything else."""
 LICENSES = ROOT / "scripts" / "portable" / "licenses"
 """The LGPL (and the GPL it builds on) and a note on the two libraries under it (ADR-028)."""
-LISTS = ((ROOT / "LICENSE", "DeepSearch.txt"), (ROOT / "THIRD_PARTY.md", "Third-party list.txt"))
-"""DeepSearch's own license, and every library and model with its license and credit."""
+LISTS = ((ROOT / "LICENSE", "Unbury.txt"), (ROOT / "THIRD_PARTY.md", "Third-party list.txt"))
+"""Unbury's own license, and every library and model with its license and credit."""
 PLATFORM = "x86_64-pc-windows-msvc"
 DEVELOPER_FILES = frozenset({".pyi", ".h", ".f90", ".lib", ".pyx", ".pxd", ".c"})
 """For type checkers and compilers, never read by a running program."""
@@ -171,7 +171,7 @@ def run(command: list[str], cwd: Path = ROOT) -> None:
 
 
 def install_packages(folder: Path, uv: str, work: Path) -> None:
-    """The locked runtime packages (no dev tools, no PyTorch) and DeepSearch's wheel, into
+    """The locked runtime packages (no dev tools, no PyTorch) and Unbury's wheel, into
     ``folder/lib``, checked against the lock file's hashes."""
     requirements = work / "requirements.txt"
     export = ["export", "--locked", "--no-dev", "--no-emit-project", "--format", "requirements-txt"]
@@ -283,7 +283,7 @@ def write_zip(folder: Path, destination: Path) -> None:
 
 
 def assemble(folder: Path, embeddable: Path, sqlite: Path) -> None:
-    """``app``: the embeddable Python with SQLite's newer library, set up to run DeepSearch from
+    """``app``: the embeddable Python with SQLite's newer library, set up to run Unbury from
     ``lib`` (steps 2 and 3)."""
     runtime = folder / RUNTIME
     with zipfile.ZipFile(embeddable) as archive:

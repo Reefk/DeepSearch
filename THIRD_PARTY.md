@@ -3,7 +3,7 @@
 Every dependency and model is recorded here **before** it is added. Policy:
 - **Code:** no GPL-family licenses (GPL, LGPL, AGPL). The only exceptions are narrow and checked in CI:
   ADR-013 (scipy) and ADR-028 (pi-heif).
-- **Models:** non-commercial licenses (such as CC BY-NC 4.0) are allowed, because DeepSearch is a
+- **Models:** non-commercial licenses (such as CC BY-NC 4.0) are allowed, because Unbury is a
   personal, non-commercial project (ADR-014). Each model's license and commercial-use flag are
   recorded below and in the model registry. If the project ever becomes commercial, every
   non-commercial model must be replaced, which means a full re-index.
@@ -30,7 +30,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | openpyxl | 3.1.5 | MIT | Phase 14 (owner, 2026-12-24): reads Excel files (.xlsx, .xlsm). Pure Python. python-calamine is faster, but Smart App Control blocks it (ADR-029). |
 | et-xmlfile | 2.0.0 | MIT | (via openpyxl) |
 | python-pptx | 1.0.2 | MIT | Phase 14 (owner, 2026-12-24): reads PowerPoint files (.pptx). Pure Python. |
-| xlsxwriter | 3.3.7 | BSD-2-Clause | (via python-pptx) for charts, which DeepSearch doesn't make. |
+| xlsxwriter | 3.3.7 | BSD-2-Clause | (via python-pptx) for charts, which Unbury doesn't make. |
 | lxml | 6.2.1 | BSD-3-Clause | (via python-docx, python-pptx) XML handling. Compiled; import-tested under Smart App Control. |
 | pillow | 13.0.0 | MIT-CMU | Phase 10 (owner, 2026-12-20): opens photos (jpg, png, webp), reads their EXIF date, makes thumbnails. Was already here for the PDF test fixtures (via reportlab). Compiled; import-tested under Smart App Control (webp and jpg support present). |
 | pi-heif | 1.4.0 | BSD-3-Clause; bundles libheif and libde265 (LGPL-3.0) | Opens HEIC photos, what iPhones save (owner, 2026-12-22). The LGPL parts are an approved, narrowly checked exception: **ADR-028**. Its sister package pillow-heif also bundles x265 (GPL-2.0) and is not used. Compiled; import-tested under Smart App Control (2026-12-22). |
@@ -68,7 +68,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | narwhals | 2.30.0 | MIT | (via scikit-learn) |
 | tomlkit | 0.15.3 | MIT | (via kernels; `torch` extra only) |
 | pypdfium2 | 5.15.2 | BSD-3-Clause OR Apache-2.0 (bundles PDFium: BSD-3-Clause / Apache-2.0) | Reads PDF text per page. Chosen over PyMuPDF, which is AGPL. Compiled; import-tested under Smart App Control. |
-| usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then DeepSearch falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
+| usearch | 2.26.6 | Apache-2.0 | HNSW vector index: real deletes, float16 storage (ADR-003). Compiled. Loaded under Smart App Control until 2026-12-09, then blocked on the dev machine (with numkong); since then Unbury falls back to its own exact index when usearch can't be loaded, and CI (no Smart App Control) still requires and tests it. |
 | numkong | 7.8.7 | Apache-2.0 | (via usearch) vector math kernels. Compiled; blocked by Smart App Control on the dev machine since 2026-12-09 (see usearch). |
 | onnxruntime | 1.32.0 | MIT | The default engine (ADR-005 amendment, 2026-12-11): runs a model's ready-made `.onnx` file on the CPU (Windows, macOS, Linux; x86 and ARM), including int8 versions. Added as an optional extra in task 14 (2026-12-10), required since 2026-12-11. `optimum-onnx` (sentence-transformers' own ONNX route) was not added: every version needs transformers < 4.58, and we use 5.x; the model repositories ship the ONNX files. Compiled; import-tested under Smart App Control (2026-12-10). |
 | flatbuffers | 25.12.19 | Apache-2.0 | (via onnxruntime) |
@@ -105,7 +105,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 | pre-commit-hooks | 6.0.0 | MIT | Whitespace, EOF, large-file, private-key, YAML/TOML checks |
 | pip-licenses | (CI only, `uv run --with`) | MIT | License policy check in CI |
 | hypothesis | 6.155.7 (pinned) | MPL-2.0 | Property-based tests. MPL-2.0 is file-level copyleft, fine for an unmodified dev tool. Pinned to the last pure-Python release: newer ones ship only a compiled extension that Windows Smart App Control blocks on the dev machine. |
-| reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: DeepSearch reads PDFs, it never writes them. |
+| reportlab | 5.1.3 | BSD (ReportLab open-source license) | Generates the PDF test fixtures. Dev only: Unbury reads PDFs, it never writes them. |
 | coverage | 7.18.0 | Apache-2.0 | (via pytest-cov) |
 | iniconfig | 2.3.1 | MIT | (via pytest) |
 | pluggy | 1.7.0 | MIT | (via pytest) plugin system |
@@ -129,7 +129,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 ## Shipped in the portable Windows zip (not in the repo)
 | Name | Version | License | Why |
 |---|---|---|---|
-| CPython, Windows embeddable package (python.org) | 3.14.11 (amd64) | PSF-2.0 (its `LICENSE.txt` is in the zip) | The portable build's Python (Phase 9, ADR-025): every program and library in it is signed by the Python Software Foundation, so Smart App Control lets it run. `DeepSearch.exe` is an unchanged copy of its `pythonw.exe`. Downloaded by `scripts/build_portable.py`, file sha256 `516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47`. The runtime packages above (no PyTorch) go in with their own licence files (`*.dist-info`). |
+| CPython, Windows embeddable package (python.org) | 3.14.11 (amd64) | PSF-2.0 (its `LICENSE.txt` is in the zip) | The portable build's Python (Phase 9, ADR-025): every program and library in it is signed by the Python Software Foundation, so Smart App Control lets it run. `Unbury.exe` is an unchanged copy of its `pythonw.exe`. Downloaded by `scripts/build_portable.py`, file sha256 `516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47`. The runtime packages above (no PyTorch) go in with their own licence files (`*.dist-info`). |
 | SQLite, Windows library (sqlite.org) | 3.55.0 (x64) | Public domain | Replaces the `sqlite3.dll` that comes with Python, which has a bug that can damage the index (ADR-025, amendment of 2026-12-24). Downloaded by `scripts/build_portable.py`, file sha256 `7a33322371a02704554eace07eeb93d05f424533bd58ca4208c982d944e5e046`. |
 
 ## Models
@@ -158,7 +158,7 @@ Every dependency and model is recorded here **before** it is added. Policy:
 ## Evaluation data (downloaded, never committed or shipped)
 | Name | Source | License | Used for |
 |---|---|---|---|
-| Webiks Hebrew RAGbot KolZchut Paragraph Corpus v1.0 | [NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus](https://github.com/NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus) (Google Drive file linked there) | **CC BY-NC-SA 2.5** (non-commercial, share-alike) | Phase 5 public Hebrew benchmark: 24,487 Kol-Zchut paragraphs. **Evaluation only**: `scripts/kolzchut.py` downloads it into `data/benchmarks/kolzchut/` (git-ignored). Re-check the licence if DeepSearch ever becomes a product. `src/deepsearch/eval/kolzchut.py`. |
+| Webiks Hebrew RAGbot KolZchut Paragraph Corpus v1.0 | [NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus](https://github.com/NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-Paragraph-Corpus) (Google Drive file linked there) | **CC BY-NC-SA 2.5** (non-commercial, share-alike) | Phase 5 public Hebrew benchmark: 24,487 Kol-Zchut paragraphs. **Evaluation only**: `scripts/kolzchut.py` downloads it into `data/benchmarks/kolzchut/` (git-ignored). Re-check the licence if Unbury ever becomes a product. `src/deepsearch/eval/kolzchut.py`. |
 | Webiks Hebrew RAGbot KolZchut QA Training DataSet v0.1 | [NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-QA-Training-DataSet](https://github.com/NNLP-IL/Webiks-Hebrew-RAGbot-KolZchut-QA-Training-DataSet) (Google Drive file linked there) | CC BY 4.0 (credit: Webiks for MAFAT / NNLP-IL) | The benchmark's 3,890 human-written questions (2,950 different), each paired with its answering paragraph. Same folder, same script. |
 | Crossmodal-3600 | [google/crossmodal-3600](https://google.github.io/crossmodal-3600/) (captions zip; photos from the Open Images bucket) | CC BY 4.0 (credit: Thapliyal et al., "Crossmodal-3600: A Massively Multilingual Multimodal Evaluation Dataset", EMNLP 2022); the photos are Open Images, CC BY 2.0 | Phase 10 public image benchmark (ADR-008): 3,600 photos with human captions in 36 languages including Hebrew. **Evaluation only**, downloaded at run time by `scripts/crossmodal.py` (locally into the git-ignored `data/`, on GitHub into the runner's cache), never committed; reports hold only scores. |
 

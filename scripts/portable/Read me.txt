@@ -1,7 +1,7 @@
-DeepSearch - search all your files by meaning, words and names
+Unbury - search all your files by meaning, words and names
 =================================================================
 
-To start: double-click DeepSearch Installer.exe and choose Install.
+To start: double-click Unbury Installer.exe and choose Install.
 You can then delete the zip and this folder.
 
 If Windows asks whether to run it, the publisher is the Python Software
@@ -12,12 +12,12 @@ The first start:
   first choice).
 - The search model downloads once (about 0.6 GB), with a progress bar.
   You can already search by file names and words meanwhile.
-- DeepSearch is in the Start menu, and waits in the tray: press
+- Unbury is in the Start menu, and waits in the tray: press
   Ctrl+Shift+Space anywhere to search.
 
 Everything stays on this computer: your files and searches never leave it.
 
-To update: open DeepSearch Installer.exe from the new version's zip. Your
+To update: open Unbury Installer.exe from the new version's zip. Your
 index and settings are kept. To uninstall: Windows Settings, Apps.
 
 You can also choose "Just try it without installing". Then keep this folder

@@ -1,8 +1,8 @@
-"""DeepSearch's models on this computer: which are in use, and which are old (Phase 13).
+"""Unbury's models on this computer: which are in use, and which are old (Phase 13).
 
 Models live in the Hugging Face cache, a folder other programs share. So nothing in it is ever
-judged by its looks: a model counts as DeepSearch's only if it is on :func:`known`, at exactly the
-version DeepSearch pins. Anything else in the cache, another version of the same model included,
+judged by its looks: a model counts as Unbury's only if it is on :func:`known`, at exactly the
+version Unbury pins. Anything else in the cache, another version of the same model included,
 belongs to someone else and is never listed.
 
 "Old" is a known model the current settings don't use: the model of an earlier version, or one
@@ -46,7 +46,7 @@ class Installed:
     name: str
     revision: str
     purpose: str
-    """What it does in DeepSearch, in plain words."""
+    """What it does in Unbury, in plain words."""
     size: int
     """Bytes on the disk."""
 
@@ -67,7 +67,7 @@ class Models:
 
 
 def known() -> dict[Version, str]:
-    """Every model version DeepSearch ever downloads, and what it is for."""
+    """Every model version Unbury ever downloads, and what it is for."""
     listed: list[tuple[str, Iterable[tuple[str, str]]]] = [
         ("Text search", ((m.name, m.revision) for m in MODELS.values())),
         ("Photo search", ((m.name, m.revision) for m in IMAGE_MODELS.values())),

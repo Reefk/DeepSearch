@@ -106,7 +106,7 @@ def test_an_index_made_with_other_settings_is_refused(
     assert data is not None
     (tmp_path / "vectors.usearch").write_bytes(bytes(data))
 
-    with pytest.raises(VectorIndexError, match="not made by DeepSearch"):
+    with pytest.raises(VectorIndexError, match="not made by Unbury"):
         HnswIndex.load(tmp_path / "vectors.usearch", dims=DIMS)
 
 

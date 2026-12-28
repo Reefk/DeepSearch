@@ -1,4 +1,4 @@
-"""``deepsearch doctor``: checks that DeepSearch can work here, and says how to fix what can't.
+"""``deepsearch doctor``: checks that Unbury can work here, and says how to fix what can't.
 
 Each check gives one :class:`Check`: ok, warning (works, but look at this), problem (something
 doesn't work) or skipped (an earlier check failed, or it doesn't apply). The command fails if any

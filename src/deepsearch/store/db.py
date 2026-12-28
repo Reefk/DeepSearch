@@ -36,7 +36,7 @@ WAL_WAIT_SECONDS = 5.0
 
 
 class StoreError(Exception):
-    """The index database can't be used: not a database, or made by a newer DeepSearch."""
+    """The index database can't be used: not a database, or made by a newer Unbury."""
 
 
 def _read_sql(name: str) -> str:
@@ -179,8 +179,8 @@ def migrate(conn: sqlite3.Connection, migrations: Sequence[Migration] = MIGRATIO
             version = schema_version(conn)
             if version > latest:
                 raise StoreError(
-                    f"The index database has schema version {version}, but this DeepSearch "
-                    f"knows only up to version {latest}. Use a newer DeepSearch, or delete the "
+                    f"The index database has schema version {version}, but this Unbury "
+                    f"knows only up to version {latest}. Use a newer Unbury, or delete the "
                     "database to rebuild the index."
                 )
             if version == latest:

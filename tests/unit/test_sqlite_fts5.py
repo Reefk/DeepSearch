@@ -36,7 +36,7 @@ def test_latin_diacritics_are_removed(fts: sqlite3.Connection) -> None:
 def test_hebrew_niqqud_is_not_removed_by_sqlite(fts: sqlite3.Connection) -> None:
     """Characterization test: remove_diacritics only covers Latin-script marks.
 
-    A plain query does not find the pointed word, so DeepSearch must strip niqqud itself (Phase 3
+    A plain query does not find the pointed word, so Unbury must strip niqqud itself (Phase 3
     Hebrew normalizer, applied symmetrically to index and query). If this ever starts matching,
     SQLite changed and the Phase 3 design should be revisited.
     """

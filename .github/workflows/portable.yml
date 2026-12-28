@@ -43,10 +43,10 @@ jobs:
 
       - name: Unpack it into a folder with a Hebrew name, as a user would
         run: |
-          $zip = Get-ChildItem dist\DeepSearch-*-windows-x64.zip | Select-Object -First 1
+          $zip = Get-ChildItem dist\Unbury-*-windows-x64.zip | Select-Object -First 1
           $target = Join-Path $env:RUNNER_TEMP "הורדות"
           $took = Measure-Command { Expand-Archive -Path $zip.FullName -DestinationPath $target }
-          "PORTABLE=$target\DeepSearch\app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PORTABLE=$target\Unbury\app" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "ZIP_MB=$([math]::Round($zip.Length / 1MB))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "UNPACK_S=$([math]::Round($took.TotalSeconds, 1))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -74,5 +74,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: portable-zip
-          path: dist/DeepSearch-*-windows-x64.zip
+          path: dist/Unbury-*-windows-x64.zip
           retention-days: 14

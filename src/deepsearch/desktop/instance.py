@@ -1,4 +1,4 @@
-"""The one running app of a per-user folder: the names other DeepSearch processes know it by, and
+"""The one running app of a per-user folder: the names other Unbury processes know it by, and
 closing it for an update or an uninstall. Light: it is used before the app's libraries load."""
 
 import hashlib
@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-APP_NAME = "DeepSearch"
+APP_NAME = "Unbury"
 
 
 @dataclass(frozen=True, slots=True)

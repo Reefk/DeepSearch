@@ -10,6 +10,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 - **About and licenses**, at the end of Settings: the version, who made the models DeepSearch runs on, and every
   library in the app with its license. The Windows zip's `licenses` folder has the full list too.
 
+### Changed
+- **DeepSearch is now called Unbury**, with a new icon: a page coming out of the ground. The Python package and the
+  terminal command are still `deepsearch`.
+- The app's messages no longer tell you to run terminal commands: they point to Settings.
+- The local service uses port 47625 (it was 47615), so Unbury and an older DeepSearch can run at the same time.
+
 ## [1.1.0] - 2026-12-27
 
 Claude can search the folders you share with it. In the app, search works as in v1.0.0, and nothing is indexed again.

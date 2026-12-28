@@ -123,7 +123,7 @@ class Server:
             text, failed = str(exc), True
         except Exception as exc:  # one failed call must not end the program
             log.warning("The tool %s failed: %s", tool.name, type(exc).__name__)
-            text, failed = "Something went wrong in DeepSearch. Try again.", True
+            text, failed = "Something went wrong in Unbury. Try again.", True
         return {"content": [{"type": "text", "text": text}], "isError": failed}
 
 

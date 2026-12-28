@@ -1,4 +1,4 @@
-"""DeepSearch — local, bilingual (Hebrew + English) file search by content and meaning."""
+"""Unbury — local, bilingual (Hebrew + English) file search by content and meaning."""
 
 from importlib.metadata import version
 

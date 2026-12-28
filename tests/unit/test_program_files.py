@@ -1,5 +1,5 @@
 """Copying, replacing and deleting the program folder (``desktop/program_files.py``): only
-DeepSearch's own files, and all or nothing."""
+Unbury's own files, and all or nothing."""
 
 import importlib.metadata
 import sys
@@ -26,7 +26,7 @@ def names(folder: Path) -> set[str]:
 def test_a_first_install_copies_only_the_programs_own_files(tmp_path: Path) -> None:
     downloads = make_program(tmp_path / "הורדות")  # extracted straight into Downloads
     (downloads / "tax return.pdf").write_text("private", encoding="utf-8")
-    target = tmp_path / "Programs" / "DeepSearch"
+    target = tmp_path / "Programs" / "Unbury"
     shares: list[float] = []
 
     program_files.install(downloads, target, shares.append)
@@ -38,19 +38,19 @@ def test_a_first_install_copies_only_the_programs_own_files(tmp_path: Path) -> N
 
 
 def test_an_update_replaces_the_old_version_and_leaves_nothing_of_it(tmp_path: Path) -> None:
-    target = make_program(tmp_path / "DeepSearch", "0.13.2", **{"lib/old_module.py": "gone"})
+    target = make_program(tmp_path / "Unbury", "0.13.2", **{"lib/old_module.py": "gone"})
     source = make_program(tmp_path / "new")
 
     program_files.install(source, target, ignore)
 
     assert program_files.version(target) == "0.14.0"
     assert not (target / "lib/old_module.py").exists()
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["DeepSearch", "new"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["Unbury", "new"]
 
 
 @pytest.mark.parametrize("damage", ["missing", "cut short"])
 def test_a_damaged_new_version_changes_nothing(tmp_path: Path, damage: str) -> None:
-    target = make_program(tmp_path / "DeepSearch", "0.13.2")
+    target = make_program(tmp_path / "Unbury", "0.13.2")
     source = make_program(tmp_path / "new")
     broken = source / "lib/deepsearch/__init__.py"
     broken.unlink() if damage == "missing" else broken.write_text("", encoding="utf-8")
@@ -59,14 +59,14 @@ def test_a_damaged_new_version_changes_nothing(tmp_path: Path, damage: str) -> N
         program_files.install(source, target, ignore)
 
     assert program_files.version(target) == "0.13.2"
-    assert (target / "DeepSearch.exe").read_text(encoding="utf-8") == "program 0.13.2"
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["DeepSearch", "new"]
+    assert (target / "Unbury.exe").read_text(encoding="utf-8") == "program 0.13.2"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["Unbury", "new"]
 
 
 def test_the_old_version_comes_back_if_the_new_one_cant_take_its_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    target = make_program(tmp_path / "DeepSearch", "0.13.2")
+    target = make_program(tmp_path / "Unbury", "0.13.2")
     source = make_program(tmp_path / "new")
     real = program_files._rename  # pyright: ignore[reportPrivateUsage]
 
@@ -81,19 +81,19 @@ def test_the_old_version_comes_back_if_the_new_one_cant_take_its_place(
         program_files.install(source, target, ignore)
 
     assert program_files.version(target) == "0.13.2"
-    assert sorted(path.name for path in tmp_path.iterdir()) == ["DeepSearch", "new"]
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["Unbury", "new"]
 
 
 def test_after_a_power_cut_between_the_renames_the_old_version_is_put_back(tmp_path: Path) -> None:
-    make_program(tmp_path / "DeepSearch.old", "0.13.2")
+    make_program(tmp_path / "Unbury.old", "0.13.2")
 
-    program_files.recover(tmp_path / "DeepSearch")
+    program_files.recover(tmp_path / "Unbury")
 
-    assert program_files.version(tmp_path / "DeepSearch") == "0.13.2"
+    assert program_files.version(tmp_path / "Unbury") == "0.13.2"
 
 
 def test_a_folder_with_someone_elses_files_is_never_replaced(tmp_path: Path) -> None:
-    target = tmp_path / "DeepSearch"
+    target = tmp_path / "Unbury"
     target.mkdir()
     (target / "my notes.txt").write_text("mine", encoding="utf-8")
 
@@ -104,7 +104,7 @@ def test_a_folder_with_someone_elses_files_is_never_replaced(tmp_path: Path) -> 
 
 
 def test_deleting_leaves_the_users_own_files(tmp_path: Path) -> None:
-    folder = make_program(tmp_path / "DeepSearch")
+    folder = make_program(tmp_path / "Unbury")
     (folder / "lib" / "my notes.txt").write_text("mine", encoding="utf-8")
 
     assert program_files.delete(folder) == []
@@ -113,7 +113,7 @@ def test_deleting_leaves_the_users_own_files(tmp_path: Path) -> None:
 
 
 def test_deleting_an_untouched_program_removes_its_folder(tmp_path: Path) -> None:
-    folder = make_program(tmp_path / "DeepSearch")
+    folder = make_program(tmp_path / "Unbury")
 
     program_files.delete(folder)
 
@@ -123,7 +123,7 @@ def test_deleting_an_untouched_program_removes_its_folder(tmp_path: Path) -> Non
 def test_a_program_deletes_itself_though_python_keeps_its_zip_open(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    folder = make_program(tmp_path / "DeepSearch")
+    folder = make_program(tmp_path / "Unbury")
     with zipfile.ZipFile(folder / "lib.zip", "w") as packed:
         packed.writestr("some_package/__init__.py", "")
     with (folder / LIST_NAME).open("a", encoding="utf-8") as file:
@@ -143,14 +143,14 @@ def test_a_program_deletes_itself_though_python_keeps_its_zip_open(
 def test_a_list_that_names_a_file_outside_the_folder_is_refused(tmp_path: Path, name: str) -> None:
     outside = tmp_path / "outside.txt"
     outside.write_text("mine", encoding="utf-8")
-    folder = make_program(tmp_path / "DeepSearch")
+    folder = make_program(tmp_path / "Unbury")
     with (folder / LIST_NAME).open("a", encoding="utf-8") as file:
         file.write(f"4\t{name}\n")
 
     assert not program_files.is_ours(folder)
     program_files.delete(folder)
     assert outside.exists()
-    assert (folder / "DeepSearch.exe").exists()
+    assert (folder / "Unbury.exe").exists()
 
 
 def test_a_link_to_another_folder_is_not_ours(tmp_path: Path) -> None:
@@ -158,12 +158,12 @@ def test_a_link_to_another_folder_is_not_ours(tmp_path: Path) -> None:
     import _winapi
 
     real = make_program(tmp_path / "elsewhere")
-    _winapi.CreateJunction(str(real), str(tmp_path / "DeepSearch"))
+    _winapi.CreateJunction(str(real), str(tmp_path / "Unbury"))
 
-    assert not program_files.is_ours(tmp_path / "DeepSearch")
+    assert not program_files.is_ours(tmp_path / "Unbury")
     with pytest.raises(ProgramFilesError, match="link"):
-        program_files.delete(tmp_path / "DeepSearch")
-    assert (real / "DeepSearch.exe").exists()
+        program_files.delete(tmp_path / "Unbury")
+    assert (real / "Unbury.exe").exists()
 
 
 @pytest.mark.parametrize(

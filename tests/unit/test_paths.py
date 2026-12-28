@@ -1,4 +1,4 @@
-"""Where DeepSearch keeps its own files (core/paths.py, ADR-020), and how config.yaml is found."""
+"""Where Unbury keeps its own files (core/paths.py, ADR-020), and how config.yaml is found."""
 
 from pathlib import Path
 
@@ -17,7 +17,7 @@ def _empty_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_windows_uses_local_app_data() -> None:
     env = {"LOCALAPPDATA": "C:/Users/me/AppData/Local"}
 
-    assert paths.app_dir(env, "win32") == Path("C:/Users/me/AppData/Local/DeepSearch")
+    assert paths.app_dir(env, "win32") == Path("C:/Users/me/AppData/Local/Unbury")
 
 
 def test_other_systems_use_the_xdg_data_folder() -> None:

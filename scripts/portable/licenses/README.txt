@@ -1,7 +1,7 @@
 Libraries in this folder under the GNU LGPL
 ===========================================
 
-DeepSearch opens HEIC photos with pi-heif (BSD-3-Clause), whose package holds
+Unbury opens HEIC photos with pi-heif (BSD-3-Clause), whose package holds
 two libraries under the GNU Lesser General Public License, version 3:
 
 - libheif    https://github.com/strukturag/libheif
@@ -13,6 +13,6 @@ the "lib" folder (libheif-*.dll, libde265-*.dll), so you can replace it with
 your own build of the same library. The LGPL's text is in LGPL-3.0.txt; it
 builds on the GPL, in GPL-3.0.txt.
 
-DeepSearch's own code is not under these licenses. Its license is in
-DeepSearch.txt. Every other library and model, with its license, is in
+Unbury's own code is not under these licenses. Its license is in
+Unbury.txt. Every other library and model, with its license, is in
 "Third-party list.txt".

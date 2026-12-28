@@ -1,6 +1,6 @@
-"""Check an installed DeepSearch end to end, as a new user would first use it (Phase 9).
+"""Check an installed Unbury end to end, as a new user would first use it (Phase 9).
 
-Given a Python that has DeepSearch installed (the dev environment, a ``--no-dev`` install or the
+Given a Python that has Unbury installed (the dev environment, a ``--no-dev`` install or the
 portable build's ``python.exe``), it:
 
 1. checks that PyTorch is not installed (it is an optional extra, ADR-025), unless
@@ -18,7 +18,7 @@ Everything runs in a temporary data folder (``DEEPSEARCH_HOME``), never the user
 It prints each step's time, and exits with 1 if a check fails.
 
     uv run python scripts/smoke_install.py
-    uv run python scripts/smoke_install.py --python C:\\path\\to\\DeepSearch\\python\\python.exe
+    uv run python scripts/smoke_install.py --python C:\\path\\to\\Unbury\\python\\python.exe
     uv run python scripts/smoke_install.py --photos
 """
 
@@ -68,7 +68,7 @@ class SmokeError(Exception):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Check an installed DeepSearch end to end.")
+    parser = argparse.ArgumentParser(description="Check an installed Unbury end to end.")
     parser.add_argument("--python", default=sys.executable, help="the Python to check")
     parser.add_argument("--allow-torch", action="store_true", help="PyTorch may be installed")
     parser.add_argument(

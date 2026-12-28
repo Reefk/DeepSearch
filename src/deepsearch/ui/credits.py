@@ -2,7 +2,7 @@
 with its license. Some licenses ask for this: the Hebrew translator's (CC BY 4.0) needs a visible
 credit with links to the original and the license, and a word on what was changed.
 
-The libraries come from the installed packages' own records, starting at DeepSearch's and
+The libraries come from the installed packages' own records, starting at Unbury's and
 following what each one needs, so the list is right in the zip and leaves out developer tools.
 """
 

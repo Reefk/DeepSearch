@@ -1,4 +1,4 @@
-/* DeepSearch search page. A clean, quiet look (owner, 2026-12-24): white and light grey, one blue,
+/* Unbury search page. A clean, quiet look (owner, 2026-12-24): white and light grey, one blue,
    hardly any lines. The search box on top, the results as a grid, and a narrow preview.
    System fonts only (the app works offline); light and dark follow the system setting.
    No inline styles anywhere: the page runs under a strict CSP. */
@@ -71,10 +71,7 @@ body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; 
   display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
   pointer-events: none;  /* so that dragging it drags the window */
 }
-.brand svg {
-  width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 10; stroke-linecap: round;
-}
-.brand rect { fill: #2563eb; stroke: none; }
+.brand svg { width: 22px; height: 22px; }
 .search { position: relative; width: min(100%, 640px); }
 .search-icon {
   position: absolute; inset-inline-start: 15px; top: 50%; width: 18px; height: 18px;

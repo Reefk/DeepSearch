@@ -35,7 +35,7 @@ def test_a_known_problem_is_shown_in_its_own_words(
     result = runner.invoke(cli_app.app, ["app"])
 
     assert result.exit_code == 1
-    assert messages == ["DeepSearch couldn't start.\n\nThe model isn't downloaded."]
+    assert messages == ["Unbury couldn't start.\n\nThe model isn't downloaded."]
 
 
 @pytest.mark.parametrize(("running", "says"), [(False, "couldn't start"), (True, "closed because")])
@@ -69,5 +69,5 @@ def test_in_a_terminal_no_window_opens(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_only_the_python_without_a_console_counts(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
-    assert problem.windowless(str(Path("DeepSearch") / "pythonw.exe"))
-    assert not problem.windowless(str(Path("DeepSearch") / "python.exe"))
+    assert problem.windowless(str(Path("Unbury") / "pythonw.exe"))
+    assert not problem.windowless(str(Path("Unbury") / "python.exe"))

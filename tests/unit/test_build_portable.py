@@ -43,8 +43,8 @@ def start() -> ModuleType:
 
 
 def test_a_double_click_starts_the_installer_or_the_app(start: ModuleType, tmp_path: Path) -> None:
-    folder = tmp_path / "הורדות" / "DeepSearch"  # this system's paths: the hook runs on Windows
-    installer, app = str(folder / "DeepSearch Installer.exe"), str(folder / "app/DeepSearch.exe")
+    folder = tmp_path / "הורדות" / "Unbury"  # this system's paths: the hook runs on Windows
+    installer, app = str(folder / "Unbury Installer.exe"), str(folder / "app/Unbury.exe")
     program = str(folder / "app" / "pythonw.exe")
 
     assert start.command([installer], installer) == [program, "-m", "deepsearch", "install"]
@@ -54,7 +54,7 @@ def test_a_double_click_starts_the_installer_or_the_app(start: ModuleType, tmp_p
 @pytest.mark.parametrize(
     ("argv", "exe"),
     [
-        (["DeepSearch.exe", "-m", "deepsearch", "app"], "DeepSearch.exe"),  # its own relaunch
+        (["Unbury.exe", "-m", "deepsearch", "app"], "Unbury.exe"),  # its own relaunch
         (["python.exe"], "python.exe"),  # Python's own prompt
         (["pythonw.exe", "-m", "deepsearch", "app"], "pythonw.exe"),
         (["python.exe", "-m", "deepsearch.ingest.worker"], "python.exe"),  # the indexing worker
@@ -87,7 +87,7 @@ def test_the_dotnet_config_allows_files_marked_as_downloaded(build: ModuleType) 
 
 
 def test_the_zip_is_named_by_version(build: ModuleType) -> None:
-    assert build.zip_name("0.9.0") == "DeepSearch-0.9.0-windows-x64.zip"
+    assert build.zip_name("0.9.0") == "Unbury-0.9.0-windows-x64.zip"
     assert build.project_version().count(".") == 2
 
 
@@ -144,47 +144,47 @@ def test_assemble_sets_up_the_embeddable_python(build: ModuleType, tmp_path: Pat
     with zipfile.ZipFile(sqlite, "w") as archive:
         archive.writestr("sqlite3.dll", "the newer SQLite")
         archive.writestr("sqlite3.def", "for compilers")
-    top = tmp_path / "DeepSearch"
+    top = tmp_path / "Unbury"
     folder = top / "app"
 
     build.assemble(folder, embeddable, sqlite)
     build.add_installer(top)
 
     assert {path.name for path in top.iterdir()} == {
-        "app", "DeepSearch Installer.exe", "Read me.txt",
+        "app", "Unbury Installer.exe", "Read me.txt",
         "python314._pth", "python314.dll", "vcruntime140.dll",
     }  # fmt: skip
     assert {path.name for path in folder.iterdir()} == {
-        "runtime", "licenses", "DeepSearch.exe", "python314._pth", "python314.dll",
+        "runtime", "licenses", "Unbury.exe", "python314._pth", "python314.dll",
         "vcruntime140.dll", "python.exe", "python.exe.config", "pythonw.exe", "pythonw.exe.config",
     }  # fmt: skip
     assert not (folder / "runtime" / "python.cat").exists()  # never used
-    assert (top / "DeepSearch Installer.exe").read_bytes() == b"bytes of pythonw.exe"
+    assert (top / "Unbury Installer.exe").read_bytes() == b"bytes of pythonw.exe"
     assert (top / "python314._pth").read_text("utf-8") == build.installer_pth_text()
     assert (folder / "licenses" / "Python.txt").is_file()
     assert (folder / "runtime" / "sqlite3.dll").read_text(encoding="utf-8") == "the newer SQLite"
     assert not (folder / "runtime" / "sqlite3.def").exists()
     assert "LESSER GENERAL PUBLIC" in (folder / "licenses" / "LGPL-3.0.txt").read_text("utf-8")
     assert "libheif" in (folder / "licenses" / "README.txt").read_text("utf-8")  # ADR-028
-    assert "MIT License" in (folder / "licenses" / "DeepSearch.txt").read_text("utf-8")
+    assert "MIT License" in (folder / "licenses" / "Unbury.txt").read_text("utf-8")
     third_party = (folder / "licenses" / "Third-party list.txt").read_text("utf-8")
     assert "Helsinki-NLP" in third_party  # CC BY 4.0 asks for the credit
 
-    assert (folder / "DeepSearch.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
+    assert (folder / "Unbury.exe").read_bytes() == b"bytes of pythonw.exe"  # an exact copy
     assert (folder / "python314._pth").read_text(encoding="utf-8") == build.pth_text()
     for program in ("python.exe", "pythonw.exe"):
         assert (folder / f"{program}.config").read_text(encoding="utf-8") == build.dotnet_config()
     hook = (folder / "runtime" / "sitecustomize.py").read_text(encoding="utf-8")
     assert "def command" in hook
     read_me = (top / "Read me.txt").read_text(encoding="utf-8")
-    assert "double-click DeepSearch Installer.exe" in read_me
+    assert "double-click Unbury Installer.exe" in read_me
     assert "docs/INSTALL.md" in read_me
 
 
 def test_compiled_files_hold_no_build_path_and_need_no_source_time(
     build: ModuleType, tmp_path: Path
 ) -> None:
-    folder = tmp_path / "someone" / "DeepSearch"
+    folder = tmp_path / "someone" / "Unbury"
     (folder / "lib").mkdir(parents=True)
     (folder / "runtime").mkdir()
     hook, package = folder / "runtime" / "sitecustomize.py", folder / "lib" / "package.py"
@@ -257,7 +257,7 @@ def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
 
     assert build.pack(tmp_path) == ["purepkg"]
 
-    # The installer reads DeepSearch's own version from its record in ``lib``.
+    # The installer reads Unbury's own version from its record in ``lib``.
     left = {path.name for path in lib.iterdir()}
     assert left == {"withdata", "deepsearch-1.0.dist-info"}
     code = (
@@ -278,39 +278,39 @@ def test_only_packages_of_pure_code_are_packed_and_python_runs_them_from_there(
 def test_the_zip_holds_one_folder_so_extract_all_gives_one_folder(
     build: ModuleType, tmp_path: Path
 ) -> None:
-    folder = tmp_path / "DeepSearch"
+    folder = tmp_path / "Unbury"
     (folder / "lib" / "deepsearch").mkdir(parents=True)
-    (folder / "DeepSearch.exe").write_bytes(b"exe")
+    (folder / "Unbury.exe").write_bytes(b"exe")
     (folder / "lib" / "deepsearch" / "__init__.py").write_text("", encoding="utf-8")
-    destination = tmp_path / "dist" / "DeepSearch-0.9.0-windows-x64.zip"
+    destination = tmp_path / "dist" / "Unbury-0.9.0-windows-x64.zip"
 
     build.write_zip(folder, destination)
 
     with zipfile.ZipFile(destination) as archive:
         names = sorted(archive.namelist())
-    assert names == ["DeepSearch/DeepSearch.exe", "DeepSearch/lib/deepsearch/__init__.py"]
+    assert names == ["Unbury/Unbury.exe", "Unbury/lib/deepsearch/__init__.py"]
 
 
 def test_the_installers_support_files_are_hidden_and_the_apps_are_not(
     build: ModuleType, tmp_path: Path
 ) -> None:
-    folder = tmp_path / "DeepSearch"
-    seen = ("DeepSearch Installer.exe", "Read me.txt", "app/python314.dll")
+    folder = tmp_path / "Unbury"
+    seen = ("Unbury Installer.exe", "Read me.txt", "app/python314.dll")
     make(folder, "python314._pth", "python314.dll", "vcruntime140.dll", *seen)
 
     build.write_zip(folder, tmp_path / "a.zip")
 
     with zipfile.ZipFile(tmp_path / "a.zip") as archive:
         shown = {e.filename for e in archive.infolist() if not e.external_attr & build.HIDDEN}
-    assert shown == {f"DeepSearch/{name}" for name in seen}
+    assert shown == {f"Unbury/{name}" for name in seen}
 
 
 def test_the_installer_reads_the_builds_list_of_files(build: ModuleType, tmp_path: Path) -> None:
-    make(tmp_path, "DeepSearch.exe", "lib/קובץ.txt")
+    make(tmp_path, "Unbury.exe", "lib/קובץ.txt")
 
     build.write_list(tmp_path)
 
-    assert set(program_files.read_list(tmp_path)) == {"DeepSearch.exe", "lib/קובץ.txt"}
+    assert set(program_files.read_list(tmp_path)) == {"Unbury.exe", "lib/קובץ.txt"}
 
 
 def test_the_build_needs_nothing_installed(tmp_path: Path) -> None:

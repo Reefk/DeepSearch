@@ -232,9 +232,7 @@ def test_a_file_from_a_newer_deepsearch_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "vectors.usearch"
     path.write_bytes(struct.pack("<8sIIQII", EXACT_MAGIC, 3, DIMS, 0, 1, 0))
 
-    with pytest.raises(
-        VectorIndexError, match="has format 3; this DeepSearch reads formats 1 and 2"
-    ):
+    with pytest.raises(VectorIndexError, match="has format 3; this Unbury reads formats 1 and 2"):
         ExactIndex.load(path, dims=DIMS)
 
 

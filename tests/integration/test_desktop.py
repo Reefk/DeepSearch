@@ -79,7 +79,7 @@ def new_tray():  # the Tray type exists only on Windows
     from deepsearch.desktop import winapi
 
     return winapi.Tray(
-        tooltip="DeepSearch test",
+        tooltip="Unbury test",
         hotkey=parse_hotkey(TEST_HOTKEY),
         on_hotkey=lambda: None,
         on_open=lambda: None,
@@ -125,7 +125,7 @@ def test_only_one_app_runs_at_a_time() -> None:
     assert sys.platform == "win32"
     from deepsearch.desktop import winapi
 
-    name = f"DeepSearch.Test.{id(object())}"
+    name = f"Unbury.Test.{id(object())}"
     first = winapi.single_instance(name)
     assert first is not None
     try:
@@ -153,10 +153,10 @@ def test_a_second_start_asks_the_running_tray_to_open_the_window() -> None:
     assert sys.platform == "win32"
     from deepsearch.desktop import winapi
 
-    name = f"DeepSearch.Test.Open.{id(object())}"  # not the real app's message
+    name = f"Unbury.Test.Open.{id(object())}"  # not the real app's message
     opened = threading.Event()
     tray = winapi.Tray(
-        tooltip="DeepSearch test",
+        tooltip="Unbury test",
         hotkey=None,
         on_hotkey=lambda: None,
         on_open=opened.set,
@@ -181,12 +181,12 @@ def test_windows_makes_the_shortcut_whatever_the_folder_is_called(
     from deepsearch.desktop import shelllink, shortcut
 
     folder = tmp_path / name
-    icon_file = folder / "DeepSearch.ico"
+    icon_file = folder / "Unbury.ico"
     folder.mkdir()
     icon_file.write_bytes(shortcut.ico_file((16, 32)))
     target = shortcut.launch(folder)
 
-    link = shortcut.create_link(folder / "DeepSearch.lnk", target, icon_file)
+    link = shortcut.create_link(folder / "Unbury.lnk", target, icon_file)
 
     info = shelllink.read_link(link)
     # Windows stores the drive letter upper case ("C:"), while some Pythons report their own path
@@ -228,7 +228,7 @@ def test_the_app_gets_its_own_id_so_the_taskbar_shows_its_icon() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True
     )
 
-    assert done.stdout.strip() == "DeepSearch.App"
+    assert done.stdout.strip() == "Unbury.App"
 
 
 @windows_only
@@ -253,4 +253,4 @@ def test_windows_accepts_the_large_banner_icon() -> None:
 def test_no_banner_before_the_tray_icon_exists() -> None:
     # A banner that shows needs a real notification on screen, so the tests check only this
     # side; the banner itself was checked by eye on Windows 11.
-    assert not new_tray().show_banner("DeepSearch test", "never shown")
+    assert not new_tray().show_banner("Unbury test", "never shown")

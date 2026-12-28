@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>DeepSearch Installer</title>
+<title>Unbury Installer</title>
 <style>
   :root { color-scheme: light dark; --bg: #ffffff; --panel: #f5f6f8; --text: #1b1d21; --muted: #565b64; --line: #dfe2e8;
     --accent: #2563eb; --accent-hover: #1d4fc4; --on-accent: #ffffff; --good: #3e9a5a;
@@ -49,9 +49,15 @@
 <body>
 <header>
   <svg viewBox="0 0 100 100" aria-hidden="true">
-    <rect width="100" height="100" rx="22" fill="#2563eb"/>
-    <circle cx="43" cy="43" r="19" fill="none" stroke="#ffffff" stroke-width="9"/>
-    <line x1="58" y1="58" x2="76" y2="76" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+    <clipPath id="tile"><rect width="100" height="100" rx="24"/></clipPath>
+    <g clip-path="url(#tile)">
+      <path fill="#ffce8a" d="M0 0h100v100H0z"/>
+      <g transform="rotate(-9 50 47)">
+        <path fill="#fff" d="M26 12h31l19 19v55H26z"/><path fill="#f2a33a" d="M57 12l19 19H57z"/>
+      </g>
+      <path fill="#b5502b" d="M0 66q25-10 50 0t50 0v34H0z"/>
+      <path fill="#6e2c1b" d="M0 84q25-8 50 0t50 0v16H0z"/>
+    </g>
   </svg>
   <div><h1 id="title"></h1><p id="subtitle"></p></div>
 </header>
@@ -74,31 +80,31 @@
 const $ = (id) => document.getElementById(id);
 const TEXT = {
   install: {
-    ask: ["Install DeepSearch", "Search your files by what is in them. Everything stays on this computer."],
+    ask: ["Install Unbury", "Search your files by what is in them. Everything stays on this computer."],
     facts: (s) => [["Version", s.version], ["Folder", s.folder], ["Disk space", s.size_mb + " MB"],
       ["For", "Only you. No administrator password is needed."]],
     tick: ["Put a shortcut on the Desktop", true],
-    main: "Install", other: "Just try it without installing", quiet: true, working: "Installing DeepSearch",
-    done: ["DeepSearch is installed", "You can find it in the Start menu. The zip and the extracted folder can now be deleted."],
+    main: "Install", other: "Just try it without installing", quiet: true, working: "Installing Unbury",
+    done: ["Unbury is installed", "You can find it in the Start menu. The zip and the extracted folder can now be deleted."],
   },
   update: {
-    ask: ["Update DeepSearch", "Your index, folders and settings stay as they are."],
+    ask: ["Update Unbury", "Your index, folders and settings stay as they are."],
     facts: (s) => [["Installed", s.old_version], ["New version", s.version], ["Folder", s.folder]],
-    main: "Update", other: "Not now", working: "Updating DeepSearch",
-    done: ["DeepSearch is up to date", "The zip and the extracted folder can now be deleted."],
+    main: "Update", other: "Not now", working: "Updating Unbury",
+    done: ["Unbury is up to date", "The zip and the extracted folder can now be deleted."],
   },
   present: {
-    ask: ["DeepSearch is already installed", "You already have this version, so there is nothing to update."],
-    newer: ["You already have a newer version", "This installer is older than the DeepSearch on this computer, so it changes nothing."],
+    ask: ["Unbury is already installed", "You already have this version, so there is nothing to update."],
+    newer: ["You already have a newer version", "This installer is older than the Unbury on this computer, so it changes nothing."],
     facts: (s) => [["Installed", s.old_version], ["This installer", s.version], ["Folder", s.folder]],
-    main: "Open DeepSearch", other: "Close",
+    main: "Open Unbury", other: "Close",
   },
   uninstall: {
-    ask: ["Uninstall DeepSearch", "This removes the program and its shortcuts. Your own files are never touched."],
+    ask: ["Uninstall Unbury", "This removes the program and its shortcuts. Your own files are never touched."],
     facts: (s) => [["Version", s.version], ["Folder", s.folder]],
     tick: ["Also delete the search index, the settings and the search models", false],
-    main: "Uninstall", other: "Cancel", working: "Uninstalling DeepSearch",
-    done: ["DeepSearch was uninstalled", "Your own files are where they were."],
+    main: "Uninstall", other: "Cancel", working: "Uninstalling Unbury",
+    done: ["Unbury was uninstalled", "Your own files are where they were."],
   },
 };
 let shown = "";
@@ -130,7 +136,7 @@ function render(s) {
   $("error").textContent = s.error;
   show("error", failed);
   const uninstalled = done && s.kind === "uninstall";
-  $("main").textContent = failed ? "Try again" : uninstalled ? "Close" : done ? "Open DeepSearch" : text.main;
+  $("main").textContent = failed ? "Try again" : uninstalled ? "Close" : done ? "Open Unbury" : text.main;
   $("other").textContent = done || failed ? "Close" : text.other;
   $("other").classList.toggle("quiet", ask && Boolean(text.quiet));
   show("main", s.screen !== "working");

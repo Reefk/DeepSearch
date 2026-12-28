@@ -1,4 +1,4 @@
-"""Which models in the shared cache are DeepSearch's, and which of those are old
+"""Which models in the shared cache are Unbury's, and which of those are old
 (models/installed.py). The cache is made up: the real one is never read."""
 
 from pathlib import Path

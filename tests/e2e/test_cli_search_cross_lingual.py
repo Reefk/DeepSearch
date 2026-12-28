@@ -2,7 +2,7 @@
 English question finds a Hebrew file, in the top 3, through ``deepsearch index`` and
 ``deepsearch search`` as separate processes.
 
-Uses the model DeepSearch ships with (ADR-005: snowflake-arctic-embed-l-v2.0, int8 ONNX), not the
+Uses the model Unbury ships with (ADR-005: snowflake-arctic-embed-l-v2.0, int8 ONNX), not the
 CI model: e5-small puts at most 2 of the 8 cross-language questions in the top 3, both at rank 3
 (measured 2026-12-15), so a test on it would only check that model's luck. Arctic ranks the
 questions below first. The model is a 544 MB download, so this runs in the nightly workflow

@@ -1,6 +1,6 @@
 # Architecture
 
-How DeepSearch works, from a file on the disk to a result on the screen. It is written for someone
+How Unbury works, from a file on the disk to a result on the screen. It is written for someone
 who opens the code for the first time. The *why* behind each choice is in the
 [decision records](adr/); how search quality is measured is in [evaluation.md](evaluation.md), and
 speed in [performance.md](performance.md).
@@ -12,7 +12,7 @@ speed in [performance.md](performance.md).
 
 ## Overview
 
-DeepSearch does two jobs that run side by side:
+Unbury does two jobs that run side by side:
 
 - **Indexing** reads the files and writes what search needs: words, vectors and names.
 - **Search** reads only that index. It never reads the files themselves; only the preview does, to
@@ -98,7 +98,7 @@ Work is not repeated:
 
 ## What is stored
 
-By default everything is in one folder of the user (`%LOCALAPPDATA%\DeepSearch` on Windows).
+By default everything is in one folder of the user (`%LOCALAPPDATA%\Unbury` on Windows).
 
 | Where | What |
 |---|---|
@@ -214,7 +214,7 @@ All run on the CPU with ONNX Runtime. Exact versions are pinned; licenses are in
 
 ## When something goes wrong
 
-| What happens | What DeepSearch does |
+| What happens | What Unbury does |
 |---|---|
 | A file can't be read | It is marked `failed` and the run goes on. It is tried again when it changes |
 | A file is locked by another program | It is tried again later |

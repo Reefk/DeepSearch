@@ -2,7 +2,7 @@
 shows (with a taskbar button, or without one when ``desktop.taskbar`` is off), its global shortcut
 is registered and its service answers.
 
-It runs on its own per-user folder, so it neither blocks nor opens a DeepSearch app the developer
+It runs on its own per-user folder, so it neither blocks nor opens a Unbury app the developer
 may have open (one app per folder), with an unusual shortcut, no start banner, and search by words
 (no model to load). Its window shows for a few seconds while the test runs.
 """
@@ -27,8 +27,8 @@ from deepsearch.core import crash_log
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the desktop app is Windows-only")
 
-TITLE = "DeepSearch"
-STARTING_TITLE = "DeepSearch is starting"
+TITLE = "Unbury"
+STARTING_TITLE = "Unbury is starting"
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x80  # no taskbar button
 WS_EX_APPWINDOW = 0x40000  # a taskbar button
@@ -161,7 +161,7 @@ def app(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[App]:
         for raw in process.stdout:
             line = raw.decode("utf-8", errors="replace").rstrip()
             app.lines.append(line)
-            if "DeepSearch is running" in line:
+            if "Unbury is running" in line:
                 app.started.set()
 
     threading.Thread(target=read, daemon=True).start()

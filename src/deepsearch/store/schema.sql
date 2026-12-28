@@ -1,4 +1,4 @@
--- DeepSearch index database: schema version 1.
+-- Unbury index database: schema version 1.
 --
 -- Applied by deepsearch.store.db.migrate(). Never edit a released version: add a new migration.
 -- STRICT tables make SQLite enforce the column types (by default it stores anything anywhere).

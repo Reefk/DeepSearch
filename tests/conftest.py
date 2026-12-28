@@ -31,7 +31,7 @@ def _own_app_dir(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
     """Every test gets its own per-user folder (ADR-020), so no test can read or write the
-    developer's real index or config in %LOCALAPPDATA%\\DeepSearch. A crash log a command
+    developer's real index or config in %LOCALAPPDATA%\\Unbury. A crash log a command
     started (``core/crash_log.py``) stops with the test."""
     monkeypatch.setenv("DEEPSEARCH_HOME", str(tmp_path_factory.mktemp("app_dir")))
     yield

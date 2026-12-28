@@ -137,7 +137,7 @@ class ExactIndex:
             start = _HEADER.size
         else:
             raise VectorIndexError(
-                f"The vector index at {path} has format {version}; this DeepSearch reads "
+                f"The vector index at {path} has format {version}; this Unbury reads "
                 f"formats 1 and {_FORMAT_VERSION}"
             )
         if stored_dims != dims:

@@ -205,7 +205,7 @@ images:
 service:
   # The local service (`deepsearch serve`) that the search window and `deepsearch search` use.
   # It answers only on this computer (127.0.0.1), with a new secret token at every start.
-  port: 47615
+  port: 47625
 
 desktop:
   # The desktop app (`deepsearch app`, Windows): a search window with a tray icon.

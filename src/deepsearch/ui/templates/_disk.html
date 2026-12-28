@@ -1,4 +1,4 @@
-{# What DeepSearch takes on the disk (Settings asks for this once it is open). #}
+{# What Unbury takes on the disk (Settings asks for this once it is open). #}
 {% macro line(label, bytes, note="") %}
 <tr><th scope="row">{{ label }}{% if note %}<span class="note">{{ note }}</span>{% endif %}</th><td>{{ human_size(bytes) }}</td></tr>
 {% endmacro %}
@@ -43,7 +43,7 @@
 </table>
 <div class="row">
   {% if confirm %}
-  <span class="confirm">Delete the {% if models.old | length == 1 %}old model{% else %}{{ models.old | length }} old models{% endif %} in this list, {{ human_size(models.old_size) }}? DeepSearch doesn't need this.
+  <span class="confirm">Delete the {% if models.old | length == 1 %}old model{% else %}{{ models.old | length }} old models{% endif %} in this list, {{ human_size(models.old_size) }}? Unbury doesn't need this.
     Another program that does will have to download it again.</span>
   <button type="button" class="button danger" hx-post="/ui/models/remove-old" hx-target="#settings" hx-disabled-elt="this">Delete old models</button>
   <button type="button" class="button" hx-get="/ui/settings/disk" hx-target="#disk">Cancel</button>

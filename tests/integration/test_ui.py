@@ -109,7 +109,7 @@ def test_the_page_without_the_token_says_how_to_open_it(stranger: TestClient) ->
     response = stranger.get("/")
 
     assert response.status_code == 401
-    assert "deepsearch serve" in response.text
+    assert "Open Unbury from its icon" in response.text
     assert 'id="q"' not in response.text
 
 

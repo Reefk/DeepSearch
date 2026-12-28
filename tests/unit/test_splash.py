@@ -1,4 +1,4 @@
-"""The "DeepSearch is starting" window (Windows): when it shows, and that it goes away."""
+"""The "Unbury is starting" window (Windows): when it shows, and that it goes away."""
 
 import sys
 

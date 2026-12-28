@@ -186,7 +186,7 @@ def old_index_hint(old: Path, new: Path) -> list[Text]:
     """An index from before v0.4.0 is in ``data/`` here, and the settings point elsewhere."""
     return [
         Text(
-            f"Note: an index from before v0.4.0 is in {old}. DeepSearch now keeps its index in "
+            f"Note: an index from before v0.4.0 is in {old}. Unbury now keeps its index in "
             f"{new}. Run `deepsearch move-index` to move it there, or set `storage:` in "
             "config.yaml to keep using it where it is.",
             style="yellow",

@@ -405,7 +405,7 @@ class Indexer:
         return run_lock.busy(self._db_path())
 
     def _outdated_worker(self) -> bool:
-        """Whether a worker of an older DeepSearch version, left to finish, holds this index."""
+        """Whether a worker of an older Unbury version, left to finish, holds this index."""
         with self._lock:
             if self._idle is not None:  # the worker is this indexer's own
                 return False

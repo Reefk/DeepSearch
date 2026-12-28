@@ -367,7 +367,7 @@ class Library:
         return f"Cleaned up: {done.freed / 1_000_000:,.1f} MB given back to the disk."
 
     def remove_old_models(self) -> str:
-        """Delete DeepSearch's models that the settings don't use (:meth:`models`)."""
+        """Delete Unbury's models that the settings don't use (:meth:`models`)."""
         removed, freed = installed.remove_old(self._service.settings)
         left = self.models().old
         if left:
@@ -382,7 +382,7 @@ class Library:
         return f"Removed {count}: {freed / 1_000_000:,.0f} MB given back to the disk."
 
     def models(self) -> installed.Models:
-        """DeepSearch's models on this computer, in use and old (slow the first time)."""
+        """Unbury's models on this computer, in use and old (slow the first time)."""
         return installed.find(self._service.settings)
 
     def delete_index(self) -> str:

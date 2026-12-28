@@ -40,8 +40,8 @@ class Setup:
         self.settings = Settings(
             index=IndexSettings.model_validate({"roots": [ROOT], "settle_seconds": 3, **index}),
             storage=StorageSettings(
-                db_path=ROOT / "DeepSearch data" / "index.db",
-                vectors_path=ROOT / "DeepSearch data" / "vectors.usearch",
+                db_path=ROOT / "Unbury data" / "index.db",
+                vectors_path=ROOT / "Unbury data" / "vectors.usearch",
             ),
         )
         self.watcher = Watcher(
@@ -137,7 +137,7 @@ def test_temporary_files_are_left_out(setup: Setup, name: str) -> None:
         ("project", ".venv", "lib.py"),
         (".env",),
         ("id_rsa",),
-        ("DeepSearch data", "index.db"),  # the index's own files
+        ("Unbury data", "index.db"),  # the index's own files
         ("node_modules", "pkg", "readme.md"),  # index.exclude
         ("skipped", "a.txt"),  # a folder the owner skips
     ],

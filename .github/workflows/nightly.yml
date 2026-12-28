@@ -103,7 +103,7 @@ jobs:
           name: nightly-${{ matrix.os }}-${{ matrix.index }}
           path: eval-nightly/
 
-  # Tests marked `slow`: they need the model DeepSearch ships with (ADR-005, arctic-l int8 ONNX,
+  # Tests marked `slow`: they need the model Unbury ships with (ADR-005, arctic-l int8 ONNX,
   # a 544 MB download), too heavy for every push. Today: search across languages, a Hebrew
   # question finding an English file and the reverse (Phase 5); and the real image model and
   # translator on the test photos (Phase 10, ~1.3 GB).
@@ -186,7 +186,7 @@ jobs:
       model-cache: false
 
   # Libraries with a publicly known security hole (owner, 2026-12-24; ADR-019). Every library in the
-  # lock file that DeepSearch installs, on both systems: some are for Windows only. A red run means:
+  # lock file that Unbury installs, on both systems: some are for Windows only. A red run means:
   # read the report, then update the library, or add it to IGNORED with the reason.
   library-holes:
     name: known security holes (${{ matrix.os }})
@@ -198,7 +198,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     env:
       PYTHONUTF8: "1"
-      # CVE-2026-137940: Pillow's ImageMath, which DeepSearch never uses; no fixed version yet.
+      # CVE-2026-137940: Pillow's ImageMath, which Unbury never uses; no fixed version yet.
       IGNORED: --ignore-vuln CVE-2026-137940
     steps:
       - uses: actions/checkout@v7

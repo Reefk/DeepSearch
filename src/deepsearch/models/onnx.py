@@ -43,7 +43,7 @@ SessionOptionsHook = Callable[[Any], None]
 """Changes an ``onnxruntime.SessionOptions`` before the session is made (the benchmark script
 tries other graph optimization settings); ``None`` keeps our settings."""
 
-DOWNLOAD_HINT = "Download it once with: python -m deepsearch models download"
+DOWNLOAD_HINT = "Open Unbury while connected to the internet: it downloads what is missing."
 INSTALL_HINT = "ONNX Runtime is missing: install the dependencies again with `uv sync`."
 
 POOLING_FILE = "1_Pooling/config.json"

@@ -189,7 +189,7 @@ def test_a_first_run_opens_settings_and_says_how_to_start(world: World) -> None:
 def test_settings_credits_the_models_and_libraries(world: World) -> None:
     panel = world.client.get("/ui/settings").text
     assert 'hx-get="/ui/settings/about"' in panel
-    assert f"DeepSearch {__version__}" in panel
+    assert f"Unbury {__version__}" in panel
 
     page = world.client.get("/ui/settings/about").text
 
@@ -453,8 +453,8 @@ def test_the_taskbar_switch_turns_the_button_off_and_on_and_saves_it(
     world.config_file.write_text("desktop:\n  hotkey: ctrl+alt+k\n", encoding="utf-8")
     with world.client:
         panel = world.client.get("/ui/settings").text
-        assert "Show DeepSearch on the taskbar" in panel
-        assert "checked" in panel.split("Show DeepSearch on the taskbar")[0].rsplit("<label", 1)[1]
+        assert "Show Unbury on the taskbar" in panel
+        assert "checked" in panel.split("Show Unbury on the taskbar")[0].rsplit("<label", 1)[1]
 
         off = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
 
@@ -531,7 +531,7 @@ def test_in_a_browser_there_is_no_start_with_windows_switch(world: World) -> Non
 
 
 def test_in_a_browser_there_is_no_taskbar_switch(world: World) -> None:
-    assert "Show DeepSearch on the taskbar" not in world.client.get("/ui/settings").text
+    assert "Show Unbury on the taskbar" not in world.client.get("/ui/settings").text
     refused = text(world.client.post("/ui/settings/taskbar", data={"on": "false"}).text)
 
     assert "a setting of the desktop app" in refused
@@ -760,7 +760,7 @@ def test_assistants_are_off_until_the_user_turns_them_on_and_picks_a_folder(worl
 
     page = html.unescape(client.post("/ui/settings/assistants", data={"on": "true"}).text)
     assert "None yet, so they can't see anything." in page
-    assert "claude mcp add --scope user deepsearch" in page
+    assert "claude mcp add --scope user unbury" in page
     assert '"mcpServers"' in page
     assert client.get("/api/assistant/status").status_code == 409
 
@@ -798,7 +798,7 @@ def test_one_button_hands_claude_desktop_the_extension(
         assert "Add to Claude Desktop" in page
         page = html.unescape(world.client.post("/ui/settings/assistants/claude-desktop").text)
         assert says in page
-        assert given == [world.config_file.parent / "DeepSearch.mcpb"]
+        assert given == [world.config_file.parent / "Unbury.mcpb"]
         assert given[0].is_file()
         assert starts or str(given[0]) in page  # else the user must know which file to install
         shut_down(world)
@@ -809,7 +809,7 @@ def test_a_browser_page_cannot_start_claude_desktop(world: World) -> None:
     assert "Add to Claude Desktop" not in page
     page = world.client.post("/ui/settings/assistants/claude-desktop").text
     assert "own window" in page
-    assert not (world.config_file.parent / "DeepSearch.mcpb").exists()
+    assert not (world.config_file.parent / "Unbury.mcpb").exists()
 
 
 def test_browse_shares_the_folder_picked_in_the_dialog(tmp_path: Path, docs: Path) -> None:

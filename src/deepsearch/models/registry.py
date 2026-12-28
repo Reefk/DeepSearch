@@ -1,4 +1,4 @@
-"""The embedding models DeepSearch knows, with everything needed to use them correctly.
+"""The embedding models Unbury knows, with everything needed to use them correctly.
 
 Each entry pins an exact model version (a Hugging Face commit), so an upgrade upstream can never
 change our vectors silently. It also holds the model's prompts: many retrieval models are trained
@@ -56,7 +56,7 @@ class ModelSpec:
     """Shorter sizes its vectors can be cut to without losing quality: sizes the model was trained
     for, or sizes measured on our evaluation set (see the entry's comment)."""
     default_dims: int | None = None
-    """The size DeepSearch stores when ``models.dims`` isn't set; None: the full size."""
+    """The size Unbury stores when ``models.dims`` isn't set; None: the full size."""
     trust_remote_code: bool = False
     """The model needs Python code from its own repository. Only for a version whose code was read
     (see the entry's comment): with the revision pinned, that code can't change."""
@@ -84,7 +84,7 @@ class ModelSpec:
 
     @property
     def index_dims(self) -> int:
-        """The size of the vectors DeepSearch stores by default."""
+        """The size of the vectors Unbury stores by default."""
         return self.dims if self.default_dims is None else self.default_dims
 
     def format_query(self, text: str) -> str:

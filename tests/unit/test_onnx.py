@@ -240,7 +240,7 @@ def test_a_model_that_is_not_downloaded_says_how_to_get_it(
         raise huggingface_hub.errors.LocalEntryNotFoundError("not in the cache")
 
     monkeypatch.setattr(huggingface_hub, "snapshot_download", not_in_cache)
-    with pytest.raises(ModelError, match=r"is not downloaded.*models download"):
+    with pytest.raises(ModelError, match=r"is not downloaded.*connected to the internet"):
         OnnxEmbedder.load(SPEC, onnx_file="onnx/model_int8.onnx")
 
 

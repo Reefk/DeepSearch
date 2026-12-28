@@ -1,4 +1,6 @@
-# DeepSearch
+# Unbury
+
+*Formerly DeepSearch: the same app with a new name and icon.*
 
 [![CI](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/DeepSearch/actions/workflows/ci.yml)
 
@@ -8,7 +10,7 @@
 > remember it, not by its exact name or the folder it is in. Documents, pictures and code, in
 > Hebrew or English, in one private search that runs on your own PC.
 
-People don't remember what a file is called; they remember what it is about. DeepSearch
+People don't remember what a file is called; they remember what it is about. Unbury
 understands the meaning of a question and matches it with what each file holds:
 
 - 📄 **Documents**, found by what they say.
@@ -76,7 +78,7 @@ Each choice was measured first ([results](#measured-results)). [How it works](#h
 [docs/architecture.md](docs/architecture.md) has the details.
 
 ### Where it is today
-DeepSearch is built in phases, and each one is measured before it becomes the default
+Unbury is built in phases, and each one is measured before it becomes the default
 ([ROADMAP.md](ROADMAP.md)).
 
 | Kind of file | Works today | Coming |
@@ -89,7 +91,7 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 
 > ✅ **[v1.1.0](CHANGELOG.md) is out.** New: **[Claude can search your files](#use-it-with-claude-mcp)**, only in the
 > folders you share. New lately: a **cleaner search page** with a grid of large cards, a full grid of photos and the
-> real page of a PDF in the preview; **sorting**, and search in one **folder or date range**; and DeepSearch
+> real page of a PDF in the preview; **sorting**, and search in one **folder or date range**; and Unbury
 > **installs, updates and uninstalls** like any other program. See [what works today](#feature-status).
 
 **Contents:** [Architecture](#architecture) · [With Claude](#use-it-with-claude-mcp) · [Why](#why-deepsearch) ·
@@ -98,29 +100,29 @@ DeepSearch is built in phases, and each one is measured before it becomes the de
 [Development](#development) · [Credits](#credits)
 
 ## Use it with Claude (MCP)
-Claude can search your files with DeepSearch and answer from them: *"when does my lease end?"* DeepSearch is an
+Claude can search your files with Unbury and answer from them: *"when does my lease end?"* Unbury is an
 **MCP server**, the open way to give an AI assistant tools. It works with **Claude Desktop** (one button in Settings)
 and **Claude Code** (one command). The [guide](docs/ai-assistants.md) shows how. New in v1.1.0.
 
 **Is it better than Claude alone?** The same Claude looked for the same 25 files in a real folder of 26,702 files,
-once with only its own tools and once with DeepSearch too:
+once with only its own tools and once with Unbury too:
 
-| 25 searches, 60 seconds at most for each | Claude alone | Claude with DeepSearch | |
+| 25 searches, 60 seconds at most for each | Claude alone | Claude with Unbury | |
 |---|---|---|---|
 | ⏱️ Time | 830 s | **310 s** | **63% less** |
 | 🪙 Tokens | 2.70 million | **1.30 million** | **52% less** |
 | 🎯 Files found | 15 of 25 | **21 of 25** | +6 |
 
-In a small folder (1,859 files) both found all 25, and DeepSearch saved 37% of the time and 28% of the tokens. It
+In a small folder (1,859 files) both found all 25, and Unbury saved 37% of the time and 28% of the tokens. It
 doesn't help with what is inside code files, and indexing comes first (30 minutes for the small folder, once). One run
 for each question, with Claude Sonnet 5.6: [how it was tested, and its limits](docs/ai-assistants-test.md).
 
 **You choose what Claude sees.** It is off until you turn it on, and Claude gets only the folders you share. The text it
 finds there is sent to Claude, in the cloud. It can search and read, but not change anything.
 
-## Why DeepSearch
+## Why Unbury
 Most file search finds a file only if you remember its exact name or the exact words inside it.
-But people remember what a file is *about*, not what it is called. DeepSearch is built for that:
+But people remember what a file is *about*, not what it is called. Unbury is built for that:
 a local search by meaning, fast, and not only by the exact name.
 
 - **Type what you remember.** "The contract with the landlord" or "notes about the budget
@@ -195,7 +197,7 @@ a local search by meaning, fast, and not only by the exact name.
 
 | One search, every kind of file | Exact codes: "invoice INV-2024-11" | Dark theme: search by meaning |
 |---|---|---|
-| ![DeepSearch search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
+| ![Unbury search page: the query "budget" finds a spreadsheet, a Python script, a JavaScript file, a PDF and a Word file by name, then the best matches by meaning and by words, among them a project README. The files are large cards in a grid; on the right, a narrow preview shows the page of the selected PDF with the search word marked.](docs/images/search-light.png) | ![The query "invoice INV-2024-11": three invoice files match by name, the right one is first, and the preview marks the invoice number.](docs/images/search-invoice.png) | ![Dark theme. The query "washer stuck full of water" finds the washing machine error codes file first, though it never says "washer".](docs/images/search-dark.png) |
 
 | A scanned letter, found by the text in the picture | A photo search in Hebrew |
 |---|---|
@@ -263,7 +265,7 @@ whole of it.
 ## Install
 - **Windows, no tools needed**: download the zip from the
   [latest release](https://github.com/Reefk/DeepSearch/releases/latest), extract it,
-  double-click `DeepSearch Installer.exe` and choose Install. The search model downloads on the first start, with progress.
+  double-click `Unbury Installer.exe` and choose Install. The search model downloads on the first start, with progress.
   It runs with Smart App Control on: every program in it is signed by the Python Software
   Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
 - **Developers:** `uv tool install git+https://github.com/Reefk/DeepSearch`, then `deepsearch app`.
@@ -288,7 +290,7 @@ uv run python -m deepsearch stats                    # files, chunks, sizes on d
 uv run python -m deepsearch compact                  # give freed space back to the disk
 uv run python -m deepsearch serve                    # keep the model loaded: quick searches
 uv run python -m deepsearch app                      # desktop app: Ctrl+Shift+Space opens the search window
-uv run python -m deepsearch desktop-icon             # Windows: a DeepSearch icon on the Desktop and in Start
+uv run python -m deepsearch desktop-icon             # Windows: a Unbury icon on the Desktop and in Start
 uv run python -m deepsearch doctor                   # check the setup: settings, model, index, disk space
 uv run python -m deepsearch purge                    # delete the index to start again (asks first)
 ```
@@ -307,9 +309,9 @@ Arrows select, Enter opens, Ctrl+Enter shows the file in its folder, Esc clears.
 
 **Desktop app.** On Windows, `deepsearch app` runs it all as a desktop app: it waits in the tray,
 and **Ctrl+Shift+Space** (`desktop.hotkey`) opens the search window from anywhere, in a few
-milliseconds. **Esc** or the ✕ closes the window and DeepSearch keeps running in the tray; a click
+milliseconds. **Esc** or the ✕ closes the window and Unbury keeps running in the tray; a click
 elsewhere minimizes it to its taskbar button (Settings can make it a tray-only app instead). Two more
-buttons at the top right minimize the window and switch it to full screen and back (also **F11**). The taskbar shows DeepSearch's own logo. `deepsearch desktop-icon` puts an icon on
+buttons at the top right minimize the window and switch it to full screen and back (also **F11**). The taskbar shows Unbury's own logo. `deepsearch desktop-icon` puts an icon on
 the Desktop and in the Start menu that starts it with no console window; clicking it while the
 app runs opens the window, and a notification says when it has started. Settings has a **Start with
 Windows** switch (off by default)
@@ -317,7 +319,7 @@ Windows** switch (off by default)
 
 **Looking after it.** `deepsearch doctor` checks the settings, the model, the database's health,
 that the index's parts agree, and free disk space, and says how to fix what it finds.
-`deepsearch purge` deletes the index (and with `--models` DeepSearch's models) to start from zero;
+`deepsearch purge` deletes the index (and with `--models` Unbury's models) to start from zero;
 your files and `config.yaml` stay. The app and the service keep a `crash.log` that records where
 something broke, never what you searched or a file's name
 ([ADR-021](docs/adr/ADR-021-crash-log-and-purge.md)).
@@ -329,7 +331,7 @@ so `deepsearch app` is all it takes to start: no `deepsearch index` needed.
 
 **Disk use.** Settings shows what each part of the index and each downloaded model takes. **Clean up
 the index** gives unused space back to the disk, and **Remove old models** deletes models that
-DeepSearch downloaded and no longer uses, after showing the list. Other programs' models are never
+Unbury downloaded and no longer uses, after showing the list. Other programs' models are never
 touched.
 
 **Indexing.**
@@ -341,7 +343,7 @@ touched.
   Documents and Desktop are indexed first.
 - `index` again picks up only new, changed and deleted files. Files OneDrive made online-only
   stay searchable, and nothing is downloaded.
-- The index and your `config.yaml` live in a per-user folder (`%LOCALAPPDATA%\DeepSearch` on
+- The index and your `config.yaml` live in a per-user folder (`%LOCALAPPDATA%\Unbury` on
   Windows, `~/.local/share/deepsearch` elsewhere), so every command finds the same index wherever
   it runs ([ADR-020](docs/adr/ADR-020-index-location.md)). A `config.yaml` in the current folder
   comes first, and `storage:` in it moves the index (see `config.yaml.example`). An index from
@@ -366,7 +368,7 @@ the top. Each row has its own questions, so rows can't be compared with each oth
 | Photos by what they show (v0.10.0) | English photo questions | 0.041 | **0.898** |
 | Types and dates as filters (v0.11.0) | 32 questions | 0.635 | **0.950** |
 
-- **Against Windows Search** (a pilot with one tester, the developer): DeepSearch found 9 of 10 files, Windows 4 of 10.
+- **Against Windows Search** (a pilot with one tester, the developer): Unbury found 9 of 10 files, Windows 4 of 10.
 - **On a public Hebrew benchmark** (Kol-Zchut, 2,949 questions): NDCG@20 0.342.
 
 More: [all results by version](docs/results-by-version.md) · [how it is measured, and the limits](docs/evaluation.md) ·
@@ -462,7 +464,7 @@ Key decisions: [ADR-001](docs/adr/ADR-001-english-first.md) English first ·
 
 ## Credits
 Inspired by [Mesa](https://github.com/biantsh/mesa) (MIT) — ideas such as hybrid search and per-category
-score normalization. No Mesa code is used; DeepSearch is written from scratch.
+score normalization. No Mesa code is used; Unbury is written from scratch.
 
 Some plans also borrow ideas from [Kensaku](https://github.com/yjid/kensaku) (MIT), e.g. measuring
 exact search against HNSW at desktop scale, never indexing files that hold secrets, a fast

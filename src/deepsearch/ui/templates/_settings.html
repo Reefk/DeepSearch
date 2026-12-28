@@ -11,7 +11,7 @@
 
   <section class="group">
     <h3>Folders to search</h3>
-    <p class="hint">DeepSearch reads the files in these folders and everything inside them.</p>
+    <p class="hint">Unbury reads the files in these folders and everything inside them.</p>
     {% if roots %}
     <ul class="folder-list">
       {% for root in roots %}
@@ -37,7 +37,7 @@
 
   <section class="group">
     <h3>Folders to skip</h3>
-    <p class="hint">Folders inside the ones above that DeepSearch leaves out, with everything in them.</p>
+    <p class="hint">Folders inside the ones above that Unbury leaves out, with everything in them.</p>
     {% if excluded %}
     <ul class="folder-list">
       {% for folder in excluded %}
@@ -71,18 +71,18 @@
     <label class="switch-row">
       <input type="checkbox" {% if taskbar %}checked{% endif %} hx-post="/ui/settings/taskbar" hx-trigger="change"
              hx-vals='{{ {"on": "false" if taskbar else "true"} | tojson }}'>
-      <span>Show DeepSearch on the taskbar</span>
+      <span>Show Unbury on the taskbar</span>
     </label>
     <p class="hint">A button with the running apps at the bottom of the screen; a click elsewhere
       then minimizes the window. Off: it lives in the tray, by the clock. Esc closes the window either way,
-      and DeepSearch keeps running in the tray.</p>
+      and Unbury keeps running in the tray.</p>
     {% if autostart is not none %}
     <label class="switch-row">
       <input type="checkbox" {% if autostart %}checked{% endif %} hx-post="/ui/settings/autostart" hx-trigger="change"
              hx-vals='{{ {"on": "false" if autostart else "true"} | tojson }}'>
       <span>Start with Windows</span>
     </label>
-    <p class="hint">DeepSearch starts by itself when you sign in, without opening its window, so the
+    <p class="hint">Unbury starts by itself when you sign in, without opening its window, so the
       shortcut works right away. It uses memory all the time it runs.</p>
     {% endif %}
   </section>
@@ -100,7 +100,7 @@
       the computer is plugged in. Search works either way.</p>
     <div class="row delete-row">
       {% if confirm_delete %}
-      <span class="confirm" dir="auto">Delete the whole index? Your files stay where they are; only DeepSearch's copy is removed.</span>
+      <span class="confirm" dir="auto">Delete the whole index? Your files stay where they are; only Unbury's copy is removed.</span>
       <button type="button" class="button danger" hx-post="/ui/index/delete">Delete index</button>
       <button type="button" class="button" hx-get="/ui/settings">Cancel</button>
       {% else %}
@@ -119,7 +119,7 @@
     </label>
     <p class="hint">Only in the folders you choose. <strong>The text they find is sent to the assistant, which
       usually runs in the cloud.</strong> They can search and read; they can't open, change or delete anything
-      through DeepSearch. DeepSearch must be running.</p>
+      through Unbury. Unbury must be running.</p>
     {% if assistants.enabled %}
     <h4>Folders they may search</h4>
     {% if assistants.folders %}
@@ -147,7 +147,7 @@
     <div class="copy-box"><pre dir="ltr">{{ connect_code }}</pre><button type="button" class="button" data-copy aria-label="Copy the command for Claude Code">Copy</button></div>
     <h4>Connect Claude Desktop</h4>
     {% if can_pick %}
-    <p class="hint">Claude opens and asks you to confirm. You do this once; updates of DeepSearch keep it.</p>
+    <p class="hint">Claude opens and asks you to confirm. You do this once; updates of Unbury keep it.</p>
     <button type="button" class="button" hx-post="/ui/settings/assistants/claude-desktop">Add to Claude Desktop</button>
     {% endif %}
     <details class="closest"{% if not can_pick %} open{% endif %}>
@@ -168,7 +168,7 @@
 
   <section class="group">
     <h3>About and licenses</h3>
-    <p class="hint">DeepSearch {{ version }}. It runs on these models and libraries, made by others.</p>
+    <p class="hint">Unbury {{ version }}. It runs on these models and libraries, made by others.</p>
     <div id="about" hx-get="/ui/settings/about" hx-trigger="load" hx-target="this" hx-swap="innerHTML"></div>
   </section>
 </div>

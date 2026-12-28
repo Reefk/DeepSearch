@@ -35,4 +35,4 @@ jobs:
       - name: Attach it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/DeepSearch-*-windows-x64.zip --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Unbury-*-windows-x64.zip --clobber --repo "${{ github.repository }}"

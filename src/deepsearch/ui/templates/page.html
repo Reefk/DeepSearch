@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   {# No inline styles or eval: the page runs under a strict Content-Security-Policy. #}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true, "historyEnabled": false}'>
-  <title>DeepSearch</title>
+  <title>Unbury</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx.min.js" defer></script>
@@ -17,9 +17,19 @@
 <body{% if in_window %} class="in-window" data-window="1"{% endif %}{% if hide_on_blur %} data-hide-on-blur="1"{% endif %}{% if first_run %} data-first-run="1"{% endif %}>
   <header class="bar pywebview-drag-region">
     <div class="brand">
-      {# The app's icon, as desktop/icon.py draws it. #}
-      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24"/><circle cx="44" cy="44" r="19.5"/><path d="m61 61 15 15"/></svg>
-      <span>DeepSearch</span>
+      {# The app's icon, as desktop/icon.py draws it when small. #}
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <clipPath id="tile"><rect width="100" height="100" rx="24"/></clipPath>
+        <g clip-path="url(#tile)">
+          <path fill="#ffce8a" d="M0 0h100v100H0z"/>
+          <g transform="rotate(-9 50 47)">
+            <path fill="#fff" d="M26 12h31l19 19v55H26z"/><path fill="#f2a33a" d="M57 12l19 19H57z"/>
+          </g>
+          <path fill="#b5502b" d="M0 66q25-10 50 0t50 0v34H0z"/>
+          <path fill="#6e2c1b" d="M0 84q25-8 50 0t50 0v16H0z"/>
+        </g>
+      </svg>
+      <span>Unbury</span>
     </div>
     {% if in_window %}
     {# The frameless window's own buttons: minimize, full screen (F11) and close (Esc). #}
@@ -31,7 +41,7 @@
       </button>
       {% include "_full_screen_button.html" %}
       <button type="button" id="close" class="icon-button" hx-post="/ui/window/close" hx-swap="none"
-              aria-label="Close" title="Close (Esc). DeepSearch keeps running by the clock">
+              aria-label="Close" title="Close (Esc). Unbury keeps running by the clock">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div>

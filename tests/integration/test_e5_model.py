@@ -66,5 +66,5 @@ def test_tokens_are_counted_in_full_beyond_the_model_limit(e5: SentenceTransform
 
 def test_a_model_that_is_not_downloaded_gives_a_clear_error() -> None:
     missing = dataclasses.replace(E5, revision="0" * 40)  # a version that is not in the cache
-    with pytest.raises(ModelError, match=r"is not downloaded.*models download"):
+    with pytest.raises(ModelError, match=r"is not downloaded.*connected to the internet"):
         SentenceTransformerEmbedder.load(missing, device="cpu")

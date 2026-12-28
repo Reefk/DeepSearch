@@ -27,7 +27,7 @@ def test_the_user_shares_a_folder_and_copies_the_command(page: Page, site: Site)
         expect(part.get_by_text("Copied")).to_be_visible()
         copied = page.evaluate("navigator.clipboard.readText()")
         assert copied == part.locator("pre").first.text_content()
-        assert copied.startswith("claude mcp add --scope user deepsearch")
+        assert copied.startswith("claude mcp add --scope user unbury")
 
         part.get_by_role("button", name="Remove").click()
         expect(part.locator(".folder-list li")).to_have_count(0)

@@ -3,7 +3,7 @@ and ``deepsearch serve``). Started from the desktop icon, the app has no console
 file an error would vanish.
 
 It records crashes (an error nothing caught, on any thread) and errors the code logs (``ERROR``
-and up, e.g. "the tray icon couldn't start"), from DeepSearch and the libraries it runs.
+and up, e.g. "the tray icon couldn't start"), from Unbury and the libraries it runs.
 
 **Privacy (owner's decision, 2026-12-13):** the owner's files and searches are private, so an
 entry holds only

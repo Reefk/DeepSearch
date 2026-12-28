@@ -296,7 +296,7 @@ class VectorIndexSettings(_Section):
 class ServiceSettings(_Section):
     """The local service (``deepsearch serve``, Phase 4). It always listens on 127.0.0.1 only."""
 
-    port: int = Field(default=47615, ge=1024, le=65535)
+    port: int = Field(default=47625, ge=1024, le=65535)
 
 
 class DesktopSettings(_Section):
@@ -316,7 +316,7 @@ class DesktopSettings(_Section):
     start_banner: bool = True
     """When the app starts, show a Windows notification that it runs and how to open it."""
     taskbar: bool = True
-    """Keep a DeepSearch button on the taskbar while the app runs, like other apps (owner,
+    """Keep a Unbury button on the taskbar while the app runs, like other apps (owner,
     2026-12-13): a click elsewhere then minimizes the window instead of hiding it. Off: the
     app lives in the tray only. The app's Settings panel switches it."""
 

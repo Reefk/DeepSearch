@@ -1,4 +1,4 @@
-"""``deepsearch purge``: delete what DeepSearch made, to start again from zero. Never the user's
+"""``deepsearch purge``: delete what Unbury made, to start again from zero. Never the user's
 own files.
 
 What goes (owner's decision, 2026-12-13): the index (database with its side files, the vector
@@ -6,7 +6,7 @@ index, the indexing lock), the crash log, and a ``service.json`` left by a servi
 What stays: ``config.yaml`` (the folders chosen, the settings) and the desktop icon.
 
 The downloaded models go only with ``--models``: they take minutes to download again. They live in
-the Hugging Face cache, which other programs share, so only the folders of the models DeepSearch
+the Hugging Face cache, which other programs share, so only the folders of the models Unbury
 knows (``models/installed.py``) are deleted, never the rest of that cache.
 """
 
@@ -44,7 +44,7 @@ def index_items(settings: Settings, app_folder: Path) -> list[Item]:
 
 
 def model_items(cache: Path | None = None) -> list[Item]:
-    """The folders of DeepSearch's models in the Hugging Face cache (``models--<org>--<name>``)."""
+    """The folders of Unbury's models in the Hugging Face cache (``models--<org>--<name>``)."""
     if cache is None:
         from huggingface_hub import constants
 

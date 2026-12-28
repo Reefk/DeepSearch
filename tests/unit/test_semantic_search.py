@@ -302,7 +302,7 @@ def test_open_searches_the_saved_index(indexed: sqlite3.Connection, settings: Se
 def test_open_refuses_an_index_made_with_another_model(
     indexed: sqlite3.Connection, settings: Settings
 ) -> None:
-    with pytest.raises(SearchError, match=r"size 256.*size 128.*deepsearch index"):
+    with pytest.raises(SearchError, match=r"size 256.*size 128.*Update the index"):
         SemanticSearch.open(indexed, FakeEmbedder(128), settings)
 
 
@@ -353,7 +353,7 @@ def test_open_with_the_index_file_missing_says_to_index_again(
 ) -> None:
     settings.storage.vectors_path.unlink()
 
-    with pytest.raises(SearchError, match=r"no vector index.*deepsearch index"):
+    with pytest.raises(SearchError, match=r"no vector index.*Update the index"):
         SemanticSearch.open(indexed, FakeEmbedder(256), settings)
 
 

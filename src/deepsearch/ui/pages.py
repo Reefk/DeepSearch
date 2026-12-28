@@ -662,7 +662,7 @@ def _settings_routes(
     async def add_to_claude() -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         """Hand Claude Desktop the extension that connects it; the user confirms it there."""
         if window is None:
-            return panel("Open DeepSearch's own window to add it to Claude Desktop.", "error")
+            return panel("Open Unbury's own window to add it to Claude Desktop.", "error")
         try:
             file = await run_in_threadpool(extension.save, library.config_file.parent)
         except OSError as exc:
@@ -687,8 +687,8 @@ def _settings_routes(
             return panel(f"Couldn't save the settings to {library.config_file}: {exc}", "error")
         await run_in_threadpool(window.set_taskbar, on)  # waits for the window's own thread
         if on:
-            return panel("DeepSearch now has a button on the taskbar.")
-        return panel("DeepSearch now lives in the tray only.")
+            return panel("Unbury now has a button on the taskbar.")
+        return panel("Unbury now lives in the tray only.")
 
     @router.post("/ui/settings/autostart")
     async def autostart(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
@@ -701,8 +701,8 @@ def _settings_routes(
         except Exception as exc:
             return panel(str(exc), "error")
         if on:
-            return panel("DeepSearch will start when you sign in to Windows.")
-        return panel("DeepSearch no longer starts with Windows.")
+            return panel("Unbury will start when you sign in to Windows.")
+        return panel("Unbury no longer starts with Windows.")
 
     @router.post("/ui/settings/pick")
     async def pick(kind: str = "root") -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
@@ -736,7 +736,7 @@ def _settings_routes(
 
     @router.get("/ui/settings/disk")
     async def disk(confirm: bool = False) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
-        """What DeepSearch takes on the disk. The panel asks for it once it is open: adding it
+        """What Unbury takes on the disk. The panel asks for it once it is open: adding it
         up takes a moment, and the panel shouldn't wait."""
         size = await run_in_threadpool(library.index_size)
         models = await run_in_threadpool(library.models)

@@ -24,13 +24,13 @@ def test_claude_code_starts_the_python_with_a_console(running: Path) -> None:
     command = connect.claude_code(running)
     words = shlex.split(command.replace("\\", "/"))
     assert words == [
-        *("claude", "mcp", "add", "--scope", "user", "deepsearch", "--"),
+        *("claude", "mcp", "add", "--scope", "user", "unbury", "--"),
         *(running.with_name("python.exe").as_posix(), "-m", "deepsearch", "mcp"),
     ]
 
 
 def test_claude_desktop_gets_valid_settings(running: Path) -> None:
-    server = json.loads(connect.claude_desktop(running))["mcpServers"]["deepsearch"]
+    server = json.loads(connect.claude_desktop(running))["mcpServers"]["unbury"]
     program = str(running.with_name("python.exe"))
     assert server == {"command": program, "args": ["-m", "deepsearch", "mcp"]}
 
@@ -38,7 +38,7 @@ def test_claude_desktop_gets_valid_settings(running: Path) -> None:
 def test_another_data_folder_goes_along(running: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEEPSEARCH_HOME", "D:/data")
     assert '--env "DEEPSEARCH_HOME=D:/data" -- ' in connect.claude_code(running)
-    server = json.loads(connect.claude_desktop(running))["mcpServers"]["deepsearch"]
+    server = json.loads(connect.claude_desktop(running))["mcpServers"]["unbury"]
     assert server["env"] == {"DEEPSEARCH_HOME": "D:/data"}
 
 

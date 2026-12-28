@@ -1,47 +1,80 @@
-"""The tray icon, drawn in code: a blue rounded square with a white magnifying glass. Drawn
-at the exact size Windows asks for (it depends on the screen's scaling), so it is always sharp, and
-the repository holds no image file.
+"""Unbury's icon, drawn in code: a page coming out of the ground. Drawn at the exact size Windows
+asks for (it depends on the screen's scaling), so it is always sharp, and the repository holds no
+image file. The smallest sizes get a simpler drawing: a bigger page, and no lines of text on it,
+which would only blur.
 
-Each pixel is sampled 4 x 4 times; the share of samples inside a shape is its coverage, which
-smooths the edges (anti-aliasing)."""
+Each pixel is sampled 4 x 4 times and gets the average of the colours there, which smooths the
+edges (anti-aliasing)."""
 
 import math
 import struct
 import zlib
+from dataclasses import dataclass
 
-BACKGROUND = (37, 99, 235)  # blue, the page's accent colour (--accent in app.css)
-FOREGROUND = (255, 255, 255)
+SKY = (255, 233, 199)
+SMALL_SKY = (255, 206, 138)  # darker, so that a tiny white page stands out
+PAGE = (255, 255, 255)
+FOLD = (242, 163, 58)
+TEXT = (224, 98, 58)
+SOIL = (181, 80, 43)
+DEEP_SOIL = (110, 44, 27)
 SAMPLES = 4
+SMALL = 28
+"""Up to this many pixels, the simpler drawing."""
+TILT = math.radians(9)
+"""The page leans to the left."""
 
+Colour = tuple[int, int, int]
 Pixel = tuple[int, int, int, int]
 """Red, green, blue, alpha; 0-255 each."""
+
+
+@dataclass(frozen=True, slots=True)
+class Drawing:
+    """Places are shares of the icon's side, from its top left corner."""
+
+    left: float
+    right: float
+    top: float
+    fold: float
+    """The size of the page's folded corner."""
+    lines: tuple[tuple[float, float, float], ...]
+    """The text on the page: each line's left and right end, and its height."""
+    ground: float
+    deep_ground: float
+    sky: Colour
+
+
+DETAILED = Drawing(
+    0.31, 0.71, 0.13, 0.133, ((0.41, 0.615, 0.355), (0.41, 0.537, 0.455)), 0.62, 0.79, SKY
+)
+SIMPLE = Drawing(0.26, 0.76, 0.12, 0.19, (), 0.66, 0.84, SMALL_SKY)
+LINE_WIDTH = 0.026
+"""Half of a text line's thickness."""
 
 
 def render(size: int) -> list[list[Pixel]]:
     """The icon as ``size`` rows of ``size`` pixels, top row first."""
     if size < 8:
         raise ValueError(f"icon size {size} is too small to draw")
+    drawing = SIMPLE if size <= SMALL else DETAILED
     rows: list[list[Pixel]] = []
     step = 1 / SAMPLES
     for row in range(size):
         line: list[Pixel] = []
         for col in range(size):
-            inside_square = 0
-            on_glass = 0
+            red = green = blue = inside = 0
             for sy in range(SAMPLES):
                 for sx in range(SAMPLES):
                     # Sample point in 0..1 units of the icon.
                     x = (col + (sx + 0.5) * step) / size
                     y = (row + (sy + 0.5) * step) / size
                     if _in_rounded_square(x, y):
-                        inside_square += 1
-                        if _on_magnifier(x, y):
-                            on_glass += 1
-            total = SAMPLES * SAMPLES
-            alpha = inside_square / total
-            glass = on_glass / inside_square if inside_square else 0.0
-            r, g, b = (_mix(bg, fg, glass) for bg, fg in zip(BACKGROUND, FOREGROUND, strict=True))
-            line.append((r, g, b, round(alpha * 255)))
+                        r, g, b = _colour(drawing, x, y)
+                        red, green, blue, inside = red + r, green + g, blue + b, inside + 1
+            alpha = round(inside / (SAMPLES * SAMPLES) * 255)
+            n = inside or 1
+            line.append((round(red / n), round(green / n), round(blue / n), alpha))
         rows.append(line)
     return rows
 
@@ -91,10 +124,6 @@ def png(size: int) -> bytes:
     )
 
 
-def _mix(background: int, foreground: int, share: float) -> int:
-    return round(background + (foreground - background) * share)
-
-
 def _in_rounded_square(x: float, y: float) -> bool:
     radius = 0.24
     # Distance from the inner rectangle whose corners are the rounding circles' centres.
@@ -103,13 +132,27 @@ def _in_rounded_square(x: float, y: float) -> bool:
     return dx * dx + dy * dy <= radius * radius
 
 
-def _on_magnifier(x: float, y: float) -> bool:
-    # The glass: a ring around (0.44, 0.44).
-    ring = math.hypot(x - 0.44, y - 0.44)
-    if 0.15 <= ring <= 0.245:
-        return True
-    # The handle: a thick segment from the ring towards the bottom-right corner.
-    return _segment_distance(x, y, (0.61, 0.61), (0.76, 0.76)) <= 0.06
+def _colour(drawing: Drawing, x: float, y: float) -> Colour:
+    """What is drawn at a point, from front to back."""
+    wave = math.sin(2 * math.pi * x)
+    if y > drawing.deep_ground - 0.025 * wave:
+        return DEEP_SOIL
+    if y > drawing.ground - 0.032 * wave:
+        return SOIL
+    # Turn the point back by the page's tilt; the page is then an upright rectangle.
+    dx, dy = x - 0.5, y - 0.47
+    px = 0.5 + dx * math.cos(TILT) - dy * math.sin(TILT)
+    py = 0.47 + dx * math.sin(TILT) + dy * math.cos(TILT)
+    if not (drawing.left <= px <= drawing.right and py >= drawing.top):
+        return drawing.sky
+    across = px - (drawing.right - drawing.fold)
+    down = py - drawing.top
+    if across > 0 and down < drawing.fold:
+        return FOLD if down >= across else drawing.sky
+    for start, end, height in drawing.lines:
+        if _segment_distance(px, py, (start, height), (end, height)) <= LINE_WIDTH:
+            return TEXT
+    return PAGE
 
 
 def _segment_distance(x: float, y: float, a: tuple[float, float], b: tuple[float, float]) -> float:

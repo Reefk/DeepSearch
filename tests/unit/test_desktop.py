@@ -23,6 +23,7 @@ from deepsearch.api import model_setup
 from deepsearch.api.service import SearchService
 from deepsearch.cli import app as cli_app
 from deepsearch.cli.app import app
+from deepsearch.core import store_package
 from deepsearch.core.config import DesktopSettings, Settings
 from deepsearch.desktop import app as desktop
 from deepsearch.desktop import icon, instance, shortcut
@@ -777,6 +778,7 @@ def portable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path
 
     monkeypatch.setattr(shortcut, "create_link", fake_link)
     monkeypatch.setattr(sys, "platform", "win32")  # the fake shortcuts work anywhere
+    monkeypatch.setattr(store_package, "family", lambda: None)  # asks Windows
     return made
 
 

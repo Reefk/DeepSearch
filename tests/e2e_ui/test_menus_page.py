@@ -74,6 +74,42 @@ def test_the_menus_fit_the_window(page: Page) -> None:
         expect(page.get_by_label("Sort by")).to_be_in_viewport(ratio=1)
 
 
+def test_the_look_changes_at_once_and_stays_after_a_reload(page: Page) -> None:
+    def background() -> str:
+        return page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+
+    def choose(name: str) -> None:
+        with page.expect_response("**/ui/settings/appearance/*"):
+            page.locator("#general").get_by_role("radio", name=name, exact=True).check()
+
+    page.click("#gear")
+    page.get_by_role("button", name="General").click()
+    assert background() == "rgb(255, 255, 255)"
+    try:
+        choose("Dark")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        assert background() == "rgb(28, 29, 32)"
+        expect(page.get_by_role("radio", name="Dark")).to_be_focused()  # arrow keys go on
+        choose("Purple")
+        choose("Larger")
+        expect(page.locator("html")).to_have_attribute("data-text-size", "larger")
+        for width, height in ((1100, 700), (760, 560)):
+            page.set_viewport_size({"width": width, "height": height})
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            expect(page.locator("#gear")).to_be_in_viewport(ratio=1)
+
+        page.reload()
+
+        assert background() == "rgb(28, 29, 32)"
+        expect(page.locator("html")).to_have_attribute("data-accent", "purple")
+        page.click("#gear")
+        page.get_by_role("button", name="General").click()
+    finally:  # the server is shared with other tests
+        choose("Same as Windows")
+        choose("Normal")
+        choose("Blue")
+
+
 def test_settings_show_who_made_the_models_and_libraries(page: Page) -> None:
     page.click("#gear")
     page.get_by_role("button", name="About").click()

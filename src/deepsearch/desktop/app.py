@@ -53,6 +53,8 @@ STOP_TIMEOUT = 60.0
 """Seconds Quit waits for a run in progress to save its last file."""
 BACKGROUND = "#ffffff"
 """The window's colour before the page has drawn (the page's background)."""
+DARK_BACKGROUND = "#1c1d20"
+"""The same in the dark theme (``--bg`` in ``app.css``)."""
 MIN_SIZE = (560, 360)
 SERVER_START_TIMEOUT = 10.0
 PAGE_TIMEOUT = 10.0
@@ -513,7 +515,7 @@ def _run_window(
         easy_drag=False,
         on_top=True,
         text_select=True,  # else pywebview injects a style, which the page's CSP refuses
-        background_color=BACKGROUND,
+        background_color=DARK_BACKGROUND if settings.appearance.theme == "dark" else BACKGROUND,
     )
     controller.attach(window)
     follow(window.events, controller)

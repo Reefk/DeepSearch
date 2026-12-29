@@ -1,6 +1,6 @@
 """Saving what the app's Settings panel changes (``index.roots``, ``index.exclude_folders``,
-``index.pause_on_battery``, ``desktop.taskbar`` and ``assistants``) into ``config.yaml``
-(owner, 2026-12-13: one file the app, the CLI and the user share).
+``index.pause_on_battery``, ``desktop.taskbar``, ``appearance`` and ``assistants``)
+into ``config.yaml`` (owner, 2026-12-13: one file the app, the CLI and the user share).
 
 Only those keys change; every other setting in the file is kept. The file is read and
 written as YAML data, so comments in it are lost: the previous version is kept next to it as
@@ -14,13 +14,13 @@ from typing import Any
 
 import yaml
 
-from deepsearch.core.config import AssistantSettings, ConfigError
+from deepsearch.core.config import AppearanceSettings, AssistantSettings, ConfigError
 
 BACKUP_SUFFIX = ".bak"
 HEADER = (
     "# Unbury settings. The app's Settings page rewrites index.roots,\n"
-    "# index.exclude_folders, index.pause_on_battery, desktop.taskbar and assistants here\n"
-    "# (comments are not kept); the previous version is in config.yaml.bak. See\n"
+    "# index.exclude_folders, index.pause_on_battery, desktop.taskbar, appearance and\n"
+    "# assistants here (comments are not kept); the previous version is in config.yaml.bak. See\n"
     "# config.yaml.example for every setting.\n"
 )
 
@@ -48,6 +48,18 @@ def save_taskbar(config_file: Path, on: bool) -> None:
     """Write ``desktop.taskbar`` into ``config_file`` (created if missing)."""
     data = _read(config_file)
     _section(data, "desktop", config_file)["taskbar"] = on
+    _write(config_file, data)
+
+
+def save_appearance(config_file: Path, chosen: AppearanceSettings) -> None:
+    """Write how the window looks (``appearance``) into ``config_file`` (created if missing).
+    Only what differs from the defaults: versions before this setting refuse a file that has it,
+    so going back to the defaults makes the file fit them again."""
+    data = _read(config_file)
+    _section(data, "appearance", config_file)  # refuses a file where it isn't a section
+    data["appearance"] = chosen.model_dump(exclude_defaults=True)
+    if not data["appearance"]:
+        del data["appearance"]
     _write(config_file, data)
 
 

@@ -321,6 +321,16 @@ class DesktopSettings(_Section):
     app lives in the tray only. The app's Settings panel switches it."""
 
 
+class AppearanceSettings(_Section):
+    """How the window looks. Settings, General changes it."""
+
+    theme: Literal["system", "light", "dark"] = "system"
+    """system: light or dark, as Windows is set."""
+    text_size: Literal["small", "normal", "large", "larger"] = "normal"
+    accent: Literal["blue", "green", "purple", "orange"] = "blue"
+    """The color of buttons, switches and the selected result."""
+
+
 class AssistantSettings(_Section):
     """Search from AI assistants such as Claude, through ``deepsearch mcp`` (ADR-031). What an
     assistant finds usually goes to its maker's servers, so it is off until the user turns it on."""
@@ -472,6 +482,7 @@ class Settings(_Section):
     ocr: OcrSettings = Field(default_factory=OcrSettings)
     service: ServiceSettings = Field(default_factory=ServiceSettings)
     desktop: DesktopSettings = Field(default_factory=DesktopSettings)
+    appearance: AppearanceSettings = Field(default_factory=AppearanceSettings)
     assistants: AssistantSettings = Field(default_factory=AssistantSettings)
 
 

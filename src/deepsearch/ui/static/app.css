@@ -3,28 +3,30 @@
    System fonts only (the app works offline); light and dark follow the system setting.
    No inline styles anywhere: the page runs under a strict CSP. */
 
+/* Each color is light-dark(in the light theme, in the dark one); color-scheme picks which. */
 :root {
-  --bg: #ffffff;
-  --panel: #ffffff;
-  --well: #f5f6f8;
-  --text: #1b1d21;
-  --muted: #565b64;
-  --faint: #6d727c;
-  --line: #e8eaee;
-  --line-strong: #d3d7de;
-  --accent: #2563eb;
-  --good: #3f9a5f;
-  --accent-hover: #1d4fc4;
-  --accent-soft: #e9f1fe;
-  --accent-text: #1d4fc4;
-  --on-accent: #ffffff;
-  --mark: #fdeeb0;
-  --mark-text: #1b1d21;
-  --selected: #e9f1fe;
-  --hover: #f5f6f8;
-  --error: #b3261e;
-  --error-soft: #fcebe9;
-  --shadow: 0 4px 18px rgb(20 30 50 / 14%);
+  color-scheme: light dark;  /* as Windows is set, unless Settings chose one */
+  --bg: light-dark(#ffffff, #1c1d20);
+  --panel: light-dark(#ffffff, #26282c);
+  --well: light-dark(#f5f6f8, #151618);
+  --text: light-dark(#1b1d21, #eceef1);
+  --muted: light-dark(#565b64, #b6bac2);
+  --faint: light-dark(#6d727c, #9297a1);
+  --line: light-dark(#e8eaee, #303338);
+  --line-strong: light-dark(#d3d7de, #454950);
+  --accent: light-dark(#2563eb, #7aa7ff);
+  --good: light-dark(#3f9a5f, #6fb381);
+  --accent-hover: light-dark(#1d4fc4, #98bbff);
+  --accent-soft: light-dark(#e9f1fe, #263654);
+  --accent-text: light-dark(#1d4fc4, #a5c3ff);
+  --on-accent: light-dark(#ffffff, #10203f);
+  --mark: light-dark(#fdeeb0, #5d4f1c);
+  --mark-text: light-dark(#1b1d21, #fff6d6);
+  --selected: var(--accent-soft);
+  --hover: light-dark(#f5f6f8, #26282c);
+  --error: light-dark(#b3261e, #f2a097);
+  --error-soft: light-dark(#fcebe9, #472622);
+  --shadow: 0 4px 18px light-dark(rgb(20 30 50 / 14%), rgb(0 0 0 / 45%));
   --radius: 12px;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans",
     "Noto Sans Hebrew", Arial, sans-serif;
@@ -34,35 +36,31 @@
   scrollbar-color: var(--line-strong) transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1d20;
-    --panel: #26282c;
-    --well: #151618;
-    --text: #eceef1;
-    --muted: #b6bac2;
-    --faint: #9297a1;
-    --line: #303338;
-    --line-strong: #454950;
-    --accent: #7aa7ff;
-    --good: #6fb381;
-    --accent-hover: #98bbff;
-    --accent-soft: #263654;
-    --accent-text: #a5c3ff;
-    --on-accent: #10203f;
-    --mark: #5d4f1c;
-    --mark-text: #fff6d6;
-    --selected: #263654;
-    --hover: #26282c;
-    --error: #f2a097;
-    --error-soft: #472622;
-    --shadow: 0 4px 18px rgb(0 0 0 / 45%);
-  }
+/* What Settings, General chose (on <html>). */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+[data-text-size="small"] body { zoom: 0.9; }
+[data-text-size="large"] body { zoom: 1.15; }
+[data-text-size="larger"] body { zoom: 1.3; }
+:root[data-accent="green"] {
+  --accent: light-dark(#15803d, #5cc98a); --accent-hover: light-dark(#116631, #83dba7);
+  --accent-soft: light-dark(#e6f4ea, #1f3d2b); --accent-text: light-dark(#116631, #93dfb2);
+  --on-accent: light-dark(#ffffff, #0d2a1a);
+}
+:root[data-accent="purple"] {
+  --accent: light-dark(#7c3aed, #b39bff); --accent-hover: light-dark(#6527d0, #c8b7ff);
+  --accent-soft: light-dark(#f1ebfe, #372a5c); --accent-text: light-dark(#6527d0, #cdbfff);
+  --on-accent: light-dark(#ffffff, #22124a);
+}
+:root[data-accent="orange"] {
+  --accent: light-dark(#b45309, #f0a35e); --accent-hover: light-dark(#8f4107, #f6bd8a);
+  --accent-soft: light-dark(#fdf0e2, #4a301a); --accent-text: light-dark(#8f4107, #f7c79b);
+  --on-accent: light-dark(#ffffff, #351c05);
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; }
+body { display: grid; grid-template: auto auto 1fr auto / minmax(0, 1fr); overflow: hidden; }
 ::selection { background: var(--mark); color: var(--mark-text); }
 
 /* --- top: the name, the search box (in the desktop window, the background drags the window) -- */
@@ -437,10 +435,25 @@ kbd { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .switch-row input:checked::after { inset-inline-start: 19px; }
 .switch-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch-row + .hint { padding-inline-end: 52px; }
+/* One choice out of a few: buttons side by side. */
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0; padding: 7px 0; border: 0; }
+.choices legend { float: left; flex: 1; min-width: 110px; padding: 0; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--well); border-radius: 10px; }
+.choice-row label { position: relative; cursor: pointer; }
+.choice-row input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice-row span { display: flex; align-items: center; gap: 7px; padding: 5px 12px; font-size: 13px; color: var(--muted); border-radius: 8px; }
+.choice-row label:hover span { color: var(--text); }
+.choice-row input:checked + span { color: var(--accent-text); background: var(--accent-soft); font-weight: 600; }
+.choice-row input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.accent span::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: light-dark(#2563eb, #7aa7ff); }
+.accent input[value="green"] + span::before { background: light-dark(#15803d, #5cc98a); }
+.accent input[value="purple"] + span::before { background: light-dark(#7c3aed, #b39bff); }
+.accent input[value="orange"] + span::before { background: light-dark(#b45309, #f0a35e); }
 /* Windows' high contrast themes drop backgrounds: the browser's own checkbox shows there. */
 @media (forced-colors: active) {
   .switch-row input { appearance: auto; width: 18px; height: 18px; }
   .switch-row input::after { content: none; }
+  .choice-row input:checked + span { outline: 2px solid; }
 }
 .add-folder input {
   flex: 1; min-width: 0; padding: 8px 12px; font: inherit; color: var(--text);

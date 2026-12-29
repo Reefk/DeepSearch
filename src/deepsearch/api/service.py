@@ -28,7 +28,7 @@ from deepsearch import __version__
 from deepsearch.api import schemas
 from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
-from deepsearch.core.config import AssistantSettings, IndexSettings, Settings
+from deepsearch.core.config import AppearanceSettings, AssistantSettings, IndexSettings, Settings
 from deepsearch.ingest.extract.image import IMAGE_EXTENSIONS
 from deepsearch.ingest.fs import file_attributes, fs_path, is_cloud_only
 from deepsearch.ingest.scanner import outermost_roots
@@ -238,6 +238,10 @@ class SearchService:
         """Use a new folder list (the Settings page changed it): opening files and showing them
         in their folder follow it at once."""
         self._settings = self._settings.model_copy(update={"index": index})
+
+    def update_appearance(self, appearance: AppearanceSettings) -> None:
+        """How the window looks (changed in Settings): the next page follows it."""
+        self._settings = self._settings.model_copy(update={"appearance": appearance})
 
     def update_assistant_settings(self, assistants: AssistantSettings) -> None:
         """What AI assistants may see (changed in Settings): their next request follows it."""

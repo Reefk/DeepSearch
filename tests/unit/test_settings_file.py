@@ -7,8 +7,15 @@ from typing import Any
 import pytest
 import yaml
 
-from deepsearch.core.config import AssistantSettings, ConfigError, Settings, load_settings
+from deepsearch.core.config import (
+    AppearanceSettings,
+    AssistantSettings,
+    ConfigError,
+    Settings,
+    load_settings,
+)
 from deepsearch.core.settings_file import (
+    save_appearance,
     save_assistants,
     save_folders,
     save_pause_on_battery,
@@ -170,6 +177,20 @@ def test_the_battery_switch_is_written_under_index_and_the_rest_is_kept(tmp_path
         "search": {"mode": "hybrid"},
     }
     assert load_settings(config, environ={}).index.pause_on_battery is False
+
+
+def test_only_the_looks_that_differ_from_the_defaults_are_saved(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("index:\n  roots: []\n", encoding="utf-8")
+
+    save_appearance(config, AppearanceSettings(theme="dark"))
+
+    assert read(config) == {"index": {"roots": []}, "appearance": {"theme": "dark"}}
+    assert load_settings(config, environ={}).appearance == AppearanceSettings(theme="dark")
+
+    save_appearance(config, AppearanceSettings())  # older versions can read the file again
+
+    assert read(config) == {"index": {"roots": []}}
 
 
 def test_what_assistants_may_see_is_saved_and_read_back(tmp_path: Path) -> None:

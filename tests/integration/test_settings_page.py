@@ -597,6 +597,7 @@ def test_the_api_deletes_the_index(world: World) -> None:
         ("post", "/ui/models/remove-old"),
         ("get", "/ui/progress"),
         ("get", "/ui/share"),
+        ("post", "/ui/settings/appearance/theme"),
         ("post", "/ui/settings/assistants"),
         ("post", "/ui/settings/assistants/folders"),
         ("post", "/ui/settings/assistants/folders/remove"),
@@ -680,6 +681,26 @@ def test_an_unplugged_drive_keeps_its_files_greyed_out_until_it_is_back(world: W
 
 
 # --- pausing on battery (Phase 9) ----------------------------------------------------------------
+
+
+def test_the_look_is_saved_and_the_page_opens_with_it(world: World) -> None:
+    assert 'data-theme="system"' in world.client.get("/").text
+
+    world.client.post("/ui/settings/appearance/theme", data={"theme": "dark"})
+    world.client.post("/ui/settings/appearance/accent", data={"accent": "green"})
+
+    page = world.client.get("/").text
+    assert 'data-theme="dark" data-text-size="normal" data-accent="green"' in page
+    data = yaml.safe_load(world.config_file.read_text(encoding="utf-8"))
+    assert data["appearance"] == {"theme": "dark", "accent": "green"}
+
+
+@pytest.mark.parametrize(("name", "value"), [("theme", "pink"), ("theme", ""), ("size", "large")])
+def test_a_look_that_does_not_exist_is_refused(world: World, name: str, value: str) -> None:
+    answer = world.client.post(f"/ui/settings/appearance/{name}", data={name: value})
+
+    assert 'class="message error"' in answer.text
+    assert not world.config_file.exists()
 
 
 def test_the_battery_switch_saves_and_turns_back_on(world: World) -> None:

@@ -320,6 +320,7 @@ def ui_router(
             "full_screen": window is not None and window.full_screen,
             "taskbar": window is not None and window.taskbar,
             "hide_on_blur": window is not None and service.settings.desktop.hide_on_blur,
+            "appearance": service.settings.appearance,
             "has_settings": library is not None,
             "first_run": library is not None and not library.roots,
             "progress": library.progress() if library is not None else Progress(),
@@ -590,6 +591,7 @@ def _settings_routes(
             autostart=window.autostart if window is not None else None,
             pause_on_battery=library.pause_on_battery,
             confirm_delete=confirm_delete,
+            appearance=library.appearance,
             assistants=library.assistants,
             connect_code=connect.claude_code(),
             connect_desktop=connect.claude_desktop(),
@@ -641,6 +643,17 @@ def _settings_routes(
         """Pause indexing on battery, on or off; saved in config.yaml."""
         on = await _form_value(request, "on") == "true"
         return act(lambda: library.set_pause_on_battery(on))
+
+    @router.post("/ui/settings/appearance/{name}")
+    async def appearance(name: str, request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
+        """Save the theme, the text size or the accent color. The page has already changed its
+        look, so there is an answer only when saving failed."""
+        value = await _form_value(request, name)
+        try:
+            library.set_appearance(name, value)
+        except FolderError as exc:
+            return render("_message.html", text=str(exc), kind="error")
+        return HTMLResponse("")
 
     @router.post("/ui/settings/assistants")
     async def assistants(request: Request) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]

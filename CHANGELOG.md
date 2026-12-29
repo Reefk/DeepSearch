@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+### Added
+- **Appearance**, in Settings, General: a theme (same as Windows, light or dark), four text sizes and four accent
+  colors. Versions up to v1.2.0 don't start with a config file that has these; choosing the defaults takes them out.
+
 ### Changed
 - **Settings are split into five short pages** with a menu beside them: Folders, AI assistants, General, Storage and
   About. The page you are on stays open after each change.

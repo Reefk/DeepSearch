@@ -17,14 +17,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
+from pydantic import ValidationError
+
 from deepsearch.api.checks import START_DELAY, Checks
 from deepsearch.api.indexer import Indexer, Progress
 from deepsearch.api.model_setup import ModelSetup
 from deepsearch.api.security import inside_roots
 from deepsearch.api.service import SearchService, ServiceError
 from deepsearch.api.watcher import Change, Watcher
-from deepsearch.core.config import AssistantSettings, ConfigError
+from deepsearch.core.config import AppearanceSettings, AssistantSettings, ConfigError
 from deepsearch.core.settings_file import (
+    save_appearance,
     save_assistants,
     save_folders,
     save_pause_on_battery,
@@ -129,6 +132,24 @@ class Library:
         if on:
             return "Indexing now pauses while this computer runs on battery."
         return "Indexing now goes on on battery too."
+
+    @property
+    def appearance(self) -> AppearanceSettings:
+        return self._service.settings.appearance
+
+    def set_appearance(self, name: str, value: str) -> None:
+        """Change one choice of how the window looks: ``theme``, ``text_size`` or ``accent``."""
+        try:
+            chosen = AppearanceSettings.model_validate(
+                {**self.appearance.model_dump(), name: value}
+            )
+        except ValidationError as exc:
+            raise FolderError("That isn't one of the choices.") from exc
+        try:
+            save_appearance(self.config_file, chosen)
+        except (ConfigError, OSError) as exc:
+            raise FolderError(f"Couldn't save the settings to {self.config_file}: {exc}") from exc
+        self._service.update_appearance(chosen)
 
     @property
     def always_skipped(self) -> list[str]:

@@ -221,6 +221,12 @@ desktop:
   # false: tray icon only. The app's Settings panel switches it too.
   taskbar: true
 
+appearance:
+  # How the window looks. The app's Settings, General changes these.
+  theme: system      # system (as Windows is set), light or dark
+  text_size: normal  # small, normal, large or larger
+  accent: blue       # blue, green, purple or orange
+
 assistants:
   # Search from AI assistants such as Claude (`deepsearch mcp`, ADR-031). What they find is sent to the
   # assistant, which usually runs in the cloud, so it is off until you turn it on in Settings.

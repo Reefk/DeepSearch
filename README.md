@@ -329,7 +329,7 @@ something broke, never what you searched or a file's name
 search and the folders inside them to skip, updates or stops the index, and deletes it. Indexing
 runs in the background while you keep searching. On a first run the settings open by themselves,
 so `deepsearch app` is all it takes to start: no `deepsearch index` needed. A menu at the side leads to the
-other pages: AI assistants, General, Storage and About.
+other pages: AI assistants, General (with a dark theme, text size and accent color), Storage and About.
 
 **Disk use.** Settings, Storage shows what each part of the index and each downloaded model takes. **Clean up
 the index** gives unused space back to the disk, and **Remove old models** deletes models that

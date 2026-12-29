@@ -24,6 +24,17 @@
   <span>{{ label }}</span>
 </label>
 {% endmacro %}
+{% macro choices(name, label, chosen, options) %}
+<fieldset class="choices {{ name }}">
+  <legend>{{ label }}</legend>
+  <div class="choice-row">
+    {% for value, text in options %}
+    <label><input id="{{ name }}-{{ value }}" type="radio" name="{{ name }}" value="{{ value }}" {% if value == chosen %}checked{% endif %}
+                  hx-post="/ui/settings/appearance/{{ name }}" hx-trigger="change"><span>{{ text }}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>
+{% endmacro %}
 <div class="settings-panel" hx-target="#settings" hx-swap="innerHTML">
   <div class="settings-head">
     <h2>Settings</h2>
@@ -125,6 +136,15 @@
     </div>
 
     <div class="settings-page" id="general" hidden>
+      {# app.js changes the look at once; the server saves the choices in order, and answers
+         only when it can't. #}
+      <section class="group" hx-target="#look-problem" hx-sync="this:queue all">
+        <h3>Appearance</h3>
+        <div id="look-problem"></div>
+        {{ choices("theme", "Theme", appearance.theme, [("system", "Same as Windows"), ("light", "Light"), ("dark", "Dark")]) }}
+        {{ choices("text_size", "Text size", appearance.text_size, [("small", "Small"), ("normal", "Normal"), ("large", "Large"), ("larger", "Larger")]) }}
+        {{ choices("accent", "Accent color", appearance.accent, [("blue", "Blue"), ("green", "Green"), ("purple", "Purple"), ("orange", "Orange")]) }}
+      </section>
       {% if taskbar is not none %}
       <section class="group">
         <h3>Window</h3>

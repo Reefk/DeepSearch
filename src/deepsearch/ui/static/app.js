@@ -300,6 +300,10 @@
       const copy = event.target.closest("[data-copy]");
       if (copy) copyText(copy);
     });
+    document.addEventListener("change", (event) => {
+      const look = { theme: "theme", text_size: "textSize", accent: "accent" }[event.target.name];
+      if (look) document.documentElement.dataset[look] = event.target.value;
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && settingsOpen()) {
         event.preventDefault();

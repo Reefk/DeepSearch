@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355 # GitHub stops a job at 360
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag; pinned by SHA)
         with:
@@ -52,7 +52,7 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
       - name: Hugging Face model cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface/hub
           key: hf-kolzchut-${{ steps.index.outputs.key }}
@@ -61,7 +61,7 @@ jobs:
         run: uv run python -m deepsearch models download
 
       - name: Benchmark data cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DATA }}/raw
           key: kolzchut-data-${{ hashFiles('src/deepsearch/eval/kolzchut.py') }}
@@ -72,7 +72,7 @@ jobs:
 
       # A cache entry can't be changed, so each run saves its own and the newest one is restored.
       - name: Restore the index
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/benchmarks/cache/kolzchut
           key: kolzchut-index-${{ steps.index.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -90,7 +90,7 @@ jobs:
 
       - name: Save the index
         if: always()
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: data/benchmarks/cache/kolzchut
           key: kolzchut-index-${{ steps.index.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -115,7 +115,7 @@ jobs:
 
       - name: Keep the reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kolzchut
           path: eval-kolzchut/

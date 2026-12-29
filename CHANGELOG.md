@@ -6,6 +6,10 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-29
+
+Cleaner settings, and a dark theme you can choose. Search works as in v1.2.0, and nothing is indexed again.
+
 ### Added
 - **Appearance**, in Settings, General: a theme (same as Windows, light or dark), four text sizes and four accent
   colors. Versions up to v1.2.0 don't start with a config file that has these; choosing the defaults takes them out.
@@ -14,6 +18,12 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 - **Settings are split into five short pages** with a menu beside them: Folders, AI assistants, General, Storage and
   About. The page you are on stays open after each change.
 - AI assistants: Claude Desktop now comes before Claude Code, and the page says that they connect through MCP.
+- **Programs and scripts in the results aren't started.** Enter or Open on an `.exe` or `.bat`, or on a script that
+  would run, shows it in its folder. A script that opens in your editor still does.
+
+### Security
+- Searches from the terminal and from Claude never go through a network proxy. On a computer set up with one, they
+  did, together with the app's secret token.
 
 ## [1.2.0] - 2026-12-28
 
@@ -970,6 +980,7 @@ Phase 0 — Infrastructure: project skeleton, CI on Ubuntu + Windows, English te
   committed).
 
 [Unreleased]: https://github.com/Reefk/Unbury/compare/v1.2.0...HEAD
+[1.2.1]: https://github.com/Reefk/Unbury/releases/tag/v1.2.1
 [1.2.0]: https://github.com/Reefk/Unbury/releases/tag/v1.2.0
 [1.1.0]: https://github.com/Reefk/Unbury/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Reefk/Unbury/releases/tag/v1.0.0

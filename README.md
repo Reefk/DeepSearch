@@ -89,8 +89,8 @@ Unbury is built in phases, and each one is measured before it becomes the defaul
 | 💻 Code | ✅ by name and folder, with a Code filter | — |
 | 🗂️ Anything else (old .doc and .xls files, zips, videos…) | ✅ by name and folder | — |
 
-> ✅ **[v1.2.0](CHANGELOG.md) is out: DeepSearch is now Unbury.** Its installer takes the place of an installed
-> DeepSearch and keeps the index. New lately: **[Claude can search your files](#use-it-with-claude-mcp)**, only in the
+> ✅ **[v1.2.1](CHANGELOG.md) is out**, with cleaner settings, a **dark theme**, text sizes and accent colors. **DeepSearch
+> is now Unbury:** its installer takes the place of an installed DeepSearch and keeps the index. New lately: **[Claude can search your files](#use-it-with-claude-mcp)**, only in the
 > folders you share; a **cleaner search page** with a grid of large cards, a full grid of photos and the
 > real page of a PDF in the preview; **sorting**, and search in one **folder or date range**; and Unbury
 > **installs, updates and uninstalls** like any other program. See [what works today](#feature-status).
@@ -228,6 +228,7 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Files as a large grid; a "starting" window; start with Windows; an indexed bar | ✅ done (v0.12.1) |
 | Text inside photos and screenshots, Hebrew and English | ✅ done (v0.12.3, [ADR-012](docs/adr/ADR-012-ocr-engine.md)) |
 | Disk use in Settings: sizes, clean up the index, remove old models | ✅ done (v0.13.0) |
+| Light or dark theme, text size and accent color | ✅ done (v1.2.1) |
 | Claude Code and Claude Desktop can search the folders you share, off by default ([guide](docs/ai-assistants.md)) | ✅ done (v1.1.0, [ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)) |
 
 ## How it works

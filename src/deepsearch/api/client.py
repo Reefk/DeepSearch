@@ -20,6 +20,11 @@ HEALTH_TIMEOUT = 0.5
 SEARCH_TIMEOUT = 30.0
 
 
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+"""Never through a proxy, whatever the computer's settings say: it would see the searches and the
+token, and couldn't reach this computer's own 127.0.0.1 anyway."""
+
+
 class ServiceUnavailableError(Exception):
     """The service didn't answer, or answered with an error: search without it."""
 
@@ -85,7 +90,7 @@ class ServiceClient:
             request.add_header("Content-Type", "application/json")
         try:
             # Always our own 127.0.0.1 address, never a URL from outside.
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with _direct.open(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise ServiceRefusedError(_reason(exc)) from exc

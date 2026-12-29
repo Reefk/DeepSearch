@@ -111,3 +111,19 @@ def test_no_record_means_no_service(settings: Settings) -> None:
 
 def test_health_is_quick_and_needs_no_token(running: int) -> None:
     assert ServiceClient(running, "any-token").healthy()
+
+
+def test_a_proxy_never_sees_the_searches_or_the_token(
+    running: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as proxy:
+        proxy.setblocking(False)
+        for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
+            monkeypatch.setenv(name, f"http://127.0.0.1:{proxy.getsockname()[1]}")
+        for name in ("no_proxy", "NO_PROXY"):
+            monkeypatch.delenv(name, raising=False)
+
+        assert ServiceClient(running, TOKEN).search("Thursday", mode="lexical")
+
+        with pytest.raises(BlockingIOError):  # nobody connected
+            proxy.accept()

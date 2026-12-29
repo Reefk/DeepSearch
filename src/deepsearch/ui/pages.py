@@ -520,11 +520,13 @@ def ui_router(
     async def open_file(file_id: int) -> HTMLResponse:  # pyright: ignore[reportUnusedFunction]
         try:
             name = service.file_info(file_id).name
-            service.open_file(file_id)
+            opened = service.open_file(file_id)
         except LookupError as exc:
             return message(str(exc.args[0] if exc.args else exc), "error")
         except ServiceError as exc:
             return message(str(exc), "error")
+        if not opened:
+            return message(f"{name} is a program or script, so it is shown in its folder")
         return message(f"Opened {name}")
 
     @router.post("/ui/reveal/{file_id}")

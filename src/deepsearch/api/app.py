@@ -132,8 +132,8 @@ def create_app(
 
     @app.post("/api/files/{file_id}/open", status_code=204)
     async def open_file(file_id: int) -> None:  # pyright: ignore[reportUnusedFunction]
-        """Open the file in its default app. A POST, not a GET: it does something, so the Origin
-        check applies to it."""
+        """Open the file in its default app (a program: show it in its folder). A POST, not a
+        GET: it does something, so the Origin check applies to it."""
         service.open_file(file_id)
 
     @app.post("/api/files/{file_id}/reveal", status_code=204)

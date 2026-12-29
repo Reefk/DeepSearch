@@ -25,7 +25,7 @@ from datetime import date
 from pathlib import Path
 
 from deepsearch import __version__
-from deepsearch.api import schemas
+from deepsearch.api import programs, schemas
 from deepsearch.api.reachable import Reachability, root_of
 from deepsearch.api.security import inside_roots
 from deepsearch.core.config import AppearanceSettings, AssistantSettings, IndexSettings, Settings
@@ -706,10 +706,16 @@ class SearchService:
         words = tuple(dict.fromkeys(row.text[start:end] for start, end in marked.marks))
         return PageToDraw(path, row.locator_start, words)
 
-    def open_file(self, file_id: int) -> None:
+    def open_file(self, file_id: int) -> bool:
         """Open the file with its default app, only if it is inside an indexed folder and still
-        there."""
-        self._opener(self._openable(file_id))
+        there. A program or script isn't started (``api/programs.py``): it is shown in its folder,
+        and the answer is ``False``."""
+        path = self._openable(file_id)
+        if programs.runs(path) or programs.runs(path.resolve()):  # also behind a link
+            self._revealer(path)
+            return False
+        self._opener(path)
+        return True
 
     def show_in_folder(self, file_id: int) -> None:
         """Show the file in its folder (the file manager, file selected), with the same checks

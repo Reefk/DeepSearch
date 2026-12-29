@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from deepsearch.api import programs
 from deepsearch.api.app import create_app
 from deepsearch.api.schemas import MAX_TOP
 from deepsearch.api.security import TOKEN_COOKIE, TOKEN_HEADER
@@ -304,6 +305,27 @@ def test_reveal_shows_the_file_in_its_folder(
     assert revealed.paths == [root / "home" / "tomato_soup.md"]
     assert opened.paths == []
     assert elsewhere.status_code == 404
+
+
+def test_a_program_is_shown_in_its_folder_and_not_started(
+    settings: Settings, opened: Opened, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def runs(path: Path) -> bool:
+        return path.name == "tomato_soup.md"
+
+    monkeypatch.setattr(programs, "runs", runs)
+    revealed = Opened()
+    service = SearchService(settings, FakeEmbedder(64), opener=opened, revealer=revealed)
+    with TestClient(create_app(service, token=TOKEN, port=PORT), base_url=BASE) as client:
+        client.headers[TOKEN_HEADER] = TOKEN
+        file_id = search(client, "tomato")[0]["file_id"]
+        page = client.post(f"/ui/open/{file_id}")
+        api = client.post(f"/api/files/{file_id}/open")
+
+    assert "shown in its folder" in page.text
+    assert api.status_code == 204
+    assert revealed.paths == [root / "home" / "tomato_soup.md"] * 2
+    assert opened.paths == []
 
 
 def test_unknown_files_are_404(client: TestClient) -> None:

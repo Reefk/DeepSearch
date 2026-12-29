@@ -40,6 +40,7 @@ from deepsearch.api import schemas
 from deepsearch.api.indexer import Progress
 from deepsearch.api.library import FolderError, Library
 from deepsearch.api.service import NOTHING_INDEXED, SearchService, ServiceError
+from deepsearch.core import store_package
 from deepsearch.core.config import ConfigError
 from deepsearch.core.settings_file import save_taskbar
 from deepsearch.ingest.extract.base import ExtractionError
@@ -591,6 +592,7 @@ def _settings_routes(
             can_pick=window is not None,
             taskbar=window.taskbar if window is not None else None,
             autostart=window.autostart if window is not None else None,
+            from_store=store_package.is_store(),
             pause_on_battery=library.pause_on_battery,
             confirm_delete=confirm_delete,
             appearance=library.appearance,

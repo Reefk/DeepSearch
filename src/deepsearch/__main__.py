@@ -12,6 +12,11 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 - for the whole run
 
+from deepsearch.core import paths, store_package
+
+if store_package.is_store():
+    store_package.keep_models_in(paths.app_dir())
+
 if sys.argv[1:] == ["mcp"]:  # started by an AI assistant, often: without loading the rest
     from deepsearch.mcp.tools import main
 

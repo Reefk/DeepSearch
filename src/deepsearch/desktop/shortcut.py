@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
+from deepsearch.core import store_package
 from deepsearch.desktop import icon
 
 log = logging.getLogger(__name__)
@@ -91,7 +92,10 @@ def make_links(app_folder: Path, target: Launch, folders: tuple[str, ...] = FOLD
 
 
 def is_portable(executable: Path | None = None) -> bool:
-    """Running from the portable build's folder."""
+    """Running from the portable build's folder. Not in the Store's app, which has the same files:
+    Windows makes its shortcuts, and installs and removes it."""
+    if store_package.is_store():
+        return False
     current = Path(sys.executable) if executable is None else executable
     folder = current.parent
     return (folder / PORTABLE_EXE).is_file() and any(folder.glob(PORTABLE_PATH_FILE))

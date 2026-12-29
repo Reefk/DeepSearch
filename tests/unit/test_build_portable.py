@@ -49,6 +49,16 @@ def test_a_double_click_starts_the_installer_or_the_app(start: ModuleType, tmp_p
 
     assert start.command([installer], installer) == [program, "-m", "deepsearch", "install"]
     assert start.command([app], app) == [program, "-m", "deepsearch", "app"]
+    at_sign_in = str(Path(app).with_name("Unbury Startup.exe"))  # the Store's app
+    assert start.command([at_sign_in], at_sign_in) == [*start.command([app], app), "--hidden"]
+
+
+def test_the_command_for_assistants_starts_the_server(start: ModuleType, tmp_path: Path) -> None:
+    alias = str(tmp_path / "WindowsApps" / "unbury-mcp.exe")  # not in the program's folder
+    assert start.__file__ is not None
+    python = str(Path(start.__file__).resolve().parents[1] / "python.exe")
+    assert start.assistant([alias], alias) == [python, "-m", "deepsearch", "mcp"]
+    assert start.assistant([python, "-m", "deepsearch", "mcp"], python) is None
 
 
 @pytest.mark.parametrize(

@@ -26,10 +26,8 @@ ABOUT = "server/about.txt"
 
 
 def manifest(running: Path | None = None) -> dict[str, object]:
-    server: dict[str, object] = {
-        "command": str(connect.program(running)),
-        "args": connect.ARGUMENTS,
-    }
+    command, arguments = connect.start(running)
+    server: dict[str, object] = {"command": str(command), "args": arguments}
     home = os.environ.get(ENV_HOME)
     if home:
         server["env"] = {ENV_HOME: home}
@@ -57,7 +55,7 @@ def manifest(running: Path | None = None) -> dict[str, object]:
 
 def build(running: Path | None = None) -> bytes:
     """The extension file, for the Unbury that is running."""
-    about = f"This extension starts the Unbury installed here:\n{connect.program(running)}\n"
+    about = f"This extension starts the Unbury installed here:\n{connect.start(running)[0]}\n"
     file = io.BytesIO()
     with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as bundle:
         bundle.writestr(

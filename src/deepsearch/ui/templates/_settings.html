@@ -155,6 +155,8 @@
         {{ switch("autostart-on", autostart, "/ui/settings/autostart", "Start with Windows") }}
         <p class="hint">Unbury starts when you sign in, without opening its window, so the shortcut works right
           away. It uses memory all the time it runs.</p>
+        {% elif from_store %}
+        <p class="hint">To start Unbury when you sign in, turn it on in Windows: Settings, Apps, Startup.</p>
         {% endif %}
       </section>
       {% endif %}

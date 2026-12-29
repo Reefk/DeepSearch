@@ -3,7 +3,8 @@
 The index and the per-user ``config.yaml`` live there, so every command, the local service and the
 desktop window find the same index wherever they are started from:
 
-- Windows: ``%LOCALAPPDATA%\\Unbury``
+- Windows: ``%LOCALAPPDATA%\\Unbury``; from the Microsoft Store, the package's own folder
+  (``core/store_package.py``)
 - elsewhere: ``$XDG_DATA_HOME/deepsearch``, else ``~/.local/share/deepsearch``
 - ``$DEEPSEARCH_HOME`` overrides both (tests, portable installs).
 
@@ -15,6 +16,8 @@ import os
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+
+from deepsearch.core import store_package
 
 ENV_HOME = "DEEPSEARCH_HOME"
 DB_NAME = "deepsearch.db"
@@ -32,7 +35,7 @@ def app_dir(environ: Mapping[str, str] | None = None, platform: str | None = Non
     if (platform or sys.platform) == "win32":
         local = env.get("LOCALAPPDATA")
         base = Path(local) if local else Path.home() / "AppData" / "Local"
-        return base / "Unbury"
+        return store_package.data_folder(base) or base / "Unbury"
     xdg = env.get("XDG_DATA_HOME")
     base = Path(xdg) if xdg else Path.home() / ".local" / "share"
     return base / "deepsearch"

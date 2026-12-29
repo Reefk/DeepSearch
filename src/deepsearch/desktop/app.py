@@ -36,7 +36,7 @@ from deepsearch.api.app import create_app
 from deepsearch.api.library import Library
 from deepsearch.api.security import new_token
 from deepsearch.api.service import SearchService
-from deepsearch.core import paths
+from deepsearch.core import paths, store_package
 from deepsearch.core.config import Settings
 from deepsearch.core.priority import full_speed
 from deepsearch.desktop import instance, splash
@@ -425,7 +425,8 @@ def run(
     from deepsearch.desktop import shortcut, winapi
 
     try:  # before any window: the taskbar then shows Unbury's icon, not Python's
-        winapi.set_app_id(shortcut.APP_ID)
+        if not store_package.is_store():  # Windows gives a Store app its ID
+            winapi.set_app_id(shortcut.APP_ID)
     except OSError:
         log.warning("Windows refused the app's ID; the taskbar may show Python's icon")
     names = instance.names(paths.app_dir())
@@ -447,8 +448,9 @@ def run(
     service.warm_up()
     library = make_library(service) if make_library is not None else None
     controller = WindowController(taskbar=settings.desktop.taskbar)
-    controller.read_autostart = shortcut.starts_with_windows
-    controller.write_autostart = lambda on: shortcut.set_start_with_windows(paths.app_dir(), on)
+    if not store_package.is_store():  # else the switch is in Windows' own settings
+        controller.read_autostart = shortcut.starts_with_windows
+        controller.write_autostart = lambda on: shortcut.set_start_with_windows(paths.app_dir(), on)
 
     def stopped() -> None:  # on the server's thread, after the last request
         if library is not None:

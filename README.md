@@ -328,9 +328,10 @@ something broke, never what you searched or a file's name
 **Settings.** The gear at the bottom right of the window (or the page) chooses the folders to
 search and the folders inside them to skip, updates or stops the index, and deletes it. Indexing
 runs in the background while you keep searching. On a first run the settings open by themselves,
-so `deepsearch app` is all it takes to start: no `deepsearch index` needed.
+so `deepsearch app` is all it takes to start: no `deepsearch index` needed. A menu at the side leads to the
+other pages: AI assistants, General, Storage and About.
 
-**Disk use.** Settings shows what each part of the index and each downloaded model takes. **Clean up
+**Disk use.** Settings, Storage shows what each part of the index and each downloaded model takes. **Clean up
 the index** gives unused space back to the disk, and **Remove old models** deletes models that
 Unbury downloaded and no longer uses, after showing the list. Other programs' models are never
 touched.

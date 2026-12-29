@@ -37,7 +37,19 @@
     input.focus();
   }
 
+  // Every action in the settings swaps the whole panel: show the page the user was on again.
+  let settingsPage = "folders";
+  function showSettingsPage(name) {
+    settingsPage = name;
+    for (const part of document.querySelectorAll(".settings-page")) part.hidden = part.id !== name;
+    for (const button of document.querySelectorAll("[data-settings-page]")) {
+      if (button.dataset.settingsPage === name) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
+
   function leaveSettings() {
+    settingsPage = "folders";
     document.body.classList.remove("settings-open");
     htmx.trigger("#folder", "folders-changed"); // a folder may have been added or removed
   }
@@ -278,6 +290,13 @@
     });
     document.addEventListener("click", (event) => {
       if (event.target.closest("[data-close-settings]")) closeSettings();
+      const menu = event.target.closest("[data-settings-page]");
+      if (menu) {
+        // The note is about something done on the page left behind.
+        document.querySelector(".settings-body > .message")?.remove();
+        showSettingsPage(menu.dataset.settingsPage);
+        document.getElementById("settings").scrollTop = 0;
+      }
       const copy = event.target.closest("[data-copy]");
       if (copy) copyText(copy);
     });
@@ -326,8 +345,11 @@
     const swapped = event.detail.target;
     if (swapped.id === "settings") {
       openSettings();
-      const first = swapped.querySelector("input");
-      if (first) first.focus();
+      showSettingsPage(settingsPage);
+      // HTMX gives a switch its focus back (by its id); else start at the page's first field.
+      if (swapped.contains(document.activeElement)) return;
+      const first = document.getElementById(settingsPage).querySelector("input");
+      if (first) first.focus({ preventScroll: true });
       return;
     }
     if (swapped.id === "toast") {

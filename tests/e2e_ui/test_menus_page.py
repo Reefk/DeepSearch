@@ -76,6 +76,7 @@ def test_the_menus_fit_the_window(page: Page) -> None:
 
 def test_settings_show_who_made_the_models_and_libraries(page: Page) -> None:
     page.click("#gear")
+    page.get_by_role("button", name="About").click()
     about = page.locator("#about")
     expect(about.get_by_text("Helsinki-NLP (OPUS-MT")).to_be_visible()
     expect(about.get_by_text("fastapi")).to_be_hidden()

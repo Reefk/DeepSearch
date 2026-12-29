@@ -39,7 +39,7 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
   depending on your connection). Meanwhile you can already search by file names and words.
   Then Unbury reads your folder in the background; you can keep searching while it does.
   On a laptop, this pauses while it runs on battery and goes on when plugged in (a switch in
-  Settings → Index).
+  Settings → General).
 - If the folder has photos (JPEG, PNG, WebP), the picture model downloads the first time they are
   read (about 0.9 GB), so a photo can be found by what it shows ("a dog on the beach"). The first
   Hebrew search that looks for photos downloads a small translator (about 365 MB): the picture
@@ -47,7 +47,7 @@ If Windows asks whether to run it, the publisher shown is the **Python Software 
   their name only, set `images: search: false` in `%LOCALAPPDATA%\Unbury\config.yaml`.
 - Unbury is in the Start menu. It waits in the tray (by the
   clock): press **Ctrl+Shift+Space** anywhere to open the search window.
-- To have it ready each time you sign in, turn on **Settings (the gear) → Window → Start with
+- To have it ready each time you sign in, turn on **Settings (the gear) → General → Start with
   Windows**. It starts without opening its window, and uses memory all the time it runs.
 
 ### Smart App Control
@@ -67,7 +67,7 @@ Security → App & browser control → Smart App Control settings**.
 | The picture model and the translator (only with photos) | `%USERPROFILE%\.cache\huggingface\hub` | ~1.3 GB |
 | Photo thumbnails | inside the index | ~6 KB per photo, at most 500 MB (`images.thumbnails_mb`) |
 
-**Settings → Disk use** shows these sizes on your computer. *Clean up the index* gives back space the
+**Settings → Storage** shows these sizes on your computer. *Clean up the index* gives back space the
 index no longer uses, and *Remove old models* deletes models Unbury no longer needs.
 
 The index holds the text of your files and isn't encrypted. On a laptop, Windows' own protection
@@ -93,7 +93,7 @@ removed. Two things to know:
 Windows' **Settings → Apps → Installed apps → Unbury → Uninstall**. This removes the program and
 its shortcuts. Tick the box to delete the index, the settings and the search models too.
 
-If you ran it without installing: turn off **Settings → Window → Start with Windows**, quit
+If you ran it without installing: turn off **Settings → General → Start with Windows**, quit
 Unbury (tray icon → Quit), and delete the extracted folder and the two Unbury icons. The
 index and settings are in `%LOCALAPPDATA%\Unbury`, the models in
 `%USERPROFILE%\.cache\huggingface\hub`.

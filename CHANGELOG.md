@@ -6,6 +6,11 @@ phase scheme in [ROADMAP.md](ROADMAP.md) (`v0.<phase>.x` until v1.0.0).
 
 ## [Unreleased]
 
+### Changed
+- **Settings are split into five short pages** with a menu beside them: Folders, AI assistants, General, Storage and
+  About. The page you are on stays open after each change.
+- AI assistants: Claude Desktop now comes before Claude Code, and the page says that they connect through MCP.
+
 ## [1.2.0] - 2026-12-28
 
 DeepSearch is now Unbury. Open **Unbury Installer.exe** from the zip: it takes the place of DeepSearch and keeps your

@@ -30,10 +30,10 @@ Two things to know:
 ## Turn it on
 1. In Unbury, open **Settings → AI assistants** and turn on the switch.
 2. Choose the folders. Each must be a folder Unbury searches, or a folder inside one.
-3. Connect your assistant. Settings has what each one needs:
-   - **Claude Code:** run the command once in a terminal. It then works in all your projects.
+3. Connect your assistant through MCP. Settings has what each one needs:
    - **Claude Desktop:** press **Add to Claude Desktop**. Claude opens and shows Unbury; choose **Install**
      there. That is all, and updates of Unbury keep it.
+   - **Claude Code:** run the command once in a terminal. It then works in all your projects.
 
 If the button doesn't work, press **Connect it by hand instead**: quit Claude completely, put the text in
 `claude_desktop_config.json` (in Claude: **Settings → Developer → Edit Config**), save, and start Claude again.

@@ -149,8 +149,34 @@ def test_settings_show_the_folder_that_is_searched(page: Page, site: Site) -> No
     expect(page.locator("#settings")).to_contain_text(str(site.corpus))
 
 
+def test_the_settings_show_one_page_at_a_time_and_start_at_the_folders(page: Page) -> None:
+    menu = page.get_by_role("navigation", name="Settings pages")
+    shown = page.locator(".settings-page:visible")
+    page.locator("#gear").click()
+    expect(page.get_by_role("textbox", name="Folder to search")).to_be_focused()
+
+    for name in ("AI assistants", "General", "Storage", "About", "Folders"):
+        menu.get_by_role("button", name=name).click()
+        expect(shown).to_have_count(1)
+        expect(menu.locator("[aria-current]")).to_have_text(name)
+        footer = page.locator(".status").bounding_box()
+        assert footer and footer["y"] + footer["height"] == 700  # at the bottom of the window
+
+    menu.get_by_role("button", name="Storage").click()
+    page.get_by_role("button", name="Delete index…").click()
+    expect(page.get_by_text("Delete the whole index?")).to_be_visible()  # still on this page
+    page.get_by_role("button", name="Cancel").click()
+    expect(page.get_by_text("Delete the whole index?")).to_have_count(0)
+    expect(menu.locator("[aria-current]")).to_have_text("Storage")
+
+    page.keyboard.press("Escape")
+    page.locator("#gear").click()
+    expect(menu.locator("[aria-current]")).to_have_text("Folders")
+
+
 def test_settings_show_disk_use_and_clean_up_the_index(page: Page) -> None:
     page.locator("#gear").click()
+    page.get_by_role("button", name="Storage").click()
     disk = page.locator("#disk")
     expect(disk).to_contain_text("Index in all")
     expect(disk.locator("table")).to_have_count(1)  # no models on this computer
@@ -166,6 +192,7 @@ def test_old_models_go_after_a_confirmation(page: Page, model_cache: Path) -> No
     name = "intfloat/multilingual-e5-small"
     old = add_model(model_cache, name, get_model(name).revision, {"model.onnx": b"0" * 4096})
     page.locator("#gear").click()
+    page.get_by_role("button", name="Storage").click()
     disk = page.locator("#disk")
 
     disk.get_by_role("button", name="Remove old models…").click()

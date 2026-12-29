@@ -1,5 +1,29 @@
-{# The Settings panel: which folders are searched and skipped, and the index. Every action
-   answers with this whole panel (swapped into #settings) and the footer's progress note. #}
+{# The Settings panel: a menu and five pages, one shown at a time (app.js remembers which). Every
+   action answers with this whole panel (swapped into #settings) and the footer's progress note. #}
+{% macro folder_row(folder, action, button, title, offline=False) %}
+<li>
+  <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+  {{ folder_html(folder | string) }}
+  {% if offline %}<span class="offline-note">Can't be reached right now: its files stay in the index</span>{% endif %}
+  <button type="button" class="link-button" hx-post="{{ action }}"
+          hx-vals='{{ {"path": folder | string} | tojson }}' title="{{ title }}">{{ button }}</button>
+</li>
+{% endmacro %}
+{% macro add_folder(action, kind, label, placeholder, button) %}
+<form class="add-folder" hx-post="{{ action }}">
+  <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
+         placeholder="{{ placeholder }}" aria-label="{{ label }}">
+  <button type="submit" class="button">{{ button }}</button>
+  {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind={{ kind }}">Browse…</button>{% endif %}
+</form>
+{% endmacro %}
+{% macro switch(id, on, action, label) %}
+<label class="switch-row">
+  <input id="{{ id }}" type="checkbox" {% if on %}checked{% endif %} hx-post="{{ action }}" hx-trigger="change"
+         hx-vals='{{ {"on": "false" if on else "true"} | tojson }}'>
+  <span>{{ label }}</span>
+</label>
+{% endmacro %}
 <div class="settings-panel" hx-target="#settings" hx-swap="innerHTML">
   <div class="settings-head">
     <h2>Settings</h2>
@@ -7,169 +31,151 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
-  {% if note %}<div class="message {{ kind }}" dir="auto" role="status">{{ note }}</div>{% endif %}
+  <nav class="settings-menu" aria-label="Settings pages">
+    <button type="button" data-settings-page="folders" aria-current="page">Folders</button>
+    <button type="button" data-settings-page="assistants">AI assistants</button>
+    <button type="button" data-settings-page="general">General</button>
+    <button type="button" data-settings-page="storage">Storage</button>
+    <button type="button" data-settings-page="about-page">About</button>
+  </nav>
+  <div class="settings-body">
+    {% if note %}<div class="message {{ kind }}" dir="auto" role="status">{{ note }}</div>{% endif %}
 
-  <section class="group">
-    <h3>Folders to search</h3>
-    <p class="hint">Unbury reads the files in these folders and everything inside them.</p>
-    {% if roots %}
-    <ul class="folder-list">
-      {% for root in roots %}
-      <li>
-        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        {{ folder_html(root | string) }}
-        {% if root in offline %}<span class="offline-note">Can't be reached right now: its files stay in the index</span>{% endif %}
-        <button type="button" class="link-button" hx-post="/ui/settings/folders/remove"
-                hx-vals='{{ {"path": root | string} | tojson }}' title="Stop searching this folder">Remove</button>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-list">No folders yet. Add one to start: Documents is a good first choice.</p>
-    {% endif %}
-    <form class="add-folder" hx-post="/ui/settings/folders">
-      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
-             placeholder="Paste a folder's path, e.g. C:\Users\me\Documents" aria-label="Folder to search">
-      <button type="submit" class="button">Add</button>
-      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=root">Browse…</button>{% endif %}
-    </form>
-  </section>
+    <div class="settings-page" id="folders">
+      <section class="group">
+        <h3>Folders to search</h3>
+        <p class="hint">Unbury reads the files in these folders and everything inside them.</p>
+        {% if roots %}
+        <ul class="folder-list">
+          {% for root in roots %}{{ folder_row(root, "/ui/settings/folders/remove", "Remove", "Stop searching this folder", root in offline) }}{% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-list">No folders yet. Add one to start: Documents is a good first choice.</p>
+        {% endif %}
+        {{ add_folder("/ui/settings/folders", "root", "Folder to search", "Paste a folder's path, e.g. C:\\Users\\me\\Documents", "Add") }}
+      </section>
 
-  <section class="group">
-    <h3>Folders to skip</h3>
-    <p class="hint">Folders inside the ones above that Unbury leaves out, with everything in them.</p>
-    {% if excluded %}
-    <ul class="folder-list">
-      {% for folder in excluded %}
-      <li>
-        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        {{ folder_html(folder | string) }}
-        <button type="button" class="link-button" hx-post="/ui/settings/excluded/remove"
-                hx-vals='{{ {"path": folder | string} | tojson }}' title="Search this folder again">Include</button>
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% if roots %}
-    <form class="add-folder" hx-post="/ui/settings/excluded">
-      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
-             placeholder="Paste a folder's path to skip" aria-label="Folder to skip">
-      <button type="submit" class="button">Skip</button>
-      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=exclude">Browse…</button>{% endif %}
-    </form>
-    {% endif %}
-    {% if always_skipped %}
-    <p class="hint">Always skipped, wherever they are:
-      {% for name in always_skipped %}<code dir="auto">{{ name }}</code>{% if not loop.last %} {% endif %}{% endfor %}
-    </p>
-    {% endif %}
-  </section>
+      <section class="group">
+        <h3>Index</h3>
+        {% include "_indexing.html" %}
+      </section>
 
-  {% if taskbar is not none %}
-  <section class="group">
-    <h3>Window</h3>
-    <label class="switch-row">
-      <input type="checkbox" {% if taskbar %}checked{% endif %} hx-post="/ui/settings/taskbar" hx-trigger="change"
-             hx-vals='{{ {"on": "false" if taskbar else "true"} | tojson }}'>
-      <span>Show Unbury on the taskbar</span>
-    </label>
-    <p class="hint">A button with the running apps at the bottom of the screen; a click elsewhere
-      then minimizes the window. Off: it lives in the tray, by the clock. Esc closes the window either way,
-      and Unbury keeps running in the tray.</p>
-    {% if autostart is not none %}
-    <label class="switch-row">
-      <input type="checkbox" {% if autostart %}checked{% endif %} hx-post="/ui/settings/autostart" hx-trigger="change"
-             hx-vals='{{ {"on": "false" if autostart else "true"} | tojson }}'>
-      <span>Start with Windows</span>
-    </label>
-    <p class="hint">Unbury starts by itself when you sign in, without opening its window, so the
-      shortcut works right away. It uses memory all the time it runs.</p>
-    {% endif %}
-  </section>
-  {% endif %}
+      <section class="group">
+        <h3>Folders to skip</h3>
+        <p class="hint">Folders inside the ones above that Unbury leaves out, with everything in them.</p>
+        {% if excluded %}
+        <ul class="folder-list">
+          {% for folder in excluded %}{{ folder_row(folder, "/ui/settings/excluded/remove", "Include", "Search this folder again") }}{% endfor %}
+        </ul>
+        {% endif %}
+        {% if roots %}{{ add_folder("/ui/settings/excluded", "exclude", "Folder to skip", "Paste a folder's path to skip", "Skip") }}{% endif %}
+        {% if always_skipped %}
+        <details class="closest">
+          <summary>Always skipped, wherever they are</summary>
+          <p class="hint">{% for name in always_skipped %}<code dir="auto">{{ name }}</code>{% if not loop.last %} {% endif %}{% endfor %}</p>
+        </details>
+        {% endif %}
+      </section>
+    </div>
 
-  <section class="group">
-    <h3>Index</h3>
-    {% include "_indexing.html" %}
-    <label class="switch-row">
-      <input type="checkbox" {% if pause_on_battery %}checked{% endif %} hx-post="/ui/settings/battery" hx-trigger="change"
-             hx-vals='{{ {"on": "false" if pause_on_battery else "true"} | tojson }}'>
-      <span>Pause indexing on battery</span>
-    </label>
-    <p class="hint">Indexing keeps the processor busy and drains a laptop's battery. On: it waits until
-      the computer is plugged in. Search works either way.</p>
-    <div class="row delete-row">
-      {% if confirm_delete %}
-      <span class="confirm" dir="auto">Delete the whole index? Your files stay where they are; only Unbury's copy is removed.</span>
-      <button type="button" class="button danger" hx-post="/ui/index/delete">Delete index</button>
-      <button type="button" class="button" hx-get="/ui/settings">Cancel</button>
-      {% else %}
-      <button type="button" class="link-button danger-text" hx-get="/ui/settings/delete">Delete index…</button>
+    <div class="settings-page" id="assistants" hidden>
+      <section class="group">
+        <h3>AI assistants</h3>
+        {{ switch("assistants-on", assistants.enabled, "/ui/settings/assistants", "Let AI assistants such as Claude search my files") }}
+        <p class="hint">Only in the folders you choose. <strong>The text they find is sent to the assistant, which
+          usually runs in the cloud.</strong> They can search and read; they can't open, change or delete anything
+          through Unbury. Unbury must be running.</p>
+      </section>
+      {% if assistants.enabled %}
+      <section class="group">
+        <h3>Folders they may search</h3>
+        {% if assistants.folders %}
+        <ul class="folder-list">
+          {% for folder in assistants.folders %}{{ folder_row(folder, "/ui/settings/assistants/folders/remove", "Remove", "Stop sharing this folder") }}{% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-list">None yet, so they can't see anything.</p>
+        {% endif %}
+        {{ add_folder("/ui/settings/assistants/folders", "share", "Folder to share with AI assistants", "Paste the path of a searched folder, or one inside it", "Share") }}
+      </section>
+      <section class="group">
+        <h3>Connect through MCP</h3>
+        <p class="hint">Unbury is an MCP server (Model Context Protocol), the open way to give an AI assistant tools.
+          Connect each assistant once.</p>
+        <div id="connect-desktop">
+          <h4>Claude Desktop</h4>
+          {% if can_pick %}
+          <p class="hint">Claude opens and asks you to confirm. Updates of Unbury keep the connection.</p>
+          <button type="button" class="button" hx-post="/ui/settings/assistants/claude-desktop">Add to Claude Desktop</button>
+          {% endif %}
+          <details class="closest"{% if not can_pick %} open{% endif %}>
+            <summary>Connect it by hand instead</summary>
+            <p class="hint">In Claude: Settings, Developer, Edit Config. Put this in the file it shows, save it, and
+              start Claude again. If the file already has other settings, add only the <code>mcpServers</code> part to them.</p>
+            <div class="copy-box"><pre dir="ltr">{{ connect_desktop }}</pre><button type="button" class="button" data-copy aria-label="Copy the settings for Claude Desktop">Copy</button></div>
+          </details>
+        </div>
+        <div id="connect-code">
+          <h4>Claude Code</h4>
+          <p class="hint">Run this once in a terminal:</p>
+          <div class="copy-box"><pre dir="ltr">{{ connect_code }}</pre><button type="button" class="button" data-copy aria-label="Copy the command for Claude Code">Copy</button></div>
+        </div>
+      </section>
       {% endif %}
     </div>
-    <p class="hint small">Folder lists are saved in <bdi>{{ config_file }}</bdi></p>
-  </section>
 
-  <section class="group" id="assistants">
-    <h3>AI assistants</h3>
-    <label class="switch-row">
-      <input type="checkbox" {% if assistants.enabled %}checked{% endif %} hx-post="/ui/settings/assistants" hx-trigger="change"
-             hx-vals='{{ {"on": "false" if assistants.enabled else "true"} | tojson }}'>
-      <span>Let AI assistants such as Claude search my files</span>
-    </label>
-    <p class="hint">Only in the folders you choose. <strong>The text they find is sent to the assistant, which
-      usually runs in the cloud.</strong> They can search and read; they can't open, change or delete anything
-      through Unbury. Unbury must be running.</p>
-    {% if assistants.enabled %}
-    <h4>Folders they may search</h4>
-    {% if assistants.folders %}
-    <ul class="folder-list">
-      {% for folder in assistants.folders %}
-      <li>
-        <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        {{ folder_html(folder | string) }}
-        <button type="button" class="link-button" hx-post="/ui/settings/assistants/folders/remove"
-                hx-vals='{{ {"path": folder | string} | tojson }}' title="Stop sharing this folder">Remove</button>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-list">None yet, so they can't see anything.</p>
-    {% endif %}
-    <form class="add-folder" hx-post="/ui/settings/assistants/folders">
-      <input name="path" type="text" dir="auto" maxlength="1000" required autocomplete="off" spellcheck="false"
-             placeholder="Paste the path of a searched folder, or one inside it" aria-label="Folder to share with AI assistants">
-      <button type="submit" class="button">Share</button>
-      {% if can_pick %}<button type="button" class="button" hx-post="/ui/settings/pick?kind=share">Browse…</button>{% endif %}
-    </form>
-    <h4>Connect Claude Code</h4>
-    <p class="hint">Run this once in a terminal:</p>
-    <div class="copy-box"><pre dir="ltr">{{ connect_code }}</pre><button type="button" class="button" data-copy aria-label="Copy the command for Claude Code">Copy</button></div>
-    <h4>Connect Claude Desktop</h4>
-    {% if can_pick %}
-    <p class="hint">Claude opens and asks you to confirm. You do this once; updates of Unbury keep it.</p>
-    <button type="button" class="button" hx-post="/ui/settings/assistants/claude-desktop">Add to Claude Desktop</button>
-    {% endif %}
-    <details class="closest"{% if not can_pick %} open{% endif %}>
-    <summary>Connect it by hand instead</summary>
-    <p class="hint">In Claude: Settings, Developer, Edit Config. Put this in the file it shows, save it, and
-      start Claude again. If the file already has other settings, add only the <code>mcpServers</code> part to them.</p>
-    <div class="copy-box"><pre dir="ltr">{{ connect_desktop }}</pre><button type="button" class="button" data-copy aria-label="Copy the settings for Claude Desktop">Copy</button></div>
-    </details>
-    {% endif %}
-  </section>
-
-  <section class="group">
-    <h3>Disk use</h3>
-    <div id="disk" hx-get="/ui/settings/disk" hx-trigger="load" hx-target="this" hx-swap="innerHTML">
-      <p class="hint">Adding it up…</p>
+    <div class="settings-page" id="general" hidden>
+      {% if taskbar is not none %}
+      <section class="group">
+        <h3>Window</h3>
+        {{ switch("taskbar-on", taskbar, "/ui/settings/taskbar", "Show Unbury on the taskbar") }}
+        <p class="hint">A click elsewhere then minimizes the window. Off: it lives in the tray, by the clock.
+          Esc closes the window either way, and Unbury keeps running in the tray.</p>
+        {% if autostart is not none %}
+        {{ switch("autostart-on", autostart, "/ui/settings/autostart", "Start with Windows") }}
+        <p class="hint">Unbury starts when you sign in, without opening its window, so the shortcut works right
+          away. It uses memory all the time it runs.</p>
+        {% endif %}
+      </section>
+      {% endif %}
+      <section class="group">
+        <h3>Battery</h3>
+        {{ switch("battery-on", pause_on_battery, "/ui/settings/battery", "Pause indexing on battery") }}
+        <p class="hint">Indexing drains a laptop's battery. On: it waits until the computer is plugged in.
+          Search works either way.</p>
+      </section>
     </div>
-  </section>
 
-  <section class="group">
-    <h3>About and licenses</h3>
-    <p class="hint">Unbury {{ version }}. It runs on these models and libraries, made by others.</p>
-    <div id="about" hx-get="/ui/settings/about" hx-trigger="load" hx-target="this" hx-swap="innerHTML"></div>
-  </section>
+    <div class="settings-page" id="storage" hidden>
+      <section class="group">
+        <h3>Disk use</h3>
+        <div id="disk" hx-get="/ui/settings/disk" hx-trigger="load" hx-target="this" hx-swap="innerHTML">
+          <p class="hint">Adding it up…</p>
+        </div>
+      </section>
+      <section class="group">
+        <h3>Delete the index</h3>
+        <p class="hint">Your files stay where they are; only Unbury's copy is removed.</p>
+        <div class="row">
+          {% if confirm_delete %}
+          <span class="confirm" dir="auto">Delete the whole index? Unbury will have to read your files again.</span>
+          <button type="button" class="button danger" hx-post="/ui/index/delete">Delete index</button>
+          <button type="button" class="button" hx-get="/ui/settings">Cancel</button>
+          {% else %}
+          <button type="button" class="button danger-text" hx-get="/ui/settings/delete">Delete index…</button>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div class="settings-page" id="about-page" hidden>
+      <section class="group">
+        <h3>About and licenses</h3>
+        <p class="hint">Unbury {{ version }}. It runs on these models and libraries, made by others.</p>
+        <div id="about" hx-get="/ui/settings/about" hx-trigger="load" hx-target="this" hx-swap="innerHTML"></div>
+        <p class="hint small">Your settings are saved in <bdi>{{ config_file }}</bdi></p>
+      </section>
+    </div>
+  </div>
 </div>
 {% include "_progress.html" %}

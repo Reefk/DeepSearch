@@ -4,11 +4,17 @@
 
 [![CI](https://github.com/Reefk/Unbury/actions/workflows/ci.yml/badge.svg)](https://github.com/Reefk/Unbury/actions/workflows/ci.yml)
 
+<a href="https://apps.microsoft.com/detail/9nnrh6lq55c1?cid=github-readme"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get Unbury from the Microsoft Store"></a>
+
+Free for Windows 10 and 11. Or [download the zip](https://github.com/Reefk/Unbury/releases/latest).
+
 ## One search box for all your files: documents, pictures and code
 
 > **Main goal:** find any file on your computer by describing it in your own words, the way you
 > remember it, not by its exact name or the folder it is in. Documents, pictures and code, in
 > Hebrew or English, in one private search that runs on your own PC.
+
+![A 21-second demo of three searches. "How much does the apartment cost each month" finds the lease and shows the rent. "A dog running in a field" finds photos of dogs. A question in Hebrew about what to do before moving finds an English moving checklist.](docs/images/demo.webp)
 
 People don't remember what a file is called; they remember what it is about. Unbury
 understands the meaning of a question and matches it with what each file holds:
@@ -22,8 +28,6 @@ Everything comes back in **one ranked list**, with a preview that shows *why* ea
 It all runs locally: no cloud, no account, and your files never leave the computer, unless you choose to let an
 [AI assistant](docs/ai-assistants.md) search some of them.
 
-![A 21-second demo of three searches. "How much does the apartment cost each month" finds the lease and shows the rent. "A dog running in a field" finds photos of dogs. A question in Hebrew about what to do before moving finds an English moving checklist.](docs/images/demo.webp)
-
 | 🖼️ Photos, by what they show | 💻 Code, by name and project |
 |---|---|
 | ![The query "food on a plate" in the Images tab: square photos fill the window, a salad, a plate of falafel and slices of bread first, each with a small sign that says it was found by what it shows.](docs/images/search-photos.png) | ![The query "budget" with the Code filter on: a Python script, a JavaScript file, a TOML file and a SQL file of a budget-tracker project.](docs/images/search-code.png) |
@@ -32,52 +36,20 @@ It all runs locally: no cloud, no account, and your files never leave the comput
 
 *All pictures here are from a demo index of made-up files and public photos.*
 
-## Architecture
-Everything here runs on your computer, except Claude itself, which is optional. Purple boxes use an AI model.
+## Install
+- **The easy way, on Windows 10 or 11**: get it free from the
+  [Microsoft Store](https://apps.microsoft.com/detail/9nnrh6lq55c1?cid=github-readme). Updates come through the Store.
+- **Without the Store**: download the zip from the
+  [latest release](https://github.com/Reefk/Unbury/releases/latest), extract it,
+  double-click `Unbury Installer.exe` and choose Install. The search model downloads on the first start, with progress.
+  It runs with Smart App Control on: every program in it is signed by the Python Software
+  Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
+- **Developers:** `uv tool install git+https://github.com/Reefk/Unbury`, then `deepsearch app`.
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 26, "nodeSpacing": 28, "wrappingWidth": 420, "padding": 9}}}%%
-flowchart TB
-    files["📁 <b>Your files</b>: documents, tables, photos, code<br>watchdog notices every change"]
+The [install guide](docs/INSTALL.md) has the details: the first start, where things are kept,
+updating and uninstalling.
 
-    files --> read["<b>Read documents</b><br>pypdfium2 · python-docx<br>openpyxl · python-pptx"]
-    files --> ocr["<b>Read scans and text in photos</b><br>PaddleOCR models (ONNX)<br>Hebrew + English"]
-    read --> chunk["<b>Cut and clean the text</b><br>400-token chunks that overlap by 50<br>Hebrew prefixes and niqqud handled"]
-    ocr --> chunk
-
-    files -- "names and folders" --> fts
-    chunk --> fts[("<b>Words and names</b><br>SQLite FTS5 · BM25<br>typo matching")]
-    chunk --> vec[("<b>Meaning</b><br>Snowflake Arctic Embed L v2<br>ONNX int8 · 512-number vectors<br>exact vector search")]
-    files -- "photos" --> pvec[("<b>What photos show</b><br>SigLIP 2 Large (ONNX)<br>1024-number vectors<br>opus-mt for Hebrew searches")]
-
-    fts --> fuse["<b>Hybrid search: one ranked list</b><br>type and date filters · weighted score fusion<br>weights chosen per query · photos join by rank<br>“No results found” when nothing fits"]
-    vec --> fuse
-    pvec --> fuse
-
-    fuse --> api["<b>Local service</b> · FastAPI + uvicorn, only on 127.0.0.1"]
-    api --> win["<b>Desktop app</b><br>pywebview · HTMX · Jinja2"]
-    api --> cli["<b>Command line</b><br>Typer · Rich"]
-    api --> mcp["<b>Claude</b><br>MCP server · shared folders only"]
-
-    classDef model fill:#ede9fe,stroke:#7c3aed,color:#1f2937
-    classDef data fill:#dcfce7,stroke:#16a34a,color:#1f2937
-    classDef step fill:#dbeafe,stroke:#2563eb,color:#1f2937
-    class ocr,vec,pvec model
-    class files,fts data
-    class read,chunk,fuse,api,win,cli,mcp step
-```
-
-| Model | What it does | How it runs |
-|---|---|---|
-| [Snowflake Arctic Embed L v2](docs/adr/ADR-005-embedding-model.md) | Turns text and searches into vectors, so they match by meaning, also between Hebrew and English | ONNX Runtime, int8, on the CPU |
-| [SigLIP 2 Large](docs/adr/ADR-008-image-model.md) | Puts photos and words in one space, so words find photos | ONNX Runtime, on the CPU |
-| [PaddleOCR models](docs/adr/ADR-012-ocr-engine.md) | Read the text in scanned pages, photos and screenshots | ONNX Runtime, on the CPU |
-| [opus-mt](docs/adr/ADR-008-image-model.md) | Translates a Hebrew photo search to English | ONNX Runtime, int8, on the CPU |
-
-Each choice was measured first ([results](#measured-results)). [How it works](#how-it-works) explains the steps, and
-[docs/architecture.md](docs/architecture.md) has the details.
-
-### Where it is today
+## Where it is today
 Unbury is built in phases, and each one is measured before it becomes the default
 ([ROADMAP.md](ROADMAP.md)).
 
@@ -95,8 +67,8 @@ Unbury is built in phases, and each one is measured before it becomes the defaul
 > real page of a PDF in the preview; **sorting**, and search in one **folder or date range**; and Unbury
 > **installs, updates and uninstalls** like any other program. See [what works today](#feature-status).
 
-**Contents:** [Architecture](#architecture) · [With Claude](#use-it-with-claude-mcp) · [Why](#why-unbury) ·
-[What it does](#what-it-does-today) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
+**Contents:** [Install](#install) · [With Claude](#use-it-with-claude-mcp) · [Why](#why-unbury) ·
+[What it does](#what-it-does-today) · [Architecture](#architecture) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Measured](#measured-results) ·
 [Roadmap](#roadmap-and-final-goal) · [Privacy](#privacy-and-security) ·
 [Development](#development) · [Credits](#credits)
 
@@ -231,6 +203,51 @@ small made-up code project and a made-up scanned letter); the photo searches use
 | Light or dark theme, text size and accent color | ✅ done (v1.2.1) |
 | Claude Code and Claude Desktop can search the folders you share, off by default ([guide](docs/ai-assistants.md)) | ✅ done (v1.1.0, [ADR-031](docs/adr/ADR-031-search-from-ai-assistants.md)) |
 
+## Architecture
+Everything here runs on your computer, except Claude itself, which is optional. Purple boxes use an AI model.
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 26, "nodeSpacing": 28, "wrappingWidth": 420, "padding": 9}}}%%
+flowchart TB
+    files["📁 <b>Your files</b>: documents, tables, photos, code<br>watchdog notices every change"]
+
+    files --> read["<b>Read documents</b><br>pypdfium2 · python-docx<br>openpyxl · python-pptx"]
+    files --> ocr["<b>Read scans and text in photos</b><br>PaddleOCR models (ONNX)<br>Hebrew + English"]
+    read --> chunk["<b>Cut and clean the text</b><br>400-token chunks that overlap by 50<br>Hebrew prefixes and niqqud handled"]
+    ocr --> chunk
+
+    files -- "names and folders" --> fts
+    chunk --> fts[("<b>Words and names</b><br>SQLite FTS5 · BM25<br>typo matching")]
+    chunk --> vec[("<b>Meaning</b><br>Snowflake Arctic Embed L v2<br>ONNX int8 · 512-number vectors<br>exact vector search")]
+    files -- "photos" --> pvec[("<b>What photos show</b><br>SigLIP 2 Large (ONNX)<br>1024-number vectors<br>opus-mt for Hebrew searches")]
+
+    fts --> fuse["<b>Hybrid search: one ranked list</b><br>type and date filters · weighted score fusion<br>weights chosen per query · photos join by rank<br>“No results found” when nothing fits"]
+    vec --> fuse
+    pvec --> fuse
+
+    fuse --> api["<b>Local service</b> · FastAPI + uvicorn, only on 127.0.0.1"]
+    api --> win["<b>Desktop app</b><br>pywebview · HTMX · Jinja2"]
+    api --> cli["<b>Command line</b><br>Typer · Rich"]
+    api --> mcp["<b>Claude</b><br>MCP server · shared folders only"]
+
+    classDef model fill:#ede9fe,stroke:#7c3aed,color:#1f2937
+    classDef data fill:#dcfce7,stroke:#16a34a,color:#1f2937
+    classDef step fill:#dbeafe,stroke:#2563eb,color:#1f2937
+    class ocr,vec,pvec model
+    class files,fts data
+    class read,chunk,fuse,api,win,cli,mcp step
+```
+
+| Model | What it does | How it runs |
+|---|---|---|
+| [Snowflake Arctic Embed L v2](docs/adr/ADR-005-embedding-model.md) | Turns text and searches into vectors, so they match by meaning, also between Hebrew and English | ONNX Runtime, int8, on the CPU |
+| [SigLIP 2 Large](docs/adr/ADR-008-image-model.md) | Puts photos and words in one space, so words find photos | ONNX Runtime, on the CPU |
+| [PaddleOCR models](docs/adr/ADR-012-ocr-engine.md) | Read the text in scanned pages, photos and screenshots | ONNX Runtime, on the CPU |
+| [opus-mt](docs/adr/ADR-008-image-model.md) | Translates a Hebrew photo search to English | ONNX Runtime, int8, on the CPU |
+
+Each choice was measured first ([results](#measured-results)). [How it works](#how-it-works) explains the steps, and
+[docs/architecture.md](docs/architecture.md) has the details.
+
 ## How it works
 The steps of the [architecture graph](#architecture) in words; [docs/architecture.md](docs/architecture.md) has the
 whole of it.
@@ -263,17 +280,6 @@ whole of it.
 - **Local only.** The service, the page and the window all run on your computer
   ([ADR-019](docs/adr/ADR-019-local-service-security.md),
   [ADR-015](docs/adr/ADR-015-desktop-window.md)).
-
-## Install
-- **Windows, no tools needed**: download the zip from the
-  [latest release](https://github.com/Reefk/Unbury/releases/latest), extract it,
-  double-click `Unbury Installer.exe` and choose Install. The search model downloads on the first start, with progress.
-  It runs with Smart App Control on: every program in it is signed by the Python Software
-  Foundation or Microsoft ([ADR-025](docs/adr/ADR-025-portable-build.md)).
-- **Developers:** `uv tool install git+https://github.com/Reefk/Unbury`, then `deepsearch app`.
-
-The [install guide](docs/INSTALL.md) has the details: the first start, where things are kept,
-updating and uninstalling.
 
 ## Quick start
 From the source. Requires [uv](https://docs.astral.sh/uv/) and Python 3.14. Commands run as `uv run python -m ...`,

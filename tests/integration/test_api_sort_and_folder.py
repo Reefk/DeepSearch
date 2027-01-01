@@ -221,6 +221,10 @@ def test_the_page_shows_what_the_list_is_sorted_by(client: TestClient) -> None:
 
 
 def test_the_page_says_when_a_menu_leaves_nothing(client: TestClient, root: Path) -> None:
-    params = {"q": "orchard budget", "folder": str(root / "home"), "date": "last-year"}
+    """The folder's only file is 400 days old, so the last 30 days are empty on any day of the year
+    (on 1-10 January, "last-year" still holds a file from 10 days ago)."""
+    folder = str(root / "עבודה" / "deep")
+    params = {"q": "orchard budget", "folder": folder, "date": "month"}
 
+    assert "apples.md" in client.get("/ui/results", params=params | {"date": ""}).text
     assert "No files match these filters." in client.get("/ui/results", params=params).text

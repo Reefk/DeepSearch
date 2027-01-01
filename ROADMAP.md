@@ -625,7 +625,7 @@ Python) and adopted only if it helps.
   The files table gained the `name_only` status. Real index (copy): 3,912 files are kept by name
   only, and the names add 1.8 MB (~0.5 KB per file). Still open for the ablation:
   - RRF uses only the rank, so an exact name match ties with the top keyword match. In the `cv`
-    query, `CV-REEF.docx` came 2nd.
+    query, `CV-2026.docx` came 2nd.
   - The `file_name` queries decide `name_weight` and the fusion.
 - [x] **FTS5:** `chunks_fts(norm_text)` with `unicode61 remove_diacritics 2`, and symmetric query
   normalization (each word becomes an OR of its variants). Each file's text is cut at the per-file
